@@ -10,6 +10,7 @@ import 'package:resource_data/deck_info.dart';
 import 'card_search_filter.dart';
 import 'editor_controller.dart';
 import 'editor_rules.dart';
+import '../deck_theme.dart';
 import '../widgets/banlist_badge.dart';
 import '../widgets/deck_zone_grid.dart';
 
@@ -80,6 +81,56 @@ const List<(String, int)> _trapTypeOptions = [
   ('陷阱怪兽', 0x100),
 ];
 
+/// Pure 844×390 editor scaffold used by the page and layout tests.
+class DeckEditorCanvasLayout extends StatelessWidget {
+  const DeckEditorCanvasLayout({
+    super.key,
+    required this.header,
+    required this.pool,
+    required this.deck,
+    required this.detail,
+  });
+
+  final Widget header;
+  final Widget pool;
+  final Widget deck;
+  final Widget detail;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      const Positioned.fill(
+        child: ColoredBox(color: DeckCenterTheme.background),
+      ),
+      Positioned(
+        key: const Key('deck-editor-header'),
+        left: 0,
+        top: 0,
+        width: 844,
+        height: 45,
+        child: header,
+      ),
+      _panel(const Key('deck-editor-pool'), 16, 300, pool),
+      _panel(const Key('deck-editor-deck'), 328, 306, deck),
+      _panel(const Key('deck-editor-detail'), 646, 182, detail),
+    ],
+  );
+
+  static Widget _panel(Key key, double left, double width, Widget child) {
+    return Positioned(
+      key: key,
+      left: left,
+      top: 56,
+      width: width,
+      height: 318,
+      child: DecoratedBox(
+        decoration: DeckCenterTheme.panelDecoration(),
+        child: ClipRect(child: child),
+      ),
+    );
+  }
+}
+
 /// 全新组卡编辑器：三栏布局（卡池 | 卡组 | 详情），MDPro3 风格暗色科技风。
 ///
 /// - 左栏卡池：搜索框 + 禁限环境/卡表选择 + 结果网格（右上「+」加卡，单击看详情）
@@ -111,6 +162,9 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
   /// 详情是否正在异步取卡（缓存未命中时）。
   bool _detailLoading = false;
 
+  /// 当前卡组页签。
+  DeckZone _activeZone = DeckZone.main;
+
   @override
   void initState() {
     super.initState();
@@ -141,50 +195,75 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
     final state = ref.watch(editorControllerProvider);
     final controller = ref.read(editorControllerProvider.notifier);
     return Scaffold(
-      backgroundColor: const Color(0xFF0C1220),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0E1626),
-        foregroundColor: Colors.white,
-        title: _DeckNameField(
-          name: state.deck.name,
-          onSubmitted: controller.rename,
-        ),
-        actions: [
-          // 校验状态
-          if (state.hasErrors)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Tooltip(
-                message: [
-                  ...state.structuralErrors,
-                  ...state.banlistErrors,
-                ].join('\n'),
-                child: const Icon(Icons.warning_amber,
-                    color: Color(0xFFFFD75A)),
-              ),
-            ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF1B7FA8),
-            ),
-            icon: const Icon(Icons.save, size: 16),
-            label: const Text('保存'),
-            onPressed: () => _save(context, controller),
+      backgroundColor: DeckCenterTheme.background,
+      body: SafeArea(
+        child: DeckDesignCanvas(
+          child: DeckEditorCanvasLayout(
+            header: _buildHeader(state, controller),
+            pool: _buildPool(state, controller),
+            deck: _buildDeck(state, controller),
+            detail: _buildDetail(controller),
           ),
-          const SizedBox(width: 10),
-        ],
+        ),
       ),
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    );
+  }
+
+  Widget _buildHeader(EditorState state, EditorController controller) {
+    final warningCount =
+        state.structuralErrors.length + state.banlistErrors.length;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: DeckCenterTheme.border)),
+      ),
+      child: Row(
         children: [
-          // ── 左栏：卡池 ──
-          Expanded(flex: 5, child: _buildPool(state, controller)),
-          const VerticalDivider(width: 1, color: Color(0xFF1E3A55)),
-          // ── 中栏：卡组区 ──
-          Expanded(flex: 4, child: _buildDeck(state, controller)),
-          const VerticalDivider(width: 1, color: Color(0xFF1E3A55)),
-          // ── 右栏：卡片详情 ──
-          Expanded(flex: 3, child: _buildDetail(controller)),
+          IconButton(
+            key: const Key('deck-editor-back'),
+            padding: const EdgeInsets.only(left: 13),
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(
+              Icons.arrow_back,
+              size: 14,
+              color: DeckCenterTheme.muted,
+            ),
+          ),
+          SizedBox(
+            width: 320,
+            child: _DeckNameField(
+              name: state.deck.name,
+              onSubmitted: controller.rename,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            warningCount == 0 ? '卡组校验通过' : '可保存草稿 · $warningCount 项规则提示',
+            style: DeckCenterTheme.textStyle(
+              7,
+              color: warningCount == 0
+                  ? DeckCenterTheme.green
+                  : DeckCenterTheme.gold,
+            ),
+          ),
+          const SizedBox(width: 80),
+          SizedBox(
+            width: 102,
+            height: 28,
+            child: FilledButton(
+              key: const Key('deck-editor-save'),
+              style: FilledButton.styleFrom(
+                padding: EdgeInsets.zero,
+                backgroundColor: DeckCenterTheme.cyan,
+                foregroundColor: DeckCenterTheme.background,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              onPressed: () => _save(context, controller),
+              child: const Text('保存', style: TextStyle(fontSize: 9)),
+            ),
+          ),
+          const SizedBox(width: 18),
         ],
       ),
     );
@@ -193,6 +272,16 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
   Widget _buildPool(EditorState state, EditorController controller) {
     return Column(
       children: [
+        SizedBox(
+          height: 30,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 11),
+              child: Text('卡池', style: DeckCenterTheme.textStyle(10)),
+            ),
+          ),
+        ),
         _buildSearchAndBanlistBar(state, controller),
         _buildFilterBar(state, controller),
         Padding(
@@ -200,12 +289,13 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: state.searching
-                ? const Text('搜索中…',
-                    style: TextStyle(color: Colors.white38, fontSize: 12))
+                ? const Text(
+                    '搜索中…',
+                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                  )
                 : Text(
                     '共 ${state.searchResults.length} 张卡',
-                    style:
-                        const TextStyle(color: Colors.white54, fontSize: 12),
+                    style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),
           ),
         ),
@@ -213,37 +303,37 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
           child: state.searching
               ? const Center(child: CircularProgressIndicator())
               : state.searchResults.isEmpty
-                  ? const Center(
-                      child: Text('搜索卡名开始组卡',
-                          style: TextStyle(color: Colors.white38)),
-                    )
-                  : GridView.builder(
-                      padding: const EdgeInsets.all(10),
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 76,
-                        childAspectRatio: 59 / 86,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                      ),
-                      itemCount: state.searchResults.length,
-                      itemBuilder: (context, index) {
-                        final info = state.searchResults[index];
-                        return _PoolCard(
-                          info: info,
-                          inDeckCount: state.deck.countOf(info.code),
-                          banlistStatus:
-                              controller.banlistStatusOf(info.code),
-                          onAdd: () => _addCard(controller, info),
-                          onTap: () => setState(() {
-                            _focusedCard = info;
-                            _focusedFromDeck = false;
-                            _focusedZone = null;
-                            _detailLoading = false;
-                          }),
-                        );
-                      },
-                    ),
+              ? const Center(
+                  child: Text(
+                    '搜索卡名开始组卡',
+                    style: TextStyle(color: Colors.white38),
+                  ),
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.all(10),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 76,
+                    childAspectRatio: 59 / 86,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                  ),
+                  itemCount: state.searchResults.length,
+                  itemBuilder: (context, index) {
+                    final info = state.searchResults[index];
+                    return _PoolCard(
+                      info: info,
+                      inDeckCount: state.deck.countOf(info.code),
+                      banlistStatus: controller.banlistStatusOf(info.code),
+                      onAdd: () => _addCard(controller, info),
+                      onTap: () => setState(() {
+                        _focusedCard = info;
+                        _focusedFromDeck = false;
+                        _focusedZone = null;
+                        _detailLoading = false;
+                      }),
+                    );
+                  },
+                ),
         ),
       ],
     );
@@ -294,115 +384,145 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
 
   /// 搜索框 + 禁限卡环境（OCG/408）+ 禁限卡表选择 + 禁限卡表入口，同一行。
   Widget _buildSearchAndBanlistBar(
-      EditorState state, EditorController controller) {
-    final selectedHash = state.availableBanlists
-            .any((t) => t.hash == state.selectedBanlistHash)
+    EditorState state,
+    EditorController controller,
+  ) {
+    final selectedHash =
+        state.availableBanlists.any((t) => t.hash == state.selectedBanlistHash)
         ? state.selectedBanlistHash
         : null;
     return Padding(
-      padding: const EdgeInsets.all(10),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      child: Column(
         children: [
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: '搜索卡名…',
-                hintStyle: const TextStyle(color: Colors.white38),
-                prefixIcon:
-                    const Icon(Icons.search, color: Colors.white38, size: 20),
-                isDense: true,
-                filled: true,
-                fillColor: const Color(0xFF14203A),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
+          Row(
+            children: [
+              SizedBox(
+                width: 172,
+                height: 28,
+                child: TextField(
+                  key: const Key('deck-editor-search'),
+                  controller: _searchController,
+                  style: DeckCenterTheme.textStyle(8),
+                  decoration: InputDecoration(
+                    hintText: '搜索卡名…',
+                    hintStyle: DeckCenterTheme.textStyle(
+                      8,
+                      color: DeckCenterTheme.faint,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                    filled: true,
+                    fillColor: DeckCenterTheme.panelAlt,
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(2)),
+                      borderSide: BorderSide(color: DeckCenterTheme.border),
+                    ),
+                  ),
+                  onChanged: controller.search,
                 ),
               ),
-              onChanged: (v) => controller.search(v),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 0, label: Text('OCG')),
-              ButtonSegment(value: 1, label: Text('408')),
+              const SizedBox(width: 8),
+              _envButton('OCG', 0, state, controller),
+              const SizedBox(width: 6),
+              _envButton('408', 1, state, controller),
             ],
-            selected: {state.environment},
-            showSelectedIcon: false,
-            style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            onSelectionChanged: (values) {
-              if (values.isNotEmpty) controller.setEnvironment(values.first);
-            },
           ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 120,
-            child: Container(
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF14203A),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  value: selectedHash,
-                  isExpanded: true,
-                  isDense: true,
-                  dropdownColor: const Color(0xFF14203A),
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                  icon: const Icon(Icons.arrow_drop_down,
-                      color: Colors.white54, size: 18),
-                  hint: Text(
-                    state.loadingBanlists ? '加载禁限卡表中…' : '禁限卡表',
-                    style:
-                        const TextStyle(color: Colors.white38, fontSize: 12),
-                  ),
-                  items: state.availableBanlists
-                      .map((t) => DropdownMenuItem<int>(
-                            value: t.hash,
-                            child: Text(
-                              t.name,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
+          const SizedBox(height: 6),
+          Container(
+            height: 26,
+            padding: const EdgeInsets.only(left: 8),
+            decoration: DeckCenterTheme.panelDecoration(
+              color: DeckCenterTheme.panelAlt,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: selectedHash,
+                      isExpanded: true,
+                      isDense: true,
+                      dropdownColor: DeckCenterTheme.panelAlt,
+                      style: DeckCenterTheme.textStyle(7),
+                      hint: Text(
+                        state.loadingBanlists ? '加载禁限卡表中…' : '选择禁限卡表',
+                        style: DeckCenterTheme.textStyle(
+                          7,
+                          color: DeckCenterTheme.muted,
+                        ),
+                      ),
+                      items: state.availableBanlists
+                          .map(
+                            (t) => DropdownMenuItem<int>(
+                              value: t.hash,
+                              child: Text(
+                                t.name,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                          ))
-                      .toList(),
-                  onChanged: state.loadingBanlists
-                      ? null
-                      : (v) => controller.selectBanlist(v),
+                          )
+                          .toList(),
+                      onChanged: state.loadingBanlists
+                          ? null
+                          : controller.selectBanlist,
+                    ),
+                  ),
                 ),
-              ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(52, 26),
+                    textStyle: DeckCenterTheme.textStyle(7),
+                  ),
+                  onPressed: state.selectedBanlistHash == null
+                      ? null
+                      : () {
+                          final table = controller.selectedBanlist;
+                          if (table == null) return;
+                          BanlistDetailDialog.show(
+                            context,
+                            lfTable: table,
+                            cardLoader:
+                                ServiceSingleton.instance.dataService.getCard,
+                          );
+                        },
+                  child: const Text('查看 ›'),
+                ),
+              ],
             ),
           ),
-          // 查看禁限卡表弹窗入口
-          IconButton(
-            tooltip: '查看禁限卡表',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.menu_book,
-                size: 18, color: Colors.white70),
-            onPressed: state.selectedBanlistHash == null
-                ? null
-                : () {
-                    final table = controller.selectedBanlist;
-                    if (table == null) return;
-                    BanlistDetailDialog.show(
-                      context,
-                      lfTable: table,
-                      cardLoader:
-                          ServiceSingleton.instance.dataService.getCard,
-                    );
-                  },
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _envButton(
+    String label,
+    int value,
+    EditorState state,
+    EditorController controller,
+  ) {
+    final selected = state.environment == value;
+    return SizedBox(
+      width: 42,
+      height: 28,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          padding: EdgeInsets.zero,
+          backgroundColor: selected
+              ? DeckCenterTheme.panelActive
+              : DeckCenterTheme.panelAlt,
+          foregroundColor: selected
+              ? DeckCenterTheme.cyan
+              : DeckCenterTheme.muted,
+          side: BorderSide(
+            color: selected ? DeckCenterTheme.cyan : DeckCenterTheme.border,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
+          textStyle: DeckCenterTheme.textStyle(8),
+        ),
+        onPressed: () => controller.setEnvironment(value),
+        child: Text(label),
       ),
     );
   }
@@ -410,76 +530,123 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
   /// 搜索筛选：四大类（怪兽/额外卡/魔法/陷阱）外露，各大类带子筛选项。
   Widget _buildFilterBar(EditorState state, EditorController controller) {
     final filter = state.filter;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 四大类（可多选），子筛选项只作用于所属大类，不跨类。
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _chip('怪兽', filter.monster, const Color(0xFFFFB300),
-                  () => controller.toggleCategory(CardCategory.monster)),
-              _chip('额外卡', filter.extra, const Color(0xFFB388FF),
-                  () => controller.toggleCategory(CardCategory.extra)),
-              _chip('魔法', filter.spell, const Color(0xFF4FC3F7),
-                  () => controller.toggleCategory(CardCategory.spell)),
-              _chip('陷阱', filter.trap, const Color(0xFFFF8A80),
-                  () => controller.toggleCategory(CardCategory.trap)),
-              if (!filter.isDefault)
-                GestureDetector(
-                  onTap: () => controller.clearFilters(),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2A2230),
-                      borderRadius: BorderRadius.circular(14),
-                      border:
-                          Border.all(color: const Color(0xFF5A3A4A)),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.close, size: 14, color: Color(0xFFE0A0B0)),
-                        SizedBox(width: 2),
-                        Text('重置',
-                            style: TextStyle(
-                                fontSize: 12, color: Color(0xFFE0A0B0))),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (filter.monster) ...[
-            const SizedBox(height: 4),
-            _subGroup('属性', _attributeOptions, filter.attributes,
-                controller.toggleMonsterAttribute),
-            _subGroup('种族', _raceOptions, filter.races,
-                controller.toggleMonsterRace),
+    return SizedBox(
+      height: 24,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        child: Row(
+          children: [
+            _filterText(
+              '怪兽',
+              filter.monster,
+              () => controller.toggleCategory(CardCategory.monster),
+            ),
+            _filterText(
+              '额外卡',
+              filter.extra,
+              () => controller.toggleCategory(CardCategory.extra),
+            ),
+            _filterText(
+              '魔法',
+              filter.spell,
+              () => controller.toggleCategory(CardCategory.spell),
+            ),
+            _filterText(
+              '陷阱',
+              filter.trap,
+              () => controller.toggleCategory(CardCategory.trap),
+            ),
+            const Spacer(),
+            TextButton(
+              key: const Key('deck-editor-advanced-filter'),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 20),
+                textStyle: DeckCenterTheme.textStyle(7),
+                foregroundColor: DeckCenterTheme.muted,
+              ),
+              onPressed: () => _showAdvancedFilters(state, controller),
+              child: Text(filter.isDefault ? '筛选 ›' : '筛选中 ›'),
+            ),
           ],
-          if (filter.extra) ...[
-            const SizedBox(height: 4),
-            _subGroup('额外种类', _extraTypeOptions, filter.extraTypes,
-                controller.toggleExtraType),
-          ],
-          if (filter.spell) ...[
-            const SizedBox(height: 4),
-            _subGroup('魔法种类', _spellTypeOptions, filter.spellTypes,
-                controller.toggleSpellType),
-          ],
-          if (filter.trap) ...[
-            const SizedBox(height: 4),
-            _subGroup('陷阱种类', _trapTypeOptions, filter.trapTypes,
-                controller.toggleTrapType),
-          ],
-        ],
+        ),
       ),
     );
   }
+
+  Widget _filterText(String text, bool selected, VoidCallback onTap) =>
+      SizedBox(
+        width: text.length > 2 ? 52 : 45,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            alignment: Alignment.centerLeft,
+            foregroundColor: selected
+                ? DeckCenterTheme.cyan
+                : DeckCenterTheme.muted,
+            textStyle: DeckCenterTheme.textStyle(8),
+          ),
+          onPressed: onTap,
+          child: Text(text),
+        ),
+      );
+
+  Future<void> _showAdvancedFilters(
+    EditorState state,
+    EditorController controller,
+  ) => showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: DeckCenterTheme.panel,
+      title: const Text('卡池筛选'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              _subGroup(
+                '属性',
+                _attributeOptions,
+                state.filter.attributes,
+                controller.toggleMonsterAttribute,
+              ),
+              _subGroup(
+                '种族',
+                _raceOptions,
+                state.filter.races,
+                controller.toggleMonsterRace,
+              ),
+              _subGroup(
+                '额外种类',
+                _extraTypeOptions,
+                state.filter.extraTypes,
+                controller.toggleExtraType,
+              ),
+              _subGroup(
+                '魔法种类',
+                _spellTypeOptions,
+                state.filter.spellTypes,
+                controller.toggleSpellType,
+              ),
+              _subGroup(
+                '陷阱种类',
+                _trapTypeOptions,
+                state.filter.trapTypes,
+                controller.toggleTrapType,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: controller.clearFilters, child: const Text('重置')),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('完成'),
+        ),
+      ],
+    ),
+  );
 
   /// 大类/子类通用 chip。
   Widget _chip(String label, bool selected, Color accent, VoidCallback onTap) {
@@ -488,7 +655,9 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: 0.25) : const Color(0xFF344555),
+          color: selected
+              ? accent.withValues(alpha: 0.25)
+              : const Color(0xFF344555),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected ? accent : const Color(0xFF455A64),
@@ -533,12 +702,14 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
               spacing: 4,
               runSpacing: 4,
               children: options
-                  .map((o) => _chip(
-                        o.$1,
-                        selected.contains(o.$2),
-                        const Color(0xFF1B7FA8),
-                        () => onToggle(o.$2),
-                      ))
+                  .map(
+                    (o) => _chip(
+                      o.$1,
+                      selected.contains(o.$2),
+                      const Color(0xFF1B7FA8),
+                      () => onToggle(o.$2),
+                    ),
+                  )
                   .toList(),
             ),
           ),
@@ -549,60 +720,116 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
 
   Widget _buildDeck(EditorState state, EditorController controller) {
     final deck = state.deck;
+    final cards = deck.zoneOf(_activeZone);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 校验错误条
-        if (state.hasErrors)
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: const Color(0x33FFD75A),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              [...state.structuralErrors, ...state.banlistErrors]
-                  .take(2)
-                  .join('\n'),
-              style: const TextStyle(color: Color(0xFFFFD75A), fontSize: 11),
-            ),
+        SizedBox(
+          height: 36,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 11, top: 9),
+            child: Text('卡组构成', style: DeckCenterTheme.textStyle(10)),
           ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(10),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          child: Row(
             children: [
-              _buildZone(controller, deck, DeckZone.main, '主卡组'),
-              _buildZone(controller, deck, DeckZone.extra, '额外卡组'),
-              _buildZone(controller, deck, DeckZone.side, '副卡组'),
+              _zoneTab(deck, DeckZone.main, '主卡组', 84),
+              const SizedBox(width: 6),
+              _zoneTab(deck, DeckZone.extra, '额外', 86),
+              const SizedBox(width: 6),
+              _zoneTab(deck, DeckZone.side, '副卡组', 96),
             ],
           ),
         ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            child: DeckZoneGrid(
+              title: '',
+              cards: cards,
+              cardWidth: 48,
+              cardHeight: 48,
+              onCardTap: (code) => _showCardInfo(code, zone: _activeZone),
+              onRemove: (code) => controller.removeCard(code, _activeZone),
+              banlistStatusOf: controller.banlistStatusOf,
+            ),
+          ),
+        ),
+        _validationBar(state),
+        const SizedBox(height: 11),
       ],
     );
   }
 
-  Widget _buildZone(
-    EditorController controller,
+  Widget _zoneTab(
     DeckEditState deck,
     DeckZone zone,
-    String title,
+    String label,
+    double width,
   ) {
-    return DeckZoneGrid(
-      title: title,
-      cards: deck.zoneOf(zone),
-      onCardTap: (code) => _showCardInfo(code, zone: zone),
-      onRemove: (code) => controller.removeCard(code, zone),
-      banlistStatusOf: controller.banlistStatusOf,
+    final count = deck
+        .zoneOf(zone)
+        .fold<int>(0, (sum, card) => sum + card.count);
+    final active = zone == _activeZone;
+    return SizedBox(
+      width: width,
+      height: 28,
+      child: OutlinedButton(
+        key: Key('deck-editor-zone-${zone.name}'),
+        style: OutlinedButton.styleFrom(
+          padding: EdgeInsets.zero,
+          backgroundColor: active
+              ? DeckCenterTheme.panelActive
+              : DeckCenterTheme.panelAlt,
+          foregroundColor: active
+              ? DeckCenterTheme.cyan
+              : DeckCenterTheme.muted,
+          side: BorderSide(
+            color: active ? DeckCenterTheme.cyan : DeckCenterTheme.border,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
+          textStyle: DeckCenterTheme.textStyle(8),
+        ),
+        onPressed: () => setState(() => _activeZone = zone),
+        child: Text('$label $count/${zone == DeckZone.main ? 60 : 15}'),
+      ),
+    );
+  }
+
+  Widget _validationBar(EditorState state) {
+    final errors = [...state.structuralErrors, ...state.banlistErrors];
+    return Container(
+      key: const Key('deck-editor-validation'),
+      width: 278,
+      height: 24,
+      margin: const EdgeInsets.symmetric(horizontal: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 9),
+      alignment: Alignment.centerLeft,
+      decoration: DeckCenterTheme.panelDecoration(
+        color: const Color(0xFF17180C),
+        stroke: errors.isEmpty ? DeckCenterTheme.green : DeckCenterTheme.gold,
+      ),
+      child: Text(
+        errors.isEmpty ? '卡组校验通过' : '可保存草稿 · ${errors.take(2).join(' · ')}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: DeckCenterTheme.textStyle(
+          7,
+          color: errors.isEmpty ? DeckCenterTheme.green : DeckCenterTheme.gold,
+        ),
+      ),
     );
   }
 
   Future<void> _copyCardCode(int code) async {
     await Clipboard.setData(ClipboardData(text: code.toString()));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('卡密已复制')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('卡密已复制')));
   }
 
   /// 详情栏「×」：从焦点卡所在分区移出一张。
@@ -623,112 +850,146 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
 
   Widget _buildDetail(EditorController controller) {
     final card = _focusedCard;
-    if (card == null) {
-      return Center(
-        child: _detailLoading
-            ? const CircularProgressIndicator()
-            : const Text('单击卡片查看详情',
-                style: TextStyle(color: Colors.white38)),
-      );
-    }
-    final banlistStatus = controller.banlistStatusOf(card.code);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 卡图高度占详情栏可用高度的一半。
-        final imageHeight = constraints.maxHeight * 0.5;
-        final imageWidth = imageHeight * 59 / 86;
-        return ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: CardImage(
-                  code: card.code,
-                  width: imageWidth,
-                  height: imageHeight,
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 36,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 11, top: 9),
+            child: Text('卡片详情', style: DeckCenterTheme.textStyle(10)),
+          ),
+        ),
+        if (card == null)
+          Expanded(
+            child: Center(
+              child: _detailLoading
+                  ? const CircularProgressIndicator()
+                  : Text(
+                      '单击卡片查看详情',
+                      style: DeckCenterTheme.textStyle(
+                        8,
+                        color: DeckCenterTheme.faint,
+                      ),
+                    ),
             ),
-            const SizedBox(height: 10),
-            Row(
+          )
+        else ...[
+          Center(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: CardImage(code: card.code, width: 78, height: 114),
+            ),
+          ),
+          const SizedBox(height: 9),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            child: Row(
               children: [
                 Expanded(
                   child: Text(
                     card.name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DeckCenterTheme.textStyle(
+                      10,
+                      weight: FontWeight.w600,
                     ),
                   ),
                 ),
-                if (banlistStatus != null)
-                  BanlistCornerBadge(status: banlistStatus),
-                const SizedBox(width: 8),
-                _DetailActionButton(
-                  tooltip: _focusedFromDeck ? '移出卡组' : '加入卡组',
-                  color: _focusedFromDeck
-                      ? const Color(0xFFEF5350)
-                      : const Color(0xFF1B7FA8),
-                  icon: _focusedFromDeck ? Icons.close : Icons.add,
-                  onTap: _focusedFromDeck
-                      ? () => _removeFocused(controller)
-                      : () => _addCard(controller, card),
-                ),
+                if (controller.banlistStatusOf(card.code) case final status?)
+                  BanlistCornerBadge(status: status),
               ],
             ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Text(
-                  '卡密 ${card.code}',
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 12,
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            child: Text(
+              card.attack >= 0
+                  ? 'ATK ${card.attack} · DEF ${card.defense}'
+                  : '卡密 ${card.code}',
+              style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.cyan),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              child: SingleChildScrollView(
+                child: Text(
+                  card.desc,
+                  style: DeckCenterTheme.textStyle(
+                    7,
+                    color: DeckCenterTheme.body,
+                    height: 1.35,
                   ),
                 ),
-                const SizedBox(width: 4),
-                IconButton(
-                  tooltip: '复制卡密',
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints(minWidth: 26, minHeight: 26),
-                  iconSize: 15,
-                  icon: const Icon(Icons.copy, color: Color(0xFF1B7FA8)),
-                  onPressed: () => _copyCardCode(card.code),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(13, 4, 11, 12),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 96,
+                  height: 30,
+                  child: FilledButton(
+                    key: const Key('deck-editor-detail-action'),
+                    style: FilledButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      backgroundColor: _focusedFromDeck
+                          ? DeckCenterTheme.danger
+                          : DeckCenterTheme.cyan,
+                      foregroundColor: DeckCenterTheme.background,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      textStyle: DeckCenterTheme.textStyle(
+                        8,
+                        color: DeckCenterTheme.background,
+                      ),
+                    ),
+                    onPressed: _focusedFromDeck
+                        ? () => _removeFocused(controller)
+                        : () => _addCard(controller, card),
+                    child: Text(_focusedFromDeck ? '－ 移出卡组' : '＋ 加入卡组'),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 54,
+                  height: 30,
+                  child: OutlinedButton(
+                    key: const Key('deck-editor-copy-code'),
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: DeckCenterTheme.muted,
+                      side: const BorderSide(color: DeckCenterTheme.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      textStyle: DeckCenterTheme.textStyle(7),
+                    ),
+                    onPressed: () => _copyCardCode(card.code),
+                    child: const Text('复制卡密'),
+                  ),
                 ),
               ],
             ),
-            if (card.attack >= 0) ...[
-              const SizedBox(height: 4),
-              Text(
-                'ATK ${card.attack} / DEF ${card.defense}',
-                style: const TextStyle(color: Color(0xFFFFD75A), fontSize: 12),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              card.desc,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-                height: 1.5,
-              ),
-            ),
-          ],
-        );
-      },
+          ),
+        ],
+      ],
     );
   }
 
   Future<void> _save(BuildContext context, EditorController controller) async {
     final ok = await controller.save();
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(ok ? '已保存' : '保存失败')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(ok ? '已保存' : '保存失败')));
       if (ok) Navigator.of(context).maybePop();
     }
   }
@@ -756,8 +1017,7 @@ class _DeckNameFieldState extends State<_DeckNameField> {
   @override
   void didUpdateWidget(covariant _DeckNameField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.name != widget.name &&
-        _controller.text != widget.name) {
+    if (oldWidget.name != widget.name && _controller.text != widget.name) {
       _controller.text = widget.name;
     }
   }
@@ -824,10 +1084,7 @@ class _PoolCard extends StatelessWidget {
               right: 2,
               bottom: 2,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 1,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(
                   color: const Color(0xFF1B7FA8),
                   borderRadius: BorderRadius.circular(6),
@@ -843,11 +1100,7 @@ class _PoolCard extends StatelessWidget {
               ),
             ),
           // 加卡按钮（右上）
-          Positioned(
-            right: 2,
-            top: 2,
-            child: _AddButton(onTap: onAdd),
-          ),
+          Positioned(right: 2, top: 2, child: _AddButton(onTap: onAdd)),
         ],
       ),
     );
@@ -872,37 +1125,6 @@ class _AddButton extends StatelessWidget {
           shape: BoxShape.circle,
         ),
         child: const Icon(Icons.add, size: 12, color: Colors.white),
-      ),
-    );
-  }
-}
-
-/// 详情栏卡片动作按钮：「+」加入卡组 / 「×」移出卡组。
-class _DetailActionButton extends StatelessWidget {
-  const _DetailActionButton({
-    required this.onTap,
-    required this.color,
-    required this.icon,
-    required this.tooltip,
-  });
-
-  final VoidCallback onTap;
-  final Color color;
-  final IconData icon;
-  final String tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: Icon(icon, size: 15, color: Colors.white),
-        ),
       ),
     );
   }

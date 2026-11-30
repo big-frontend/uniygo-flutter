@@ -7,6 +7,7 @@ import 'package:provider/provider.dart' as provider;
 import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
+import '../deck_theme.dart';
 import 'my_decks_controller.dart';
 import 'deck_editor_page.dart';
 
@@ -17,75 +18,25 @@ class MyDecksPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final decksAsync = ref.watch(myDecksControllerProvider);
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          FloatingActionButton.small(
-            heroTag: 'import',
-            tooltip: '导入 YDK',
-            backgroundColor: const Color(0xFF14203A),
-            onPressed: () => _importYdk(context, ref),
-            child: const Icon(Icons.download, size: 18),
-          ),
-          const SizedBox(height: 10),
-          FloatingActionButton(
-            heroTag: 'new',
-            tooltip: '新建卡组',
-            backgroundColor: const Color(0xFF1B7FA8),
-            onPressed: () => _newDeck(context, ref),
-            child: const Icon(Icons.add),
-          ),
-        ],
-      ),
-      body: decksAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Text('加载失败：$e',
-              style: const TextStyle(color: Colors.white70)),
+    return decksAsync.when(
+      loading: () => const Center(
+        child: CircularProgressIndicator(
+          color: DeckCenterTheme.cyan,
+          strokeWidth: 2,
         ),
-        data: (decks) {
-          if (decks.isEmpty) {
-            return const Center(
-              child: Text('暂无卡组，点右下角新建或导入',
-                  style: TextStyle(color: Colors.white54)),
-            );
-          }
-          final builtin = decks.where((d) => d.isBuiltin).toList();
-          final user = decks.where((d) => !d.isBuiltin).toList();
-          return ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              // 自建卡组在前，内置卡组在后，用分组标题 + 图标区分。
-              if (user.isNotEmpty) ...[
-                _SectionHeader(
-                  icon: Icons.edit,
-                  title: '自建卡组',
-                  count: user.length,
-                  color: const Color(0xFF1B7FA8),
-                ),
-                for (final deck in user) _DeckListTile(deck: deck),
-              ],
-              if (builtin.isNotEmpty) ...[
-                if (user.isNotEmpty) const SizedBox(height: 10),
-                _SectionHeader(
-                  icon: Icons.book,
-                  title: '内置卡组',
-                  count: builtin.length,
-                  color: const Color(0xFF37E2FF),
-                ),
-                for (final deck in builtin) _DeckListTile(deck: deck),
-              ],
-            ],
-          );
-        },
       ),
+      error: (error, _) => Center(
+        child: Text(
+          '加载失败：$error',
+          style: DeckCenterTheme.textStyle(10, color: DeckCenterTheme.muted),
+        ),
+      ),
+      data: (decks) =>
+          MyDecksContent(decks: decks, onImport: () => importYdk(context, ref)),
     );
   }
 
-  Future<void> _newDeck(BuildContext context, WidgetRef ref) async {
+  static Future<void> createDeck(BuildContext context, WidgetRef ref) async {
     final name = await _askText(context, '新建卡组', '卡组名');
     if (name == null || name.trim().isEmpty) return;
     if (context.mounted) {
@@ -93,7 +44,7 @@ class MyDecksPage extends ConsumerWidget {
     }
   }
 
-  Future<void> _importYdk(BuildContext context, WidgetRef ref) async {
+  static Future<void> importYdk(BuildContext context, WidgetRef ref) async {
     final controller = TextEditingController();
     final content = await showDialog<String>(
       context: context,
@@ -143,7 +94,8 @@ class MyDecksPage extends ConsumerWidget {
     final notifier = ref.read(myDecksControllerProvider.notifier);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ProviderScope(child: DeckEditor3Page(initialDeck: deck)),
+        builder: (_) =>
+            ProviderScope(child: DeckEditor3Page(initialDeck: deck)),
       ),
     );
     // 编辑器可能保存/改名了卡组，返回后刷新列表以显示最新。
@@ -187,87 +139,88 @@ class MyDecksPage extends ConsumerWidget {
 
 class _DeckListTile extends ConsumerWidget {
   const _DeckListTile({required this.deck});
-
   final DeckInfo deck;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Card(
-      color: const Color(0xFF14203A),
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: Icon(
-          deck.isBuiltin ? Icons.book : Icons.edit,
-          color: deck.isBuiltin
-              ? const Color(0xFF37E2FF)
-              : const Color(0xFF1B7FA8),
+  Widget build(BuildContext context, WidgetRef ref) => Material(
+    color: DeckCenterTheme.panelAlt,
+    child: InkWell(
+      onTap: () => MyDecksPage._openEditor(context, ref, deck),
+      child: Container(
+        key: const ValueKey('user-deck-row'),
+        width: 796,
+        height: 44,
+        decoration: DeckCenterTheme.panelDecoration(
+          color: DeckCenterTheme.panelAlt,
         ),
-        title: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
           children: [
-            Expanded(
-              child: Text(
-                deck.deckName,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            if (deck.isBuiltin)
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF37E2FF).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Text(
-                  '内置',
-                  style: TextStyle(
-                    color: Color(0xFF37E2FF),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
+            const _DeckCover(width: 22, height: 32),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 360,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    deck.deckName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DeckCenterTheme.textStyle(10),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _counts(deck),
+                    style: DeckCenterTheme.textStyle(
+                      7,
+                      color: DeckCenterTheme.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const _CardPreviewStrip(count: 6, width: 20, height: 30, gap: 6),
+            const Spacer(),
+            TextButton(
+              onPressed: () => MyDecksPage._openEditor(context, ref, deck),
+              style: TextButton.styleFrom(
+                foregroundColor: DeckCenterTheme.cyan,
+                minimumSize: const Size(42, 44),
+                padding: EdgeInsets.zero,
+                textStyle: DeckCenterTheme.textStyle(
+                  8,
+                  color: DeckCenterTheme.cyan,
                 ),
               ),
-          ],
-        ),
-        subtitle: Text(
-          '主 ${deck.mainCount} · 额外 ${deck.extraCount} · 副 ${deck.sideCount}',
-          style: const TextStyle(color: Colors.white54, fontSize: 12),
-        ),
-        trailing: PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, color: Colors.white54),
-          color: const Color(0xFF14203A),
-          onSelected: (action) =>
-              _onAction(context, ref, action),
-          itemBuilder: (context) => [
-            const PopupMenuItem(
-              value: 'rename',
-              child: Text('重命名',
-                  style: TextStyle(color: Colors.white)),
+              child: const Text('编辑'),
             ),
-            const PopupMenuItem(
-              value: 'export',
-              child: Text('导出 YDK',
-                  style: TextStyle(color: Colors.white)),
-            ),
-            const PopupMenuItem(
-              value: 'publish',
-              child: Text('发布到卡组市场',
-                  style: TextStyle(color: Colors.white)),
-            ),
-            const PopupMenuItem(
-              value: 'delete',
-              child: Text('删除', style: TextStyle(color: Colors.redAccent)),
+            PopupMenuButton<String>(
+              key: ValueKey('deck-menu-${deck.deckName}'),
+              tooltip: '更多操作',
+              icon: const Text(
+                '⋯',
+                style: TextStyle(color: DeckCenterTheme.muted, fontSize: 14),
+              ),
+              color: DeckCenterTheme.panelAlt,
+              constraints: const BoxConstraints(minWidth: 132),
+              onSelected: (action) => _onAction(context, ref, action),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'rename', child: _MenuText('重命名')),
+                PopupMenuItem(value: 'export', child: _MenuText('复制 YDK')),
+                PopupMenuItem(value: 'publish', child: _MenuText('发布到卡组市场')),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: _MenuText('删除', danger: true),
+                ),
+              ],
             ),
           ],
         ),
-        onTap: () => MyDecksPage._openEditor(context, ref, deck),
       ),
-    );
-  }
+    ),
+  );
 
   Future<void> _onAction(
     BuildContext context,
@@ -277,21 +230,16 @@ class _DeckListTile extends ConsumerWidget {
     final decks = ref.read(myDecksControllerProvider.notifier);
     switch (action) {
       case 'rename':
-        final name = await MyDecksPage._askText(
-          context,
-          '重命名',
-          '新卡组名',
-        );
+        final name = await MyDecksPage._askText(context, '重命名', '新卡组名');
         if (name == null || name.trim().isEmpty) return;
         await decks.saveDeck(deck.toDeckInfoCopy(rename: name.trim()));
       case 'export':
-        final ydk =
-            ServiceSingleton.instance.dataService.exportToYdk(deck);
+        final ydk = ServiceSingleton.instance.dataService.exportToYdk(deck);
         await Clipboard.setData(ClipboardData(text: ydk));
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('YDK 已复制到剪贴板')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('YDK 已复制到剪贴板')));
         }
       case 'publish':
         await _publish(context, ref);
@@ -300,10 +248,11 @@ class _DeckListTile extends ConsumerWidget {
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: const Color(0xFF14203A),
-            title: const Text('删除卡组',
-                style: TextStyle(color: Colors.white)),
-            content: Text('确定删除「${deck.deckName}」吗？',
-                style: const TextStyle(color: Colors.white70)),
+            title: const Text('删除卡组', style: TextStyle(color: Colors.white)),
+            content: Text(
+              '确定删除「${deck.deckName}」吗？',
+              style: const TextStyle(color: Colors.white70),
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
@@ -328,9 +277,9 @@ class _DeckListTile extends ConsumerWidget {
     final accountApi = context.read<MyCardAccountApi>();
     final account = accountApi.account;
     if (!accountApi.isLoggedIn || account == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先在首页登录 MyCard 账号再发布')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请先在首页登录 MyCard 账号再发布')));
       return;
     }
     try {
@@ -351,68 +300,299 @@ class _DeckListTile extends ConsumerWidget {
         token: account.token,
       );
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已发布到卡组市场')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('已发布到卡组市场')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('发布失败：$e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('发布失败：$e')));
       }
     }
   }
 }
 
-/// 分组标题：自建卡组 / 内置卡组，带图标 + 数量。
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.icon,
-    required this.title,
-    required this.count,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String title;
-  final int count;
-  final Color color;
+/// 固定画板中的分组内容，也用于 widget 测试验证布局。
+class MyDecksContent extends StatelessWidget {
+  const MyDecksContent({super.key, required this.decks, this.onImport});
+  final List<DeckInfo> decks;
+  final VoidCallback? onImport;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 2, 2, 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 6),
-          Text(
-            title,
-            style: TextStyle(
-              color: color,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+    final user = decks.where((deck) => !deck.isBuiltin).toList();
+    final builtin = decks.where((deck) => deck.isBuiltin).toList();
+    if (decks.isEmpty) {
+      return Center(
+        key: const ValueKey('empty-decks'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.style_outlined,
+              size: 30,
+              color: DeckCenterTheme.faint,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '暂无卡组',
+              style: DeckCenterTheme.textStyle(11, color: DeckCenterTheme.body),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '点击右上角新建卡组，或导入 YDK',
+              style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.muted),
+            ),
+            if (onImport != null)
+              TextButton(
+                key: const ValueKey('empty-import-ydk'),
+                onPressed: onImport,
+                child: const Text('导入 YDK'),
+              ),
+          ],
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 13, 24, 0),
+      children: [
+        if (user.isNotEmpty) ...[
+          _SectionHeader(
+            title: '自建卡组',
+            count: user.length,
+            description: '点击进入编辑 · 更多操作：复制 YDK / 发布 / 删除',
+            color: DeckCenterTheme.cyan,
+            onImport: onImport,
+          ),
+          const SizedBox(height: 4),
+          for (var i = 0; i < user.length; i++) ...[
+            _DeckListTile(deck: user[i]),
+            if (i != user.length - 1) const SizedBox(height: 8),
+          ],
+        ],
+        if (builtin.isNotEmpty) ...[
+          const SizedBox(height: 13),
+          _SectionHeader(
+            title: '内置示例',
+            count: builtin.length,
+            description: '只读 · 可复制为自建卡组',
+            color: DeckCenterTheme.green,
+          ),
+          const SizedBox(height: 5),
+          SizedBox(
+            height: 80,
+            child: ListView.separated(
+              key: const ValueKey('builtin-decks-list'),
+              scrollDirection: Axis.horizontal,
+              itemCount: builtin.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 14),
+              itemBuilder: (context, index) =>
+                  _BuiltinDeckCard(deck: builtin[index]),
             ),
           ),
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              '$count',
-              style: TextStyle(
-                color: color,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+        ],
+      ],
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.title,
+    required this.count,
+    required this.description,
+    required this.color,
+    this.onImport,
+  });
+  final String title;
+  final int count;
+  final String description;
+  final Color color;
+  final VoidCallback? onImport;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 16,
+    child: Row(
+      children: [
+        Text(
+          '$title  $count',
+          style: DeckCenterTheme.textStyle(10, color: color),
+        ),
+        const SizedBox(width: 40),
+        Text(
+          description,
+          style: DeckCenterTheme.textStyle(7, color: DeckCenterTheme.faint),
+        ),
+        const Spacer(),
+        if (onImport != null)
+          InkWell(
+            key: const ValueKey('import-ydk-button'),
+            onTap: onImport,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Text(
+                '导入 YDK',
+                style: DeckCenterTheme.textStyle(
+                  7,
+                  color: DeckCenterTheme.cyan,
+                ),
               ),
             ),
           ),
+      ],
+    ),
+  );
+}
+
+class _BuiltinDeckCard extends ConsumerWidget {
+  const _BuiltinDeckCard({required this.deck});
+  final DeckInfo deck;
+  Future<void> _copy(BuildContext context, WidgetRef ref) async {
+    final name = await MyDecksPage._askText(context, '复制为自建卡组', '卡组名');
+    if (name == null || name.trim().isEmpty) return;
+    await ref
+        .read(myDecksControllerProvider.notifier)
+        .copyToLocal(deck, rename: name.trim());
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Container(
+    key: const ValueKey('builtin-deck-card'),
+    width: 252,
+    height: 80,
+    padding: const EdgeInsets.all(10),
+    decoration: DeckCenterTheme.panelDecoration(
+      color: DeckCenterTheme.panelAlt,
+    ),
+    child: Row(
+      children: [
+        const _CardPreviewStrip(count: 4, width: 24, height: 40, gap: -10),
+        const SizedBox(width: 18),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      deck.deckName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DeckCenterTheme.textStyle(9),
+                    ),
+                  ),
+                  Text(
+                    '内置',
+                    style: DeckCenterTheme.textStyle(
+                      7,
+                      color: DeckCenterTheme.green,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                _counts(deck),
+                style: DeckCenterTheme.textStyle(
+                  7,
+                  color: DeckCenterTheme.muted,
+                ),
+              ),
+              const Spacer(),
+              InkWell(
+                onTap: () => _copy(context, ref),
+                child: Text(
+                  '复制为自建卡组',
+                  style: DeckCenterTheme.textStyle(
+                    7.5,
+                    color: DeckCenterTheme.cyan,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _DeckCover extends StatelessWidget {
+  const _DeckCover({required this.width, required this.height});
+  final double width;
+  final double height;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: const Color(0xFF17364B),
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
+}
+
+class _CardPreviewStrip extends StatelessWidget {
+  const _CardPreviewStrip({
+    required this.count,
+    required this.width,
+    required this.height,
+    required this.gap,
+  });
+  final int count;
+  final double width;
+  final double height;
+  final double gap;
+  @override
+  Widget build(BuildContext context) {
+    const colors = [
+      Color(0xFF17364B),
+      Color(0xFF254A5F),
+      Color(0xFF31566B),
+      Color(0xFF1F3B52),
+      Color(0xFF284A62),
+      Color(0xFF345C73),
+    ];
+    return SizedBox(
+      width: width + (count - 1) * (width + gap),
+      height: height,
+      child: Stack(
+        children: [
+          for (var i = 0; i < count; i++)
+            Positioned(
+              left: i * (width + gap),
+              child: Container(
+                width: width,
+                height: height,
+                decoration: BoxDecoration(
+                  color: colors[i % colors.length],
+                  border: Border.all(color: DeckCenterTheme.border),
+                  borderRadius: BorderRadius.circular(1),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
+
+class _MenuText extends StatelessWidget {
+  const _MenuText(this.text, {this.danger = false});
+  final String text;
+  final bool danger;
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: DeckCenterTheme.textStyle(
+      10,
+      color: danger ? DeckCenterTheme.danger : DeckCenterTheme.text,
+    ),
+  );
+}
+
+String _counts(DeckInfo deck) =>
+    '主 ${deck.mainCount} · 额外 ${deck.extraCount} · 副 ${deck.sideCount}';

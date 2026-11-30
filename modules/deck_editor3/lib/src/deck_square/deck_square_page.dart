@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resource_data/deck_info.dart' show DeckSummary;
 
-import 'square_controller.dart';
+import '../deck_theme.dart';
 import 'deck_detail_page.dart';
+import 'square_controller.dart';
 
-/// 卡组市场页：MDPro3 卡组广场（搜索 + 排序 + 分页卡片流）。
+/// 卡组市场页。44px 共用顶栏由父 DeckHub 提供，本页仅绘制其下方内容。
 class DeckSquarePage extends ConsumerWidget {
   const DeckSquarePage({super.key});
 
@@ -16,80 +17,165 @@ class DeckSquarePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(squareControllerProvider);
     final controller = ref.read(squareControllerProvider.notifier);
-    return Column(
-      children: [
-        // 搜索 + 排序工具条
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
-                  decoration: InputDecoration(
-                    hintText: '搜索卡组名 / 贡献者…',
-                    hintStyle: const TextStyle(color: Colors.white38),
-                    prefixIcon: const Icon(Icons.search,
-                        color: Colors.white38, size: 20),
-                    isDense: true,
-                    filled: true,
-                    fillColor: const Color(0xFF14203A),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none,
+    return ColoredBox(
+      color: DeckCenterTheme.background,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 13, 24, 16),
+            child: SizedBox(
+              height: 34,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('deck-square-search'),
+                      style: DeckCenterTheme.textStyle(9),
+                      cursorColor: DeckCenterTheme.cyan,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: '搜索卡组名 / 贡献者',
+                        hintStyle: DeckCenterTheme.textStyle(
+                          8.5,
+                          color: DeckCenterTheme.faint,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search,
+                          color: DeckCenterTheme.muted,
+                          size: 13,
+                        ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 34,
+                          minHeight: 34,
+                        ),
+                        contentPadding: const EdgeInsets.only(right: 10),
+                        filled: true,
+                        fillColor: DeckCenterTheme.panel,
+                        enabledBorder: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(2)),
+                          borderSide: BorderSide(color: DeckCenterTheme.border),
+                        ),
+                        focusedBorder: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(2)),
+                          borderSide: BorderSide(color: DeckCenterTheme.cyan),
+                        ),
+                      ),
+                      onSubmitted: (value) =>
+                          controller.refresh(keyword: value.trim()),
                     ),
                   ),
-                  onSubmitted: (v) =>
-                      controller.refresh(keyword: v.trim()),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SegmentedButton<SquareSort>(
-                segments: const [
-                  ButtonSegment(value: SquareSort.latest, label: Text('最新')),
-                  ButtonSegment(value: SquareSort.like, label: Text('点赞')),
-                  ButtonSegment(value: SquareSort.rank, label: Text('天梯')),
-                ],
-                selected: {state.sort},
-                showSelectedIcon: false,
-                style: ButtonStyle(
-                  textStyle: WidgetStateProperty.all(
-                    const TextStyle(fontSize: 12),
+                  const SizedBox(width: 16),
+                  for (final sort in SquareSort.values) ...[
+                    _SortButton(
+                      sort: sort,
+                      selected: state.sort == sort,
+                      onPressed: () => controller.refresh(sort: sort),
+                    ),
+                    if (sort != SquareSort.rank) const SizedBox(width: 6),
+                  ],
+                  const SizedBox(width: 22),
+                  SizedBox(
+                    width: 244,
+                    child: Text(
+                      '共 ${_compactCount(state.total)} 副卡组 · 下拉刷新 / 滚动加载更多',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DeckCenterTheme.textStyle(
+                        7.5,
+                        color: DeckCenterTheme.faint,
+                      ),
+                    ),
                   ),
-                ),
-                onSelectionChanged: (s) =>
-                    controller.refresh(sort: s.first),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-        // 列表
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: controller.refresh,
-            child: _DeckList(state: state),
+          Expanded(
+            child: RefreshIndicator(
+              color: DeckCenterTheme.cyan,
+              backgroundColor: DeckCenterTheme.panelAlt,
+              onRefresh: controller.refresh,
+              child: _DeckList(state: state),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
+String _compactCount(int value) {
+  if (value >= 1000) {
+    final compact = (value / 1000).toStringAsFixed(value % 1000 == 0 ? 0 : 1);
+    return '${compact}k';
+  }
+  return '$value';
+}
+
+class _SortButton extends StatelessWidget {
+  const _SortButton({
+    required this.sort,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final SquareSort sort;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  String get label => switch (sort) {
+    SquareSort.latest => '最新',
+    SquareSort.like => '点赞',
+    SquareSort.rank => '天梯',
+  };
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 64,
+    height: 34,
+    child: TextButton(
+      key: Key('deck-square-sort-${sort.name}'),
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(2),
+          side: BorderSide(
+            color: selected ? DeckCenterTheme.cyan : DeckCenterTheme.border,
+          ),
+        ),
+        backgroundColor: selected
+            ? DeckCenterTheme.panelActive
+            : DeckCenterTheme.panel,
+        foregroundColor: selected
+            ? DeckCenterTheme.cyan
+            : DeckCenterTheme.muted,
+        textStyle: DeckCenterTheme.textStyle(
+          8.5,
+          color: selected ? DeckCenterTheme.cyan : DeckCenterTheme.muted,
+        ),
+      ),
+      child: Text(label),
+    ),
+  );
+}
+
 class _DeckList extends ConsumerWidget {
   const _DeckList({required this.state});
-
   final SquareState state;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (state.error != null && state.decks.isEmpty) {
       console.log('Error: ${state.error}');
-      return Center(
+      return _ScrollableMessage(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(state.error!,
-                style: const TextStyle(color: Colors.white70)),
+            Text(
+              state.error!,
+              style: DeckCenterTheme.textStyle(10, color: DeckCenterTheme.body),
+            ),
             TextButton(
               onPressed: () =>
                   ref.read(squareControllerProvider.notifier).refresh(),
@@ -100,48 +186,53 @@ class _DeckList extends ConsumerWidget {
       );
     }
     if (state.decks.isEmpty && state.loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(color: DeckCenterTheme.cyan),
+      );
     }
     if (state.decks.isEmpty) {
-      return const Center(
-        child: Text('暂无卡组', style: TextStyle(color: Colors.white54)),
+      return _ScrollableMessage(
+        child: Text(
+          '暂无卡组',
+          style: DeckCenterTheme.textStyle(10, color: DeckCenterTheme.muted),
+        ),
       );
     }
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.metrics.pixels >=
-            notification.metrics.maxScrollExtent - 200) {
+            notification.metrics.maxScrollExtent - 80) {
           ref.read(squareControllerProvider.notifier).loadMore();
         }
         return false;
       },
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // 动态列数：横屏手机视口较窄，固定 6 列会导致 tile 过小、
-          // 文字列溢出（RenderFlex overflow）；按可用宽度降列。
           final width = constraints.maxWidth;
-          final crossAxisCount = width >= 1200
-              ? 6
-              : width >= 900
-                  ? 5
-                  : width >= 600
-                      ? 4
-                      : 3;
+          final crossAxisCount = width >= 700
+              ? 4
+              : width >= 510
+              ? 3
+              : width >= 340
+              ? 2
+              : 1;
           return GridView.builder(
-            padding: const EdgeInsets.all(12),
+            key: const Key('deck-square-grid'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              childAspectRatio: 1.6,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
+              childAspectRatio: 190 / 104,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 12,
             ),
             itemCount: state.decks.length + (state.hasMore ? 1 : 0),
             itemBuilder: (context, index) {
               if (index >= state.decks.length) {
                 return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(8),
-                    child: CircularProgressIndicator(),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: DeckCenterTheme.cyan,
                   ),
                 );
               }
@@ -154,145 +245,169 @@ class _DeckList extends ConsumerWidget {
   }
 }
 
+class _ScrollableMessage extends StatelessWidget {
+  const _ScrollableMessage({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: SizedBox(
+        height: constraints.maxHeight,
+        width: constraints.maxWidth,
+        child: Center(child: child),
+      ),
+    ),
+  );
+}
+
 class _DeckSquareTile extends StatelessWidget {
   const _DeckSquareTile({required this.deck});
-
   final DeckSummary deck;
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      key: Key('deck-square-card-${deck.deckId}'),
+      borderRadius: BorderRadius.circular(2),
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            // 详情页用了 ref.read（copyToLocal），而根 Navigator 位于 ProviderScope
-            // 之上，push 出的路由不在 Scope 内，需像编辑器页一样自带一个 Scope。
-            builder: (_) => ProviderScope(
-              child: DeckDetailPage(deckId: deck.deckId),
-            ),
+            builder: (_) =>
+                ProviderScope(child: DeckDetailPage(deckId: deck.deckId)),
           ),
         );
       },
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF14203A),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFF1E3A55)),
-        ),
-        padding: const EdgeInsets.all(12),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // 封面高度取格子可用高度，宽度按实卡比例 59:86 缩放。
-            final coverHeight = constraints.maxHeight;
-            final coverWidth = coverHeight * 59 / 86;
-            return Row(
-              children: [
-            // 封面卡图；无封面卡时显示占位（deckCase 卡套非卡牌，
-            // 不再被当作卡图 code 渲染，避免 404 空白）。
-            _DeckCover(
-              code: deck.coverCode,
-              width: coverWidth,
-              height: coverHeight,
+      child: Ink(
+        decoration: DeckCenterTheme.panelDecoration(),
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 60,
+              height: 68,
+              child: Stack(
+                children: [
+                  const Positioned(
+                    left: 0,
+                    top: 0,
+                    child: _DeckCover(
+                      width: 44,
+                      height: 64,
+                      shade: Color(0xFF17364B),
+                    ),
+                  ),
+                  const Positioned(
+                    left: 10,
+                    top: 4,
+                    child: _DeckCover(
+                      width: 44,
+                      height: 64,
+                      shade: Color(0xFF244A5F),
+                    ),
+                  ),
+                  Positioned(
+                    left: 22,
+                    top: 8,
+                    child: _DeckCover(
+                      code: deck.coverCode,
+                      width: 44,
+                      height: 64,
+                      shade: const Color(0xFF31566B),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
                     deck.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                    style: DeckCenterTheme.textStyle(
+                      9.5,
+                      weight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
                   Text(
                     deck.contributor,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 12,
+                    style: DeckCenterTheme.textStyle(
+                      7.5,
+                      color: DeckCenterTheme.muted,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   Row(
                     children: [
-                      const Icon(Icons.favorite,
-                          size: 14, color: Color(0xFFFF5A5A)),
-                      const SizedBox(width: 3),
                       Text(
-                        '${deck.likeCount}',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
+                        '赞 ${deck.likeCount}',
+                        style: DeckCenterTheme.textStyle(
+                          7.5,
+                          color: DeckCenterTheme.danger,
                         ),
                       ),
-                      if (deck.rank > 0) ...[
-                        const SizedBox(width: 8),
-                        const Icon(Icons.emoji_events,
-                            size: 14, color: Color(0xFFFFD75A)),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${deck.rank}',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                          ),
+                      const Spacer(),
+                      Text(
+                        deck.rank > 0 ? '天梯 #${deck.rank}' : '最新',
+                        style: DeckCenterTheme.textStyle(
+                          7.5,
+                          color: deck.rank > 0
+                              ? DeckCenterTheme.gold
+                              : DeckCenterTheme.faint,
                         ),
-                      ],
+                      ),
                     ],
+                  ),
+                  const Spacer(),
+                  Text(
+                    '主 40 · 额 15 · 副 15',
+                    style: DeckCenterTheme.textStyle(
+                      7,
+                      color: DeckCenterTheme.faint,
+                    ),
                   ),
                 ],
               ),
             ),
           ],
-        );
-      },
-    ),
+        ),
+      ),
     ),
   );
-  }
 }
 
-/// 封面缩略图：有封面卡时渲染卡图；无封面（coverCode == null，只有卡套）
-/// 时显示中性占位，避免把卡套编号当卡图 code 渲染出 404 空白。
 class _DeckCover extends StatelessWidget {
-  const _DeckCover({this.code, required this.width, required this.height});
-
+  const _DeckCover({
+    this.code,
+    required this.width,
+    required this.height,
+    required this.shade,
+  });
   final int? code;
   final double width;
   final double height;
+  final Color shade;
 
   @override
   Widget build(BuildContext context) {
-    final c = code;
-    if (c == null) {
-      return Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1E3A55), Color(0xFF0E1626)],
-          ),
-        ),
-        child: const Center(
-          child: Icon(Icons.style, color: Colors.white24, size: 22),
-        ),
-      );
-    }
+    final cardCode = code;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: CardImage(code: c, width: width, height: height),
+      borderRadius: BorderRadius.circular(1),
+      child: ColoredBox(
+        color: shade,
+        child: cardCode == null
+            ? SizedBox(width: width, height: height)
+            : CardImage(code: cardCode, width: width, height: height),
+      ),
     );
   }
 }

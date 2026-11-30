@@ -1,5 +1,6 @@
 import 'package:biz/service_singleton.dart';
 import 'package:biz/widgets/card_detail_dialog.dart';
+import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,21 +8,30 @@ import 'package:resource_data/card_info.dart';
 import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
+import '../deck_theme.dart';
 import '../my_decks/my_decks_controller.dart';
-import '../widgets/deck_zone_grid.dart';
 
-/// 市场卡组详情页：构成展示 + 统计 + 点赞 + 复制到我的卡组 + YDK 导出。
+/// 市场卡组详情：构成、统计、点赞、复制 YDK 与保存到本地。
 class DeckDetailPage extends ConsumerStatefulWidget {
-  const DeckDetailPage({super.key, required this.deckId});
+  const DeckDetailPage({
+    super.key,
+    required this.deckId,
+    this.initialDeck,
+    this.api,
+  });
 
   final String deckId;
+
+  /// 已有详情时可直接展示（也让纯 UI widget test 不依赖网络）。
+  final MdPro3DeckInfo? initialDeck;
+  final DeckApiClient? api;
 
   @override
   ConsumerState<DeckDetailPage> createState() => _DeckDetailPageState();
 }
 
 class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
-  final _api = DeckApiClient();
+  late final DeckApiClient _api = widget.api ?? DeckApiClient();
   MdPro3DeckInfo? _deck;
   String? _error;
   bool _liked = false;
@@ -30,27 +40,26 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _deck = widget.initialDeck;
+    if (_deck == null) _load();
   }
 
   Future<void> _load() async {
     try {
       final deck = await _api.fetchDeckDetail(widget.deckId);
-      // 预热卡信息（名称/统计）
       final codes = [
-        ...deck.mainDeck.map((c) => c.code),
-        ...deck.extraDeck.map((c) => c.code),
-        ...deck.sideDeck.map((c) => c.code),
+        ...deck.mainDeck.map((card) => card.code),
+        ...deck.extraDeck.map((card) => card.code),
+        ...deck.sideDeck.map((card) => card.code),
       ];
       final data = ServiceSingleton.instance.dataService;
       for (final code in codes.toSet()) {
-        // 后台加载，不阻塞
         // ignore: unawaited_futures
         data.getCard(code);
       }
       if (mounted) setState(() => _deck = deck);
-    } catch (e) {
-      if (mounted) setState(() => _error = '加载失败：$e');
+    } catch (error) {
+      if (mounted) setState(() => _error = '加载失败：$error');
     }
   }
 
@@ -58,124 +67,139 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
   Widget build(BuildContext context) {
     final deck = _deck;
     return Scaffold(
-      backgroundColor: const Color(0xFF0C1220),
-      appBar: AppBar(
-        title: Text(deck?.name ?? '卡组详情'),
-        backgroundColor: const Color(0xFF0E1626),
-        foregroundColor: Colors.white,
-        actions: [
-          if (deck != null) ...[
-            IconButton(
-              tooltip: '点赞',
-              icon: Icon(
-                _liked ? Icons.favorite : Icons.favorite_border,
-                color: const Color(0xFFFF5A5A),
-              ),
-              onPressed: _like,
-            ),
-            IconButton(
-              tooltip: '导出 YDK',
-              icon: const Icon(Icons.ios_share),
-              onPressed: _exportYdk,
-            ),
-          ],
-        ],
+      backgroundColor: DeckCenterTheme.background,
+      body: DeckDesignCanvas(
+        child: Material(
+          color: DeckCenterTheme.background,
+          child: _error != null
+              ? _ErrorView(message: _error!, onRetry: _retry)
+              : deck == null
+              ? const Center(
+                  child: CircularProgressIndicator(color: DeckCenterTheme.cyan),
+                )
+              : _buildDetail(deck),
+        ),
       ),
-      body: _error != null
-          ? Center(child: Text(_error!, style: const TextStyle(color: Colors.white70)))
-          : deck == null
-              ? const Center(child: CircularProgressIndicator())
-              : _buildBody(deck),
-      floatingActionButton: deck == null
-          ? null
-          : FloatingActionButton.extended(
-              backgroundColor: const Color(0xFF1B7FA8),
-              onPressed: _copying ? null : _useDeck,
-              icon: _copying
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.play_arrow),
-              label: Text(_copying ? '使用中…' : '使用该卡组'),
-            ),
     );
   }
 
-  Widget _buildBody(MdPro3DeckInfo deck) {
+  void _retry() {
+    setState(() => _error = null);
+    _load();
+  }
+
+  Widget _buildDetail(MdPro3DeckInfo deck) {
     final stats = _computeStats(deck);
-    return ListView(
-      padding: const EdgeInsets.all(14),
+    return Stack(
       children: [
-        // 头部信息
-        Row(
-          children: [
-            const Icon(Icons.person, size: 14, color: Colors.white54),
-            const SizedBox(width: 4),
-            Text(deck.contributor,
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            const SizedBox(width: 12),
-            const Icon(Icons.favorite, size: 14, color: Color(0xFFFF5A5A)),
-            const SizedBox(width: 4),
-            Text('${deck.likeCount}',
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            if (deck.rank > 0) ...[
-              const SizedBox(width: 12),
-              const Icon(Icons.emoji_events,
-                  size: 14, color: Color(0xFFFFD75A)),
-              const SizedBox(width: 4),
-              Text('天梯 #${deck.rank}',
-                  style:
-                      const TextStyle(color: Colors.white70, fontSize: 12)),
-            ],
-          ],
+        Positioned.fill(child: ColoredBox(color: DeckCenterTheme.background)),
+        _DetailHeader(
+          deck: deck,
+          liked: _liked,
+          copying: _copying,
+          onBack: () => Navigator.of(context).maybePop(),
+          onLike: _like,
+          onExport: _exportYdk,
+          onSave: _copying ? null : _useDeck,
         ),
-        const SizedBox(height: 10),
-        // 统计条
-        _StatsBar(stats: stats),
-        const Divider(color: Color(0xFF1E3A55), height: 24),
-        DeckZoneGrid(
-          title: '主卡组',
-          cards: deck.mainDeck,
-          accent: const Color(0xFF37E2FF),
-          onCardTap: _showCardInfo,
-          cardWidth: 100,
-          cardHeight: 146,
+        Positioned(
+          left: 24,
+          top: 58,
+          width: 796,
+          height: 42,
+          child: Container(
+            key: const Key('deck-detail-stats'),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: DeckCenterTheme.panelDecoration(),
+            child: Text(
+              '主卡组 ${deck.mainCount}   ·   额外 ${deck.extraCount}   ·   '
+              '副卡组 ${deck.sideCount}     怪兽 ${stats.monster}   '
+              '魔法 ${stats.spell}   陷阱 ${stats.trap}',
+              style: DeckCenterTheme.textStyle(8.5),
+            ),
+          ),
         ),
-        DeckZoneGrid(
-          title: '额外卡组',
-          cards: deck.extraDeck,
-          accent: const Color(0xFFB45AFF),
-          onCardTap: _showCardInfo,
-          cardWidth: 100,
-          cardHeight: 146,
+        Positioned(
+          left: 24,
+          top: 118,
+          child: _ZoneTitle(
+            label: '主卡组 ${deck.mainCount}',
+            color: DeckCenterTheme.cyan,
+            size: 10,
+          ),
         ),
-        DeckZoneGrid(
-          title: '副卡组',
-          cards: deck.sideDeck,
-          accent: const Color(0xFFFFD75A),
-          onCardTap: _showCardInfo,
-          cardWidth: 100,
-          cardHeight: 146,
+        Positioned(
+          left: 24,
+          top: 132,
+          width: 796,
+          height: 134,
+          child: _DeckGrid(
+            key: const Key('deck-detail-main-grid'),
+            cards: deck.mainDeck,
+            rows: 2,
+            onCardTap: _showCardInfo,
+          ),
         ),
-        const SizedBox(height: 80),
+        Positioned(
+          left: 24,
+          top: 280,
+          child: _ZoneTitle(
+            label: '额外卡组 ${deck.extraCount}',
+            color: const Color(0xFFB45AFF),
+            size: 9,
+          ),
+        ),
+        Positioned(
+          left: 24,
+          top: 298,
+          width: 382,
+          height: 64,
+          child: _DeckGrid(
+            key: const Key('deck-detail-extra-grid'),
+            cards: deck.extraDeck,
+            rows: 1,
+            onCardTap: _showCardInfo,
+          ),
+        ),
+        Positioned(
+          left: 430,
+          top: 280,
+          child: _ZoneTitle(
+            label: '副卡组 ${deck.sideCount}',
+            color: DeckCenterTheme.gold,
+            size: 9,
+          ),
+        ),
+        Positioned(
+          left: 430,
+          top: 298,
+          width: 390,
+          height: 64,
+          child: _DeckGrid(
+            key: const Key('deck-detail-side-grid'),
+            cards: deck.sideDeck,
+            rows: 1,
+            onCardTap: _showCardInfo,
+          ),
+        ),
       ],
     );
   }
 
   ({int monster, int spell, int trap}) _computeStats(MdPro3DeckInfo deck) {
     var monster = 0, spell = 0, trap = 0;
+    if (deck.mainDeck.isEmpty) return (monster: 0, spell: 0, trap: 0);
     final data = ServiceSingleton.instance.dataService;
-    for (final c in deck.mainDeck) {
-      final CardInfo? info = data.getCardCached(c.code);
+    for (final card in deck.mainDeck) {
+      final CardInfo? info = data.getCardCached(card.code);
       if (info == null) continue;
       if (info.isSpell) {
-        spell += c.count;
+        spell += card.count;
       } else if (info.isTrap) {
-        trap += c.count;
+        trap += card.count;
       } else {
-        monster += c.count;
+        monster += card.count;
       }
     }
     return (monster: monster, spell: spell, trap: trap);
@@ -198,22 +222,20 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
     if (deck == null || _liked) return;
     try {
       await _api.likeDeck(deck.deckId);
+      if (!mounted) return;
       setState(() => _liked = true);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已点赞')));
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已点赞')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('点赞失败：$e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('点赞失败：$error')));
       }
     }
   }
 
-  /// 使用该卡组：复制到本地，成为「我的卡组」里的自建卡组。
   Future<void> _useDeck() async {
     final deck = _deck;
     if (deck == null) return;
@@ -229,69 +251,313 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
           .read(myDecksControllerProvider.notifier)
           .copyToLocal(local, rename: deck.name);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(ok ? '已加入我的卡组' : '加入失败')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(ok ? '已保存到本地' : '保存失败')));
       if (ok) {
         Navigator.of(context).pop();
       } else {
         setState(() => _copying = false);
       }
-    } catch (_) {
-      if (mounted) setState(() => _copying = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _copying = false);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('保存失败：$error')));
+      }
     }
   }
 
   Future<void> _exportYdk() async {
     final deck = _deck;
     if (deck == null) return;
-    final ydk = ServiceSingleton.instance.dataService.exportToYdk(DeckInfo(
-      deckName: deck.name,
-      mainDeck: deck.mainDeck,
-      extraDeck: deck.extraDeck,
-      sideDeck: deck.sideDeck,
-    ));
+    final ydk = ServiceSingleton.instance.dataService.exportToYdk(
+      DeckInfo(
+        deckName: deck.name,
+        mainDeck: deck.mainDeck,
+        extraDeck: deck.extraDeck,
+        sideDeck: deck.sideDeck,
+      ),
+    );
     await Clipboard.setData(ClipboardData(text: ydk));
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('YDK 已复制到剪贴板')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('YDK 已复制到剪贴板')));
     }
   }
 }
 
-class _StatsBar extends StatelessWidget {
-  const _StatsBar({required this.stats});
+class _DetailHeader extends StatelessWidget {
+  const _DetailHeader({
+    required this.deck,
+    required this.liked,
+    required this.copying,
+    required this.onBack,
+    required this.onLike,
+    required this.onExport,
+    required this.onSave,
+  });
 
-  final ({int monster, int spell, int trap}) stats;
+  final MdPro3DeckInfo deck;
+  final bool liked;
+  final bool copying;
+  final VoidCallback onBack;
+  final VoidCallback onLike;
+  final VoidCallback onExport;
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: Stack(
+      children: [
+        Positioned(
+          left: 8,
+          top: 8,
+          width: 32,
+          height: 32,
+          child: IconButton(
+            key: const Key('deck-detail-back'),
+            tooltip: '返回',
+            padding: EdgeInsets.zero,
+            iconSize: 14,
+            color: DeckCenterTheme.muted,
+            onPressed: onBack,
+            icon: const Icon(Icons.arrow_back),
+          ),
+        ),
+        Positioned(
+          left: 48,
+          top: 9,
+          width: 180,
+          child: Text(
+            deck.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: DeckCenterTheme.textStyle(15, weight: FontWeight.w600),
+          ),
+        ),
+        Positioned(
+          left: 48,
+          top: 33,
+          width: 180,
+          child: Text(
+            '贡献者  ${deck.contributor}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: DeckCenterTheme.textStyle(7.5, color: DeckCenterTheme.muted),
+          ),
+        ),
+        Positioned(
+          left: 250,
+          top: 18,
+          child: Text(
+            '赞 ${deck.likeCount + (liked ? 1 : 0)}',
+            style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.danger),
+          ),
+        ),
+        if (deck.rank > 0)
+          Positioned(
+            left: 312,
+            top: 18,
+            child: Text(
+              '天梯 #${deck.rank}',
+              style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.gold),
+            ),
+          ),
+        Positioned(
+          left: 544,
+          top: 10,
+          child: _HeaderButton(
+            key: const Key('deck-detail-like'),
+            width: 74,
+            label: liked ? '已点赞' : '点赞',
+            color: DeckCenterTheme.danger,
+            onPressed: liked ? null : onLike,
+          ),
+        ),
+        Positioned(
+          left: 626,
+          top: 10,
+          child: _HeaderButton(
+            key: const Key('deck-detail-copy-ydk'),
+            width: 88,
+            label: '复制 YDK',
+            color: DeckCenterTheme.muted,
+            onPressed: onExport,
+          ),
+        ),
+        Positioned(
+          left: 722,
+          top: 10,
+          child: _HeaderButton(
+            key: const Key('deck-detail-save-local'),
+            width: 104,
+            label: copying ? '保存中…' : '保存到本地',
+            color: DeckCenterTheme.background,
+            background: DeckCenterTheme.cyan,
+            onPressed: onSave,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    super.key,
+    required this.width,
+    required this.label,
+    required this.color,
+    required this.onPressed,
+    this.background,
+  });
+
+  final double width;
+  final String label;
+  final Color color;
+  final Color? background;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    height: 28,
+    child: TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.zero,
+        backgroundColor: background,
+        foregroundColor: color,
+        disabledForegroundColor: color.withValues(alpha: .55),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(2),
+          side: BorderSide(color: background ?? DeckCenterTheme.border),
+        ),
+        textStyle: DeckCenterTheme.textStyle(8, color: color),
+      ),
+      child: Text(label),
+    ),
+  );
+}
+
+class _ZoneTitle extends StatelessWidget {
+  const _ZoneTitle({
+    required this.label,
+    required this.color,
+    required this.size,
+  });
+  final String label;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    label,
+    style: DeckCenterTheme.textStyle(
+      size,
+      color: color,
+      weight: FontWeight.w600,
+    ),
+  );
+}
+
+class _DeckGrid extends StatelessWidget {
+  const _DeckGrid({
+    super.key,
+    required this.cards,
+    required this.rows,
+    required this.onCardTap,
+  });
+  final List<DeckCard> cards;
+  final int rows;
+  final void Function(int code) onCardTap;
 
   @override
   Widget build(BuildContext context) {
-    final total = stats.monster + stats.spell + stats.trap;
-    if (total == 0) return const SizedBox.shrink();
-    return Row(
-      children: [
-        _chip('怪兽 ${stats.monster}', const Color(0xFF37E2FF)),
-        const SizedBox(width: 8),
-        _chip('魔法 ${stats.spell}', const Color(0xFF7CFF6B)),
-        const SizedBox(width: 8),
-        _chip('陷阱 ${stats.trap}', const Color(0xFFFF8C42)),
-      ],
+    if (cards.isEmpty) {
+      return Align(
+        alignment: Alignment.topLeft,
+        child: Text(
+          '（空）',
+          style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.faint),
+        ),
+      );
+    }
+    return GridView.builder(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.zero,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: rows,
+        mainAxisExtent: 44,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+      ),
+      itemCount: cards.length,
+      itemBuilder: (context, index) =>
+          _DetailCard(card: cards[index], onTap: onCardTap),
     );
   }
+}
 
-  Widget _chip(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
+class _DetailCard extends StatelessWidget {
+  const _DetailCard({required this.card, required this.onTap});
+  final DeckCard card;
+  final void Function(int code) onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: Key('deck-detail-card-${card.code}'),
+    onTap: () => onTap(card.code),
+    child: Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(1),
+          child: CardImage(code: card.code, width: 44, height: 64),
+        ),
+        if (card.count > 1)
+          Positioned(
+            right: 2,
+            bottom: 2,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              color: DeckCenterTheme.background.withValues(alpha: .86),
+              child: Text(
+                '×${card.count}',
+                style: DeckCenterTheme.textStyle(
+                  7,
+                  color: DeckCenterTheme.cyan,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          message,
+          style: DeckCenterTheme.textStyle(10, color: DeckCenterTheme.body),
+        ),
+        const SizedBox(height: 8),
+        TextButton(onPressed: onRetry, child: const Text('重试')),
+      ],
+    ),
+  );
 }
