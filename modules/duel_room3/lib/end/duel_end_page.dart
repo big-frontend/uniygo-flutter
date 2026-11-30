@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:biz/duel/field/duel_field_state.dart';
 import 'package:biz/duel/room/duel_room_state.dart';
@@ -6,29 +7,12 @@ import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../util/duel_room_exit.dart';
 import '../theme/hud_theme.dart';
+import '../util/duel_room_exit.dart';
 
-/// 决斗**结算页**：房间 tab 序列的第 ④ 页。
-///
-/// 层面定位：等候页 → 加载页 → 场地页 → **[本页]**。它不再是盖在场地上的
-/// 叠层，而是与前三页平级的独立页面——这样四个阶段的代码各自独立，
-/// tab 索引也统一由房间状态驱动（见 `_Tab`）。
-///
-/// **可见性由自己按 `duelResult` 判断**：房间页只负责「该切到第 ④ 页了」
-/// （`duelResult != null`），本页拿到实例后再决定画不画。这样避免房间页
-/// 与结算页两处各写一遍 `identical` 去重逻辑。
-///
-/// 「已关掉」状态收敛在本页内部：
-/// - 换备阶段（match 局间）按钮为「进入换备阶段」，点击后记录当前 result
-///   实例，同一实例不再展示（房间页会把 tab 切回等候页，本页短暂留在树下）；
-/// - 其他情况按钮为「返回首页」离房。
-/// 新一局 MSG_WIN 会生成新 result 实例，identical 比较失效自动重新展示，
-/// 与 room1 的「父页按结果重建组件」行为等价。
+/// 844×434 横屏设计坐标；整个画布按可用空间等比缩放。
 class DuelEndPage extends ConsumerStatefulWidget {
   const DuelEndPage({super.key, this.onEnterSideDecking});
-
-  /// 点击「进入换备阶段」时通知房间页切到换备 tab。
   final VoidCallback? onEnterSideDecking;
 
   @override
@@ -36,33 +20,26 @@ class DuelEndPage extends ConsumerStatefulWidget {
 }
 
 class _DuelEndPageState extends ConsumerState<DuelEndPage> {
-  /// 已关闭的结果（换备阶段点击「进入换备阶段」后记录；同一局结果不再
-  /// 展示，新一局 MSG_WIN 的新实例由 identical 比较失效重新展示）。
   Object? _dismissed;
+
+  void _unavailable(String feature) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('当前协议暂不支持$feature')));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final result = ref.watch(duelFieldProvider.select((s) => s.duelResult));
+    final field = ref.watch(duelFieldProvider);
+    final result = field.duelResult;
     if (result == null || identical(_dismissed, result)) {
-      // 无结果、或该局结果已被关闭：空白占位（房间页此时通常已切走 tab）。
       return const ColoredBox(color: HudTheme.bgDeep);
     }
-    // 防御性解析结果字段：生产端数据漂移/热重载可能缺字段，裸 as 强转
-    // 会直接 TypeError 崩溃，缺失时回退合理默认值（对齐 room1）。
-    // 观战者没有胜负立场（myController 恒为 1，didWin 不代表「我赢了」），
-    // 标题/副标题都用中性文案（对齐 room1）。
-    //
-    // 但 didWin 仍可安全用于 selfName 那一行：它的定义就是
-    // `winPlayer == myController`，而 selfName 也正是
-    // `playerNameOf(myController)`。所以无论决斗者还是观战者，didWin
-    // 都准确表示「selfName 这一方是否获胜」——只是别把它读成「本用户获胜」。
-    final isDuelist = ref.watch(
-      duelRoomProvider.select((s) => s.selfType.isDuelist),
-    );
+    final room = ref.watch(duelRoomProvider);
+    final isDuelist = room.selfType.isDuelist;
     final didWin = result['didWin'] as bool? ?? false;
     final winPlayer = result['winPlayer'] as int?;
-    // 这两个是**决斗方**名字。名字缺失时观战者不能兜底成「自己 / 对手」——
-    // 观战者不占任何一方的席位，退回中性引擎玩家编号。
+    final isDraw = winPlayer != null && winPlayer != 0 && winPlayer != 1;
     final selfName =
         result['selfName'] as String? ?? (isDuelist ? '自己' : '玩家 1');
     final opponentName =
@@ -70,345 +47,756 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
     final selfLp = result['selfLp'] as int? ?? 0;
     final opponentLp = result['opponentLp'] as int? ?? 0;
     final reason = result['reason'] as int?;
-    // 平局：服务端 MSG_WIN 的 winPlayer 为 PLAYER_NONE（ocgcore=2），
-    // 此时 didWin 对双方都是 false，不能按「失败」展示。
-    final isDraw = winPlayer != null && winPlayer != 0 && winPlayer != 1;
-    // 赛博暗色胜负强调色：胜=金、负=蓝（cyan）、平局=中性灰。
     final accent = isDraw
         ? HudTheme.textSecondary
-        : didWin
-        ? HudTheme.gold
-        : HudTheme.cyan;
-    final title = isDraw
-        ? '平局'
-        : isDuelist
-        ? (didWin ? '胜利' : '失败')
-        : '决斗结束';
+        : (didWin ? HudTheme.gold : HudTheme.cyan);
+    final title = isDraw ? '平局' : (isDuelist ? (didWin ? '胜利' : '失败') : '决斗结束');
     final subtitle = isDraw
         ? '双方战平'
         : isDuelist
         ? (didWin ? '你赢下了这场决斗' : '这场决斗落败')
         : (didWin ? '$selfName 获胜' : '$opponentName 获胜');
-    // match 比分：房间状态里累计的跨局战绩（换备页 / 场地页 / 本页共用）。
-    // 观战者不计分也不显示（他们没有立场，比分对观战没有意义）。
-    final room = ref.watch(duelRoomProvider);
-    final showScore = isDuelist && room.matchGamesPlayed > 0;
-    // match 局间换备阶段（RoomSideDecking）：按钮改「进入换备阶段」关闭
-    // 本页进入换备（自持 _dismissed）；否则「返回首页」离房。
-    final isSideDecking = ref.watch(
-      duelRoomProvider.select((s) => s.stage is RoomSideDecking),
+    final history = _DuelHistory.from(
+      field: field,
+      selfName: selfName,
+      opponentName: opponentName,
+      selfEndLp: selfLp,
+      opponentEndLp: opponentLp,
     );
-    final actionLabel = isSideDecking ? '进入换备阶段' : '返回首页';
-    final VoidCallback onAction = isSideDecking
-        ? () {
-            setState(() => _dismissed = result);
-            widget.onEnterSideDecking?.call();
-          }
-        : () => unawaited(leaveRoomAfterNotJoined(context, ref));
+    final isSideDecking = room.stage is RoomSideDecking;
 
     return ColoredBox(
       color: HudTheme.bgDeep,
       child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(28, 32, 28, 24),
-            decoration: HudTheme.glowPanel(glow: accent, radius: 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2,
-                    shadows: [Shadow(color: accent, blurRadius: 18)],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  subtitle,
-                  style: HudTheme.body.copyWith(color: HudTheme.textSecondary),
-                ),
-                if (showScore) ...[
-                  const SizedBox(height: 20),
-                  _MatchScore(
-                    room: room,
-                    accent: accent,
-                    selfName: selfName,
-                    opponentName: opponentName,
-                  ),
-                ],
-                const SizedBox(height: 28),
-                _ResultRow(
-                  label: selfName,
-                  value: selfLp,
-                  highlight: didWin,
-                  accent: accent,
-                ),
-                const SizedBox(height: 12),
-                _ResultRow(label: opponentName, value: opponentLp),
-                const SizedBox(height: 24),
-                Text(
-                  '结束原因：${reason == null ? '未知' : _reasonText(reason)}',
-                  style: HudTheme.caption,
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: onAction,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      textStyle: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(
+            key: const Key('duel-end-design-canvas'),
+            width: 844,
+            height: 434,
+            child: ColoredBox(
+              color: const Color(0xFF05070F),
+              child: Column(
+                children: [
+                  _TopBar(room: room, field: field, opponentName: opponentName),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            width: 270,
+                            child: _OutcomePanel(
+                              title: title,
+                              subtitle: subtitle,
+                              accent: accent,
+                              reason: reason,
+                              selfName: selfName,
+                              opponentName: opponentName,
+                              selfLp: selfLp,
+                              opponentLp: opponentLp,
+                              didWin: didWin,
+                              room: room,
+                              startLp: field.startLp,
+                            ),
+                          ),
+                          const SizedBox(width: 30),
+                          SizedBox(
+                            width: 270,
+                            child: _HistoryPanel(history: history),
+                          ),
+                          const SizedBox(width: 30),
+                          Expanded(
+                            child: _StatsPanel(
+                              field: field,
+                              room: room,
+                              selfLp: selfLp,
+                              onYdk: () => _unavailable(' YDK 导出'),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Text(actionLabel),
+                  ),
+                  _BottomBar(
+                    isSideDecking: isSideDecking,
+                    onReplay: () => _unavailable('回放'),
+                    onRematch: isSideDecking
+                        ? () {
+                            setState(() => _dismissed = result);
+                            widget.onEnterSideDecking?.call();
+                          }
+                        : () => _unavailable('再战'),
+                    onLeave: () =>
+                        unawaited(leaveRoomAfterNotJoined(context, ref)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.room,
+    required this.field,
+    required this.opponentName,
+  });
+  final DuelRoomState room;
+  final DuelFieldState field;
+  final String opponentName;
+
+  String get _mode => switch (room.roomOptions?.mode) {
+    RoomMode.tag => '房间对战 · 2v2',
+    RoomMode.match => '房间对战 · MATCH',
+    RoomMode.single => '房间对战 · 1v1',
+    null => '房间对战',
+  };
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 49,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    decoration: const BoxDecoration(
+      color: Color(0xFF070D16),
+      border: Border(bottom: BorderSide(color: Color(0xFF16263A))),
+    ),
+    child: Row(
+      children: [
+        _Tag(text: 'RESULT'),
+        const SizedBox(width: 12),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_mode, style: _style(11, const Color(0xFFEAF2FF))),
+            Text(
+              '房间 #${room.roomId ?? '--'} · ${room.roomOptions?.mode == RoomMode.match ? 'BO3' : 'BO1'}',
+              style: _style(8, const Color(0xFF6F7A8C)),
+            ),
+          ],
+        ),
+        const Spacer(),
+        Text('用时 --:--', style: _style(9, const Color(0xFF8A93A7))),
+        const SizedBox(width: 20),
+        Text(
+          'TURN ${field.turnCount.toString().padLeft(2, '0')}',
+          style: _style(9, const Color(0xFF8A93A7)),
+        ),
+        const SizedBox(width: 34),
+        SizedBox(
+          width: 128,
+          child: Text(
+            '对手 $opponentName',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _style(9, const Color(0xFF8A93A7)),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _OutcomePanel extends StatelessWidget {
+  const _OutcomePanel({
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.reason,
+    required this.selfName,
+    required this.opponentName,
+    required this.selfLp,
+    required this.opponentLp,
+    required this.didWin,
+    required this.room,
+    required this.startLp,
+  });
+  final String title, subtitle, selfName, opponentName;
+  final Color accent;
+  final int? reason;
+  final int selfLp, opponentLp, startLp;
+  final bool didWin;
+  final DuelRoomState room;
+
+  @override
+  Widget build(BuildContext context) {
+    final deck = room.submittedDeck;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('OUTCOME'),
+        const SizedBox(height: 3),
+        Text(
+          title,
+          style: _style(
+            40,
+            accent,
+            weight: FontWeight.w900,
+            family: 'Noto Serif SC',
+            height: 1.15,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(subtitle, style: _style(10, const Color(0xFFC8D2E0))),
+        const SizedBox(height: 6),
+        Text(
+          '结束原因 · ${reason == null ? '未知' : _reasonText(reason!)}',
+          style: _style(8, const Color(0xFF727D90)),
+        ),
+        const SizedBox(height: 16),
+        _LpLine(
+          label: selfName,
+          lp: selfLp,
+          startLp: startLp,
+          color: didWin ? accent : const Color(0xFFCED7E6),
+          player: 0,
+        ),
+        const SizedBox(height: 10),
+        _LpLine(
+          label: opponentName,
+          lp: opponentLp,
+          startLp: startLp,
+          color: didWin ? const Color(0xFF788499) : accent,
+          player: 1,
+        ),
+        const SizedBox(height: 22),
+        _label('出战卡组'),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                room.selectedDeckName ?? '未记录卡组名称',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _style(
+                  11,
+                  const Color(0xFFDCE7F7),
+                  weight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(
+              deck == null
+                  ? '--/--/--'
+                  : '${deck.main.length}/${deck.extra.length}/${deck.side.length}',
+              style: _style(9, HudTheme.gold, weight: FontWeight.w700),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          deck == null
+              ? 'MAIN -- · EXTRA -- · SIDE --'
+              : 'MAIN ${deck.main.length} · EXTRA ${deck.extra.length} · SIDE ${deck.side.length}',
+          style: _style(8, const Color(0xFF707C90)),
+        ),
+      ],
+    );
+  }
+}
+
+class _LpLine extends StatelessWidget {
+  const _LpLine({
+    required this.label,
+    required this.lp,
+    required this.startLp,
+    required this.color,
+    required this.player,
+  });
+  final String label;
+  final int lp, startLp, player;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              '$label  玩家 $player',
+              overflow: TextOverflow.ellipsis,
+              style: _style(9, const Color(0xFFBDC8D8)),
+            ),
+          ),
+          Text('LP $lp', style: _style(9, color, weight: FontWeight.w700)),
+        ],
+      ),
+      const SizedBox(height: 5),
+      Stack(
+        children: [
+          Container(height: 2, color: const Color(0xFF1A2939)),
+          FractionallySizedBox(
+            widthFactor: (lp / math.max(1, startLp)).clamp(0, 1),
+            child: Container(height: 2, color: color),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+class _HistoryPanel extends StatelessWidget {
+  const _HistoryPanel({required this.history});
+  final _DuelHistory history;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        'LP 曲线 · 每回合边界采样（台阶形）',
+        style: _style(9, const Color(0xFFD8E0EC), weight: FontWeight.w600),
+      ),
+      const SizedBox(height: 5),
+      SizedBox(
+        height: 174,
+        width: double.infinity,
+        child: CustomPaint(
+          key: const Key('lp-step-chart'),
+          painter: _LpChartPainter(history),
+        ),
+      ),
+      const SizedBox(height: 8),
+      _label('关键回合'),
+      const SizedBox(height: 4),
+      if (history.events.isEmpty)
+        Text('暂无可用历史记录', style: _style(8, const Color(0xFF718096)))
+      else
+        ...history.events.map(
+          (event) => Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 38,
+                  child: Text(
+                    'T${event.turn.toString().padLeft(2, '0')}',
+                    style: _style(8, HudTheme.cyan, weight: FontWeight.w700),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    event.text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: _style(8, const Color(0xFFB6C1D1), height: 1.25),
                   ),
                 ),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
+    ],
+  );
 }
 
-/// MSG_WIN 的 reason 码 → 可读文案。
-///
-/// 取值来自 ocgcore：基础胜负由处理器产生（processor.cpp：
-/// 1=LP 归零、2=卡组抽尽），0 为认输（服务器收到 CTOS_SURRENDER 后下发）；
-/// 0x10 起为卡片效果的特殊胜利（ocgcore constant.lua 的 WIN_REASON_*）。
-/// duelink 未导出这些常量，这里本地维护，未知值保留原始码兜底。
-String _reasonText(int reason) {
-  switch (reason) {
-    case 0x00:
-      return '认输';
-    case 0x01:
-      return 'LP 归零';
-    case 0x02:
-      return '卡组抽尽';
-    case 0x10:
-      return '被封印的艾克佐迪亚';
-    case 0x11:
-      return '终焉的倒计时';
-    case 0x12:
-      return '蛇神';
-    case 0x13:
-      return '光之创造神 哈拉克提';
-    case 0x14:
-      return '艾克佐迪亚之亡灵';
-    case 0x15:
-      return '通灵字板';
-    case 0x16:
-      return '最后一回合';
-    case 0x17:
-      return '木偶狮子';
-    case 0x18:
-      return '灾厄狮子';
-    case 0x19:
-      return 'Jackpot 7';
-    case 0x1A:
-      return '接力灵魂';
-    case 0x1B:
-      return '鬼计恶作剧';
-    case 0x1C:
-      return '幻象螺旋';
-    case 0x1D:
-      return 'FA 胜利者';
-    case 0x1E:
-      return '飞天象';
-    case 0x1F:
-      return '艾克佐迪亚守护者';
-    case 0x21:
-      return '真正的艾克佐迪亚';
-    case 0x22:
-      return '最终抽卡';
-    case 0x30:
-      return '创造奇迹';
-    case 0x52:
-      return 'No.iC1000  numeronius numeronia';
-    case 0x53:
-      return '虚无之门';
-    case 0x54:
-      return '平局决胜';
-    case 0x56:
-      return '卡组大师';
-    case 0x57:
-      return '命运抽卡';
-    case 0x58:
-      return '音乐相扑';
-    case 0x59:
-      return '暑假作业';
-    default:
-      return '特殊胜利（代码 $reason）';
-  }
-}
-
-/// 结算页的 match 比分板：`GAME 2 / 3` + `我方 1 : 0 对手`。
-///
-/// 数据来自房间状态累计的跨局战绩。BO3 里拿到 2 胜即结束，此时额外提示
-/// 「本场已结束」，避免玩家以为还要再打一局。
-class _MatchScore extends StatelessWidget {
-  const _MatchScore({
+class _StatsPanel extends StatelessWidget {
+  const _StatsPanel({
+    required this.field,
     required this.room,
-    required this.accent,
-    required this.selfName,
-    required this.opponentName,
+    required this.selfLp,
+    required this.onYdk,
   });
-
+  final DuelFieldState field;
   final DuelRoomState room;
-  final Color accent;
-  final String selfName;
-  final String opponentName;
+  final int selfLp;
+  final VoidCallback onYdk;
 
   @override
   Widget build(BuildContext context) {
+    final deck = room.submittedDeck;
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          room.matchGameLabel,
-          style: HudTheme.caption.copyWith(
-            color: HudTheme.textSecondary,
-            letterSpacing: 1.4,
-          ),
-        ),
-        const SizedBox(height: 6),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Flexible(
+            _Stat('TURNS', field.turnCount.toString().padLeft(2, '0')),
+            const SizedBox(width: 35),
+            const _Stat('TIME', '--:--'),
+          ],
+        ),
+        const SizedBox(height: 15),
+        Row(
+          children: [
+            _Stat(
+              'TAKEN',
+              '${math.max(0, field.startLp - selfLp)}',
+              gold: true,
+            ),
+            const SizedBox(width: 35),
+            _Stat(
+              'SEEN',
+              deck == null
+                  ? '-- / --'
+                  : '${deck.main.length} / ${deck.extra.length}',
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
               child: Text(
-                selfName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.right,
-                style: HudTheme.body.copyWith(
-                  color: HudTheme.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
+                '卡组快照 · 终局',
+                style: _style(9, const Color(0xFFB7C2D2)),
               ),
             ),
-            const SizedBox(width: 12),
-            Text(
-              '${room.myMatchWins}',
-              style: TextStyle(
-                color: accent,
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                fontFamily: 'JetBrains Mono',
-                shadows: [Shadow(color: accent, blurRadius: 12)],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                ':',
-                style: TextStyle(
-                  color: HudTheme.textSecondary,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            Text(
-              '${room.opponentMatchWins}',
-              style: const TextStyle(
-                color: HudTheme.textSecondary,
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                fontFamily: 'JetBrains Mono',
-              ),
-            ),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(
-                opponentName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: HudTheme.body.copyWith(
-                  color: HudTheme.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
+            GestureDetector(
+              onTap: onYdk,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Text('导出 YDK', style: _style(8, HudTheme.cyan)),
               ),
             ),
           ],
         ),
-        if (room.isMatchOver) ...[
-          const SizedBox(height: 6),
-          Text('本场已结束', style: HudTheme.caption.copyWith(color: accent)),
-        ] else if (room.matchDraws > 0) ...[
-          const SizedBox(height: 6),
-          Text(
-            '平局 ${room.matchDraws} 局（不计胜场）',
-            style: HudTheme.caption.copyWith(color: HudTheme.textSecondary),
+        const SizedBox(height: 4),
+        Row(
+          children: List.generate(
+            5,
+            (i) => Expanded(
+              child: Container(
+                height: 42,
+                margin: EdgeInsets.only(right: i == 4 ? 0 : 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF11283A),
+                  border: Border.all(color: const Color(0xFF203D53)),
+                ),
+              ),
+            ),
           ),
-        ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          deck == null
+              ? '卡表快照不可用'
+              : '卡表快照 · ${deck.main.length} / ${deck.extra.length} / ${deck.side.length}',
+          style: _style(8, const Color(0xFF3DDFA8)),
+        ),
+        const SizedBox(height: 9),
+        const Divider(height: 1, color: Color(0xFF253649)),
+        const SizedBox(height: 8),
+        _label('比分'),
+        Text(
+          room.matchGamesPlayed > 0
+              ? room.matchScoreLabel.replaceAll(' : ', ' – ')
+              : '0 – 0',
+          style: _style(18, HudTheme.gold),
+        ),
+        if (room.isMatchOver) Text('本场已结束', style: _style(8, HudTheme.gold)),
       ],
     );
   }
 }
 
-/// 单侧玩家结果行：名字 + LP，胜方金色高亮。
-class _ResultRow extends StatelessWidget {
-  const _ResultRow({
-    required this.label,
-    required this.value,
-    this.highlight = false,
-    this.accent,
-  });
+class _Stat extends StatelessWidget {
+  const _Stat(this.label, this.value, {this.gold = false});
+  final String label, value;
+  final bool gold;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 72,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(label),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          style: _style(
+            18,
+            gold ? HudTheme.gold : const Color(0xFF909BAD),
+            weight: FontWeight.w300,
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
-  final String label;
-  final int value;
-  final bool highlight;
-  final Color? accent;
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({
+    required this.isSideDecking,
+    required this.onReplay,
+    required this.onRematch,
+    required this.onLeave,
+  });
+  final bool isSideDecking;
+  final VoidCallback onReplay, onRematch, onLeave;
 
   @override
-  Widget build(BuildContext context) {
-    final highlightColor = accent ?? HudTheme.gold;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        color: highlight
-            ? highlightColor.withValues(alpha: 0.10)
-            : const Color(0xFF0E1626),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: highlight
-              ? highlightColor.withValues(alpha: 0.7)
-              : HudTheme.panelBorder,
+  Widget build(BuildContext context) => Container(
+    height: 36,
+    padding: const EdgeInsets.fromLTRB(16, 5, 16, 4),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: Color(0xFF26384B))),
+      color: Color(0xFF060B13),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            '复盘仅存本机内存：断线重连或换设备即丢失；导出 YDK 只含卡组，不含对局记录。',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _style(8, const Color(0xFF59667A)),
+          ),
+        ),
+        _FooterButton('看回放', onReplay, 82),
+        const SizedBox(width: 8),
+        _FooterButton(
+          isSideDecking ? '进入换备阶段' : '再战一局',
+          onRematch,
+          isSideDecking ? 112 : 92,
+          primary: true,
+        ),
+        const SizedBox(width: 8),
+        _FooterButton('返回大厅', onLeave, 88),
+      ],
+    ),
+  );
+}
+
+class _FooterButton extends StatelessWidget {
+  const _FooterButton(
+    this.label,
+    this.onTap,
+    this.width, {
+    this.primary = false,
+  });
+  final String label;
+  final VoidCallback onTap;
+  final double width;
+  final bool primary;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    height: 26,
+    child: Material(
+      color: primary ? HudTheme.cyan : Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        side: BorderSide(color: Color(0xFF35506B)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Center(
+          child: Text(
+            label,
+            style: _style(
+              9,
+              primary ? const Color(0xFF001018) : const Color(0xFF9BA7B9),
+              weight: FontWeight.w600,
+            ),
+          ),
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: HudTheme.body.copyWith(
-                color: HudTheme.textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Text(
-            'LP $value',
-            style: TextStyle(
-              color: highlight ? highlightColor : HudTheme.textSecondary,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
+    ),
+  );
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag({required this.text});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+    decoration: BoxDecoration(border: Border.all(color: HudTheme.cyan)),
+    child: Text(
+      text,
+      style: _style(8, HudTheme.cyan, weight: FontWeight.w700, spacing: 2.5),
+    ),
+  );
+}
+
+class _DuelHistory {
+  const _DuelHistory(
+    this.turns,
+    this.selfLp,
+    this.opponentLp,
+    this.events,
+    this.startLp,
+  );
+  final List<int> turns, selfLp, opponentLp;
+  final List<_TurnEvent> events;
+  final int startLp;
+
+  factory _DuelHistory.from({
+    required DuelFieldState field,
+    required String selfName,
+    required String opponentName,
+    required int selfEndLp,
+    required int opponentEndLp,
+  }) {
+    final maxTurn = math.max(1, field.turnCount);
+    var turn = 0;
+    var own = field.startLp;
+    var other = field.startLp;
+    final turns = <int>[0], ownValues = <int>[own], otherValues = <int>[other];
+    final events = <_TurnEvent>[];
+    final amount = RegExp(r'(\d+) 点');
+    void addPoint() {
+      turns.add(turn.clamp(0, maxTurn));
+      ownValues.add(own);
+      otherValues.add(other);
+    }
+
+    for (final log in field.duelLogs) {
+      if (log.contains('的回合。')) {
+        turn = math.min(maxTurn, turn + 1);
+        addPoint();
+        continue;
+      }
+      final match = amount.firstMatch(log);
+      final value = match == null ? null : int.tryParse(match.group(1)!);
+      final isOwn = log.contains('《$selfName》');
+      final isOther = log.contains('《$opponentName》');
+      if (value != null && (isOwn || isOther)) {
+        final delta = log.contains('回复') ? value : -value;
+        if (isOwn) own = math.max(0, own + delta);
+        if (isOther) other = math.max(0, other + delta);
+        addPoint();
+      }
+      if (_keyLog(log)) events.add(_TurnEvent(math.max(1, turn), log));
+    }
+    if (turns.length == 1 ||
+        turns.last != maxTurn ||
+        ownValues.last != selfEndLp ||
+        otherValues.last != opponentEndLp) {
+      turns.add(maxTurn);
+      ownValues.add(selfEndLp);
+      otherValues.add(opponentEndLp);
+    }
+    return _DuelHistory(
+      turns,
+      ownValues,
+      otherValues,
+      events.reversed.take(4).toList().reversed.toList(),
+      math.max(1, field.startLp),
     );
   }
+
+  static bool _keyLog(String log) =>
+      ['攻击', '伤害', '回复', '支付', '召唤', '连锁'].any(log.contains);
 }
+
+class _TurnEvent {
+  const _TurnEvent(this.turn, this.text);
+  final int turn;
+  final String text;
+}
+
+class _LpChartPainter extends CustomPainter {
+  const _LpChartPainter(this.history);
+  final _DuelHistory history;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final grid = Paint()
+      ..color = const Color(0xFF172B3E)
+      ..strokeWidth = 1;
+    for (var i = 0; i < 3; i++) {
+      final y = 35.0 + i * 57;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final maxTurn = math.max(1, history.turns.fold<int>(1, math.max));
+    _series(canvas, size, history.selfLp, HudTheme.cyan, maxTurn);
+    _series(canvas, size, history.opponentLp, const Color(0xFFE54B68), maxTurn);
+  }
+
+  void _series(
+    Canvas canvas,
+    Size size,
+    List<int> values,
+    Color color,
+    int maxTurn,
+  ) {
+    final path = Path();
+    double x(int i) => history.turns[i] / maxTurn * size.width;
+    double y(int value) =>
+        12 + (1 - (value / history.startLp).clamp(0, 1)) * (size.height - 30);
+    path.moveTo(x(0), y(values[0]));
+    for (var i = 1; i < values.length; i++) {
+      path.lineTo(x(i), y(values[i - 1]));
+      path.lineTo(x(i), y(values[i]));
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..strokeWidth = 1
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LpChartPainter oldDelegate) =>
+      oldDelegate.history != history;
+}
+
+Widget _label(String text) => Text(
+  text,
+  style: _style(
+    8,
+    const Color(0xFF6F7B8F),
+    weight: FontWeight.w600,
+    spacing: 1.3,
+  ),
+);
+
+TextStyle _style(
+  double size,
+  Color color, {
+  FontWeight weight = FontWeight.w400,
+  String? family,
+  double? height,
+  double spacing = 0,
+}) => TextStyle(
+  color: color,
+  fontSize: size,
+  fontWeight: weight,
+  fontFamily: family,
+  height: height,
+  letterSpacing: spacing,
+  decoration: TextDecoration.none,
+);
+
+String _reasonText(int reason) => switch (reason) {
+  0x00 => '认输',
+  0x01 => 'LP 归零',
+  0x02 => '卡组抽尽',
+  0x10 => '被封印的艾克佐迪亚',
+  0x11 => '终焉的倒计时',
+  0x12 => '蛇神',
+  0x13 => '光之创造神 哈拉克提',
+  0x14 => '艾克佐迪亚之亡灵',
+  0x15 => '通灵字板',
+  0x16 => '最后一回合',
+  0x17 => '木偶狮子',
+  0x18 => '灾厄狮子',
+  0x19 => 'Jackpot 7',
+  0x1A => '接力灵魂',
+  0x1B => '鬼计恶作剧',
+  0x1C => '幻象螺旋',
+  0x1D => 'FA 胜利者',
+  0x1E => '飞天象',
+  0x1F => '艾克佐迪亚守护者',
+  0x21 => '真正的艾克佐迪亚',
+  0x22 => '最终抽卡',
+  0x30 => '创造奇迹',
+  0x52 => 'No.iC1000 numeronius numeronia',
+  0x53 => '虚无之门',
+  0x54 => '平局决胜',
+  0x56 => '卡组大师',
+  0x57 => '命运抽卡',
+  0x58 => '音乐相扑',
+  0x59 => '暑假作业',
+  _ => '特殊胜利（代码 $reason）',
+};

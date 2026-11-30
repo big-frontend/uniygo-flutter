@@ -24,10 +24,20 @@ void main() {
     WidgetTester tester, {
     required Map<String, Object?>? result,
     DuelRoomState room = const DuelRoomState(),
+    int turnCount = 0,
+    List<String> duelLogs = const [],
+    int startLp = 8000,
   }) async {
     final container = ProviderContainer(
       overrides: [
-        duelFieldProvider.overrideWithValue(DuelFieldState(duelResult: result)),
+        duelFieldProvider.overrideWithValue(
+          DuelFieldState(
+            duelResult: result,
+            turnCount: turnCount,
+            duelLogs: duelLogs,
+            startLp: startLp,
+          ),
+        ),
         duelRoomProvider.overrideWithValue(room),
       ],
     );
@@ -63,12 +73,16 @@ void main() {
 
     expect(find.text('胜利'), findsOneWidget);
     expect(find.text('你赢下了这场决斗'), findsOneWidget);
-    expect(find.text('玩家A'), findsOneWidget);
-    expect(find.text('玩家B'), findsOneWidget);
+    expect(find.textContaining('玩家A'), findsWidgets);
+    expect(find.textContaining('玩家B'), findsWidgets);
     expect(find.text('LP 8000'), findsOneWidget);
     expect(find.text('LP 0'), findsOneWidget);
-    expect(find.text('结束原因：LP 归零'), findsOneWidget);
-    expect(find.text('返回首页'), findsOneWidget);
+    expect(find.text('结束原因 · LP 归零'), findsOneWidget);
+    expect(find.text('返回大厅'), findsOneWidget);
+    expect(find.text('看回放'), findsOneWidget);
+    expect(find.text('再战一局'), findsOneWidget);
+    expect(find.byKey(const Key('duel-end-design-canvas')), findsOneWidget);
+    expect(find.byKey(const Key('lp-step-chart')), findsOneWidget);
   });
 
   testWidgets('决斗者失败：失败标题与落败文案', (tester) async {
@@ -91,7 +105,7 @@ void main() {
 
     expect(find.text('失败'), findsOneWidget);
     expect(find.text('这场决斗落败'), findsOneWidget);
-    expect(find.text('结束原因：认输'), findsOneWidget);
+    expect(find.text('结束原因 · 认输'), findsOneWidget);
   });
 
   testWidgets('观战者：中性标题，按胜负展示胜者名', (tester) async {
@@ -125,8 +139,8 @@ void main() {
       ),
     );
 
-    expect(find.text('玩家 1'), findsOneWidget);
-    expect(find.text('玩家 2'), findsOneWidget);
+    expect(find.textContaining('玩家 1'), findsWidgets);
+    expect(find.textContaining('玩家 2'), findsWidgets);
     // 观战者不占任何一方的席位，这两个词都不该出现。
     expect(find.text('自己'), findsNothing);
     expect(find.text('对手'), findsNothing);
@@ -153,7 +167,7 @@ void main() {
 
     expect(find.text('平局'), findsOneWidget);
     expect(find.text('双方战平'), findsOneWidget);
-    expect(find.text('结束原因：平局决胜'), findsOneWidget);
+    expect(find.text('结束原因 · 平局决胜'), findsOneWidget);
   });
 
   testWidgets('换备阶段：按钮为「进入换备阶段」，点击后同实例不再展示', (tester) async {
@@ -188,7 +202,57 @@ void main() {
 
     expect(find.text('胜利'), findsNothing);
     expect(find.text('失败'), findsNothing);
-    expect(find.text('返回首页'), findsNothing);
+    expect(find.text('返回大厅'), findsNothing);
+  });
+
+  testWidgets('固定设计画布整体缩放，并只展示真实战报关键回合', (tester) async {
+    tester.view.physicalSize = const Size(1266, 651);
+    tester.view.devicePixelRatio = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await pumpWith(
+      tester,
+      result: winResult(),
+      turnCount: 3,
+      duelLogs: const [
+        '决斗开始。',
+        '《玩家A》的回合。',
+        '《玩家B》 受到 2500 点伤害。',
+        '《玩家B》 青眼白龙 召唤成功。',
+      ],
+      room: const DuelRoomState(
+        selfType: PlayerType.player1,
+        stage: RoomDuelEnded(),
+        roomId: 'A7F3',
+        selectedDeckName: '青眼白龙 · 混沌龙',
+      ),
+    );
+
+    final canvas = tester.getSize(
+      find.byKey(const Key('duel-end-design-canvas')),
+    );
+    expect(canvas, const Size(844, 434));
+    expect(find.text('TURN 03'), findsOneWidget);
+    expect(find.text('T01'), findsWidgets);
+    expect(find.textContaining('受到 2500 点伤害'), findsOneWidget);
+    expect(find.textContaining('召唤成功'), findsOneWidget);
+    expect(find.textContaining('MSG_'), findsNothing);
+  });
+
+  testWidgets('无战报时仅用起止 LP 降级，不伪造关键事件', (tester) async {
+    await pumpWith(
+      tester,
+      result: winResult(),
+      turnCount: 9,
+      room: const DuelRoomState(
+        selfType: PlayerType.player1,
+        stage: RoomDuelEnded(),
+      ),
+    );
+
+    expect(find.text('暂无可用历史记录'), findsOneWidget);
+    expect(find.text('TURN 09'), findsOneWidget);
   });
 
   testWidgets('结算页是平级页：不再自绘模态遮罩', (tester) async {
