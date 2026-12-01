@@ -1,4 +1,4 @@
-import 'package:duel_room3/field/scene3d/tween_3d.dart';
+import 'package:duel_room3/field/util/tween_3d.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math.dart';
 

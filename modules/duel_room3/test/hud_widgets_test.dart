@@ -2,11 +2,11 @@
 library;
 
 import 'package:biz/duel/models/select_state.dart';
-import 'package:duel_room3/field/hud/announce_card_dialog.dart';
-import 'package:duel_room3/field/hud/card_detail_panel.dart';
-import 'package:duel_room3/field/hud/counter_allocator_dialog.dart';
+import 'package:duel_room3/field/widgets/announce_card_dialog.dart';
+import 'package:duel_room3/field/widgets/card_detail_panel.dart';
+import 'package:duel_room3/field/widgets/counter_allocator_dialog.dart';
 import 'package:duel_room3/theme/hud_theme.dart';
-import 'package:duel_room3/field/hud/lp_bar.dart';
+import 'package:duel_room3/field/widgets/lp_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/card_info.dart';

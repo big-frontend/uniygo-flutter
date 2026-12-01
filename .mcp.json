@@ -1,14 +1,10 @@
 {
   "mcpServers": {
-    "API 文档": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "apifox-mcp-server@latest",
-        "--project=8212231"
-      ],
-      "env": {
-        "APIFOX_ACCESS_TOKEN": "afxp_d8c948z6kRKdAVAPevRYnmB9hmDJ67MnigHq"
+    "apifox-new-mcp": {
+      "url": "https://apifox.com/api/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer afxp_d8c948z6kRKdAVAPevRYnmB9hmDJ67MnigHq",
+        "X-Apifox-Api-Version": "2025-09-01"
       }
     }
   }

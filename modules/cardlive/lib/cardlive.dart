@@ -29,9 +29,6 @@ export 'src/twod/components/particle_system.dart';
 export 'src/twod/components/ring_component.dart';
 
 // 3D
-export 'src/threed/cyber_dragon_rig.dart';
-export 'src/threed/glb_dragon_rig.dart';
-export 'src/threed/glb_mesh_loader.dart';
 export 'src/threed/summon_3d_game.dart';
 export 'src/threed/summon_3d_overlay.dart';
 

@@ -1,4 +1,4 @@
-import 'package:duel_room1/duel_room_page.dart';
+import 'package:duel_room1/widgets/duel_room_shell.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duel_room1/platform/duel_immersive_mode.dart';
 import 'package:duel_room1/platform/platform_adaptive.dart';

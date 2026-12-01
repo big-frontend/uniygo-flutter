@@ -6,7 +6,8 @@
 /// 精确回位。
 library;
 
-import 'package:duel_room3/field/scene3d/camera_rig.dart';
+import 'package:duel_room3/field/components/camera_rig.dart';
+import 'package:duel_room3/field/models/camera_shot.dart';
 import 'package:flame_3d/camera.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math.dart';

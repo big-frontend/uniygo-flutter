@@ -10,6 +10,7 @@ class Summon3DOverlay extends StatefulWidget {
     super.key,
     required this.targetCenter,
     required this.onDone,
+    this.cardPassword,
   });
 
   /// 目标卡槽中心（overlay 局部逻辑像素坐标）。
@@ -17,6 +18,9 @@ class Summon3DOverlay extends StatefulWidget {
 
   /// 演出结束回调。
   final VoidCallback onDone;
+
+  /// 卡片密码（可选），传参如青眼白龙卡密 89631139。
+  final int? cardPassword;
 
   @override
   State<Summon3DOverlay> createState() => _Summon3DOverlayState();
@@ -42,6 +46,7 @@ class _Summon3DOverlayState extends State<Summon3DOverlay> {
     return Summon3DGame(
       dragonTarget: Summon3DGame.screenToWorld(widget.targetCenter, size),
       onDone: widget.onDone,
+      cardPassword: widget.cardPassword,
     );
   }
 }

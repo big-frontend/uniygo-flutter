@@ -51,9 +51,9 @@ class DeckDesignCanvas extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: DeckCenterTheme.background,
-    child: Center(
+    child: SizedBox.expand(
       child: FittedBox(
-        fit: BoxFit.contain,
+        fit: BoxFit.fill,
         child: SizedBox(width: 844, height: 390, child: child),
       ),
     ),

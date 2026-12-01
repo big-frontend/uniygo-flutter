@@ -1,0 +1,29 @@
+name: resource_model
+description: "YGO 3D Model Resource and Loader"
+publish_to: 'none'
+version: 0.0.1
+
+environment:
+  sdk: ^3.12.2
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flame: ^1.38.0
+  flame_3d:
+    git:
+      url: https://github.com/flame-engine/flame.git
+      path: packages/flame_3d
+      ref: 0453bad6e726ff90610baec86e5c24dc4c89a5a4
+  vector_math: ^2.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/models/

@@ -6,6 +6,7 @@ import 'package:biz/duel/field/duel_field_derived.dart';
 import 'package:biz/duel/field/duel_field_state.dart';
 import 'package:biz/duel/field/field_overlay_state.dart';
 import 'package:biz/duel/field/select_window_state.dart';
+import 'package:biz/duel/models/duel_menu.dart';
 import 'package:biz/duel/models/select_state.dart';
 import 'package:biz/duel/room/duel_room_state.dart';
 import 'package:biz/widgets/card_image.dart';
@@ -14,21 +15,26 @@ import 'package:flame/game.dart' show GameWidget;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'bridge/duel_3d_bridge.dart';
+import 'util/duel_3d_bridge.dart';
+import 'util/hud_phase_map.dart';
+import 'util/hud_scale.dart';
 import '../util/duel_room_exit.dart';
-import 'hud/action_bar.dart';
-import 'hud/card_detail_panel.dart';
-import 'hud/confirm_cards_dialog.dart';
-import 'hud/confirm_floating_card.dart';
-import 'hud/cyber_overlay.dart';
-import 'hud/duel_overlays.dart';
-import 'hud/hand_bar.dart';
+import 'widgets/action_bar.dart';
+import 'widgets/card_detail_panel.dart';
+import 'widgets/confirm_cards_dialog.dart';
+import 'widgets/confirm_floating_card.dart';
+import 'widgets/cyber_overlay.dart';
+import 'widgets/duel_hud_layer.dart';
+import 'widgets/duel_overlays.dart';
+import 'widgets/hand_bar.dart';
 import '../theme/hud_theme.dart';
-import 'hud/lp_bar.dart';
-import 'hud/phase_rail.dart';
-import 'hud/zone_count_bar.dart';
-import 'scene3d/duel_3d_game.dart';
+import 'widgets/phase_banner.dart';
+import 'widgets/turn_order_hint.dart';
+import 'widgets/zone_count_bar.dart';
+import 'duel_3d_game.dart';
 import '../theme/cyber_skin.dart';
+import 'models/hud_phase.dart';
+import 'models/hud_action.dart';
 
 /// 中立座位称谓：观战者没有「我方 / 对方」的立场，改用 ENG-1 / ENG-2
 /// 指代引擎玩家编号。
@@ -63,6 +69,23 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   Duel3DBridge? _bridge;
   bool _logDrawerOpen = false;
 
+  /// 当前要播的阶段过场（F03 横幅）。`null` = 还没收到过
+  /// `MSG_NEW_PHASE`，此时不挂横幅——否则开局会先闪一张假过场。
+  ///
+  /// 只在 `board.phase` **变化**时赋值：同阶段的重建不能让横幅重播。
+  HudPhase? _bannerPhase;
+
+  /// 阶段横幅是否正在播（从赋值起算 `PhaseBanner.duration`）。
+  ///
+  /// 用来把先后攻提示（F18）排到过场之后：两张卡都是居中的，同时上屏
+  /// 会正面叠在一起（横幅还压在提示大字上）。开局 `MSG_START` 给出
+  /// `isFirstTurn` 与第一条 `MSG_NEW_PHASE` 几乎同时到达，这个点必然会撞。
+  bool _bannerPlaying = false;
+  Timer? _bannerTimer;
+
+  /// 先后攻提示（F18）是否已经展示并淡出。只播一次。
+  bool _turnHintDismissed = false;
+
   Duel3DGame get _gameOrThrow => _game!;
 
   DuelFieldState get _board => ref.read(duelFieldProvider);
@@ -96,8 +119,22 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 
   @override
   void dispose() {
+    _bannerTimer?.cancel();
     _bridge?.detach();
     super.dispose();
+  }
+
+  /// 播一次阶段过场，并在 `PhaseBanner.duration` 内挡住先后攻提示。
+  void _playBanner(HudPhase phase) {
+    _bannerTimer?.cancel();
+    setState(() {
+      _bannerPhase = phase;
+      _bannerPlaying = true;
+    });
+    _bannerTimer = Timer(PhaseBanner.duration, () {
+      if (!mounted) return;
+      setState(() => _bannerPlaying = false);
+    });
   }
 
   /// 先预载 shader（GpuBackend）再挂载 GameWidget，避免首帧
@@ -245,15 +282,52 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     if (_overlay.showInspector) _overlayN.dismissInspector();
   }
 
+  /// 阶段操作菜单（原来挂在右侧药丸导轨底部的闪电按钮上）。
+  ///
+  /// 现在入口是 HUD 右上的「阶段操作」方块，样式沿用原来的底部弹层。
+  void _showPhaseActions(BuildContext context, List<ActionMenuEntry> entries) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: Container(
+          margin: const EdgeInsets.all(16),
+          decoration: HudTheme.glowPanel(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('阶段操作', style: HudTheme.title),
+              ),
+              for (final entry in entries)
+                ListTile(
+                  title: Text(entry.label, style: HudTheme.body),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    entry.onTap();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// 顶部浮动确认卡的定位：owner == myController 时视为己方（底部手牌上方），
   /// 否则视为对方（顶部）。room3 无 room1 的 fieldAnchors 锚点，这里用固定
   /// 偏移贴近对应半场（右 150 避开右侧 LP 条 / 阶段轨道）。
+  ///
+  /// 偏移按设计 px 给、乘 [scale]；**卡片本身不缩放**——它是「看清楚这是
+  /// 哪张牌」的阅读面，收到 0.42 倍就失去意义了。
   Widget _buildFloatPreview(
     WidgetRef ref, {
     required int owner,
     required bool isExtra,
     required List<int> codes,
     required int index,
+    required double scale,
   }) {
     // 下标越界（codes 变短等瞬态）时不渲染，避免 RangeError。
     if (index >= codes.length) return const SizedBox.shrink();
@@ -262,9 +336,9 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     final boardN = ref.read(duelFieldProvider.notifier);
     final confirmN = ref.read(cardConfirmProvider.notifier);
     return Positioned(
-      top: isSelf ? null : 120,
-      bottom: isSelf ? 180 : null,
-      right: 150,
+      top: isSelf ? null : 120 * scale,
+      bottom: isSelf ? 180 * scale : null,
+      right: 150 * scale,
       child: ConfirmFloatingCard(
         codes: codes,
         currentIndex: index,
@@ -292,7 +366,8 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     final room = ref.watch(duelRoomProvider);
     // 观战者没有立场：比分不显示，「我方 / 对方」也要换成中性称谓。
     final isDuelist = room.selfType.isDuelist;
-    final showMatchScore = isDuelist && room.matchGamesPlayed > 0;
+    // 「比分是否显示」和「别的浮层要不要让位」必须同源，见 hud_scale.dart。
+    final showMatchScore = hudShowsMatchScore(room);
 
     final isMyTurn = board.currentPlayer == board.myController;
     // 观战者的 isMyTurn 没有「轮到我」的含义，只表示「当前行动方是否
@@ -309,6 +384,31 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
         overlay.hasAnyOverlayOpen ||
         overlay.showInspector ||
         select.inlineSelectedCount > 0;
+
+    // 阶段过场：只在协议阶段真正变化时重播。`idle` 是「还没开打」，
+    // 映射出来的抽卡阶段不播，避免开局先闪一张假过场。
+    // 放在 build 里的 ref.listen 只注册一次，不会因重建重复订阅。
+    ref.listen<DuelFieldState>(duelFieldProvider, (prev, next) {
+      if (prev == null || prev.phase == next.phase) return;
+      if (next.phase == DuelPhase.idle) return;
+      _playBanner(hudPhaseOf(next.phase));
+    });
+
+    final hudPhase = hudPhaseOf(board.phase);
+    final hudTimer = formatDuelTimer(
+      isMyTurn ? board.selfTimeLeft : board.opponentTimeLeft,
+    );
+    // HUD 缩放基准：`s = 屏高 / 900`，与 [DuelHudLayer]、[PhaseBanner] 同一条。
+    //
+    // 页面上所有**常驻浮层**（手牌扇形、区域计数条、连锁徽章、比分、等待
+    // 提示、取消按钮、先后攻提示、浮动确认卡的偏移）都乘它，别写死像素——
+    // 设计稿是 1600×900 一张画布，手机上高度只有 ~377dp，s≈0.42；混进一套
+    // 未缩放的元素就会明显比 HUD 大一圈（实机上柜台计数条曾比名牌大 2.4 倍）。
+    //
+    // 例外（刻意不缩）：**阅读 / 交互面**——操作条 ActionBar、卡片详情
+    // CardDetailPanel、浮动确认卡本体、区域浏览器、各类弹窗。它们要看清牌面、
+    // 要能点中，收到 0.42 倍直接失效。
+    final hudScale = hudScaleOf(context);
 
     return ColoredBox(
       color: HudTheme.bgDeep,
@@ -386,132 +486,141 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                 : const SizedBox.shrink(),
           ),
 
+          // F00 设计稿 HUD 层：氛围辉光 + 双方名牌 + 顶部对方卡背扇形 +
+          // 右侧阶段导轨 + 右上 TURN 栏。整层是 IgnorePointer，只在右上
+          // 那排方块里放真正的按钮（赛博开关 / 阶段操作 / 日志 / 投降）。
+          //
+          // 底部手牌扇形由本页自己的 `HandBar` 画（要可点、带选中态），
+          // 因此只关掉这一块，避免两套手牌叠在一起。
+          Positioned.fill(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: CyberSkin.enabled,
+              builder: (context, cyberOn, _) => DuelHudLayer(
+                playerName: oppName,
+                lp: board.opponentLp,
+                hand: board.opponentHand.length,
+                deck: board.oppDeck,
+                turn: board.turnCount,
+                // 当前行动方是谁的回合：`isMyTurn` 为真时就是「我方/本座位」。
+                turnSide: isMyTurn ? '$mySeatLabel回合' : '$oppSeatLabel回合',
+                phase: hudPhase,
+                timer: hudTimer,
+                opponentHand: board.opponentHand.length,
+                selfName: selfName,
+                selfLp: board.selfLp,
+                selfHand: board.selfHand.length,
+                selfDeck: board.selfDeck,
+                showSelfHand: false,
+                topRightActions: [
+                  HudAction(
+                    icon: cyberOn ? Icons.flash_on : Icons.flash_off,
+                    tooltip: cyberOn ? '赛博演出：开（点击关闭）' : '赛博演出：关（点击开启）',
+                    color: cyberOn ? CyberPalette.magenta : null,
+                    onTap: () => unawaited(CyberSkin.toggle()),
+                  ),
+                  // 阶段动作（进入战斗阶段 / 结束回合…）挂在 HUD 里：
+                  // 设计稿的右侧导轨是**指示器**，不放动作。
+                  //
+                  // 观战者必须整颗隐藏：`myController` 是座位对齐出来的，
+                  // 一旦误判成「轮到我」，点下去就会替决斗者发操作。
+                  if (isDuelist && phaseActions.isNotEmpty)
+                    HudAction(
+                      icon: Icons.skip_next_outlined,
+                      tooltip: '阶段操作',
+                      color: HudTheme.cyan,
+                      onTap: () => _showPhaseActions(context, phaseActions),
+                    ),
+                  HudAction(
+                    icon: Icons.article_outlined,
+                    tooltip: '决斗日志',
+                    onTap: () => setState(() => _logDrawerOpen = true),
+                  ),
+                  // 「投降」是决斗者的动作。观战者点了会真的向服务端发
+                  // CTOS_SURRENDER，把别人的对局结束掉——必须整颗隐藏。
+                  if (isDuelist)
+                    HudAction(
+                      icon: Icons.flag_outlined,
+                      tooltip: '投降',
+                      onTap: () => surrenderDialog(context: context, ref: ref),
+                    ),
+                ],
+              ),
+            ),
+          ),
+
           // 选择窗口（横幅 + 模态 + 确认）
           const DuelSelectOverlay(),
 
-          // 左：己方 LP
-          Positioned(
-            left: 12,
-            bottom: 150,
-            child: LpBar(
-              playerName: selfName,
-              lp: board.selfLp,
-              maxLp: board.startLp, // MSG_START 初始 LP（match/tag 16000）
-              alignLeft: true,
-              isSelf: true,
-            ),
-          ),
-          // 右：对方 LP
-          Positioned(
-            right: 12,
-            top: 60,
-            child: LpBar(
-              playerName: oppName,
-              lp: board.opponentLp,
-              maxLp: board.startLp,
-              alignLeft: false,
-            ),
-          ),
+          // 双方 LP / HAND / DECK 已由 [DuelHudLayer] 的上下名牌呈现
+          // （设计稿 F00 就是这两条 300×32 的状态条），不再单独挂 LpBar。
 
           // 上中：match 比分（BO3）。只在决斗者且已打过至少一局时显示；
           // 第 1 局（0:0）画出来只是噪音，还会和回合信息抢视线。
+          //
+          // 顶边让到对方卡背扇形（`top: 12`、高 90 设计 px）之下：扇形是
+          // 本轮 HUD 层新挂的，原来 `top: 12` 会和它正面重叠。
           if (showMatchScore)
             Positioned(
-              top: 12,
+              top: kHudTopRow * hudScale,
               left: 0,
               right: 0,
               child: IgnorePointer(
-                child: Center(child: _MatchScoreBadge(room: room)),
+                child: Center(
+                  child: _MatchScoreBadge(room: room, scale: hudScale),
+                ),
               ),
             ),
 
-          // 右侧阶段轨道
-          Positioned(
-            right: 12,
-            bottom: 150,
-            child: PhaseRail(
-              current: board.phase,
-              isMyTurn: isMyTurn,
-              // 阶段动作会直接回包给服务端；观战者 myController 是座位
-              // 对齐出来的，一旦误判成「轮到我」就会弹出「阶段操作」菜单
-              // 并替决斗者发出操作。轨道仍显示（只读观赏），只摘掉动作。
-              phaseActions: isDuelist ? phaseActions : const [],
-              onActionTap: (entry) => entry.onTap(),
-            ),
-          ),
+          // 右侧阶段导轨已由 [DuelHudLayer] 的 F00 梯形导轨呈现（按设计稿
+          // 251..695 缩放）。原来那根 38px 药丸柱在竖屏高度只有 393dp 的
+          // 手机上会顶出屏幕（DP 整格看不见），已整根去掉；阶段动作改挂
+          // HUD 右上的「阶段操作」方块。
 
-          // 左上：回合/连锁信息 + 菜单按钮
+          // 左上：连锁 / 区域计数。
+          //
+          // 回合号、阶段、计时与双方 LP 已由 [DuelHudLayer] 的
+          // `TURN 04 / BP / 02:14` 与两条名牌呈现，这里只保留设计稿
+          // 没有、但对局确实需要的两块：连锁数与区域入口。
+          //
+          // 左边距取 24、顶边取 56（设计 px）：前者与名牌同一条竖线，
+          // 后者让开名牌的高度区间（14..46）。
           Positioned(
-            left: 12,
-            top: 12,
+            left: 24 * hudScale,
+            top: 56 * hudScale,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: HudTheme.panel(radius: 16),
-                  child: Text(
-                    '回合 ${board.turnCount} · '
-                    '${isMyTurn ? mySeatLabel : oppSeatLabel}',
-                    style: HudTheme.caption.copyWith(
-                      color: isMyTurn ? HudTheme.cyan : HudTheme.gold,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
                 if (board.chains.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: HudTheme.glowPanel(
-                        glow: HudTheme.gold,
-                        radius: 16,
-                      ),
-                      child: Text(
-                        '连锁 ${board.chains.length}',
-                        style: HudTheme.caption.copyWith(
-                          color: HudTheme.gold,
-                          fontWeight: FontWeight.w700,
-                        ),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12 * hudScale,
+                      vertical: 6 * hudScale,
+                    ),
+                    decoration: HudTheme.glowPanel(
+                      glow: HudTheme.gold,
+                      radius: 16 * hudScale,
+                    ),
+                    child: Text(
+                      '连锁 ${board.chains.length}',
+                      style: HudTheme.caption.copyWith(
+                        fontSize: 11 * hudScale,
+                        color: HudTheme.gold,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                // 双方剩余秒数（B3）：0 表示无限制/未计时则不显示，≤30 秒变红。
+                // 对方区域计数条（B2）：挂在左上信息簇下方，与连锁徽章对齐。
                 Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _TurnTimerBadge(
-                        label: mySeatLabel,
-                        seconds: board.selfTimeLeft,
-                        accent: HudTheme.cyan,
-                      ),
-                      const SizedBox(width: 6),
-                      _TurnTimerBadge(
-                        label: oppSeatLabel,
-                        seconds: board.opponentTimeLeft,
-                        accent: HudTheme.gold,
-                      ),
-                    ],
+                  padding: EdgeInsets.only(
+                    top: board.chains.isEmpty ? 0 : 6 * hudScale,
                   ),
-                ),
-                // 对方区域计数条（B2）：挂在左上信息簇下方，与回合/连锁徽章对齐。
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
                   child: ZoneCountBar(
                     handCount: board.opponentHand.length,
                     deckCount: board.oppDeck,
                     extraCount: board.oppExtra,
                     graveCount: board.oppGrave,
                     removedCount: board.oppRemoved,
+                    scale: hudScale,
                     onExtraTap: () => _overlayN.openZoneBrowser('opp_extra'),
                     onGraveTap: () => _overlayN.openZoneBrowser('opp_grave'),
                     onRemovedTap: () =>
@@ -522,40 +631,9 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
             ),
           ),
 
-          // 右上：赛博演出开关 + 菜单按钮组
-          Positioned(
-            right: 12,
-            top: 12,
-            child: Row(
-              children: [
-                ValueListenableBuilder<bool>(
-                  valueListenable: CyberSkin.enabled,
-                  builder: (context, on, _) => _HudIconButton(
-                    icon: on ? Icons.flash_on : Icons.flash_off,
-                    tooltip: on ? '赛博演出：开（点击关闭）' : '赛博演出：关（点击开启）',
-                    accent: on ? CyberPalette.magenta : HudTheme.textSecondary,
-                    onTap: () => unawaited(CyberSkin.toggle()),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _HudIconButton(
-                  icon: Icons.article_outlined,
-                  tooltip: '决斗日志',
-                  onTap: () => setState(() => _logDrawerOpen = true),
-                ),
-                // 「投降」是决斗者的动作。观战者点了会真的向服务端发
-                // CTOS_SURRENDER，把别人的对局结束掉——必须整颗隐藏。
-                if (isDuelist) ...[
-                  const SizedBox(width: 8),
-                  _HudIconButton(
-                    icon: Icons.flag_outlined,
-                    tooltip: '投降',
-                    onTap: () => surrenderDialog(context: context, ref: ref),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          // 右上按钮组（赛博开关 / 日志 / 投降）已注入 [DuelHudLayer] 的
+          // `topRightActions`，由 HUD 层统一画成设计稿那排 31×31 方块——
+          // 位置、描边、节距都跟 F00 对齐，不再单独摆一排浮动按钮。
 
           // 左侧卡片详情
           if (overlay.showInspector && overlay.inspectedCardCode != null)
@@ -583,7 +661,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                 // 己方区域计数条（B2）：置于手牌条/操作条上方，随底部堆叠自然上移，
                 // 避免与居中的操作条重叠（用 Positioned 固定底边会互相遮挡）。
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  padding: EdgeInsets.only(bottom: 6 * hudScale),
                   child: Center(
                     child: ZoneCountBar(
                       handCount: board.selfHand.length,
@@ -591,6 +669,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                       extraCount: board.selfExtra,
                       graveCount: board.selfGrave,
                       removedCount: board.selfRemoved,
+                      scale: hudScale,
                       onExtraTap: () => _overlayN.openZoneBrowser('self_extra'),
                       onGraveTap: () => _overlayN.openZoneBrowser('self_grave'),
                       onRemovedTap: () =>
@@ -598,6 +677,8 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                     ),
                   ),
                 ),
+                // 操作条是交互面（召唤/发动/攻击），不跟 s 收：0.42 倍后
+                // 按钮只剩 7dp 高，点不动。它只在有动作时短暂出现。
                 if (fieldActions.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -614,56 +695,70 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                       onClose: _cancelOperation,
                     ),
                   ),
-                HandBar(
-                  cards: board.selfHand,
-                  selectedSequence: overlay.selectedHandSequence,
-                  selectableSequences: selectN.inlineSelectableHandSequences,
-                  checkedSequences: selectN.inlineSelectedHandSequences,
-                  onCardTap: _handleHandCardTap,
+                // 底边按设计稿手牌扇形的下边距（29 设计 px）让开：
+                // 空手牌时计数条不会贴着屏幕底边。
+                Padding(
+                  padding: EdgeInsets.only(bottom: 29 * hudScale),
+                  child: HandBar(
+                    cards: board.selfHand,
+                    selectedSequence: overlay.selectedHandSequence,
+                    selectableSequences: selectN.inlineSelectableHandSequences,
+                    checkedSequences: selectN.inlineSelectedHandSequences,
+                    scale: hudScale,
+                    onCardTap: _handleHandCardTap,
+                  ),
                 ),
               ],
             ),
           ),
 
-          // 取消按钮
+          // 取消按钮。底距按「手牌扇形 + 区域计数条」的设计高（≈170）让开，
+          // 同样乘 s——否则收窄手牌后这颗按钮会飘在半场中央。
           if (canCancel)
             Positioned(
-              right: 12,
-              bottom: 130,
+              right: 24 * hudScale,
+              bottom: 170 * hudScale,
               child: _HudIconButton(
                 icon: Icons.close,
                 tooltip: '取消',
+                scale: hudScale,
                 onTap: _cancelOperation,
               ),
             ),
 
-          // 等待提示
+          // 等待提示。同样要躲开对方卡背扇形：扇形占到 102 设计 px，
+          // 比分徽章若也在，就把这行再往下推一格，两者不叠。
           if (!isMyTurn && !select.isWaitingForInput)
             Positioned(
-              top: 44,
+              top: hudTopRowOf(room) * hudScale,
               left: 0,
               right: 0,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 14 * hudScale,
+                    vertical: 6 * hudScale,
                   ),
-                  decoration: HudTheme.panel(radius: 16),
+                  decoration: HudTheme.panel(radius: 16 * hudScale),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const SizedBox(
-                        width: 12,
-                        height: 12,
+                      SizedBox(
+                        width: 12 * hudScale,
+                        height: 12 * hudScale,
                         child: CircularProgressIndicator(
-                          strokeWidth: 2,
+                          strokeWidth: (2 * hudScale).clamp(0.8, 2.0),
                           color: HudTheme.cyan,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8 * hudScale),
                       // 观战者不是「在等对方」，只是在旁观当前行动方。
-                      Text('$oppSeatLabel 行动中…', style: HudTheme.caption),
+                      Text(
+                        '$oppSeatLabel 行动中…',
+                        style: HudTheme.caption.copyWith(
+                          fontSize: 11 * hudScale,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -692,11 +787,37 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                 isExtra: preview.isExtra,
                 codes: preview.codes,
                 index: preview.index,
+                scale: hudScale,
               );
             },
           ),
 
           // 确认多卡弹窗（A2a）：confirmPanel 非空时模态展示，点击任意处关闭。
+          // F18 先后攻提示：房间下发 isFirstTurn 之后居中展示一次
+          //（组件自带 2s 停留 + 400ms 淡出，播完在这里摘掉）。
+          //
+          // `!_bannerPlaying`：开局 isFirstTurn 与第一条 MSG_NEW_PHASE 几乎
+          // 同时到达，两张居中的卡会正面叠在一起，所以排队等过场播完。
+          if (!_turnHintDismissed &&
+              !_bannerPlaying &&
+              room.isFirstTurn != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Center(
+                  child: TurnOrderHint(
+                    isFirst: room.isFirstTurn!,
+                    isDuelist: isDuelist,
+                    scale: hudScale,
+                    onDismiss: () => setState(() => _turnHintDismissed = true),
+                  ),
+                ),
+              ),
+            ),
+
+          // F03 阶段过场横幅（L4a）：`_bannerPhase` 只在协议阶段变化时
+          // 被赋值，所以这里一挂出来就是一次新的过场；播完自己缩成 0 尺寸。
+          if (_bannerPhase != null) PhaseBanner(phase: _bannerPhase!),
+
           Consumer(
             builder: (context, ref, _) {
               final panel = ref.watch(
@@ -746,17 +867,21 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 /// 刻意做得小且半透明：场地页的信息主体是牌面与 LP，比分只是「这场打到
 /// 第几局、谁领先」的参考。领先方用金色，落后方用次级灰。
 class _MatchScoreBadge extends StatelessWidget {
-  const _MatchScoreBadge({required this.room});
+  const _MatchScoreBadge({required this.room, required this.scale});
 
   final DuelRoomState room;
 
+  /// `s = 屏高 / 900`：比分徽章的尺寸/字号全部按设计 px 给，乘它落屏。
+  final double scale;
+
   @override
   Widget build(BuildContext context) {
+    final s = scale;
     final myLead = room.myMatchWins > room.opponentMatchWins;
     final oppLead = room.opponentMatchWins > room.myMatchWins;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-      decoration: HudTheme.panel(radius: 16),
+      padding: EdgeInsets.symmetric(horizontal: 14 * s, vertical: 5 * s),
+      decoration: HudTheme.panel(radius: 16 * s),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -764,16 +889,17 @@ class _MatchScoreBadge extends StatelessWidget {
             '${room.myMatchWins}',
             style: TextStyle(
               color: myLead ? HudTheme.gold : HudTheme.textSecondary,
-              fontSize: 15,
+              fontSize: 15 * s,
               fontWeight: FontWeight.w800,
               fontFamily: 'JetBrains Mono',
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: EdgeInsets.symmetric(horizontal: 8 * s),
             child: Text(
               ':',
               style: HudTheme.caption.copyWith(
+                fontSize: 11 * s,
                 color: HudTheme.textSecondary,
                 fontWeight: FontWeight.w700,
               ),
@@ -783,17 +909,24 @@ class _MatchScoreBadge extends StatelessWidget {
             '${room.opponentMatchWins}',
             style: TextStyle(
               color: oppLead ? HudTheme.gold : HudTheme.textSecondary,
-              fontSize: 15,
+              fontSize: 15 * s,
               fontWeight: FontWeight.w800,
               fontFamily: 'JetBrains Mono',
             ),
           ),
-          const SizedBox(width: 10),
-          Container(width: 1, height: 12, color: HudTheme.panelBorder),
-          const SizedBox(width: 10),
+          SizedBox(width: 10 * s),
+          Container(
+            width: (1 * s).clamp(0.5, 1.0),
+            height: 12 * s,
+            color: HudTheme.panelBorder,
+          ),
+          SizedBox(width: 10 * s),
           Text(
             '第 ${room.matchGameNumber} 局',
-            style: HudTheme.caption.copyWith(color: HudTheme.textSecondary),
+            style: HudTheme.caption.copyWith(
+              fontSize: 11 * s,
+              color: HudTheme.textSecondary,
+            ),
           ),
         ],
       ),
@@ -806,74 +939,34 @@ class _HudIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
-    this.accent,
+    required this.scale,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
-  final Color? accent;
+
+  /// `s = 屏高 / 900`。设计稿没有这颗按钮（取消是功能口），
+  /// 尺寸沿用 HUD 方块的量级：36 设计 px 圆钮。
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
+    final s = scale;
     return Tooltip(
       message: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(18 * s),
         child: Container(
-          width: 36,
-          height: 36,
+          width: 36 * s,
+          height: 36 * s,
           alignment: Alignment.center,
-          decoration: HudTheme.panel(radius: 18),
-          child: Icon(icon, color: accent ?? HudTheme.textPrimary, size: 18),
+          decoration: HudTheme.panel(radius: 18 * s),
+          child: Icon(icon, color: HudTheme.textPrimary, size: 18 * s),
         ),
       ),
     );
-  }
-}
-
-/// 回合剩余秒数徽章（B3）：0 表示无限制/未计时则不显示；≤30 秒变红。
-class _TurnTimerBadge extends StatelessWidget {
-  const _TurnTimerBadge({
-    required this.label,
-    required this.seconds,
-    required this.accent,
-  });
-
-  final String label;
-  final int seconds;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    if (seconds <= 0) return const SizedBox.shrink();
-    final urgent = seconds <= 30;
-    final color = urgent ? HudTheme.danger : accent;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: HudTheme.panel(radius: 16),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: HudTheme.caption),
-          const SizedBox(width: 6),
-          Text(
-            _format(seconds),
-            style: HudTheme.caption.copyWith(
-              color: color,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static String _format(int totalSeconds) {
-    final m = totalSeconds ~/ 60;
-    final s = totalSeconds % 60;
-    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 }
 

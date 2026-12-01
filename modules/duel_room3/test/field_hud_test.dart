@@ -11,10 +11,10 @@
 /// 属既有徽章区扩展，不在此单独测试）。
 library;
 
-import 'package:duel_room3/field/hud/confirm_cards_dialog.dart';
-import 'package:duel_room3/field/hud/confirm_floating_card.dart';
-import 'package:duel_room3/field/hud/turn_order_hint.dart';
-import 'package:duel_room3/field/hud/zone_count_bar.dart';
+import 'package:duel_room3/field/widgets/confirm_cards_dialog.dart';
+import 'package:duel_room3/field/widgets/confirm_floating_card.dart';
+import 'package:duel_room3/field/widgets/turn_order_hint.dart';
+import 'package:duel_room3/field/widgets/zone_count_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -69,6 +69,28 @@ void main() {
       await tester.tap(find.text('DECK 35'));
 
       expect(taps, ['extra', 'grave', 'removed']);
+    });
+
+    testWidgets('scale：整条高度等比收（0.42 倍）', (tester) async {
+      Widget bar(double scale) => _wrap(
+        ZoneCountBar(
+          handCount: 5,
+          deckCount: 35,
+          extraCount: 8,
+          graveCount: 3,
+          removedCount: 1,
+          scale: scale,
+        ),
+      );
+
+      await tester.pumpWidget(bar(1));
+      final full = tester.getSize(find.byType(ZoneCountBar)).height;
+      await tester.pumpWidget(bar(0.42));
+      final scaled = tester.getSize(find.byType(ZoneCountBar)).height;
+
+      // 字号与内距都乘了 s，只有描边有下限，所以留 1.5 的余量。
+      expect(scaled, lessThan(full));
+      expect(scaled, closeTo(full * 0.42, 1.5));
     });
   });
 

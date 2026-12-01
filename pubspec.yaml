@@ -9,6 +9,7 @@ workspace:
   - packages/service_loader
   - packages/service_loader_gen
   - packages/resource_data
+  - packages/resource_model
   - packages/resource_deck_mdpro3
   - packages/resource_card_mycard
   - packages/resource_card_baige

@@ -206,5 +206,20 @@ void main() {
       move(0, loc(0, CARD_ZONE_MZONE, 0), loc(0, CARD_ZONE_GRAVE, 0));
       expect(read().cardMoveEvent!.code, 46986414);
     });
+
+    test('applyMove 只发一次通知（表现层同帧拿到离场去向）', () {
+      // 回归：曾经拆成「删旧位置 → 写新位置 → 写 cardMoveEvent」三次
+      // state= 赋值，第一条通知到达时事件还没生成，3D 立牌只能落到
+      // 「原地倒地」兜底，送墓/回卡组/回额外三条轨迹全部丢失。
+      move(1000, loc(0, CARD_ZONE_HAND, 1), loc(0, CARD_ZONE_MZONE, 0));
+      var notifications = 0;
+      final sub = container.listen(
+        duelFieldProvider,
+        (prev, next) => notifications++,
+      );
+      move(1000, loc(0, CARD_ZONE_MZONE, 0), loc(0, CARD_ZONE_GRAVE, 0));
+      expect(notifications, 1);
+      sub.close();
+    });
   });
 }

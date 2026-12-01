@@ -15,7 +15,6 @@ class LiveMonster {
     this.metalColor,
     this.jointColor,
     this.glowColor,
-    this.modelAsset,
   });
 
   /// 条目唯一标识（用于 widget key）。
@@ -37,13 +36,9 @@ class LiveMonster {
   final Color? metalColor;
   final Color? jointColor;
   final Color? glowColor;
-
-  /// 可选 glb 模型资产（相对 cardlive 资产根 assets/ 之后，
-  /// 如 models/cyber_dragon.glb）；null 时用程序化机械龙 rig。
-  final String? modelAsset;
 }
 
-/// 鉴赏页怪兽列表。电子龙加载真实 glb 模型，其余用程序化 rig 换色。
+/// 鉴赏页怪兽列表。
 const List<LiveMonster> monsterCatalog = [
   LiveMonster(
     id: 'cyber-dragon',
@@ -51,7 +46,6 @@ const List<LiveMonster> monsterCatalog = [
     code: 70095154,
     description: '真实 3D 模型 · 召唤演出 + 待机动画',
     accent: Color(0xFF35E8FF),
-    modelAsset: 'models/cyber_dragon.glb',
   ),
   LiveMonster(
     id: 'blue-eyes-white-dragon',
@@ -62,7 +56,6 @@ const List<LiveMonster> monsterCatalog = [
     metalColor: Color(0xFFF4F8FF),
     jointColor: Color(0xFF61759B),
     glowColor: Color(0xFF82C8FF),
-    modelAsset: 'models/DamagedHelmet.glb',
   ),
   LiveMonster(
     id: 'dark-magician',
@@ -73,7 +66,6 @@ const List<LiveMonster> monsterCatalog = [
     metalColor: Color(0xFF6A5AA0),
     jointColor: Color(0xFF33285C),
     glowColor: Color(0xFFD06BFF),
-    modelAsset: 'models/cyber_dragon2.glb',
   ),
   LiveMonster(
     id: 'red-eyes-black-dragon',
@@ -94,7 +86,6 @@ const List<LiveMonster> monsterCatalog = [
     metalColor: Color(0xFFE9F1FF),
     jointColor: Color(0xFF7A8DB0),
     glowColor: Color(0xFF9FD6FF),
-    modelAsset: 'models/generated_model_20260819_0033.glb',
   ),
   LiveMonster(
     id: 'elemental-hero-neos',
@@ -105,6 +96,5 @@ const List<LiveMonster> monsterCatalog = [
     metalColor: Color(0xFFEDE7DA),
     jointColor: Color(0xFF9C5A3C),
     glowColor: Color(0xFFFFA13D),
-    modelAsset: 'models/elemental_hero_neos.glb',
   ),
 ];

@@ -14,6 +14,8 @@ dependencies:
     sdk: flutter
   resource_data:
     path: ../../packages/resource_data
+  resource_model:
+    path: ../../packages/resource_model
   flutter_animate: ^4.5.0
   flutter_scene: ^0.21.1
   flame: ^1.38.0
@@ -33,5 +35,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/models/

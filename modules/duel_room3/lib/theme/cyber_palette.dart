@@ -37,6 +37,33 @@ abstract final class CyberPalette {
   static const Color gridLine = Color(0xFF1B6C86);
   static const Color gridAccent = Color(0xFF8E2270);
 
+  /// 决斗场地（设计稿 F00 / F14）：5 行 × 7 列世界等宽梯形场。
+  /// 行色按设计稿取色：对方魔陷品红、对方怪兽紫、EMZ 酸绿、
+  /// 我方怪兽青、我方魔陷品红。
+  ///
+  /// 设计稿 F00 的关键事实：**场地是平的**——亮度差几乎全部来自一层
+  /// 全局暗角（中心 (19,46,75)，四角 (8,25,39)），卡位只比地板亮 8%
+  /// （格内 (20,45,73) vs 缝隙 (16,41,69)），靠霓虹描边读形状。所以
+  /// 只有一档地板色 + 一格渐变，没有「卡位填充 / 侧区填充」两档色。
+  static const Color fieldFloor = Color(0xFF132E4B);
+  static const Color fieldFloorEdge = Color(0xFF081927);
+  static const Color fieldLine = Color(0xFF22E6FF);
+  static const Color fieldRowOppSt = Color(0xFFFF2E88);
+  static const Color fieldRowOppM = Color(0xFFA35BFF);
+  static const Color fieldRowEmz = Color(0xFFD7FF3E);
+  static const Color fieldRowSelfM = Color(0xFF22E6FF);
+  static const Color fieldRowSelfSt = Color(0xFFFF2E88);
+
+  /// 侧区面板边框（F00 实测，**按用途取色、不分敌我**）：
+  /// 卡组/额外卡组暗蓝灰、墓地/除外中紫、场地卡青。
+  /// 例：对方墓地 #6950C0、我方墓地 #6950C0（同色）；
+  /// 对方场地卡 #1C9AB7、我方场地卡 #1C9AB7。
+  static const Color fieldSideDeck = Color(0xFF365066);
+  static const Color fieldSidePanel = Color(0xFF6950C0);
+  static const Color fieldSideField = Color(0xFF1C9AB7);
+  static const Color fieldText = Color(0xFFDCEFFA);
+  static const Color fieldTextDim = Color(0xFF6F93A6);
+
   /// 经典皮肤回落色。
   static const Color classicCyan = Color(0xFF37E2FF);
   static const Color classicCyanDim = Color(0xFF1B7FA8);

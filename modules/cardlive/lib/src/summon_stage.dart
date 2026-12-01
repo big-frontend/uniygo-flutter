@@ -59,7 +59,7 @@ class _SummonStageState extends State<SummonStage> {
               metalColor: widget.monster.metalColor,
               jointColor: widget.monster.jointColor,
               glowColor: widget.monster.glowColor,
-              modelAsset: widget.monster.modelAsset,
+              cardPassword: widget.monster.code,
               onReady: () {
                 if (mounted) setState(() => _loading = false);
               },

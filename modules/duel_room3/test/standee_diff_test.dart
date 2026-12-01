@@ -1,4 +1,5 @@
-import 'package:duel_room3/field/scene3d/standee_diff.dart';
+import 'package:duel_room3/field/models/standee_state.dart';
+import 'package:duel_room3/field/util/standee_diff.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 StandeeCardView card(
@@ -32,7 +33,9 @@ void main() {
       '0_4_1': card('0_4_1', 2000, position: 4), // 改守备
     };
     final diff = diffStandeeCards(prev, next);
-    expect(diff.removed, ['1_4_0']);
+    // removed 带视图（离场轨迹要沿用原卡号/表示形式）
+    expect(diff.removed.keys, ['1_4_0']);
+    expect(diff.removed['1_4_0']!.code, 3000);
     expect(diff.updated.keys, ['0_4_1']);
     expect(diff.added, isEmpty);
   });

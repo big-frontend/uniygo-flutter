@@ -9,7 +9,8 @@
 library;
 
 import 'package:biz/duel/models/select_state.dart';
-import 'package:duel_room3/field/hud/select_dispatch.dart';
+import 'package:duel_room3/field/models/select_modal.dart';
+import 'package:duel_room3/field/util/select_dispatch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 SelectState _select({

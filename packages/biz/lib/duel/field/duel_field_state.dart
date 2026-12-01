@@ -1011,14 +1011,21 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
           0;
     }
     if (involvesOpponentHand) eventCode = 0;
-    state = _removeCardFromLocation(
+    // 一次性合成新快照，**中间态不外发**。
+    //
+    // 表现层（duel_room3 的 3D 立牌）要在同一帧里同时看到三件事才能演出
+    // 正确的离场轨迹：旧卡槽消失、新卡槽出现、cardMoveEvent 指明去向。
+    // 若照旧拆成「先删后加再写事件」三次 state= 赋值，第一条通知到达时
+    // 事件还没生成，立牌只能落到「原地倒地」兜底（送墓/回卡组/回额外
+    // 三条完全不同的轨迹就全丢了）。
+    var next = _removeCardFromLocation(
       state,
       msg.from.controller,
       msg.from.location,
       msg.from.sequence,
     );
-    state = _addCardToLocation(
-      state,
+    next = _addCardToLocation(
+      next,
       isOpponentDeckToHand ? 0 : msg.code,
       msg.to.controller,
       msg.to.location,
@@ -1030,12 +1037,12 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
     }
     if (isOpponentDeckToHand) {
       final drawEvent = DrawAnimationEvent(
-        id: state.drawAnimationTick + 1,
+        id: next.drawAnimationTick + 1,
         player: msg.to.controller,
         codes: const [0],
-        turnCount: state.turnCount,
+        turnCount: next.turnCount,
       );
-      state = state.copyWith(
+      next = next.copyWith(
         drawAnimationEvent: drawEvent,
         drawAnimationTick: drawEvent.id,
       );
@@ -1044,7 +1051,7 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
     // 不重复生成 CardMoveEvent。
     if (!(fromDeck && toHand)) {
       final event = CardMoveEvent(
-        id: state.cardMoveTick + 1,
+        id: next.cardMoveTick + 1,
         code: eventCode,
         fromController: msg.from.controller,
         fromLocation: msg.from.location,
@@ -1053,8 +1060,9 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
         toLocation: msg.to.location,
         toSequence: msg.to.sequence,
       );
-      state = state.copyWith(cardMoveEvent: event, cardMoveTick: event.id);
+      next = next.copyWith(cardMoveEvent: event, cardMoveTick: event.id);
     }
+    state = next;
   }
 
   /// MSG_CONFIRM_CARDS 揭示对手刚检索到手牌的卡时，更新当前动画事件为可见。

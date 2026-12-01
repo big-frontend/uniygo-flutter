@@ -7,9 +7,9 @@ import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/model.dart';
 
+import 'package:resource_model/resource_model.dart';
+
 import '../../cardlive.dart';
-import 'cyber_dragon_rig.dart';
-import 'glb_dragon_rig.dart';
 
 /// 电子龙召唤演出的独立 3D 场景（透明 overlay 叠在 2D 场地上方）。
 ///
@@ -25,7 +25,7 @@ class Summon3DGame extends FlameGame3D<World3D, CameraComponent3D> {
     this.metalColor,
     this.jointColor,
     this.glowColor,
-    this.modelAsset,
+    this.cardPassword,
     this.onReady,
   }) : super(
          world: World3D(),
@@ -50,10 +50,8 @@ class Summon3DGame extends FlameGame3D<World3D, CameraComponent3D> {
   final Color? jointColor;
   final Color? glowColor;
 
-  /// 可选 glb 模型资产（相对 cardlive 包根，如
-  /// assets/models/cyber_dragon.glb）；非 null 时用 [GlbDragonRig]
-  /// 加载真实模型代替程序化机械龙。
-  final String? modelAsset;
+  /// 卡片密码，用于从 resource_model 加载 3D 模型。
+  final int? cardPassword;
 
   /// 场景（含模型加载）就绪回调；鉴赏页用它收起 loading。
   final void Function()? onReady;
@@ -99,12 +97,15 @@ class Summon3DGame extends FlameGame3D<World3D, CameraComponent3D> {
         color: const Color(0xFF88AAFF),
         intensity: 22,
       ),
-      if (modelAsset != null)
-        GlbDragonRig(
-          assetPath: modelAsset!,
+      if (cardPassword != null)
+        ResourceModel.createModelRig(
+          password: cardPassword!,
           onCompleted: onDone,
           basePosition: dragonTarget,
           loop: loop,
+          metalColor: metalColor,
+          jointColor: jointColor,
+          glowColor: glowColor,
         )
     ]);
     onReady?.call();

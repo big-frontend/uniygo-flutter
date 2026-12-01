@@ -67,9 +67,9 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
 
     return ColoredBox(
       color: HudTheme.bgDeep,
-      child: Center(
+      child: SizedBox.expand(
         child: FittedBox(
-          fit: BoxFit.contain,
+          fit: BoxFit.fill,
           child: SizedBox(
             key: const Key('duel-end-design-canvas'),
             width: 844,
