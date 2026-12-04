@@ -33,20 +33,32 @@ class HudHandFan extends StatelessWidget {
     // 设计稿高亮的正是「倒数第 3 张」。
     final highlight = n >= 3 ? n - 3 : -1;
     return SizedBox(
-      width: (HandFanSpec.cardW + n * HandFanSpec.centerGap) * s,
+      // 盒宽 = 卡宽 + (n−1)·卡心间距；左右两张的旋转角会多出 ~16 的设计
+      // 余量，靠 `Clip.none` 溢出（溢出量左右对称，不影响居中）。
+      width: (HandFanSpec.cardW + (n - 1) * HandFanSpec.centerGap) * s,
       height: HandFanSpec.boxH * s,
       child: Stack(
         clipBehavior: Clip.none,
+        // 由内往外画：外圈卡心更低（离镜头更近），压在相邻卡之上 ——
+        // 和顶部卡背相反（那边外圈更高、更远，所以内圈在上）。
         children: [
-          for (var i = 0; i < n; i++) _cardAt(i, half, i == highlight),
+          for (final i in _frontToBackOrder(n))
+            _cardAt(i, half, i == highlight),
         ],
       ),
     );
   }
 
+  /// 按 |k| 升序（中心 → 外圈）给出绘制顺序。
+  static List<int> _frontToBackOrder(int n) {
+    final half = (n - 1) / 2;
+    return List<int>.generate(n, (i) => i)
+      ..sort((a, b) => ((a - half).abs()).compareTo((b - half).abs()));
+  }
+
   Widget _cardAt(int i, double half, bool highlighted) {
     final k = half == 0 ? 0.0 : (i - half) / half;
-    final cx = HandFanSpec.cardW / 2 + (i - half) * HandFanSpec.centerGap;
+    final cx = HandFanSpec.cardW / 2 + i * HandFanSpec.centerGap;
     // 盒顶 = 中心卡顶，所以中心卡的卡心 y 就是卡高的一半。
     final cy = HandFanSpec.cardH / 2 + HandFanSpec.edgeDrop * k * k;
     return Positioned(

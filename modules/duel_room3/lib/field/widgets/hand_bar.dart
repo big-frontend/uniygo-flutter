@@ -147,7 +147,7 @@ class _HandBarState extends State<HandBar> with SingleTickerProviderStateMixin {
                 checked: false,
                 onTap: null,
               ),
-          for (var i = 0; i < _slots.length; i++)
+          for (final i in _fanOrder(_slots.length))
             if (_toPoses[_slots[i].id] case final to?)
               _positioned(
                 slot: _slots[i],
@@ -180,8 +180,10 @@ class _HandBarState extends State<HandBar> with SingleTickerProviderStateMixin {
         opacity: opacity,
         child: Transform.rotate(
           angle: pose.angle,
-          // 绕卡底旋转，扇形才自然（卡顶向外张开）。
-          alignment: Alignment.bottomCenter,
+          // 设计稿是**绕卡心**旋转（relativeTransform 直接决定了卡心位置）。
+          // 绕卡底会额外把卡心往两侧推 (h/2)·sinθ（18° 时约 18 设计 px），
+          // 整排会明显比设计稿散。
+          alignment: Alignment.center,
           child: _HandCard(
             code: slot.code,
             width: pose.w,
@@ -194,6 +196,16 @@ class _HandBarState extends State<HandBar> with SingleTickerProviderStateMixin {
         ),
       ),
     );
+  }
+
+  /// 绘制顺序：由内往外（|k| 升序）。
+  ///
+  /// 手牌扇面的外圈卡心更低、离镜头更近，设计稿里压在相邻卡之上；
+  /// 顶部对方卡背正好相反，所以两处顺序不一致。
+  static List<int> _fanOrder(int n) {
+    final half = (n - 1) / 2;
+    return List<int>.generate(n, (i) => i)
+      ..sort((a, b) => (a - half).abs().compareTo((b - half).abs()));
   }
 
   /// 按「稳定身份」重排槽位：同一卡号优先复用旧槽位（贪心顺序匹配），

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:biz/widgets/card_image.dart';
 import 'package:duel_room3/field/models/hand_fan_layout.dart';
 import 'package:duel_room3/field/models/hand_fan_spec.dart';
@@ -190,16 +192,22 @@ void main() {
     });
 
     testWidgets('320ms easeInOutCubic：160ms 时恰好滑到起止的中点', (tester) async {
-      /// 按建树顺序取每张卡的左边距（无离场卡时即手牌顺序）。
-      List<double> lefts() => tester
-          .widgetList<Positioned>(
-            find.descendant(
-              of: find.byType(HandBar),
-              matching: find.byType(Positioned),
-            ),
-          )
-          .map((p) => p.left!)
-          .toList();
+      /// 取每张卡的左边距并排序。
+      ///
+      /// 不能直接按建树顺序取：`HandBar` 为了对齐设计稿的遮挡关系，
+      /// 按 |k| 升序（中心 → 外圈）绘制，建树顺序≠手牌顺序。
+      /// 左边距随手牌序号单调递增，排序后即手牌顺序。
+      List<double> lefts() =>
+          tester
+              .widgetList<Positioned>(
+                find.descendant(
+                  of: find.byType(HandBar),
+                  matching: find.byType(Positioned),
+                ),
+              )
+              .map((p) => p.left!)
+              .toList()
+            ..sort();
 
       await tester.pumpWidget(host(const [11, 22, 33]));
       final before = lefts();
@@ -258,6 +266,76 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(barWidth(), closeTo(one, 1e-9));
       expect(one, closeTo(620, 1e-9));
+    });
+
+    test('设计稿五张卡的 AABB 反解出等大卡 88×118', () {
+      // 设计稿 `597:4513` 的 relativeTransform 实测：五张卡旋转角不同，
+      // 组件导出的 absoluteBoundingBox 会随角度放大，很容易被误读成
+      // 「外圈卡更大」。这里是那条结论的回归锁：
+      //   W = w·cosθ + h·sinθ，H = w·sinθ + h·cosθ
+      const design = <({double deg, double w, double h})>[
+        (deg: 17, w: 118.6547, h: 138.5723),
+        (deg: 10, w: 107.1536, h: 131.4883),
+        (deg: 3, w: 94.0551, h: 122.4434),
+        (deg: 4, w: 96.0169, h: 123.8516),
+        (deg: 11, w: 108.8986, h: 132.6230),
+      ];
+      for (final e in design) {
+        final t = e.deg * math.pi / 180;
+        final c = math.cos(t);
+        final s = math.sin(t);
+        final det = c * c - s * s;
+        final w = (e.w * c - e.h * s) / det;
+        final h = (e.h * c - e.w * s) / det;
+        expect(w, closeTo(HandFanSpec.cardW, 0.5), reason: '${e.deg}°');
+        expect(h, closeTo(HandFanSpec.cardH, 0.5), reason: '${e.deg}°');
+      }
+      // 6 张 / 36° / 7.2°（主视图注解）。
+      expect(HandFanSpec.spanAngle(6), closeTo(36, 1e-9));
+    });
+
+    testWidgets('六张手牌：卡心等距、弧面外沉（几何按设计稿）', (tester) async {
+      await tester.pumpWidget(host(const [1, 2, 3, 4, 5, 6]));
+
+      // 按 `left` 排序即手牌顺序（绘制顺序是 |k| 升序），再断言：
+      // 卡宽统一 88、卡心间距 54.6、bottom = 41 − 30k²。
+      final poses =
+          tester
+              .widgetList<Positioned>(
+                find.descendant(
+                  of: find.byType(HandBar),
+                  matching: find.byType(Positioned),
+                ),
+              )
+              .toList()
+            ..sort((a, b) => a.left!.compareTo(b.left!));
+      expect(poses, hasLength(6));
+
+      for (var i = 1; i < 6; i++) {
+        expect(
+          poses[i].left! - poses[i - 1].left!,
+          closeTo(HandFanSpec.centerGap, 0.01),
+          reason: '卡心间距恒定',
+        );
+      }
+      // 整排关于排布区（620 设计宽）中轴对称。
+      expect(
+        (poses[0].left! + poses[5].left! + HandFanSpec.cardW) / 2,
+        closeTo(310, 0.01),
+      );
+
+      // 弧面：bottom = boxH − cardH − edgeDrop·k²（中心最高，外圈下沉）。
+      for (var i = 0; i < 6; i++) {
+        final k = (i - 2.5) / 2.5;
+        expect(
+          poses[i].bottom,
+          closeTo(
+            HandFanSpec.boxH - HandFanSpec.cardH - HandFanSpec.edgeDrop * k * k,
+            0.01,
+          ),
+          reason: 'k=$k',
+        );
+      }
     });
 
     testWidgets('scale：卡面与排布区等比收（设计 620 × 88×118 × s）', (tester) async {

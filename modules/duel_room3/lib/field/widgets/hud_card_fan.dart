@@ -63,10 +63,18 @@ class HudCardFan extends StatelessWidget {
       height: boxH * s,
       child: Stack(
         clipBehavior: Clip.none,
-        // 从外圈往里画：中心的卡压在相邻卡之上（设计稿 z 序）。
-        children: [for (var i = 0; i < n; i++) _cardAt(i, half)],
+        // 由外圈往里画：中心的卡压在相邻卡之上（设计稿里中心卡描边完整）。
+        // 己方手牌正好相反——那边外圈卡心更低、离镜头更近，所以在最上层。
+        children: [for (final i in _outerToInner(n)) _cardAt(i, half)],
       ),
     );
+  }
+
+  /// 按 |k| 降序（外圈 → 中心）给出绘制顺序。
+  static List<int> _outerToInner(int n) {
+    final half = (n - 1) / 2;
+    return List<int>.generate(n, (i) => i)
+      ..sort((a, b) => (b - half).abs().compareTo((a - half).abs()));
   }
 
   Widget _cardAt(int i, double half) {
@@ -103,6 +111,10 @@ class _CardBackPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
+    // 手机上 s≈0.42，1 设计 px 的描边只有 0.42 逻辑 px，会被抗锯齿打散成
+    // 虚线；留 0.9 的下限保住「实线」的观感。
+    final hair = math.max(0.9, 1 * s);
+    final hairInner = math.max(0.8, 0.9 * s);
     final rrect = RRect.fromRectAndRadius(
       Offset.zero & size,
       Radius.circular(1.5 * s),
@@ -113,7 +125,7 @@ class _CardBackPainter extends CustomPainter {
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1 * s
+        ..strokeWidth = hair
         ..color = _edge,
     );
 
@@ -127,7 +139,7 @@ class _CardBackPainter extends CustomPainter {
       ),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9 * s
+        ..strokeWidth = hairInner
         ..color = _inner,
     );
 
@@ -144,7 +156,7 @@ class _CardBackPainter extends CustomPainter {
         ..close(),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1 * s
+        ..strokeWidth = hair
         ..color = _edge,
     );
     final dot = 6.8 * s;
@@ -158,7 +170,7 @@ class _CardBackPainter extends CustomPainter {
       Offset(w * 0.19, 3.4 * s),
       Offset(w * 0.81, 3.4 * s),
       Paint()
-        ..strokeWidth = 1 * s
+        ..strokeWidth = hair
         ..color = _edge.withValues(alpha: 0.75),
     );
   }
@@ -203,7 +215,12 @@ class HudCardShell extends StatelessWidget {
             (filled
                 ? const Color(0xFF123049).withValues(alpha: 0.9)
                 : const Color(0xFF1C294C).withValues(alpha: 0.42)),
-        border: Border.all(color: color, width: 1.6 * s),
+        border: Border.all(
+          color: color,
+          // 手牌盒在手机上 s≈0.42，1.6 设计 px 只剩 0.67 逻辑 px，
+          // 会被抗锯齿打成虚线；留 1.0 的下限保住实线观感。
+          width: (1.6 * s).clamp(1.0, 3.2),
+        ),
         borderRadius: BorderRadius.circular(3 * s),
       ),
       child: Stack(

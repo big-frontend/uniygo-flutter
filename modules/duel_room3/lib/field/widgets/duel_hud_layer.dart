@@ -173,7 +173,9 @@ class DuelHudLayer extends StatelessWidget {
                   left: 0,
                   right: 0,
                   bottom: HandFanSpec.bottomInset * s,
-                  child: Center(child: HudHandFan(s: s, count: selfHand)),
+                  child: Center(
+                    child: HudHandFan(s: s, count: selfHand),
+                  ),
                 ),
 
               // ── 底部：自身名牌（设计稿左下角那块青边状态条）──
