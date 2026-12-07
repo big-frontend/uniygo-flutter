@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:biz/widgets/card_image.dart';
+import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/field/widgets/docked_panel_shell.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 
@@ -114,14 +114,12 @@ class _ConfirmCardTile extends StatelessWidget {
           children: [
             Expanded(
               child: Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: CardImage(
-                    code: code,
-                    width: cardWidth,
-                    height: cardHeight,
-                    fit: BoxFit.contain,
-                  ),
+                child: CardWidget(
+                  code: code,
+                  width: cardWidth,
+                  height: cardHeight,
+                  fit: BoxFit.contain,
+                  radius: 8,
                 ),
               ),
             ),

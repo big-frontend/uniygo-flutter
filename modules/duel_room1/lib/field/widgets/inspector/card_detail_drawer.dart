@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:biz/widgets/overlay_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:resource_data/card_info.dart';
-import 'package:biz/widgets/card_image.dart';
+import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 
 /// 卡详情抽屉宽度：以卡图宽度为上限（不再固定 440），
@@ -126,10 +126,11 @@ class CardDetailDrawer extends StatelessWidget {
                               ],
                             ),
                             clipBehavior: Clip.antiAlias,
-                            child: CardImage(
+                            child: CardWidget(
                               code: resolvedCode,
                               width: cardW,
                               height: cardH,
+                              radius: 5,
                             )
                         ),
                       ),

@@ -32,9 +32,8 @@ class SideDeckingPage3D extends ConsumerWidget {
           builder: (context, constraints) {
             // 设计基准 844×390。整页按比例缩放文字，让手机横屏与桌面
             // 窗口都能保持设计稿的疏密关系。
-            final k =
-                (constraints.maxWidth / CyberSideTokens.designSize.width)
-                    .clamp(0.7, 2.6);
+            final k = (constraints.maxWidth / CyberSideTokens.designSize.width)
+                .clamp(0.7, 2.6);
             return MediaQuery(
               data: MediaQuery.of(
                 context,

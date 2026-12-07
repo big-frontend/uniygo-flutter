@@ -5,7 +5,7 @@
 /// 不再避让顶部 HUD）。
 library;
 
-import 'package:duel_room1/field/components/hand_card/hand_bar_component.dart';
+import 'package:duel_room1/field/components/hand_bar/hand_bar_component.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

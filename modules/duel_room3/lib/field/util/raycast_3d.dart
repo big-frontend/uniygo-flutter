@@ -57,6 +57,29 @@ double? intersectPlaneY(Ray3D ray, double planeY) {
   return t > 0 ? t : null;
 }
 
+/// 世界坐标 → 屏幕逻辑像素（左上角原点）。
+///
+/// [screenPointToRay] 的逆运算。HUD 组件要「贴着 3D 场地」摆放时必须用它：
+/// 场地是 3D 的，它的屏幕边缘随相机改变，硬编码设计稿像素只在默认机位下
+/// 成立。返回 null 表示点在相机背后（w ≤ 0），调用方应跳过这一帧。
+Vector2? worldToScreen({
+  required Vector3 worldPoint,
+  required Vector2 viewportSize,
+  required Matrix4 viewMatrix,
+  required Matrix4 projectionMatrix,
+}) {
+  final vp = projectionMatrix.clone()..multiply(viewMatrix);
+  final p = vp.transform(Vector4(worldPoint.x, worldPoint.y, worldPoint.z, 1));
+  final w = p.w;
+  if (w <= 1e-9) return null;
+  final ndcX = p.x / w;
+  final ndcY = p.y / w;
+  return Vector2(
+    (ndcX * 0.5 + 0.5) * viewportSize.x,
+    (1 - (ndcY * 0.5 + 0.5)) * viewportSize.y,
+  );
+}
+
 /// 射线与 AABB 求交（slab 法）；命中返回进入距离 t，否则 null。
 double? intersectAabb(Ray3D ray, Aabb3 box) {
   var tMin = 0.0;
@@ -82,4 +105,44 @@ double? intersectAabb(Ray3D ray, Aabb3 box) {
     if (tMin > tMax) return null;
   }
   return tMin;
+}
+
+/// 射线与「组件局部空间里的 y=0 矩形」求交；命中返回世界距离，否则 null。
+///
+/// 这是把拾取收口到组件内部的几何基础：组件只需给出自己的世界矩阵和
+/// 卡面宽高，位置 / 朝向 / 父级变换 / 缩放全部由矩阵承担，不再需要每种
+/// 容器（场上卡槽、手牌扇形、HUD）各写一套带旋转的矩形判定。
+///
+/// - [localToWorld] 通常是 `component.worldTransformMatrix`（或卡体那层
+///   子组件的世界矩阵，竖立卡就挂在那里）；
+/// - [width] / [height] 是矩形在**局部空间**的尺寸（缩放应已烘进矩阵）；
+/// - 返回值是沿 [Ray3D.direction] 的参数，可直接跨组件比较远近。
+double? intersectLocalRect({
+  required Ray3D ray,
+  required Matrix4 localToWorld,
+  required double width,
+  required double height,
+}) {
+  if (width <= 0 || height <= 0) return null;
+  final inv = Matrix4.zero();
+  try {
+    inv.copyInverse(localToWorld);
+  } on Object {
+    return null;
+  }
+  // 用两个点变换出方向：`transform3(direction)` 会把平移也算进去，
+  // 得到的不是方向向量。
+  //
+  // 注意 **transform3 会就地修改入参**，必须先 clone——否则第一次调用就把
+  // 调用方的 ray 改坏了（同一根射线还要拿去问后面几张卡）。
+  final origin = inv.transform3(ray.origin.clone());
+  final dir = inv.transform3(ray.origin + ray.direction) - origin;
+  if (dir.y.abs() < 1e-9) return null;
+  // 逆变换是仿射的，参数 t 与世界射线同尺度，可跨组件比较远近。
+  final t = -origin.y / dir.y;
+  if (!t.isFinite || t <= 0) return null;
+  final x = origin.x + dir.x * t;
+  final z = origin.z + dir.z * t;
+  if (x.abs() > width / 2 || z.abs() > height / 2) return null;
+  return t;
 }

@@ -8,5 +8,11 @@
 	<true/>
 	<key>com.apple.security.network.server</key>
 	<true/>
+	<!-- 客户端出口网络：连 ygo233 / 下载 cards.cdb、lflist.conf 都需要。
+	     缺这一项时沙箱会直接拒绝，报 "Operation not permitted (errno = 1)"，
+	     表现成「连接失败」而不是「没权限」，很容易误判成服务器问题。
+	     与 apps/uniygopro 保持一致。 -->
+	<key>com.apple.security.network.client</key>
+	<true/>
 </dict>
 </plist>

@@ -97,7 +97,19 @@ void main() {
   // 这是这条 bug 的唯一硬性要求。宽度覆盖「小屏手机 → 折叠屏 → 平板」，
   // 另外 320 是 iPhone SE 一代的宽度，390 是 iPhone 12~15 的逻辑宽度。
   group('SideTopBar 不溢出', () {
-    for (final width in <double>[320, 340, 360, 375, 390, 414, 430, 480, 540, 768, 1024]) {
+    for (final width in <double>[
+      320,
+      340,
+      360,
+      375,
+      390,
+      414,
+      430,
+      480,
+      540,
+      768,
+      1024,
+    ]) {
       testWidgets('宽度 ${width.toInt()} 下无溢出', (tester) async {
         await _pumpAt(tester, width, _bar());
         _expectNoOverflow(tester);

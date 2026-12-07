@@ -16,12 +16,15 @@ library;
 import 'package:duel_room3/field/widgets/phase_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:duel_room3/field/models/hud_phase.dart';
+import 'package:duelink/duelink.dart' show DuelPhase;
+import 'package:duel_room3/field/components/phase_rail/phase_rail_geometry.dart';
 
 const Size _screen = Size(800, 600);
 
-Widget _host(HudPhase phase) => MaterialApp(
-  home: Scaffold(body: Stack(children: [PhaseBanner(phase: phase)])),
+Widget _host(DuelPhase phase) => MaterialApp(
+  home: Scaffold(
+    body: Stack(children: [PhaseBanner(phase: phase)]),
+  ),
 );
 
 void main() {
@@ -38,7 +41,7 @@ void main() {
       tester.getTopLeft(find.text('BATTLE PHASE')).dy;
 
   testWidgets('版式：横幅 602×90、顶边 385、标题内缩 (106,23)', (tester) async {
-    await tester.pumpWidget(_host(HudPhase.battle));
+    await tester.pumpWidget(_host(DuelPhase.bp));
     await tester.pump();
     // 停在 hold 区间中段再量，避免量到动画帧。
     await tester.pump(const Duration(milliseconds: 400));
@@ -51,7 +54,7 @@ void main() {
   });
 
   testWidgets('入场：起点在屏幕右侧外，300ms 后回到居中位', (tester) async {
-    await tester.pumpWidget(_host(HudPhase.battle));
+    await tester.pumpWidget(_host(DuelPhase.bp));
     await tester.pump();
 
     // 起播瞬间整块在屏幕右边之外。
@@ -70,7 +73,7 @@ void main() {
   });
 
   testWidgets('停留：hold 1000ms 内位置不变', (tester) async {
-    await tester.pumpWidget(_host(HudPhase.battle));
+    await tester.pumpWidget(_host(DuelPhase.bp));
     await tester.pump();
     await tester.pump(Duration(milliseconds: PhaseBanner.inMs));
 
@@ -84,7 +87,7 @@ void main() {
   });
 
   testWidgets('出场：out 300ms 后离开屏幕左侧，播完即卸载', (tester) async {
-    await tester.pumpWidget(_host(HudPhase.battle));
+    await tester.pumpWidget(_host(DuelPhase.bp));
     await tester.pump();
     // 走完 in + hold，停在出场起点。
     await tester.pump(
@@ -100,35 +103,52 @@ void main() {
   });
 
   testWidgets('换阶段：重播并换成新阶段文案', (tester) async {
-    await tester.pumpWidget(_host(HudPhase.battle));
+    await tester.pumpWidget(_host(DuelPhase.bp));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('BATTLE PHASE'), findsOneWidget);
 
-    await tester.pumpWidget(_host(HudPhase.draw));
+    await tester.pumpWidget(_host(DuelPhase.dp));
     await tester.pump();
 
     // 回到屏幕右侧重新入场，文案已换成新阶段。
     expect(find.text('BATTLE PHASE'), findsNothing);
     expect(find.text('DRAW PHASE'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('DRAW PHASE')).dx,
-        greaterThan(_screen.width));
+    expect(
+      tester.getTopLeft(find.text('DRAW PHASE')).dx,
+      greaterThan(_screen.width),
+    );
 
     await tester.pump(PhaseBanner.duration);
   });
 
   testWidgets('六个阶段的缩写与英文全称都能渲染', (tester) async {
-    for (final phase in HudPhase.values) {
+    // 文案内联在 PhaseBanner 里，这里按设计稿逐项断言。
+    const english = {
+      DuelPhase.dp: 'DRAW PHASE',
+      DuelPhase.sp: 'STANDBY PHASE',
+      DuelPhase.m1: 'MAIN PHASE 1',
+      DuelPhase.bp: 'BATTLE PHASE',
+      DuelPhase.m2: 'MAIN PHASE 2',
+      DuelPhase.ep: 'END PHASE',
+    };
+    const codes = {
+      DuelPhase.dp: 'DP',
+      DuelPhase.sp: 'SP',
+      DuelPhase.m1: 'M1',
+      DuelPhase.bp: 'BP',
+      DuelPhase.m2: 'M2',
+      DuelPhase.ep: 'EP',
+    };
+    for (final phase in PhaseRailGeometry.phases) {
       await tester.pumpWidget(_host(phase));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text(phase.englishLabel), findsOneWidget);
-      // 方块里一个大写缩写 + 序列里同名缩写。
-      expect(find.text(phase.code), findsNWidgets(2));
-      // 序列恒定六项，不随当前阶段变化。
-      for (final other in HudPhase.values) {
-        expect(find.text(other.code), findsWidgets);
+      expect(find.text(english[phase]!), findsOneWidget);
+      expect(find.text(codes[phase]!), findsNWidgets(2));
+      for (final other in PhaseRailGeometry.phases) {
+        expect(find.text(codes[other]!), findsWidgets);
       }
 
       await tester.pump(PhaseBanner.duration);

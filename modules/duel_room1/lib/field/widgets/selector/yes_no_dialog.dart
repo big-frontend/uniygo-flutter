@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
-import 'package:biz/widgets/card_image.dart';
+import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
 
 class YesNoDialog extends StatelessWidget {
@@ -46,10 +46,11 @@ class YesNoDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                   // 卡图预览固定 118×172（保持 59:86 卡图比例），避免
                   // LayoutBuilder 让 IntrinsicWidth 无法测量固有宽度。
-                  child: CardImage(
+                  child: CardWidget(
                     code: code,
                     width: 118,
                     height: 172,
+                    radius: 4,
                     showCodeFallback: false,
                   ),
                 ),

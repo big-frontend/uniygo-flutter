@@ -6,13 +6,13 @@ import 'package:biz/duel/models/lp_change_event.dart';
 import 'package:collection/collection.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;
 
-import '../components/hand_card/hand.dart';
+import '../components/hand_bar/hand.dart';
 
 
 /// 推入 Flame 场地的不可变状态快照。
 ///
 /// widget 层（DuelFieldPage）的 listenManual 订阅在 provider 变更时
-/// 组装本快照并经 [DuelFlameGame.applySnapshot] 推入游戏（不经 build）；
+/// 组装本快照并经 [DuelFieldGame.applySnapshot] 推入游戏（不经 build）；
 /// Flame component
 /// 只读快照、不 watch 任何 Provider，渲染循环与 Riverpod 完全解耦。
 ///
@@ -48,7 +48,7 @@ class FlameFieldSnapshot {
     // ── HUD 字段（回合徽章/中央计时/左侧状态卡）──
     // ⚠️ 本组字段刻意【不参与 ==/hashCode】：计时每秒变化、LP 频繁
     // 变化，纳入判等会让 applySnapshot 的 changed 短路失效，每秒触发
-    // world.rebuildField() 全量重建。消费这些字段的组件（PhaseRail
+    // DuelFieldGame.rebuildField() 全量重建。消费这些字段的组件（PhaseRail
     // 回合徽章 / CenterTimer / PlayerStatusCard）在 render/update 中
     // 直读快照，不依赖重建触发。给默认值是为了既有构造点（测试等）
     // 不受影响。
@@ -206,7 +206,7 @@ class FlameFieldSnapshot {
 
   List<int> zoneCodesOf(String zoneKey) => zoneCodes[zoneKey] ?? const [];
 
-  /// 内容判等：驱动 [DuelFlameGame.applySnapshot] 的重建短路——
+  /// 内容判等：驱动 [DuelFieldGame.applySnapshot] 的重建短路——
   /// 快照内容未变时跳过 Flame 侧全量卡槽重建（弹窗/检视等纯 UI
   /// 状态变化也会触发页面 build，但不应误伤 Flame）。
   ///

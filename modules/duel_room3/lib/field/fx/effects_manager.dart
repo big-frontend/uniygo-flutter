@@ -2,13 +2,14 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flame_3d/camera.dart';
+import 'package:biz/duel/models/summon_effect_event.dart';
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 
 import '../../theme/cyber_skin.dart';
 import '../models/field_layout.dart';
-import '../models/summon_fx.dart';
+
 import '../util/card_texture_cache.dart';
 import '../util/tween_3d.dart';
 import 'digit_atlas.dart';
@@ -16,28 +17,28 @@ import 'particle_system_3d.dart';
 import 'ring_mesh.dart';
 
 const _classicSummonColors = {
-  SummonFx.normal: ui.Color(0xFFFFD75A),
-  SummonFx.special: ui.Color(0xFFFF8C42),
-  SummonFx.flip: ui.Color(0xFF7CFF6B),
-  SummonFx.set: ui.Color(0xFF9AA4B8),
-  SummonFx.ritual: ui.Color(0xFF5AA8FF),
-  SummonFx.fusion: ui.Color(0xFFB45AFF),
-  SummonFx.synchro: ui.Color(0xFFF2F2F2),
-  SummonFx.xyz: ui.Color(0xFFFFE08A),
-  SummonFx.link: ui.Color(0xFF37E2FF),
+  SummonEffectType.normal: ui.Color(0xFFFFD75A),
+  SummonEffectType.special: ui.Color(0xFFFF8C42),
+  SummonEffectType.flip: ui.Color(0xFF7CFF6B),
+  SummonEffectType.set: ui.Color(0xFF9AA4B8),
+  SummonEffectType.ritual: ui.Color(0xFF5AA8FF),
+  SummonEffectType.fusion: ui.Color(0xFFB45AFF),
+  SummonEffectType.synchro: ui.Color(0xFFF2F2F2),
+  SummonEffectType.xyz: ui.Color(0xFFFFE08A),
+  SummonEffectType.link: ui.Color(0xFF37E2FF),
 };
 
 /// 赛博皮肤召唤色：提高饱和度，并把 XYZ / Link 换成品红 / 亮青。
 const _cyberSummonColors = {
-  SummonFx.normal: ui.Color(0xFFFFC93C),
-  SummonFx.special: ui.Color(0xFFFF5A2E),
-  SummonFx.flip: CyberPalette.acid,
-  SummonFx.set: ui.Color(0xFF6C7AA8),
-  SummonFx.ritual: ui.Color(0xFF4D7CFF),
-  SummonFx.fusion: CyberPalette.violet,
-  SummonFx.synchro: ui.Color(0xFFE6FBFF),
-  SummonFx.xyz: CyberPalette.magenta,
-  SummonFx.link: CyberPalette.cyan,
+  SummonEffectType.normal: ui.Color(0xFFFFC93C),
+  SummonEffectType.special: ui.Color(0xFFFF5A2E),
+  SummonEffectType.flip: CyberPalette.acid,
+  SummonEffectType.set: ui.Color(0xFF6C7AA8),
+  SummonEffectType.ritual: ui.Color(0xFF4D7CFF),
+  SummonEffectType.fusion: CyberPalette.violet,
+  SummonEffectType.synchro: ui.Color(0xFFE6FBFF),
+  SummonEffectType.xyz: CyberPalette.magenta,
+  SummonEffectType.link: CyberPalette.cyan,
 };
 
 /// 效果总控：召唤门/光柱、攻击光束、伤害数字、抽牌飞牌、破坏爆发。
@@ -62,10 +63,10 @@ class EffectsManager extends Component3D {
   // ───────────────────────── 召唤 ─────────────────────────
 
   /// 在 [at]（地砖中心，y=0 平面）播放召唤特效：召唤门圆环 + 光柱 + 粒子爆发。
-  void playSummonFx(Vector3 at, SummonFx fx) {
+  void playSummonFx(Vector3 at, SummonEffectType fx) {
     final cyber = CyberSkin.isOn;
     final color = (cyber ? _cyberSummonColors : _classicSummonColors)[fx]!;
-    if (fx == SummonFx.set) {
+    if (fx == SummonEffectType.set) {
       // 盖放：低调的一圈涟漪粒子
       particles.burst(
         origin: at + Vector3(0, 0.15, 0),

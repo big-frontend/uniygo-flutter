@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
-import 'package:duel_room1/field/duel_field_world.dart';
+import 'package:duel_room1/field/duel_field_game.dart';
 
 /// 决斗场地装饰组件（纯 2D）：棋盘地毯 + 参考网格线 + 中央辉光光束 + 背景尘埃。
 ///
@@ -11,8 +11,7 @@ import 'package:duel_room1/field/duel_field_world.dart';
 ///
 /// 仅在世界坐标系内做自定义绘制，不涉及 size/anchor/命中测试，因此直接挂在
 /// World 下的轻量 Component 即可（camera 负责世界变换）。
-class BoardComponent extends Component
-    with HasWorldReference<DuelFieldWorld> {
+class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
   // 棋盘地毯尺寸（根据图示比例：宽且扁平）
   static const double _matW = 580;
   // ST 行顶部 = stY + slotHeight/2 = 200+48 = 248；matH=260 留 12px 边距。
@@ -35,16 +34,17 @@ class BoardComponent extends Component
 
   /// 棋盘内底色：中心微弱青色径向光 (100% 匹配 HTML radial-gradient 氛围)
   static final _matFillPaint = Paint()
-    ..shader = RadialGradient(
-      center: Alignment.center,
-      radius: 0.9,
-      colors: [
-        const Color(0xFF00F0FF).withValues(alpha: 0.06),
-        Colors.transparent,
-      ],
-    ).createShader(
-      Rect.fromCenter(center: Offset.zero, width: 1200, height: 600),
-    );
+    ..shader =
+        RadialGradient(
+          center: Alignment.center,
+          radius: 0.9,
+          colors: [
+            const Color(0xFF00F0FF).withValues(alpha: 0.06),
+            Colors.transparent,
+          ],
+        ).createShader(
+          Rect.fromCenter(center: Offset.zero, width: 1200, height: 600),
+        );
 
   /// 精细外边框：1.2px 的青色细线 (Matches thin border in image)
   static final _matBorderPaint = Paint()
@@ -88,9 +88,7 @@ class BoardComponent extends Component
         Colors.transparent,
       ],
       stops: const [0.1, 0.4, 0.5, 0.6, 0.9],
-    ).createShader(
-      Rect.fromPoints(_dividerStart, _dividerEnd),
-    );
+    ).createShader(Rect.fromPoints(_dividerStart, _dividerEnd));
 
   double _time = 0;
 
@@ -111,10 +109,10 @@ class BoardComponent extends Component
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    if (!world.game.hasLayout) return;
+    if (!game.hasLayout) return;
 
     // 世界坐标：原点为棋盘中心；整个可见区域由 camera 决定。
-    final viewRect = world.game.camera.visibleWorldRect;
+    final viewRect = game.camera.visibleWorldRect;
 
     // 1. 底部背景：深邃蓝黑（在原 #02050A 基础上提升蓝通道）。
     canvas.drawRect(viewRect, _bgPaint);

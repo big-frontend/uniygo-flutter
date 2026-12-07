@@ -1,4 +1,4 @@
-/// 选择窗口分发纯函数测试（select_dispatch.dart）。
+/// 选择窗口分发纯函数测试（实现在 duel_overlays.dart 末尾）。
 ///
 /// 覆盖 code review 发现的三处分发缺陷：
 /// - modal 分发：card/tribute/chain/unselect/sum 必须回退卡网格弹窗
@@ -10,7 +10,7 @@ library;
 
 import 'package:biz/duel/models/select_state.dart';
 import 'package:duel_room3/field/models/select_modal.dart';
-import 'package:duel_room3/field/util/select_dispatch.dart';
+import 'package:duel_room3/field/duel_overlays.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 SelectState _select({

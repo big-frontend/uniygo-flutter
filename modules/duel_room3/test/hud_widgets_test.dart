@@ -2,11 +2,9 @@
 library;
 
 import 'package:biz/duel/models/select_state.dart';
-import 'package:duel_room3/field/widgets/announce_card_dialog.dart';
-import 'package:duel_room3/field/widgets/card_detail_panel.dart';
-import 'package:duel_room3/field/widgets/counter_allocator_dialog.dart';
-import 'package:duel_room3/theme/hud_theme.dart';
-import 'package:duel_room3/field/widgets/lp_bar.dart';
+import 'package:duel_room3/field/widgets/selector/announce_card_dialog.dart';
+import 'package:duel_room3/field/widgets/inspector/card_detail_panel.dart';
+import 'package:duel_room3/field/widgets/selector/counter_allocator_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/card_info.dart';
@@ -113,37 +111,6 @@ void main() {
       await tester.tap(find.text('黑魔术师'));
       await tester.pump();
       expect(picked, 46986414);
-    });
-  });
-
-  group('LpBar 比例分档', () {
-    Color barColorOf(WidgetTester tester) {
-      final indicator = tester.widget<LinearProgressIndicator>(
-        find.byType(LinearProgressIndicator),
-      );
-      return (indicator.valueColor as AlwaysStoppedAnimation<Color?>).value!;
-    }
-
-    testWidgets('match 16000 初始：半血 8000 仍是满格色系而非红', (tester) async {
-      await tester.pumpWidget(
-        _wrap(
-          const LpBar(playerName: '我', lp: 8000, maxLp: 16000, alignLeft: true),
-        ),
-      );
-      final indicator = tester.widget<LinearProgressIndicator>(
-        find.byType(LinearProgressIndicator),
-      );
-      expect(indicator.value, 0.5);
-      // ratio=0.5 → 中血档（gold）；旧绝对阈值下 8000>4000 会错误显示满血 cyan
-      expect(barColorOf(tester), HudTheme.gold);
-      await tester.pumpWidget(
-        _wrap(
-          const LpBar(playerName: '我', lp: 3000, maxLp: 16000, alignLeft: true),
-        ),
-      );
-      // 3000/16000 = 0.1875 → 危险档（danger 红）；
-      // 旧绝对阈值下 3000>2000 会错误显示 gold
-      expect(barColorOf(tester), HudTheme.danger);
     });
   });
 

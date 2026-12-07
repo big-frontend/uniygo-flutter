@@ -30,7 +30,6 @@ dependencies:
     path: ../../packages/resource_data
   cardlive:
     path: ../cardlive
-  flutter_scene: ^0.21.1
   collection: ^1.19.0
   riverpod_annotation: ^4.0.6
   flutter_screenutil: ^5.9.3

@@ -10,7 +10,11 @@
         android:resizeableActivity="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <!-- flame_3d / Flutter GPU 召唤 3D 演出需要 Flutter GPU（对齐 macOS FLTEnableFlutterGPU） -->
+        <!-- flame_3d / Flutter GPU 召唤 3D 演出需要 Impeller + Flutter GPU
+             （对齐 iOS/macOS 的 FLTEnableImpeller / FLTEnableFlutterGPU）。 -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="true" />
         <meta-data
             android:name="io.flutter.embedding.android.EnableFlutterGPU"
             android:value="true" />

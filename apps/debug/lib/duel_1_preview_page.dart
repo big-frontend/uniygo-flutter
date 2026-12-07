@@ -5,7 +5,7 @@
 import 'package:biz/duel/models/field_card.dart';
 import 'package:biz/duel/models/lp_change_event.dart';
 import 'package:biz/duel/models/summon_effect_event.dart';
-import 'package:duel_room1/field/components/hand_card/hand.dart';
+import 'package:duel_room1/field/components/hand_bar/hand.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:duel_room1/field/models/flame_field_snapshot.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;
@@ -38,32 +38,70 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
   // 场上卡（key = controller_zone_sequence）。
   static const _fieldCards = <String, FieldCard>{
     '0_4_0': FieldCard(
-      code: 89631139, controller: 0, zone: _zoneMonster, sequence: 0,
-      position: _posAtk, attack: 3000, defense: 2500, name: '青眼白龙',
+      code: 89631139,
+      controller: 0,
+      zone: _zoneMonster,
+      sequence: 0,
+      position: _posAtk,
+      attack: 3000,
+      defense: 2500,
+      name: '青眼白龙',
     ),
     '0_4_1': FieldCard(
-      code: 46986414, controller: 0, zone: _zoneMonster, sequence: 1,
-      position: _posDef, attack: 2500, defense: 2100, name: '黑魔导',
+      code: 46986414,
+      controller: 0,
+      zone: _zoneMonster,
+      sequence: 1,
+      position: _posDef,
+      attack: 2500,
+      defense: 2100,
+      name: '黑魔导',
     ),
     '0_4_2': FieldCard(
-      code: 70095154, controller: 0, zone: _zoneMonster, sequence: 2,
-      position: _posAtk, attack: 2100, defense: 1600, name: '电子龙',
+      code: 70095154,
+      controller: 0,
+      zone: _zoneMonster,
+      sequence: 2,
+      position: _posAtk,
+      attack: 2100,
+      defense: 1600,
+      name: '电子龙',
     ),
     '0_8_1': FieldCard(
-      code: 70781052, controller: 0, zone: _zoneSpellTrap, sequence: 1,
-      position: _posSet, name: '盖卡',
+      code: 70781052,
+      controller: 0,
+      zone: _zoneSpellTrap,
+      sequence: 1,
+      position: _posSet,
+      name: '盖卡',
     ),
     '1_4_0': FieldCard(
-      code: 23995346, controller: 1, zone: _zoneMonster, sequence: 0,
-      position: _posAtk, attack: 2500, defense: 2100, name: '黑魔术少女',
+      code: 23995346,
+      controller: 1,
+      zone: _zoneMonster,
+      sequence: 0,
+      position: _posAtk,
+      attack: 2500,
+      defense: 2100,
+      name: '黑魔术少女',
     ),
     '1_4_2': FieldCard(
-      code: 89631139, controller: 1, zone: _zoneMonster, sequence: 2,
-      position: _posDef, attack: 3000, defense: 2500, name: '青眼白龙',
+      code: 89631139,
+      controller: 1,
+      zone: _zoneMonster,
+      sequence: 2,
+      position: _posDef,
+      attack: 3000,
+      defense: 2500,
+      name: '青眼白龙',
     ),
     '1_8_0': FieldCard(
-      code: 46986414, controller: 1, zone: _zoneSpellTrap, sequence: 0,
-      position: _posSet, name: '盖卡',
+      code: 46986414,
+      controller: 1,
+      zone: _zoneSpellTrap,
+      sequence: 0,
+      position: _posSet,
+      name: '盖卡',
     ),
   };
 

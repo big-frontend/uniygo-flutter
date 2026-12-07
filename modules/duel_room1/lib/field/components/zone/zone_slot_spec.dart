@@ -132,7 +132,7 @@ class ZoneSlotSpec {
 
 /// 场地全部 32 个槽位的静态布局 + 动态解析闭包。
 ///
-/// 布局语义与原 ZonesComponent._buildAllSlots 逐项一致：
+/// 布局语义与 ZoneGridComponent 的槽位构建逐项一致：
 /// SpellTrap 行 [EXTRA][S/T..][DECK]（对手镜像），Monster 行 FIELD 与
 /// M1..5 同线，EMZ/BANISH 行（y=0）共享物理槽位。
 /// [snapshot] 仅用于确定 self/opp controller 朝向（决斗期间不变），

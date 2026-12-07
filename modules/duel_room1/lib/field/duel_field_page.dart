@@ -25,22 +25,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:duel_room1/field/util/chain_order_map.dart';
-import 'package:duel_room1/field/util/duel_field_layout.dart';
 import 'package:duel_room1/field/models/flame_field_snapshot.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 import 'package:duel_room1/field/widgets/inspector/card_detail_drawer.dart';
 import 'package:duel_room1/field/widgets/inspector/zone_browser_panel.dart';
 import 'package:duel_room1/field/widgets/menus/duel_field_popover_layout.dart';
-import 'package:duel_room1/field/widgets/menus/field_action_popover.dart';
-import 'package:duel_room1/field/widgets/menus/hand_action_menu.dart';
-import 'package:duel_room1/field/widgets/menus/hand_action_popover.dart';
+import 'package:duel_room1/field/widgets/menus/action_menu.dart';
+import 'package:duel_room1/field/widgets/menus/action_popover.dart';
 import 'package:duel_room1/field/widgets/menus/phase_action_menu.dart';
 import 'package:duel_room1/field/widgets/turn_order_hint.dart';
 import 'package:duel_room1/platform/platform_adaptive.dart';
 import 'package:duel_room1/duel_room_exit.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 
-import 'components/hand_card/hand.dart';
+import 'components/hand_bar/hand.dart';
 
 /// 决斗场地页：负责 biz/duel Provider 接线、Flame 游戏生命周期与整体布局。
 ///
@@ -656,7 +654,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
               child: PortalTarget(
                 visible: entries.isNotEmpty,
                 anchor: overlayAnchor,
-                portalFollower: FieldActionPopover(
+                portalFollower: ActionPopover(
                   actions: entries,
                   arrowDx: popoverArrowDx(
                     anchorRect: rect,
@@ -688,7 +686,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
               child: PortalTarget(
                 visible: true,
                 anchor: overlayAnchor,
-                portalFollower: HandActionPopover(
+                portalFollower: ActionPopover(
                   actions: entries,
                   arrowDx: popoverArrowDx(
                     anchorRect: rect,

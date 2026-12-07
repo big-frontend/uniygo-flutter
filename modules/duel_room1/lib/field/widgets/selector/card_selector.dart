@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/widgets/card_image.dart';
+import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
 import 'package:duelink/duelink.dart'
@@ -194,10 +194,13 @@ class _CardSelectorState extends State<CardSelector> {
                     aspectRatio: 59 / 86,
                     child: option.code > 0
                         ? LayoutBuilder(
-                            builder: (context, constraints) => CardImage(
+                            builder: (context, constraints) => CardWidget(
                               code: option.code,
                               width: constraints.maxWidth,
                               height: constraints.maxHeight,
+                              selected: selected,
+                              borderWidth: 3,
+                              radius: 4,
                             ),
                           )
                         : _buildEmptySlotPlaceholder(),
@@ -220,27 +223,6 @@ class _CardSelectorState extends State<CardSelector> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(4),
                         color: Colors.black.withValues(alpha: 0.45),
-                      ),
-                    ),
-                  ),
-                ),
-              if (selected)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: const Color(0xFF00F0FF),
-                          width: 3,
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x6600F0FF),
-                            blurRadius: 12,
-                            spreadRadius: 1,
-                          ),
-                        ],
                       ),
                     ),
                   ),

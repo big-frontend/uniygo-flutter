@@ -174,18 +174,14 @@ class SideFilterChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: active ? CyberSideTokens.cyanChipBg : CyberSideTokens.barBg,
           border: Border.all(
-            color: active
-                ? CyberSideTokens.cyan
-                : CyberSideTokens.controlLine,
+            color: active ? CyberSideTokens.cyan : CyberSideTokens.controlLine,
           ),
           borderRadius: BorderRadius.circular(CyberSideTokens.radius),
         ),
         child: SideText(
           label,
           size: CyberSideTokens.fsSmall,
-          color: active
-              ? CyberSideTokens.cyan
-              : CyberSideTokens.textSecondary,
+          color: active ? CyberSideTokens.cyan : CyberSideTokens.textSecondary,
         ),
       ),
     );

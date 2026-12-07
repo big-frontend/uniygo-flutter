@@ -7,34 +7,34 @@ import 'package:biz/duel/field/duel_field_state.dart';
 import 'package:biz/duel/field/field_overlay_state.dart';
 import 'package:biz/duel/field/select_window_state.dart';
 import 'package:biz/duel/models/duel_menu.dart';
+import 'package:biz/duel/models/field_zone_key.dart' show parseZoneKey;
 import 'package:biz/duel/models/select_state.dart';
 import 'package:biz/duel/room/duel_room_state.dart';
-import 'package:biz/widgets/card_image.dart';
+import 'package:duel_room3/field/widgets/inspector/zone_browser.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flame/game.dart' show GameWidget;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'util/duel_3d_bridge.dart';
-import 'util/hud_phase_map.dart';
-import 'util/hud_scale.dart';
+import 'package:duel_room3/field/util/hud.dart';
 import '../util/duel_room_exit.dart';
-import 'widgets/action_bar.dart';
-import 'widgets/card_detail_panel.dart';
-import 'widgets/confirm_cards_dialog.dart';
-import 'widgets/confirm_floating_card.dart';
+import 'widgets/menus/hud_top_right_bar.dart';
+import 'widgets/inspector/card_detail_panel.dart';
+import 'widgets/confirm/confirm_cards_dialog.dart';
+import 'widgets/confirm/confirm_floating_card.dart';
 import 'widgets/cyber_overlay.dart';
-import 'widgets/duel_hud_layer.dart';
-import 'widgets/duel_overlays.dart';
-import 'widgets/hand_bar.dart';
+import 'duel_overlays.dart';
+import 'models/card_menu_request.dart';
+import 'widgets/menus/card_menu_overlay.dart';
 import '../theme/hud_theme.dart';
 import 'widgets/phase_banner.dart';
 import 'widgets/turn_order_hint.dart';
-import 'widgets/zone_count_bar.dart';
+import 'components/hand_fan/hand_fan_geometry.dart';
 import 'duel_3d_game.dart';
 import '../theme/cyber_skin.dart';
-import 'models/hud_phase.dart';
-import 'models/hud_action.dart';
+import 'components/phase_rail/phase_rail_geometry.dart';
+import 'widgets/menus/hud_action.dart';
 
 /// 中立座位称谓：观战者没有「我方 / 对方」的立场，改用 ENG-1 / ENG-2
 /// 指代引擎玩家编号。
@@ -42,7 +42,7 @@ import 'models/hud_action.dart';
 /// 观战者视角下 `board.myController` 恒为 1，`selfLp` / `opponentLp`
 /// 只是座位对齐的副产品——沿用「我方 / 对方」会把屏幕左侧的玩家
 /// 说成「我方」，纯属误导。决斗者仍沿用「我方 / 对方」。
-String _seatLabel(int enginePlayer, {required bool isDuelist}) =>
+String seatLabel(int enginePlayer, {required bool isDuelist}) =>
     isDuelist ? (enginePlayer == 0 ? '我方' : '对方') : 'ENG-${enginePlayer + 1}';
 
 /// 3D 决斗场地页：flame_3d 场景 + MDPro3 风格 HUD 叠层。
@@ -69,11 +69,19 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   Duel3DBridge? _bridge;
   bool _logDrawerOpen = false;
 
+  /// 最后一次点击的屏幕坐标（全局）。场上卡菜单（官方 showMenu）锚在这一点。
+  Offset? _lastTapPosition;
+
+  /// 点击判定：按下点 + 按下时间（Listener 自己算「点」还是「拖」）。
+  Offset? _tapDownAt;
+  Duration _tapDownTime = Duration.zero;
+
+
   /// 当前要播的阶段过场（F03 横幅）。`null` = 还没收到过
   /// `MSG_NEW_PHASE`，此时不挂横幅——否则开局会先闪一张假过场。
   ///
   /// 只在 `board.phase` **变化**时赋值：同阶段的重建不能让横幅重播。
-  HudPhase? _bannerPhase;
+  DuelPhase? _bannerPhase;
 
   /// 阶段横幅是否正在播（从赋值起算 `PhaseBanner.duration`）。
   ///
@@ -125,7 +133,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   }
 
   /// 播一次阶段过场，并在 `PhaseBanner.duration` 内挡住先后攻提示。
-  void _playBanner(HudPhase phase) {
+  void _playBanner(DuelPhase phase) {
     _bannerTimer?.cancel();
     setState(() {
       _bannerPhase = phase;
@@ -164,7 +172,23 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     final board = _board;
     final game = Duel3DGame(myController: board.myController);
     game.onSlotTap = _handleSlotTap;
-    game.onStandeeTap = _handleStandeeTap;
+    game.onTapLocal = (localPosition) {
+      // 菜单锚点：把 3D 场景内的点击坐标换算成全局坐标。
+      final box = _gameAreaKey.currentContext?.findRenderObject();
+      if (box is RenderBox) _lastTapPosition = box.localToGlobal(localPosition);
+    };
+    game.onFieldCardTap = _handleFieldCardTap;
+    game.onHandCardTap = _handleHandCardTap;
+    game.onOpponentHandTap = _handleOpponentHandTap;
+    // 点导轨某一行 = 请求推进到该阶段（只能往前走，具体由服务端裁决）：
+    // 直接复用协议已经算好的「阶段动作」，不自己拼命令。
+    game.onPhaseTap = (phaseIndex) {
+      final board = ref.read(duelFieldProvider);
+      if (phaseIndex <= PhaseRailGeometry.indexOf(board.phase)) return;
+      final actions = ref.read(phaseActionMenuProvider);
+      if (actions.isEmpty) return;
+      actions.first.onTap();
+    };
     _game = game;
     _bridge = Duel3DBridge(game: game)..attach(ref);
   }
@@ -191,8 +215,15 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 
   // ───────────────────────── 交互 ─────────────────────────
 
-  /// 立牌点击 → 就地选择优先，否则检视 + 动作条。
-  void _handleStandeeTap(String zoneKey) {
+  /// 场上卡点击：牌堆区（墓地/除外/额外卡组）打开卡片浏览器，
+  /// 其余（怪兽/魔陷/场地魔法/额外怪兽区）弹卡片检查器 + 动作条。
+  void _handleFieldCardTap(String zoneKey) {
+    // 牌堆区即使有牌（只渲染最上面那张）也走浏览器，方便翻整叠。
+    final pileLabel = _pileSlotLabel(zoneKey);
+    if (pileLabel != null) {
+      _overlayN.openZoneBrowser(pileLabel);
+      return;
+    }
     final fieldCard = _board.fieldCards[zoneKey];
     if (fieldCard != null && _selectN.inlineSelectActive) {
       final index = _selectN.inlineOptionIndexForField(fieldCard);
@@ -205,8 +236,14 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     }
     if (fieldCard == null) return;
     _inspectCardMut(fieldCard.code);
-    final actions = resolveFieldActions(fieldCard, _select, _board);
-    _overlayN.applyFieldCardSelection(actions.isEmpty ? null : fieldCard);
+    // 每次点卡都重新弹菜单（popover 点空白处就关，再点同一张卡应当是
+    // 再次打开，而不是被当成「开关」关掉。
+    _overlayN.applyFieldCardSelection(fieldCard);
+    _openCardMenuOverlay(
+      title: _cardTitleOf(fieldCard.code),
+      entries: ref.read(fieldActionMenuProvider),
+      fallbackCode: fieldCard.code,
+    );
   }
 
   /// 地砖点击 → 放置选择 / 区域检视。
@@ -216,10 +253,29 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
       _selectN.respondSelectPlaceKey(slotId);
       return;
     }
-    // 可浏览区域（墓地/额外/除外）
-    if (_isBrowsableZone(slotId)) {
-      _overlayN.openZoneBrowser(slotId);
+    // 可浏览区域（墓地/额外/除外）：槽位 id 现在可能是 key
+    // （controller_zone_sequence），统一翻译成浏览器要的 label。
+    final pileLabel = _pileSlotLabel(slotId);
+    if (pileLabel != null) {
+      _overlayN.openZoneBrowser(pileLabel);
     }
+  }
+
+  /// 牌堆区（墓地 / 除外 / 额外卡组）→ 浏览器用的 label；其余返回 null。
+  ///
+  /// 入参既可以是 label（`self_grave`），也可以是槽位 key
+  /// （`0_16_0`，controller_zone_sequence）——点击链路两种都会传进来。
+  String? _pileSlotLabel(String idOrKey) {
+    final parsed = parseZoneKey(idOrKey);
+    if (parsed == null) return _isBrowsableZone(idOrKey) ? idOrKey : null;
+    final prefix = parsed.controller == _board.myController ? 'self' : 'opp';
+    final suffix = switch (parsed.zone) {
+      CARD_ZONE_GRAVE => 'grave',
+      CARD_ZONE_REMOVED => 'removed',
+      CARD_ZONE_EXTRA => 'extra',
+      _ => null,
+    };
+    return suffix == null ? null : '${prefix}_${suffix}';
   }
 
   static bool _isBrowsableZone(String slotId) => switch (slotId) {
@@ -244,6 +300,19 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     }
     unawaited(_boardN.ensureCardInfo(code));
     _overlayN.applyHandCardTap(sequence, code, _boardN.getCardInfo(code));
+    _openCardMenuOverlay(
+      title: _cardTitleOf(code),
+      entries: ref.read(handActionMenuProvider),
+      fallbackCode: code,
+      // 手牌：交给 3D 侧每帧重投影锚点，扇形重排时菜单跟着卡走。
+      handIndex: sequence,
+    );
+  }
+
+  /// 对方手牌点击：卡号可知（公开手牌/观战视角）就弹检查器，否则忽略。
+  void _handleOpponentHandTap(int sequence, int code) {
+    if (code <= 0) return;
+    _inspectCardMut(code);
   }
 
   void _applyInlineOptionTap(int index, int code) {
@@ -271,6 +340,53 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     if (code <= 0) return;
     unawaited(_boardN.ensureCardInfo(code));
     _overlayN.applyInspect(code, _boardN.getCardInfo(code));
+  }
+
+  /// 卡片菜单（flame overlay 版）。
+  ///
+  /// 3D 侧只记录「要显示什么 + 锚在哪」，真正的 widget 是页面注册的
+  /// overlay（[Duel3DGame.cardMenuOverlay]）。这样做同时解决两个老问题：
+  /// 1. showMenu / MenuAnchor 是 popover，位置定死，手牌重排后会和卡片脱节；
+  /// 2. popover 依赖 Overlay/Navigator，在 GameWidget 上抢手势时容易「点了没菜单」。
+  ///
+  /// [handIndex] 非空时，3D 侧每帧重投影该卡的位置并更新锚点，菜单会跟着
+  /// 扇形一起移动。
+  void _openCardMenuOverlay({
+    required String title,
+    required List<ActionMenuEntry> entries,
+    required int fallbackCode,
+    int? handIndex,
+  }) {
+    final game = _game;
+    if (game == null) return;
+    final box = _gameAreaKey.currentContext?.findRenderObject();
+    final anchor = _lastTapPosition ??
+        (box is RenderBox
+            ? box.localToGlobal(box.size.center(Offset.zero))
+            : null);
+    if (anchor == null) return;
+    final resolved = entries.isEmpty
+        ? [
+            ActionMenuEntry(
+              label: '查看详情',
+              onTap: () => _inspectCardMut(fallbackCode),
+            ),
+          ]
+        : entries;
+    game.openCardMenu(
+      CardMenuRequest(
+        title: title,
+        entries: resolved,
+        anchor: anchor,
+        handIndex: handIndex,
+      ),
+    );
+  }
+
+  /// 卡名（拿不到卡信息时退回卡号）。
+  String _cardTitleOf(int code) {
+    final name = _boardN.getCardInfo(code)?.name;
+    return name == null || name.isEmpty ? 'Card #' + code.toString() : name;
   }
 
   void _cancelOperation() {
@@ -359,9 +475,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     final board = ref.watch(duelFieldProvider);
     final overlay = ref.watch(fieldOverlayProvider);
     final select = ref.watch(selectWindowProvider);
-    final fieldActions = ref.watch(fieldActionMenuProvider);
-    final handActions = ref.watch(handActionMenuProvider);
-    final phaseActions = ref.watch(phaseActionMenuProvider);
     // match 比分：房间状态累计的跨局战绩。观战者不计分，第 1 局（0:0）也不显示。
     final room = ref.watch(duelRoomProvider);
     // 观战者没有立场：比分不显示，「我方 / 对方」也要换成中性称谓。
@@ -370,16 +483,18 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     final showMatchScore = hudShowsMatchScore(room);
 
     final isMyTurn = board.currentPlayer == board.myController;
+    // 导轨点击切阶段：只有决斗者本人在自己回合才能点（观战者/对方回合禁点）。
+    _game?.canTapPhase = isDuelist && isMyTurn;
     // 观战者的 isMyTurn 没有「轮到我」的含义，只表示「当前行动方是否
     // 那个座位对齐出来的 myController」；提示语必须中性化。
-    final mySeatLabel = _seatLabel(board.myController, isDuelist: isDuelist);
-    final oppSeatLabel = _seatLabel(
+    //
+    // 我方/对方的名牌与座位文案已经搬到 3D HUD（`Duel3DGame` 的
+    // `selfLabel` / `oppLabel`，由 `Duel3DBridge._syncHud` 直接喂），这里
+    // 只留「对方行动中」提示用得到的 oppSeatLabel。
+    final oppSeatLabel = seatLabel(
       1 - board.myController,
       isDuelist: isDuelist,
     );
-    final selectN = ref.read(selectWindowProvider.notifier);
-    final selfName = board.playerNameOf(board.myController);
-    final oppName = board.playerNameOf(1 - board.myController);
     final canCancel =
         overlay.hasAnyOverlayOpen ||
         overlay.showInspector ||
@@ -391,14 +506,15 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     ref.listen<DuelFieldState>(duelFieldProvider, (prev, next) {
       if (prev == null || prev.phase == next.phase) return;
       if (next.phase == DuelPhase.idle) return;
-      _playBanner(hudPhaseOf(next.phase));
+      _playBanner(_displayPhase(next.phase));
     });
 
-    final hudPhase = hudPhaseOf(board.phase);
     final hudTimer = formatDuelTimer(
       isMyTurn ? board.selfTimeLeft : board.opponentTimeLeft,
     );
-    // HUD 缩放基准：`s = 屏高 / 900`，与 [DuelHudLayer]、[PhaseBanner] 同一条。
+    // 倒计时呈现在场地中央（两块额外怪兽区之间），不在右上工具栏。
+    if (_game != null) _game!.setTimer(hudTimer, mine: isMyTurn);
+    // HUD 缩放基准：`s = 屏高 / 900`，与 [PhaseBanner]、[HudTopRightBar] 同一条。
     //
     // 页面上所有**常驻浮层**（手牌扇形、区域计数条、连锁徽章、比分、等待
     // 提示、取消按钮、先后攻提示、浮动确认卡的偏移）都乘它，别写死像素——
@@ -451,18 +567,40 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
             const Center(child: CircularProgressIndicator(color: HudTheme.cyan))
           else
             Positioned.fill(
-              child: GestureDetector(
+              // 点击用 Listener 收**原始指针事件**再自己判定，而不是
+              // GestureDetector：GameWidget 内部的 RenderGameWidget 以
+              // opaque 参与命中测试，页面级的 tap 识别器在部分设备/输入法下
+              // 抢不到手势竞技场，表现为「点卡完全没反应」。
+              // Listener 不参与竞技场，只要子树命中就能收到 down/up。
+              child: Listener(
                 key: _gameAreaKey,
                 behavior: HitTestBehavior.opaque,
-                onTapUp: (details) {
-                  final box =
-                      _gameAreaKey.currentContext?.findRenderObject()
-                          as RenderBox?;
+                onPointerDown: (event) {
+                  _tapDownAt = event.localPosition;
+                  _tapDownTime = event.timeStamp;
+                },
+                onPointerUp: (event) {
+                  final down = _tapDownAt;
+                  _tapDownAt = null;
+                  if (down == null) return;
+                  // 手指移动超过 12 逻辑像素按拖拽处理（环视相机由别处管）。
+                  if ((event.localPosition - down).distance > 12) return;
+                  final elapsed = event.timeStamp - _tapDownTime;
+                  if (elapsed > const Duration(milliseconds: 500)) return;
+                  final box = _gameAreaKey.currentContext?.findRenderObject()
+                      as RenderBox?;
                   if (box == null) return;
-                  game.handleTap(details.localPosition, box.size);
+                  _lastTapPosition = box.localToGlobal(down);
+                  game.handleTap(down, box.size);
                 },
                 child: GameWidget(
                   game: game,
+                  // 卡片菜单用 flame overlay 承载：普通 Flutter widget 浮在
+                  // 画布之上，不参与 flame 的手势竞技场。
+                  overlayBuilderMap: {
+                    Duel3DGame.cardMenuOverlay: (context, gameRef) =>
+                        CardMenuOverlay(game: gameRef as Duel3DGame),
+                  },
                   // 场景装配完成（Game.load + mount 都跑完）即认为可交接。
                   // 用 loadingBuilder 当探针而不是另加 `onLoad`——flame 的
                   // GameWidget 没有这个回调；loadingBuilder 只在装配中的
@@ -486,32 +624,24 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                 : const SizedBox.shrink(),
           ),
 
-          // F00 设计稿 HUD 层：氛围辉光 + 双方名牌 + 顶部对方卡背扇形 +
-          // 右侧阶段导轨 + 右上 TURN 栏。整层是 IgnorePointer，只在右上
-          // 那排方块里放真正的按钮（赛博开关 / 阶段操作 / 日志 / 投降）。
+          // 右上角工具栏（赛博开关 / 阶段操作 / 日志 / 投降）。
           //
-          // 底部手牌扇形由本页自己的 `HandBar` 画（要可点、带选中态），
-          // 因此只关掉这一块，避免两套手牌叠在一起。
-          Positioned.fill(
+          // 其余四块 HUD 主体（双方名牌 / 对方卡背扇形 / 阶段导轨 / 我方
+          // 手牌）已全部迁移到 3D（`HandFanComponent` / `PhaseRailComponent`
+          // 以及 `Duel3DGame` 自持的两块名牌，世界锚定，平铺在场地旁
+          // 相机）。这里只剩需要 Material 点击响应的按钮组，
+          // 所以直接挂 `HudTopRightBar`，不再经过 `DuelHudLayer`。
+          //
+          // 定位沿用设计稿 `588:8312`：右缘贴画布 x=1590（不是贴屏幕右缘，
+          // 宽屏上多出来的部分留在右侧，工具栏不会飘走），top 14。
+          Positioned(
+            right: (kHudDesignWidth - 1590) * hudScale,
+            top: 14 * hudScale,
             child: ValueListenableBuilder<bool>(
               valueListenable: CyberSkin.enabled,
-              builder: (context, cyberOn, _) => DuelHudLayer(
-                playerName: oppName,
-                lp: board.opponentLp,
-                hand: board.opponentHand.length,
-                deck: board.oppDeck,
-                turn: board.turnCount,
-                // 当前行动方是谁的回合：`isMyTurn` 为真时就是「我方/本座位」。
-                turnSide: isMyTurn ? '$mySeatLabel回合' : '$oppSeatLabel回合',
-                phase: hudPhase,
-                timer: hudTimer,
-                opponentHand: board.opponentHand.length,
-                selfName: selfName,
-                selfLp: board.selfLp,
-                selfHand: board.selfHand.length,
-                selfDeck: board.selfDeck,
-                showSelfHand: false,
-                topRightActions: [
+              builder: (context, cyberOn, _) => HudTopRightBar(
+                s: hudScale,
+                actions: [
                   HudAction(
                     icon: cyberOn ? Icons.flash_on : Icons.flash_off,
                     tooltip: cyberOn ? '赛博演出：开（点击关闭）' : '赛博演出：关（点击开启）',
@@ -523,13 +653,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                   //
                   // 观战者必须整颗隐藏：`myController` 是座位对齐出来的，
                   // 一旦误判成「轮到我」，点下去就会替决斗者发操作。
-                  if (isDuelist && phaseActions.isNotEmpty)
-                    HudAction(
-                      icon: Icons.skip_next_outlined,
-                      tooltip: '阶段操作',
-                      color: HudTheme.cyan,
-                      onTap: () => _showPhaseActions(context, phaseActions),
-                    ),
                   HudAction(
                     icon: Icons.article_outlined,
                     tooltip: '决斗日志',
@@ -551,14 +674,13 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           // 选择窗口（横幅 + 模态 + 确认）
           const DuelSelectOverlay(),
 
-          // 双方 LP / HAND / DECK 已由 [DuelHudLayer] 的上下名牌呈现
-          // （设计稿 F00 就是这两条 300×32 的状态条），不再单独挂 LpBar。
+          // 双方 LP 已由 3D 的两块名牌（`Duel3DGame.oppPlate` / `selfPlate`）呈现
+          // （设计稿 F00 的两条 190×34 状态条），Widget 层不再重复画。
 
           // 上中：match 比分（BO3）。只在决斗者且已打过至少一局时显示；
           // 第 1 局（0:0）画出来只是噪音，还会和回合信息抢视线。
           //
-          // 顶边让到对方卡背扇形（`top: 12`、高 90 设计 px）之下：扇形是
-          // 本轮 HUD 层新挂的，原来 `top: 12` 会和它正面重叠。
+          // 顶边让到对方手牌扇形（3D 的 `handFanOpp`）之下，避免重叠。
           if (showMatchScore)
             Positioned(
               top: kHudTopRow * hudScale,
@@ -571,82 +693,58 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
               ),
             ),
 
-          // 右侧阶段导轨已由 [DuelHudLayer] 的 F00 梯形导轨呈现（按设计稿
-          // 251..695 缩放）。原来那根 38px 药丸柱在竖屏高度只有 393dp 的
-          // 手机上会顶出屏幕（DP 整格看不见），已整根去掉；阶段动作改挂
-          // HUD 右上的「阶段操作」方块。
+          // 右侧阶段导轨已由 3D 的 `PhaseRailComponent` 呈现（设计稿
+          // 251..695 的梯形面板）。原来那根 38px 药丸柱在竖屏高度只有
+          // 393dp 的手机上会顶出屏幕，已整根去掉；阶段动作改挂右上的
+          // 「阶段操作」方块。
 
-          // 左上：连锁 / 区域计数。
+          // 左上：连锁徽章。
           //
-          // 回合号、阶段、计时与双方 LP 已由 [DuelHudLayer] 的
-          // `TURN 04 / BP / 02:14` 与两条名牌呈现，这里只保留设计稿
-          // 没有、但对局确实需要的两块：连锁数与区域入口。
+          // 回合号、阶段、计时已由 [HudTopRightBar] 的
+          // `TURN 04 / BP / 02:14` 呈现，双方 LP 由 3D 名牌呈现；区域计数条
+          // （HAND/DECK/EXTRA/GY/B）按设计稿去掉。这里只保留设计稿没有、
+          // 但对局确实需要的连锁徽章。
           //
           // 左边距取 24、顶边取 56（设计 px）：前者与名牌同一条竖线，
           // 后者让开名牌的高度区间（14..46）。
-          Positioned(
-            left: 24 * hudScale,
-            top: 56 * hudScale,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (board.chains.isNotEmpty)
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 12 * hudScale,
-                      vertical: 6 * hudScale,
-                    ),
-                    decoration: HudTheme.glowPanel(
-                      glow: HudTheme.gold,
-                      radius: 16 * hudScale,
-                    ),
-                    child: Text(
-                      '连锁 ${board.chains.length}',
-                      style: HudTheme.caption.copyWith(
-                        fontSize: 11 * hudScale,
-                        color: HudTheme.gold,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                // 对方区域计数条（B2）：挂在左上信息簇下方，与连锁徽章对齐。
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: board.chains.isEmpty ? 0 : 6 * hudScale,
-                  ),
-                  child: ZoneCountBar(
-                    handCount: board.opponentHand.length,
-                    deckCount: board.oppDeck,
-                    extraCount: board.oppExtra,
-                    graveCount: board.oppGrave,
-                    removedCount: board.oppRemoved,
-                    scale: hudScale,
-                    onExtraTap: () => _overlayN.openZoneBrowser('opp_extra'),
-                    onGraveTap: () => _overlayN.openZoneBrowser('opp_grave'),
-                    onRemovedTap: () =>
-                        _overlayN.openZoneBrowser('opp_removed'),
+          if (board.chains.isNotEmpty)
+            Positioned(
+              left: 24 * hudScale,
+              top: 56 * hudScale,
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 12 * hudScale,
+                  vertical: 6 * hudScale,
+                ),
+                decoration: HudTheme.glowPanel(
+                  glow: HudTheme.gold,
+                  radius: 16 * hudScale,
+                ),
+                child: Text(
+                  '连锁 ${board.chains.length}',
+                  style: HudTheme.caption.copyWith(
+                    fontSize: 11 * hudScale,
+                    color: HudTheme.gold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
 
-          // 右上按钮组（赛博开关 / 日志 / 投降）已注入 [DuelHudLayer] 的
-          // `topRightActions`，由 HUD 层统一画成设计稿那排 31×31 方块——
-          // 位置、描边、节距都跟 F00 对齐，不再单独摆一排浮动按钮。
+          // 右上按钮组（赛博开关 / 阶段操作 / 日志 / 投降）由页面上方的
+          // [HudTopRightBar] 统一画成设计稿那排 34×34 方块——位置、描边、
+          // 节距都跟 F00 对齐，不再单独摆一排浮动按钮。
 
-          // 左侧卡片详情
+          // 左侧卡片详情：贴左缘停靠的抽屉（原来居中，压住半个场地）。
           if (overlay.showInspector && overlay.inspectedCardCode != null)
             Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: CardDetailPanel(
-                  code: overlay.inspectedCardCode,
-                  info: overlay.inspectedCardInfo,
-                  onClose: _overlayN.dismissInspector,
-                ),
+              left: 12,
+              top: 96,
+              bottom: 132,
+              child: CardDetailPanel(
+                code: overlay.inspectedCardCode,
+                info: overlay.inspectedCardInfo,
+                onClose: _overlayN.dismissInspector,
               ),
             ),
 
@@ -658,61 +756,24 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 己方区域计数条（B2）：置于手牌条/操作条上方，随底部堆叠自然上移，
-                // 避免与居中的操作条重叠（用 Positioned 固定底边会互相遮挡）。
-                Padding(
-                  padding: EdgeInsets.only(bottom: 6 * hudScale),
-                  child: Center(
-                    child: ZoneCountBar(
-                      handCount: board.selfHand.length,
-                      deckCount: board.selfDeck,
-                      extraCount: board.selfExtra,
-                      graveCount: board.selfGrave,
-                      removedCount: board.selfRemoved,
-                      scale: hudScale,
-                      onExtraTap: () => _overlayN.openZoneBrowser('self_extra'),
-                      onGraveTap: () => _overlayN.openZoneBrowser('self_grave'),
-                      onRemovedTap: () =>
-                          _overlayN.openZoneBrowser('self_removed'),
-                    ),
-                  ),
-                ),
                 // 操作条是交互面（召唤/发动/攻击），不跟 s 收：0.42 倍后
                 // 按钮只剩 7dp 高，点不动。它只在有动作时短暂出现。
-                if (fieldActions.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: ActionBar(
-                      entries: fieldActions,
-                      onClose: _cancelOperation,
-                    ),
-                  )
-                else if (handActions.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: ActionBar(
-                      entries: handActions,
-                      onClose: _cancelOperation,
-                    ),
-                  ),
-                // 底边按设计稿手牌扇形的下边距（29 设计 px）让开：
-                // 空手牌时计数条不会贴着屏幕底边。
-                Padding(
-                  padding: EdgeInsets.only(bottom: 29 * hudScale),
-                  child: HandBar(
-                    cards: board.selfHand,
-                    selectedSequence: overlay.selectedHandSequence,
-                    selectableSequences: selectN.inlineSelectableHandSequences,
-                    checkedSequences: selectN.inlineSelectedHandSequences,
-                    scale: hudScale,
-                    onCardTap: _handleHandCardTap,
-                  ),
+                // 卡片动作统一走「点卡弹出的官方菜单」，这里不再挂底部
+                // 操作条——两套菜单面会让「同一个动作在哪儿点」变得随机。
+                // 手牌扇形已由 3D HUD 组件（HandFanComponent）渲染，
+                // 这里只留底部让开的间距，避免操作条压在手牌上。
+                SizedBox(
+                  height:
+                      (HandFanProfile.selfBase.boxH -
+                          HandFanProfile.selfBase.boxOverhang +
+                          29) *
+                      hudScale,
                 ),
               ],
             ),
           ),
 
-          // 取消按钮。底距按「手牌扇形 + 区域计数条」的设计高（≈170）让开，
+          // 取消按钮。底距按手牌区的设计高（≈170）让开，
           // 同样乘 s——否则收窄手牌后这颗按钮会飘在半场中央。
           if (canCancel)
             Positioned(
@@ -851,10 +912,14 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
               ),
             ),
 
-          // 区域浏览器
+          // 区域浏览器：右侧停靠的**非模态**面板。不铺遮罩，面板左侧的场地
+          // 仍然可点（点别的牌堆直接换内容）。上下让开工具栏与操作条。
           if (overlay.openZoneBrowserKey != null)
-            Positioned.fill(
-              child: _ZoneBrowser(zoneKey: overlay.openZoneBrowserKey!),
+            Positioned(
+              right: 12,
+              top: 96,
+              bottom: 132,
+              child: ZoneBrowser(zoneKey: overlay.openZoneBrowserKey!),
             ),
         ],
       ),
@@ -1091,186 +1156,8 @@ class _LogDrawerState extends ConsumerState<_LogDrawer> {
   }
 }
 
-/// 区域浏览器（墓地/额外/除外）底部弹层。
-///
-/// 数据与动作全部走 biz derived provider（对照 room2 zone_browser_modal
-/// 的接线）：zoneBrowserEntriesProvider 在选择窗口激活时会把可发动的
-/// 区域内卡合并进列表，zoneBrowserActionsProvider 把「发动/特殊召唤」
-/// 等动作译成选择窗口应答——旧实现纯检视，墓地诱发发动类操作在 3D 房
-/// 无法完成（死锁）。
-class _ZoneBrowser extends ConsumerWidget {
-  const _ZoneBrowser({required this.zoneKey});
 
-  final String zoneKey;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final entries = ref.watch(zoneBrowserEntriesProvider(zoneKey));
-    final overlay = ref.watch(fieldOverlayProvider);
-    final actions = ref.watch(zoneBrowserActionsProvider(zoneKey));
-    final activatable = ref.watch(
-      zoneBrowserActivatableSequencesProvider(zoneKey),
-    );
-    final overlayN = ref.read(fieldOverlayProvider.notifier);
-    final boardN = ref.read(duelFieldProvider.notifier);
-    // 观战者没有「己方 / 对方」，用引擎编号代替。
-    final isDuelist = ref.watch(
-      duelRoomProvider.select((s) => s.selfType.isDuelist),
-    );
-    final title = switch (zoneKey) {
-      'self_grave' => '${_seatLabel(0, isDuelist: isDuelist)}墓地',
-      'opp_grave' => '${_seatLabel(1, isDuelist: isDuelist)}墓地',
-      'self_removed' => '${_seatLabel(0, isDuelist: isDuelist)}除外',
-      'opp_removed' => '${_seatLabel(1, isDuelist: isDuelist)}除外',
-      'self_extra' => '${_seatLabel(0, isDuelist: isDuelist)}额外卡组',
-      'opp_extra' => '${_seatLabel(1, isDuelist: isDuelist)}额外卡组',
-      _ => zoneKey,
-    };
-    return Row(
-      children: [
-        Expanded(
-          child: GestureDetector(
-            onTap: overlayN.closeZoneBrowser,
-            child: const ColoredBox(color: Color(0x66000000)),
-          ),
-        ),
-        Expanded(
-          child: Container(
-            color: HudTheme.bgDeep,
-            padding: const EdgeInsets.all(16),
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text('$title（${entries.length}）', style: HudTheme.title),
-                      const Spacer(),
-                      InkWell(
-                        onTap: overlayN.closeZoneBrowser,
-                        child: const Icon(
-                          Icons.close,
-                          color: HudTheme.textSecondary,
-                          size: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Divider(color: HudTheme.panelBorder),
-                  Expanded(
-                    child: entries.isEmpty
-                        ? const Center(
-                            child: Text('（空）', style: HudTheme.caption),
-                          )
-                        : GridView.builder(
-                            gridDelegate:
-                                const SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: 82,
-                                  childAspectRatio: 59 / 86,
-                                  mainAxisSpacing: 8,
-                                  crossAxisSpacing: 8,
-                                ),
-                            itemCount: entries.length,
-                            itemBuilder: (context, index) {
-                              final entry = entries[index];
-                              final selected =
-                                  overlay.selectedZoneBrowserSequence ==
-                                  entry.sequence;
-                              // 当前窗口下可发动/可召唤的卡：右上角
-                              // 「可发动」角标（与选中描边区分）。
-                              final canActivate = activatable.contains(
-                                entry.sequence,
-                              );
-                              return GestureDetector(
-                                onTap: () {
-                                  final code = entry.code;
-                                  unawaited(boardN.ensureCardInfo(code));
-                                  // 点卡 = 选中（驱动动作菜单）+ 检视；
-                                  // 可执行动作经下方动作栏回包应答。
-                                  overlayN.applyZoneBrowserCardInspect(
-                                    entry.sequence,
-                                    code,
-                                    boardN.getCardInfo(code),
-                                  );
-                                },
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: selected
-                                        ? Border.all(
-                                            color: HudTheme.cyan,
-                                            width: 2,
-                                          )
-                                        : null,
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        CardImage(
-                                          code: entry.code,
-                                          width: 82,
-                                          height: 120,
-                                        ),
-                                        if (canActivate)
-                                          Positioned(
-                                            left: 2,
-                                            top: 2,
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 3,
-                                                    vertical: 1,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: HudTheme.cyan,
-                                                borderRadius:
-                                                    BorderRadius.circular(3),
-                                              ),
-                                              child: const Text(
-                                                '可发动',
-                                                style: TextStyle(
-                                                  color: Colors.black,
-                                                  fontSize: 7,
-                                                  fontWeight: FontWeight.w900,
-                                                  height: 1.2,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                  // 可执行动作（发动/特殊召唤等，biz 已译成选择窗口应答）
-                  if (actions.isNotEmpty) ...[
-                    const Divider(color: HudTheme.panelBorder),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        for (final action in actions)
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: HudTheme.cyanDim,
-                            ),
-                            onPressed: action.onTap,
-                            child: Text(action.label),
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
+/// idle（还没收到 MSG_NEW_PHASE）落在抽卡阶段，避免 HUD 空着。
+DuelPhase _displayPhase(DuelPhase phase) =>
+    phase == DuelPhase.idle ? DuelPhase.dp : phase;

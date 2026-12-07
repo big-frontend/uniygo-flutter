@@ -17,14 +17,7 @@ dependencies:
   flutter_portal: ^1.1.4
   flame: ^1.38.0
   vector_math: ^2.1.4
-  # flame_3d 0.3.0 未适配 Flutter 3.47，锁定 monorepo 修复提交并 vendor 到
-  # packages/flame_3d（另含 uniygo 补丁：shaderbundle 预载逐资产容错，
-  # 否则与 flutter_scene 共存时 ShaderLibrary 初始化随机失败）。
-  flame_3d:
-    git:
-      url: https://github.com/flame-engine/flame.git
-      path: packages/flame_3d
-      ref: 0453bad6e726ff90610baec86e5c24dc4c89a5a4
+  flame_3d: 0.3.2
   biz:
     path: ../../packages/biz
   duelink:

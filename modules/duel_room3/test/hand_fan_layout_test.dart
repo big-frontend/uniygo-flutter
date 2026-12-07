@@ -1,24 +1,39 @@
-import 'dart:math' as math;
-
-import 'package:biz/widgets/card_image.dart';
-import 'package:duel_room3/field/models/hand_fan_layout.dart';
-import 'package:duel_room3/field/models/hand_fan_spec.dart';
-import 'package:duel_room3/field/widgets/hand_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:duel_room3/field/components/hand_fan/hand_fan_component.dart';
+import 'package:duel_room3/field/components/hand_fan/hand_fan_geometry.dart';
+import 'package:duel_room3/field/components/hand_fan/hand_fan_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vector_math/vector_math.dart';
 
-/// 设计稿《03 动效时间轴》第 09 行「手牌扇形重排 320ms」的几何单测。
+/// 手牌扇形几何 + 重排动画单测：
+/// 等尺寸卡绕卡心旋转成拱形扇面，卡心随偏离中心递减上浮（凸弧）；
+/// 我方从左到右、对方（[mirrored]）从右到左，互为镜像。
 void main() {
   const maxWidth = 620.0;
 
-  HandFanLayout layout(int count, {double width = maxWidth}) =>
-      HandFanLayout(count: count, maxWidth: width);
+  HandFanLayout layout(
+    int count, {
+    double width = maxWidth,
+    bool mirrored = false,
+  }) => HandFanLayout(count: count, maxWidth: width, mirrored: mirrored);
 
-  group('HandFanLayout 扇形几何', () {
+  group('HandFanLayout 横排几何', () {
     test('单张牌居中，水平偏移为 0', () {
       final fan = layout(1);
       expect(fan.centerDx(0), closeTo(0, 1e-9));
       expect(fan.leftOf(0), closeTo((maxWidth - 64) / 2, 1e-9));
+    });
+
+    test('左右镜像：我方从左到右、对方从右到左', () {
+      for (final count in [2, 5, 8]) {
+        final normal = layout(count);
+        final mirror = layout(count, mirrored: true);
+        for (var i = 0; i < count; i++) {
+          expect(mirror.centerDx(i), closeTo(-normal.centerDx(i), 1e-9));
+        }
+        // 下标 0：我方在左、对方在右。
+        expect(normal.centerDx(0), lessThan(0));
+        expect(mirror.centerDx(0), greaterThan(0));
+      }
     });
 
     test('对称性：奇数张左右镜像', () {
@@ -26,8 +41,6 @@ void main() {
       expect(fan.centerDx(0), closeTo(-fan.centerDx(4), 1e-9));
       expect(fan.centerDx(1), closeTo(-fan.centerDx(3), 1e-9));
       expect(fan.centerDx(2), closeTo(0, 1e-9));
-      expect(fan.arcLiftAt(0), closeTo(fan.arcLiftAt(4), 1e-9));
-      expect(fan.angleAt(0), closeTo(-fan.angleAt(4), 1e-9));
     });
 
     test('对称性：偶数张中心落在偏左半张，仍左右镜像', () {
@@ -65,52 +78,39 @@ void main() {
       }
     });
 
-    test('凸弧：中心最高（arcLift），向两端单调递减到 0', () {
-      final fan = layout(7);
-      final lifts = [for (var i = 0; i < 7; i++) fan.arcLiftAt(i)];
-      expect(lifts[3], closeTo(HandFanLayout.arcLift, 1e-9));
-      expect(lifts[0], closeTo(0, 1e-9));
-      expect(lifts[6], closeTo(0, 1e-9));
-      for (var i = 1; i <= 3; i++) {
-        expect(lifts[i], greaterThan(lifts[i - 1]));
-        expect(lifts[6 - i], greaterThan(lifts[6 - i + 1]));
-      }
+    test('凸弧：中心卡升起最高，两侧递减至 0', () {
+      final fan = layout(5);
+      expect(fan.arcLiftAt(2), closeTo(HandFanLayout.arcLift, 1e-9));
+      expect(fan.arcLiftAt(1), greaterThan(0));
+      expect(fan.arcLiftAt(0), closeTo(0, 1e-9));
+      // 左右对称
+      expect(fan.arcLiftAt(1), closeTo(fan.arcLiftAt(3), 1e-9));
+      expect(fan.arcLiftAt(0), closeTo(fan.arcLiftAt(4), 1e-9));
     });
 
-    test('单张 / 两张时凸弧不产生负偏移', () {
-      expect(layout(1).arcLiftAt(0), closeTo(HandFanLayout.arcLift, 1e-9));
-      final fan = layout(2);
-      for (var i = 0; i < 2; i++) {
-        expect(fan.arcLiftAt(i), greaterThanOrEqualTo(0));
-        expect(fan.arcLiftAt(i), lessThanOrEqualTo(HandFanLayout.arcLift));
-      }
-    });
-
-    test('旋转角关于中心反对称', () {
-      for (final count in <int>[2, 3, 6, 9]) {
-        final fan = layout(count);
-        for (var i = 0; i < count; i++) {
-          expect(
-            fan.angleAt(i),
-            closeTo(-fan.angleAt(count - 1 - i), 1e-9),
-            reason: 'count=$count i=$i',
-          );
-        }
-        if (count.isOdd) {
-          expect(fan.angleAt(count ~/ 2), closeTo(0, 1e-9));
-        }
-      }
+    test('放射旋转：中心 0，左右反号且随距离增大', () {
+      final fan = layout(5);
+      expect(fan.angleAt(2), closeTo(0, 1e-9));
+      expect(fan.angleAt(0), lessThan(0));
+      expect(fan.angleAt(4), greaterThan(0));
+      expect(fan.angleAt(0), closeTo(-fan.angleAt(4), 1e-9));
+      expect(fan.angleAt(0).abs(), greaterThan(fan.angleAt(1).abs()));
+      // 镜像后角度也反过来（对方扇面左右互换）。
+      final mirror = layout(5, mirrored: true);
+      expect(mirror.angleAt(0), closeTo(-fan.angleAt(0), 1e-9));
     });
 
     test('leftOf 保持卡心与可用宽度中心对齐', () {
       for (final count in <int>[1, 2, 5, 13, 30]) {
-        final fan = layout(count);
-        for (var i = 0; i < count; i++) {
-          expect(
-            fan.leftOf(i) + HandFanLayout.cardWidth / 2,
-            closeTo(maxWidth / 2 + fan.centerDx(i), 1e-9),
-            reason: 'count=$count i=$i',
-          );
+        for (final mirrored in [false, true]) {
+          final fan = layout(count, mirrored: mirrored);
+          for (var i = 0; i < count; i++) {
+            expect(
+              fan.leftOf(i) + HandFanLayout.cardWidth / 2,
+              closeTo(maxWidth / 2 + fan.centerDx(i), 1e-9),
+              reason: 'count=$count i=$i mirrored=$mirrored',
+            );
+          }
         }
       }
     });
@@ -126,12 +126,14 @@ void main() {
       }
     });
 
-    test('centerAt 与 centerDx / arcLiftAt 一致（凸弧朝上为负 y）', () {
-      final fan = layout(5);
-      for (var i = 0; i < 5; i++) {
-        final center = fan.centerAt(i);
-        expect(center.dx, closeTo(fan.centerDx(i), 1e-9));
-        expect(center.dy, closeTo(-fan.arcLiftAt(i), 1e-9));
+    test('centerAt：dy = -arcLift（凸弧向屏上方）', () {
+      for (final mirrored in [false, true]) {
+        final fan = layout(5, mirrored: mirrored);
+        for (var i = 0; i < 5; i++) {
+          final center = fan.centerAt(i);
+          expect(center.dx, closeTo(fan.centerDx(i), 1e-9));
+          expect(center.dy, closeTo(-fan.arcLiftAt(i), 1e-9));
+        }
       }
     });
 
@@ -142,260 +144,386 @@ void main() {
     });
   });
 
-  group('HandBar 320ms 重排', () {
-    Widget host(List<int> cards, {double scale = 1.0}) => MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: HandBar(
-            cards: cards,
-            selectedSequence: null,
-            selectableSequences: const {},
-            checkedSequences: const {},
-            scale: scale,
-            onCardTap: (_, _) {},
-          ),
-        ),
-      ),
-    );
+  group('HandFanProfile（3D 手牌扇形）', () {
+    // 3D 版把扇形几何从 Widget 里抽成纯 Dart，产物为「设计 px 位姿」，
+    // 由 HandFanComponent 乘世界换算落到 HUD 平面上。这里只验几何本身。
+    const self = HandFanProfile.selfBase;
+    const opp = HandFanProfile.oppSide;
 
-    testWidgets('增删牌时滑动重排：离场卡淡出 320ms 后卸载', (tester) async {
-      await tester.pumpWidget(host(const [1, 2, 3]));
-      expect(find.byType(CardImage), findsNWidgets(3));
-
-      // 抽牌：新卡入场，原有卡滑动
-      await tester.pumpWidget(host(const [1, 2, 3, 4]));
-      await tester.pump(const Duration(milliseconds: 160));
-      expect(find.byType(CardImage), findsNWidgets(4));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(tester.takeException(), isNull);
-
-      // 弃牌：离场卡先淡出，再移除
-      await tester.pumpWidget(host(const [1, 2, 3]));
-      expect(find.byType(CardImage), findsNWidgets(4));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(CardImage), findsNWidgets(3));
-
-      // 手牌清空
-      await tester.pumpWidget(host(const []));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(CardImage), findsNWidgets(0));
-      expect(tester.takeException(), isNull);
+    test('两侧规格与设计稿一致：己方 89×125 / 396.47 盒，对方 62×78 / 300 盒', () {
+      expect(self.cardW, 89);
+      expect(self.cardH, 125);
+      expect(self.centerGap, 54.4);
+      expect(self.boxW, closeTo(396.47, 0.01));
+      expect(self.boxH, closeTo(160.14, 0.01));
+      expect(opp.cardW, closeTo(62.21, 1e-9));
+      expect(opp.cardH, closeTo(78.09, 1e-9));
+      expect(opp.centerGap, closeTo(37.059, 1e-9));
+      expect(opp.boxW, 300);
+      expect(opp.boxH, closeTo(176.47, 1e-9));
+      // 对方卡背版：5 张 36°（步进 9°）；己方统一基准按 45°/n 取步进。
+      expect(opp.spanAngleDeg(5), closeTo(36, 1e-9));
+      expect(opp.stepAngleDeg, 9);
+      expect(self.spanAngleDeg(6), closeTo(37.5, 1e-9));
+      expect(self.stepAngleDeg, 7.5);
     });
 
-    testWidgets('重复卡号切洗不抛异常（贪心身份匹配）', (tester) async {
-      await tester.pumpWidget(host(const [1, 1, 2, 2, 3]));
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(host(const [2, 1, 3, 1, 2]));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(CardImage), findsNWidgets(5));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('320ms easeInOutCubic：160ms 时恰好滑到起止的中点', (tester) async {
-      /// 取每张卡的左边距并排序。
-      ///
-      /// 不能直接按建树顺序取：`HandBar` 为了对齐设计稿的遮挡关系，
-      /// 按 |k| 升序（中心 → 外圈）绘制，建树顺序≠手牌顺序。
-      /// 左边距随手牌序号单调递增，排序后即手牌顺序。
-      List<double> lefts() =>
-          tester
-              .widgetList<Positioned>(
-                find.descendant(
-                  of: find.byType(HandBar),
-                  matching: find.byType(Positioned),
-                ),
-              )
-              .map((p) => p.left!)
-              .toList()
-            ..sort();
-
-      await tester.pumpWidget(host(const [11, 22, 33]));
-      final before = lefts();
-      expect(before, hasLength(3));
-
-      // 抽到第 4 张：3 张老卡各自左移让位，新卡淡入
-      await tester.pumpWidget(host(const [11, 22, 33, 44]));
-      await tester.pump(const Duration(milliseconds: 160));
-      final mid = lefts();
-      expect(mid, hasLength(4));
-      // 新卡半程透明度 0.5（淡入），老卡始终不透明
-      final midOpacities = tester
-          .widgetList<Opacity>(
-            find.descendant(
-              of: find.byType(HandBar),
-              matching: find.byType(Opacity),
-            ),
-          )
-          .map((o) => o.opacity)
-          .toList();
-      expect(midOpacities.where((v) => v > 0 && v < 1), isNotEmpty);
-      expect(midOpacities, contains(1.0));
-
-      await tester.pump(const Duration(milliseconds: 140)); // 累计 300ms
-      final nearEnd = lefts();
-
-      await tester.pump(const Duration(milliseconds: 60)); // 累计 360ms
-      final after = lefts();
-      expect(after, hasLength(4));
-
-      // 老卡确实动了（不是原地不动，也不是立刻瞬移）
-      expect(after[0], isNot(closeTo(before[0], 1)));
-      for (var i = 0; i < 3; i++) {
-        // 半程在起止之间，且接近中点（Curves.easeInOutCubic 在 0.5 处
-        // 略小于 0.5，故留 2px 余量而不是严格相等）
-        expect(mid[i], closeTo((before[i] + after[i]) / 2, 2));
-        // 300ms 时还没到位 → 时长确实是 320ms 而不是更短
-        expect((nearEnd[i] - after[i]).abs(), greaterThan(0.05));
-      }
-    });
-
-    testWidgets('排列宽度恒为 620：卡数变化时整排不横向弹动', (tester) async {
-      double barWidth() => tester
-          .getSize(
-            find
-                .descendant(
-                  of: find.byType(HandBar),
-                  matching: find.byType(SizedBox),
-                )
-                .first,
-          )
-          .width;
-      await tester.pumpWidget(host(const [7]));
-      final one = barWidth();
-      await tester.pumpWidget(host(const [7, 8, 9, 10, 11, 12, 13]));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(barWidth(), closeTo(one, 1e-9));
-      expect(one, closeTo(620, 1e-9));
-    });
-
-    test('设计稿五张卡的 AABB 反解出等大卡 88×118', () {
-      // 设计稿 `597:4513` 的 relativeTransform 实测：五张卡旋转角不同，
-      // 组件导出的 absoluteBoundingBox 会随角度放大，很容易被误读成
-      // 「外圈卡更大」。这里是那条结论的回归锁：
-      //   W = w·cosθ + h·sinθ，H = w·sinθ + h·cosθ
-      const design = <({double deg, double w, double h})>[
-        (deg: 17, w: 118.6547, h: 138.5723),
-        (deg: 10, w: 107.1536, h: 131.4883),
-        (deg: 3, w: 94.0551, h: 122.4434),
-        (deg: 4, w: 96.0169, h: 123.8516),
-        (deg: 11, w: 108.8986, h: 132.6230),
-      ];
-      for (final e in design) {
-        final t = e.deg * math.pi / 180;
-        final c = math.cos(t);
-        final s = math.sin(t);
-        final det = c * c - s * s;
-        final w = (e.w * c - e.h * s) / det;
-        final h = (e.h * c - e.w * s) / det;
-        expect(w, closeTo(HandFanSpec.cardW, 0.5), reason: '${e.deg}°');
-        expect(h, closeTo(HandFanSpec.cardH, 0.5), reason: '${e.deg}°');
-      }
-      // 6 张 / 36° / 7.2°（主视图注解）。
-      expect(HandFanSpec.spanAngle(6), closeTo(36, 1e-9));
-    });
-
-    testWidgets('六张手牌：卡心等距、弧面外沉（几何按设计稿）', (tester) async {
-      await tester.pumpWidget(host(const [1, 2, 3, 4, 5, 6]));
-
-      // 按 `left` 排序即手牌顺序（绘制顺序是 |k| 升序），再断言：
-      // 卡宽统一 88、卡心间距 54.6、bottom = 41 − 30k²。
-      final poses =
-          tester
-              .widgetList<Positioned>(
-                find.descendant(
-                  of: find.byType(HandBar),
-                  matching: find.byType(Positioned),
-                ),
-              )
-              .toList()
-            ..sort((a, b) => a.left!.compareTo(b.left!));
-      expect(poses, hasLength(6));
-
-      for (var i = 1; i < 6; i++) {
-        expect(
-          poses[i].left! - poses[i - 1].left!,
-          closeTo(HandFanSpec.centerGap, 0.01),
-          reason: '卡心间距恒定',
-        );
-      }
-      // 整排关于排布区（620 设计宽）中轴对称。
+    test('6 张用设计稿 648:253 规格：89×125 / 7.5° / 54.4 / 二次下沉', () {
+      final p = HandFanProfile.forCount(6);
+      expect(p.cardW, 89);
+      expect(p.cardH, 125);
+      expect(p.stepAngleDeg, 7.5);
+      expect(p.centerGap, 54.4);
+      expect(p.boxW, closeTo(396.47, 0.01));
+      expect(p.boxH, closeTo(160.14, 0.01));
+      // 最外张张开 18.75°（6 张合计 37.5°）。
+      final outer = p.poseAt(0, 6);
       expect(
-        (poses[0].left! + poses[5].left! + HandFanSpec.cardW) / 2,
-        closeTo(310, 0.01),
+        outer.angle,
+        closeTo(-18.75 * 3.141592653589793 / 180, 1e-9),
       );
+      expect(p.spanAngleDeg(6), closeTo(37.5, 1e-9));
+      // 卡心等距 54.4，整排居中对齐盒心。
+      expect(
+        p.poseAt(5, 6).centerX - p.poseAt(0, 6).centerX,
+        closeTo(5 * 54.4, 1e-9),
+      );
+      expect(
+        (p.poseAt(0, 6).centerX + p.poseAt(5, 6).centerX) / 2,
+        closeTo(p.boxW / 2, 1e-9),
+      );
+      // 二次下沉：中间两张几乎不动，两端才明显下沉（设计稿实测
+      // 23.8 / 9.1 / 3.2）。
+      final tops = List.generate(6, (i) => p.poseAt(i, 6).top);
+      expect(tops[2], closeTo(tops[3], 1e-9));
+      expect(tops[1], lessThan(tops[0]));
+      expect(tops[2], lessThan(tops[1]));
+      expect(tops[0] - tops[2], closeTo(20.6, 1.2));
+      expect(tops[0] + p.cardH, closeTo(148.6, 1.5));
+    });
 
-      // 弧面：bottom = boxH − cardH − edgeDrop·k²（中心最高，外圈下沉）。
-      for (var i = 0; i < 6; i++) {
-        final k = (i - 2.5) / 2.5;
-        expect(
-          poses[i].bottom,
-          closeTo(
-            HandFanSpec.boxH - HandFanSpec.cardH - HandFanSpec.edgeDrop * k * k,
-            0.01,
-          ),
-          reason: 'k=$k',
-        );
+    test('任意张数都是扇形：总张角 ≤45°、间距不塌、卡不越出盒', () {
+      for (var n = 1; n <= 15; n++) {
+        final p = HandFanProfile.forCount(n);
+        expect(p.spanAngleDeg(n), lessThanOrEqualTo(45.0 + 1e-9));
+        final gap = p.gapFor(n);
+        expect(gap, greaterThanOrEqualTo(p.minGap));
+        // 最外张位姿必须落在盒内（不越出下沿）。
+        final outer = p.poseAt(0, n);
+        expect(outer.top + p.cardH, lessThanOrEqualTo(p.boxH + 1e-6));
+        // 最外张夹角随张数**单调有界**（45° / n 的步进，最多逼近 22.5°），
+        // 不会像固定步进那样 10 张就转到 ±34° 炸开。
+        expect(p.poseAt(0, n).angle.abs(), lessThan(23 * 3.141592653589793 / 180));
       }
     });
 
-    testWidgets('scale：卡面与排布区等比收（设计 620 × 88×118 × s）', (tester) async {
-      await tester.pumpWidget(host(const [7], scale: 0.42));
-
-      // 单张卡落在扇形中心，尺寸就是设计稿的卡面 88×118（所有卡一致）。
-      // 取卡壳本身（CardImage 在内侧还会被 fit 撑开，量不准）。
-      final card = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(HandBar),
-              matching: find.byType(AnimatedContainer),
-            )
-            .first,
+    test('张数只换步进/间距，卡面与弧度统一（不再分 5/6 两版）', () {
+      // 所有张数共用 648:253 的卡面与弧线，总张角恒为 37.5°，
+      // 步进 = 37.5° / (n − 1)。
+      for (final n in [1, 3, 5, 6, 10]) {
+        expect(HandFanProfile.forCount(n).cardH, 125);
+        expect(HandFanProfile.forCount(n).cardW, 89);
+        expect(
+          HandFanProfile.forCount(n).stepAngleDeg,
+          closeTo(n <= 1 ? 0 : 37.5 / (n - 1), 1e-9),
+        );
+      }
+      expect(HandFanProfile.forCount(5).stepAngleDeg, closeTo(9.375, 1e-9));
+      expect(HandFanProfile.forCount(6).stepAngleDeg, 7.5);
+      // 对方卡面规格恒定，但角度也按张数均分（不再固定 9° 炸开）。
+      expect(HandFanProfile.forCount(6, self: false).cardH, 78.09);
+      expect(
+        HandFanProfile.forCount(6, self: false).stepAngleDeg,
+        closeTo(7.2, 1e-9),
       );
-      expect(card.width, closeTo(HandFanSpec.cardW * 0.42, 0.01));
-      expect(card.height, closeTo(HandFanSpec.cardH * 0.42, 0.01));
-
-      // 排布区宽度跟着收：不再是 620 逻辑 px
-      final bar = tester.getSize(
-        find
-            .descendant(
-              of: find.byType(HandBar),
-              matching: find.byType(SizedBox),
-            )
-            .first,
-      );
-      expect(bar.width, closeTo(620 * 0.42, 0.01));
-      // 高度 = 扇形实例盒 159（中心卡顶 → 最外侧卡底角）× s
-      expect(bar.height, closeTo(HandFanSpec.boxH * 0.42, 0.01));
     });
 
-    testWidgets('scale 变化（横竖屏切换）触发重排且不抛异常', (tester) async {
-      await tester.pumpWidget(host(const [1, 2, 3]));
-      final before = tester
-          .getRect(
-            find
-                .descendant(
-                  of: find.byType(HandBar),
-                  matching: find.byType(AnimatedContainer),
-                )
-                .first,
-          )
-          .width;
-      await tester.pumpWidget(host(const [1, 2, 3], scale: 0.42));
-      // 重排动画 320ms，卡面自己的 AnimatedContainer 还要再走 160ms——
-      // 单帧 pump 只会把 lerp 推到终点，隐式动画才刚起步。
-      await tester.pumpAndSettle();
-      final after = tester
-          .getRect(
-            find
-                .descendant(
-                  of: find.byType(HandBar),
-                  matching: find.byType(AnimatedContainer),
-                )
-                .first,
-          )
-          .width;
-      expect(after, closeTo(before * 0.42, 0.01));
-      expect(tester.takeException(), isNull);
+    test('单张牌居中、不旋转、顶边 = arcTop', () {
+      final pose = self.poseAt(0, 1);
+      expect(pose.centerX, closeTo(self.boxW / 2, 1e-9));
+      expect(pose.top, closeTo(self.arcTop, 1e-9));
+      expect(pose.angle, closeTo(0, 1e-9));
+      expect(pose.width, self.cardW);
+      expect(pose.height, self.cardH);
+    });
+
+    test('左右对称：奇数张镜像、偶数张居中偏半格', () {
+      for (final count in [3, 5, 7]) {
+        for (var i = 0; i < count; i++) {
+          expect(
+            self.poseAt(i, count).centerX - self.boxW / 2,
+            closeTo(
+              -(self.poseAt(count - 1 - i, count).centerX - self.boxW / 2),
+              1e-9,
+            ),
+          );
+        }
+      }
+    });
+
+    test('越偏离中心越下沉（凸弧向屏上方）', () {
+      final poses = List.generate(5, (i) => self.poseAt(i, 5));
+      // 中心卡最高（top 最小），两端最低。
+      expect(poses[2].top, lessThan(poses[1].top));
+      expect(poses[1].top, lessThan(poses[0].top));
+      expect(
+        poses[1].top - poses[2].top,
+        closeTo(self.dropPerStep, 1e-9),
+      );
+    });
+
+    test('夹角按偏移步进，中心为 0', () {
+      final center = self.poseAt(2, 5);
+      expect(center.angle, closeTo(0, 1e-9));
+      final left1 = self.poseAt(1, 5);
+      expect(
+        left1.angle,
+        closeTo(-self.stepAngleDeg * 3.141592653589793 / 180, 1e-9),
+      );
+    });
+
+    test('镜像（对方手牌）：下标 0 落在最右且角度反向', () {
+      final normal = opp.poseAt(0, 5);
+      final mirrored = opp.poseAt(0, 5, mirrored: true);
+      expect(normal.centerX, lessThan(opp.boxW / 2));
+      expect(mirrored.centerX, greaterThan(opp.boxW / 2));
+      expect(mirrored.angle, greaterThan(0));
+      // 堆叠顺序也跟着镜像：下标 0 压在最上层。
+      expect(opp.stackOrder(5, mirrored: true).first, 0);
+      expect(opp.stackOrder(5).first, 4);
+    });
+
+    test('抬起态（选中/勾选）额外上浮 activeLift', () {
+      final flat = self.poseAt(2, 5);
+      final lifted = self.poseAt(2, 5, lifted: true);
+      expect(
+        flat.top - lifted.top,
+        closeTo(HandFanProfile.activeLift, 1e-9),
+      );
+    });
+
+    test('张数多时间距收窄但不低于 minGap', () {
+      for (final count in [1, 3, 5, 8, 12]) {
+        final gap = self.gapFor(count);
+        expect(gap, lessThanOrEqualTo(self.centerGap));
+        expect(gap, greaterThanOrEqualTo(self.minGap));
+      }
+      var prev = self.gapFor(1);
+      for (var count = 2; count <= 12; count++) {
+        final gap = self.gapFor(count);
+        expect(gap, lessThanOrEqualTo(prev + 1e-9));
+        prev = gap;
+      }
+    });
+
+    test('牌数超过 5 张时总下沉锁在 2 步内，卡底不越出实例盒', () {
+      for (final count in [5, 6, 8, 10, 12]) {
+        var maxTop = 0.0;
+        for (var i = 0; i < count; i++) {
+          final top = self.poseAt(i, count).top;
+          if (top > maxTop) maxTop = top;
+        }
+        expect(maxTop + self.cardH, lessThanOrEqualTo(self.boxH + 1e-9));
+      }
+    });
+
+    test('命中顺序由右往左：最右的卡压在最上层（设计稿实测右压左）', () {
+      final order = self.stackOrder(5);
+      expect(order.first, 4, reason: '下标 4 是最右，压在最上层');
+      expect(order.last, 0);
+      expect(order.toSet().length, 5);
+    });
+
+    test('零张牌不崩，堆叠顺序为空', () {
+      expect(self.stackOrder(0), isEmpty);
+      expect(self.gapFor(0), self.centerGap);
+    });
+
+    test('不论多少张数都是同一把扇形：总张角与两端角度恒定', () {
+      const deg = 3.141592653589793 / 180;
+      for (var n = 2; n <= 15; n++) {
+        final p = HandFanProfile.forCount(n);
+        expect(p.spanAngleDeg(n), closeTo(37.5, 1e-9), reason: 'n=$n 己方');
+        expect(
+          p.poseAt(0, n).angle,
+          closeTo(-18.75 * deg, 1e-9),
+          reason: 'n=$n 左端',
+        );
+        expect(
+          p.poseAt(n - 1, n).angle,
+          closeTo(18.75 * deg, 1e-9),
+          reason: 'n=$n 右端',
+        );
+        // 相邻夹角等差、左右严格对称。
+        for (var i = 1; i < n; i++) {
+          expect(
+            p.poseAt(i, n).angle - p.poseAt(i - 1, n).angle,
+            closeTo(p.stepAngleDeg * deg, 1e-9),
+          );
+          expect(
+            p.poseAt(i, n).angle,
+            closeTo(-p.poseAt(n - 1 - i, n).angle, 1e-9),
+          );
+        }
+        final opp = HandFanProfile.forCount(n, self: false);
+        expect(opp.spanAngleDeg(n), closeTo(36, 1e-9), reason: 'n=$n 对方');
+        expect(opp.cardW, closeTo(62.21, 1e-9));
+      }
+      // 单张：不旋转，是扇形在 1 张时的退化形态。
+      final one = HandFanProfile.forCount(1);
+      expect(one.stepAngleDeg, 0);
+      expect(one.poseAt(0, 1).angle, 0);
+      expect(one.spanAngleDeg(1), 0);
+    });
+  });
+
+  group('HandFanPose 插值', () {
+    test('t=0 / t=1 返回端点原值', () {
+      final a = HandFanProfile.selfBase.poseAt(0, 3);
+      final b = HandFanProfile.selfBase.poseAt(2, 3);
+      expect(HandFanPose.lerp(a, b, 0).centerX, closeTo(a.centerX, 1e-9));
+      expect(HandFanPose.lerp(a, b, 1).centerX, closeTo(b.centerX, 1e-9));
+    });
+
+    test('t=0.5 取中点（含角度与尺寸）', () {
+      final a = HandFanProfile.selfBase.poseAt(0, 3);
+      final b = HandFanProfile.selfBase.poseAt(2, 3);
+      final mid = HandFanPose.lerp(a, b, 0.5);
+      expect(mid.centerX, closeTo((a.centerX + b.centerX) / 2, 1e-9));
+      expect(mid.angle, closeTo((a.angle + b.angle) / 2, 1e-9));
+      expect(mid.width, closeTo((a.width + b.width) / 2, 1e-9));
+      expect(mid.height, closeTo((a.height + b.height) / 2, 1e-9));
+    });
+  });
+
+  // ── 3D 深度错层：实机两级偏差 ──────────────────────────────────
+  // ① z = −dz 与补偿方向相反 → 卡越来越小、挤成一叠；
+  // ② 只补卡偏移、漏补父位置 → 整排向右下阶梯下沉、末几张裁出屏幕。
+  group('HandFanDepth（3D 深度错层 / 透视补偿）', () {
+    const d = HandFanDepth.hudDistance;
+
+    test('任意张数：深度沿 +Z 单调递增、总跨度恒定', () {
+      for (var n = 1; n <= 15; n++) {
+        expect(HandFanDepth.at(0, n), 0);
+        if (n > 1) {
+          expect(HandFanDepth.at(n - 1, n), closeTo(HandFanDepth.span, 1e-9));
+          for (var i = 1; i < n; i++) {
+            expect(
+              HandFanDepth.at(i, n),
+              greaterThan(HandFanDepth.at(i - 1, n)),
+              reason: 'n=$n i=$i：下标越大越近，右压左',
+            );
+          }
+        }
+        for (var i = 0; i < n; i++) {
+          final dz = HandFanDepth.at(i, n);
+          expect(dz, greaterThanOrEqualTo(0));
+          expect(dz, lessThan(d * 0.5), reason: '不会贴到相机附近');
+          expect(HandFanDepth.scale(i, n), greaterThan(0.5));
+        }
+      }
+    });
+
+    test('透视补偿后屏幕尺寸对所有卡恒定（不再越往右越小）', () {
+      for (var n = 1; n <= 15; n++) {
+        for (var i = 0; i < n; i++) {
+          expect(
+            HandFanDepth.screenFactor(i, n),
+            closeTo(1 / d, 1e-12),
+            reason: 'n=$n i=$i',
+          );
+        }
+      }
+    });
+
+    test('父位置一并补偿后屏幕位置恒定（不再向右下阶梯下沉）', () {
+      // 手牌盒贴画面底部：fy 是大负值；fx 接近 0（水平居中）。
+      const fy = -1.057;
+      const fx = 0.0;
+      for (var n = 1; n <= 15; n++) {
+        for (var i = 0; i < n; i++) {
+          const dy = -0.009;
+          const dx = 0.28;
+          expect(
+            HandFanDepth.screenPositionFactor(
+              i,
+              n,
+              parentOffset: fy,
+              designOffset: dy,
+            ),
+            closeTo((fy + dy) / d, 1e-12),
+            reason: 'n=$n i=$i 屏幕 y',
+          );
+          expect(
+            HandFanDepth.screenPositionFactor(
+              i,
+              n,
+              parentOffset: fx,
+              designOffset: dx,
+            ),
+            closeTo((fx + dx) / d, 1e-12),
+            reason: 'n=$n i=$i 屏幕 x',
+          );
+        }
+      }
+    });
+
+    test('漏补父位置确实会让手牌越推越下（回归保护）', () {
+      const fy = -1.057;
+      for (var i = 1; i < 5; i++) {
+        final dz = HandFanDepth.at(i, 5);
+        final wrong = fy / (d - dz); // 只写 dx*k，父位置留在原深度
+        expect(wrong, lessThan(fy / d));
+      }
+    });
+
+    test('z 方向写反时补偿确实失效（回归保护）', () {
+      for (var n = 2; n <= 15; n++) {
+        for (var i = 0; i < n; i++) {
+          final dz = HandFanDepth.at(i, n);
+          if (dz <= 0) continue;
+          final k = HandFanDepth.scale(i, n);
+          expect(k / (d + dz), lessThan(1 / d));
+        }
+      }
+    });
+  });
+
+  group('HandFanComponent 实际位姿', () {
+    const wpp = 0.002;
+    const fy = -1.057;
+    const d = HandFanDepth.hudDistance;
+
+    HandFanComponent fanOf(int n) {
+      final fan = HandFanComponent(
+        codes: const [],
+        worldPerDesignPx: wpp,
+        selfSide: true,
+        position: Vector3(0, fy, 0),
+      );
+      fan.setCodes(List<int>.generate(n, (i) => 1000 + i));
+      return fan;
+    }
+
+    test('z 沿 +Z 递增，屏幕 y 与设计位姿一致（任意张数）', () {
+      final boxH = HandFanProfile.selfBase.boxH;
+      for (final n in [1, 2, 5, 6, 10]) {
+        final fan = fanOf(n);
+        final p = HandFanProfile.forCount(n);
+        for (var i = 0; i < n; i++) {
+          final c = fan.cardCenter(i)!;
+          // Vector3 底层是 float32，容差按 1e-6 取。
+          expect(c.z, closeTo(HandFanDepth.at(i, n), 1e-6));
+          final pose = p.poseAt(i, n);
+          final ly0 = (boxH / 2 - pose.top - pose.height / 2) * wpp;
+          final screenY = (fy + c.y) / (d - c.z);
+          expect(
+            screenY,
+            closeTo((fy + ly0) / d, 1e-6),
+            reason: 'n=$n i=$i',
+          );
+        }
+      }
     });
   });
 }

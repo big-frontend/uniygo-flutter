@@ -2,7 +2,7 @@ import 'package:flutter/material.dart' show Offset;
 
 /// 棋盘布局常量（世界/逻辑坐标，原点为棋盘中心）。
 ///
-/// 从 duel_field_world.dart 抽离：布局参数是纯数据，与 Flame 组件树无关，
+/// 从场地世界层抽离（现由 DuelFieldGame 持有）：布局参数是纯数据，与 Flame 组件树无关，
 /// 独立成文件以便槽位规格（zone_slot_spec.dart）与单元测试直接引用，
 /// 避免测试链拖入 Flame/cardlive 重依赖。
 class DuelFieldLayout {

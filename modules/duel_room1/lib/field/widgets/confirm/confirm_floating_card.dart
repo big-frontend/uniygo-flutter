@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:biz/widgets/card_image.dart';
+import 'package:duel_room1/field/widgets/card/card_widget.dart';
 
 /// 卡组顶部 / 额外卡组顶部 确认展示的浮动卡片。
 ///
@@ -133,14 +133,12 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: CardImage(
-                        code: code,
-                        width: imageWidth,
-                        height: imageHeight,
-                        fit: BoxFit.contain,
-                      ),
+                    CardWidget(
+                      code: code,
+                      width: imageWidth,
+                      height: imageHeight,
+                      fit: BoxFit.contain,
+                      radius: 8,
                     ),
                     const SizedBox(height: 8),
                     Text(

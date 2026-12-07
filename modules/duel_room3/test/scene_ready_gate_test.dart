@@ -1,6 +1,6 @@
 /// 场景就绪闸（SceneReadyGate）单测（B1 回归）。
 ///
-/// 背景：onLoad 完成前 game 的 zoneGrid/standees/effects 是未初始化
+/// 背景：onLoad 完成前 game 的 zoneGrid/effects 是未初始化
 /// late 字段，进房瞬间 MSG_START/MSG_UPDATE_DATA 驱动的桥接调用必现
 /// LateError。闸的语义：快照类缓存最新一帧待就绪后重放，事件类丢弃。
 ///（Duel3DGame 本体构造即要 GPU，测试环境不可达——闸抽成纯 Dart

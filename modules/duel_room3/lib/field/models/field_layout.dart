@@ -15,31 +15,28 @@
 /// 己方怪兽行（Field | M×5 | Grave）、己方 S/T 行（EXTRA | S/T×5 | DECK）。
 library;
 
+import 'dart:math' as math;
+
+// 卡面表示形式位直接用 duelink 协议的 POS_*，不在这里重复定义。
+import 'package:duelink/duelink.dart'
+    show
+        CARD_ZONE_DECK,
+        CARD_ZONE_EXTRA,
+        CARD_ZONE_GRAVE,
+        CARD_ZONE_MZONE,
+        CARD_ZONE_REMOVED,
+        CARD_ZONE_SZONE,
+        POS_FACEUP_DEFENSE,
+        POS_FACEDOWN_DEFENSE,
+        POS_FACEDOWN;
 import 'package:vector_math/vector_math.dart';
 
-import 'hand_fan_layout.dart';
+import '../components/hand_fan/hand_fan_layout.dart';
 
-/// 卡面表示形式位（与 ocgcore / duelink 的 POS_* 一致，
-/// 本地重定义以保持本模块纯 Dart 无 duelink 依赖）。
-const int posFaceupAttack = 0x1;
-const int posFacedownAttack = 0x2;
-const int posFaceupDefense = 0x4;
-const int posFacedownDefense = 0x8;
-const int posFacedown = 0x2 | 0x8; // duelink POS_FACEDOWN = 攻里|守里 的组合判定
 
-/// 卡区域位（与 ocgcore LOCATION_* 一致）。
-const int zoneDeck = 0x01;
-const int zoneHand = 0x02;
-const int zoneMonster = 0x04;
-const int zoneSpellTrap = 0x08;
-const int zoneGrave = 0x10;
-const int zoneRemoved = 0x20;
-const int zoneExtra = 0x40;
-const int zoneOverlay = 0x80;
 
 /// 场地魔法区。biz 的 `_normalizeFieldZone` 把它归一到魔陷区 5 号位，
 /// 这里保留原值只为在 `CardMoveEvent.fromLocation` 上做同样的归一。
-const int zoneField = 0x100;
 
 /// 卡槽角色（决定地砖配色/图标与交互行为）。
 enum ZoneRole {
@@ -70,7 +67,7 @@ class ZoneSlot3D {
 
   final String label;
 
-  /// 地砖中心（y=0）。立牌摆放在 center + [standeeBaseOffset]。
+  /// 地砖中心（y=0）。立牌摆放在 center + [cardBaseOffset]。
   final Vector3 center;
 
   /// 参与高亮/放置判定的槽位 key（`controller_zone_sequence`；
@@ -149,14 +146,19 @@ abstract final class Field3DLayout {
   ///
   /// 卡牌是**平躺**在格子里的一张薄卡，不是立起来的立牌：根节点就在卡面
   /// 平面上，边框薄板再往下 0.008，所以卡面取 0.03 就有 2 层台阶。
-  static const double standeeBaseY = 0.03;
+  static const double cardBaseY = 0.03;
 
   /// 卡牌厚度（边框薄板的 Y 向尺寸）。
-  static const double standeeThickness = 0.012;
+  static const double cardThickness = 0.012;
 
   /// 默认相机：设计稿 F00/F14 的梯形比例反推机位（四条约束联立求解，
   /// 残差 <0.001px）：前缘 x 210~1390、y=695.6、后缘 x 404~1196、
   /// 五行行深 84.7/97.4/113.3/133.4/159.3。俯角 63.7°。
+  /// 默认机位：按设计稿 F14 的四条硬约束反解出来的值。
+  ///
+  /// 设计画幅（1600×900）下场地前缘占屏宽 73.75%、竖向占 65.3%。
+  /// 曾经为了「填满屏幕」把它沿视线拉近到 86%，结果实机上场地顶到画面
+  /// 四边、手牌被裁——设计稿的留白本来就是构图的一部分，这里还原。
   static final Vector3 defaultCameraPosition = Vector3(0, 4.697, 3.194);
   static final Vector3 defaultCameraTarget = Vector3(0, 0, 0.875);
 
@@ -211,7 +213,7 @@ abstract final class Field3DLayout {
       ZoneSlot3D(
         label: 'opp_deck',
         center: Vector3(colX(0), 0, -spellTrapRowZ),
-        slotKeys: const [],
+        slotKeys: [key(opp, CARD_ZONE_DECK, 0)],
         role: ZoneRole.deck,
         side: FieldSide.opponent,
       ),
@@ -219,14 +221,14 @@ abstract final class Field3DLayout {
         ZoneSlot3D(
           label: 'opp_st_${4 - i}',
           center: Vector3(colX(1 + i), 0, -spellTrapRowZ),
-          slotKeys: [key(opp, zoneSpellTrap, 4 - i)],
+          slotKeys: [key(opp, CARD_ZONE_SZONE, 4 - i)],
           role: ZoneRole.spellTrap,
           side: FieldSide.opponent,
         ),
       ZoneSlot3D(
         label: 'opp_extra',
         center: Vector3(colX(6), 0, -spellTrapRowZ),
-        slotKeys: const [],
+        slotKeys: [key(opp, CARD_ZONE_EXTRA, 0)],
         role: ZoneRole.extra,
         side: FieldSide.opponent,
       ),
@@ -234,7 +236,7 @@ abstract final class Field3DLayout {
       ZoneSlot3D(
         label: 'opp_grave',
         center: Vector3(colX(0), 0, -monsterRowZ),
-        slotKeys: const [],
+        slotKeys: [key(opp, CARD_ZONE_GRAVE, 0)],
         role: ZoneRole.grave,
         side: FieldSide.opponent,
       ),
@@ -242,14 +244,14 @@ abstract final class Field3DLayout {
         ZoneSlot3D(
           label: 'opp_m_${4 - i}',
           center: Vector3(colX(1 + i), 0, -monsterRowZ),
-          slotKeys: [key(opp, zoneMonster, 4 - i)],
+          slotKeys: [key(opp, CARD_ZONE_MZONE, 4 - i)],
           role: ZoneRole.monster,
           side: FieldSide.opponent,
         ),
       ZoneSlot3D(
         label: 'opp_field',
         center: Vector3(colX(6), 0, -monsterRowZ),
-        slotKeys: [key(opp, zoneSpellTrap, 5)],
+        slotKeys: [key(opp, CARD_ZONE_SZONE, 5)],
         role: ZoneRole.fieldSpell,
         side: FieldSide.opponent,
       ),
@@ -257,28 +259,28 @@ abstract final class Field3DLayout {
       ZoneSlot3D(
         label: 'opp_banish',
         center: Vector3(colX(0), 0, 0),
-        slotKeys: const [],
+        slotKeys: [key(opp, CARD_ZONE_REMOVED, 0)],
         role: ZoneRole.banish,
         side: FieldSide.opponent,
       ),
       ZoneSlot3D(
         label: 'emz_1',
         center: Vector3(-emzX, 0, 0),
-        slotKeys: [key(self, zoneMonster, 5), key(opp, zoneMonster, 6)],
+        slotKeys: [key(self, CARD_ZONE_MZONE, 5), key(opp, CARD_ZONE_MZONE, 6)],
         role: ZoneRole.extraMonster,
         side: FieldSide.self,
       ),
       ZoneSlot3D(
         label: 'emz_2',
         center: Vector3(emzX, 0, 0),
-        slotKeys: [key(self, zoneMonster, 6), key(opp, zoneMonster, 5)],
+        slotKeys: [key(self, CARD_ZONE_MZONE, 6), key(opp, CARD_ZONE_MZONE, 5)],
         role: ZoneRole.extraMonster,
         side: FieldSide.self,
       ),
       ZoneSlot3D(
         label: 'self_banish',
         center: Vector3(colX(6), 0, 0),
-        slotKeys: const [],
+        slotKeys: [key(self, CARD_ZONE_REMOVED, 0)],
         role: ZoneRole.banish,
         side: FieldSide.self,
       ),
@@ -286,7 +288,7 @@ abstract final class Field3DLayout {
       ZoneSlot3D(
         label: 'self_field',
         center: Vector3(colX(0), 0, monsterRowZ),
-        slotKeys: [key(self, zoneSpellTrap, 5)],
+        slotKeys: [key(self, CARD_ZONE_SZONE, 5)],
         role: ZoneRole.fieldSpell,
         side: FieldSide.self,
       ),
@@ -294,14 +296,14 @@ abstract final class Field3DLayout {
         ZoneSlot3D(
           label: 'self_m_$i',
           center: Vector3(colX(1 + i), 0, monsterRowZ),
-          slotKeys: [key(self, zoneMonster, i)],
+          slotKeys: [key(self, CARD_ZONE_MZONE, i)],
           role: ZoneRole.monster,
           side: FieldSide.self,
         ),
       ZoneSlot3D(
         label: 'self_grave',
         center: Vector3(colX(6), 0, monsterRowZ),
-        slotKeys: const [],
+        slotKeys: [key(self, CARD_ZONE_GRAVE, 0)],
         role: ZoneRole.grave,
         side: FieldSide.self,
       ),
@@ -309,7 +311,7 @@ abstract final class Field3DLayout {
       ZoneSlot3D(
         label: 'self_extra',
         center: Vector3(colX(0), 0, spellTrapRowZ),
-        slotKeys: const [],
+        slotKeys: [key(self, CARD_ZONE_EXTRA, 0)],
         role: ZoneRole.extra,
         side: FieldSide.self,
       ),
@@ -317,14 +319,14 @@ abstract final class Field3DLayout {
         ZoneSlot3D(
           label: 'self_st_$i',
           center: Vector3(colX(1 + i), 0, spellTrapRowZ),
-          slotKeys: [key(self, zoneSpellTrap, i)],
+          slotKeys: [key(self, CARD_ZONE_SZONE, i)],
           role: ZoneRole.spellTrap,
           side: FieldSide.self,
         ),
       ZoneSlot3D(
         label: 'self_deck',
         center: Vector3(colX(6), 0, spellTrapRowZ),
-        slotKeys: const [],
+        slotKeys: [key(self, CARD_ZONE_DECK, 0)],
         role: ZoneRole.deck,
         side: FieldSide.self,
       ),
@@ -332,8 +334,8 @@ abstract final class Field3DLayout {
   }
 
   /// 卡牌中心点（地砖中心 + 卡面离地高度）。
-  static Vector3 standeeCenter(ZoneSlot3D slot) =>
-      Vector3(slot.center.x, standeeBaseY, slot.center.z);
+  static Vector3 cardCenter(ZoneSlot3D slot) =>
+      Vector3(slot.center.x, cardBaseY, slot.center.z);
 
   /// 守备表示的在桌面内旋转角（绕 Y 轴 yaw）。守备表示横置 90°——
   /// 卡牌是平铺的，所以横置就是**在桌面里转 90°**（不是绕卡面法线
@@ -342,10 +344,25 @@ abstract final class Field3DLayout {
   /// **只有怪兽区会横置**：魔陷区/场地魔法区即使是里侧盖放也始终竖放
   /// （实卡规则如此：守备表示只属于怪兽，盖放的魔法/陷阱是正面朝下的
   /// 竖卡）。`isMonsterZone` 由卡槽 role 给出，见 [isMonsterRole]。
-  static double standeeYaw(int position, {required bool isMonsterZone}) {
+  static double cardYaw(int position, {required bool isMonsterZone}) {
     if (!isMonsterZone) return 0.0;
-    final isDefense = position & (posFaceupDefense | posFacedownDefense) != 0;
+    final isDefense = position & (POS_FACEUP_DEFENSE | POS_FACEDOWN_DEFENSE) != 0;
     return isDefense ? -1.5707963 : 0.0;
+  }
+
+  /// 立牌最终 yaw：先叠对方朝向翻转（0 / π），再叠守备横置。
+  ///
+  /// 场地是「对方 = 我方绕中心旋转 180°」的点对称：位置由 [buildSlots]
+  /// 镜像，朝向也要跟着转。即对方同姿态的 yaw = 我方 yaw + π，横置卡的
+  /// 横置方向也随之镜像（我方守备 −π/2 → 对方守备 +π/2），从俯视图看是
+  /// 一张完整的点对称卡。
+  static double orientedCardYaw(
+    int position, {
+    required bool isMonsterZone,
+    required bool faceOpponent,
+  }) {
+    return (faceOpponent ? math.pi : 0.0) +
+        cardYaw(position, isMonsterZone: isMonsterZone);
   }
 
   /// 该卡槽是否属于「会横置」的怪兽区（含额外怪兽区 EMZ）。
@@ -354,11 +371,28 @@ abstract final class Field3DLayout {
   static bool isMonsterRole(ZoneRole role) =>
       role == ZoneRole.monster || role == ZoneRole.extraMonster;
 
-  static bool isFacedown(int position) => position & posFacedown != 0;
+  /// 是否守备表示（表侧守备或里侧守备）。
+  ///
+  /// 拾取包围盒要判断「横置」时**必须用这个**，不能看最终 yaw：对方侧的
+  /// 卡还会叠加 180° 朝向翻转（见 `CardComponent.faceOpponent`），攻击表示
+  /// 的对方卡 yaw 也是 π，用 yaw 判断会把竖放的卡误判成横置。
+  static bool isDefensePosition(int position) =>
+      position & (POS_FACEUP_DEFENSE | POS_FACEDOWN_DEFENSE) != 0;
+
+  /// 卡牌在桌面上是否真的横置（守备 90°）。
+  ///
+  /// 「守备表示」只在怪兽区（含 EMZ）才横置：盖放的魔陷同样是
+  /// [POS_FACEDOWN_DEFENSE]，但必须保持竖放（见 [cardYaw]）。拾取包围盒
+  /// 判断宽深是否互换时用这个，而不是只看表示形式或最终 yaw。
+  static bool isRotatedOnTable(int position, ZoneRole role) =>
+      isMonsterRole(role) && isDefensePosition(position);
+
+  static bool isFacedown(int position) => position & POS_FACEDOWN != 0;
 
   // ── 手牌扇形落点（设计稿 08 行「开场 5 张飞入」）───────────────────
 
-  /// 手牌 HUD 的可用宽度（设计稿按 620 取，与 `hand_bar.dart` 一致）。
+  /// 手牌 HUD 的可用宽度（设计稿按 620 取，与
+  /// `components/hand_fan/hand_fan_geometry.dart` 的 `maxWidth` 一致）。
   static const double handFanWidth = 620;
 
   /// 抽牌飞行的基准落点：己方落进底部手牌扇形，对方落进顶部手牌扇形。
@@ -370,21 +404,31 @@ abstract final class Field3DLayout {
   /// 早前用的是 `(0, 1.0, 3.4)` / `(0, 1.4, -3.4)`，分别投影到 y=1056 与
   /// y=-153——两端都在画幅外，5 张牌是「飞出屏幕」而不是落进扇形，
   /// 08 行要看的就是扇形被填满的过程，因此贴回手牌区。
-  static Vector3 handFanBase({required bool self}) =>
-      self ? Vector3(0, 0.6, 2.85) : Vector3(0, 0.3, -3.0);
+  static Vector3 handFanBase({required bool self}) => self
+      ? Vector3(0, _handY, fieldD / 2 + 0.25)
+      : Vector3(0, _handY, -fieldD / 2 - 0.25);
+
+  /// 手牌平铺后的高度（世界 Y）：与 Duel3DGame 里的 handY 保持一致。
+  static const double _handY = 0.10;
 
   /// 第 [index] / 共 [count] 张牌的手牌槽位落点。
   ///
-  /// 几何直接复用 [HandFanLayout]（纯 Dart、与 `hand_bar.dart` 同一份）：
+  /// 几何直接复用 [HandFanLayout]（纯 Dart、与 3D 手牌扇形同一份参数）：
   /// 横向 `centerDx` 按 [designPxPerUnit] 换成世界 X，凸弧 `arcLift`
-  /// 换成世界 Y（屏上方向 = +Y）。这样 5 张牌会落成一排扇形，
-  /// 而不是全叠在同一个点上。
+  /// 换成世界 Y（屏上方向 = +Y）。这样 5 张牌会落成一排扇形，而不是
+  /// 全叠在同一个点上；对方侧传 `mirrored: true`，下标 0 落最右。
   static Vector3 handFanTarget(int index, int count, {required bool self}) {
     final base = handFanBase(self: self);
     if (count <= 1) return base;
-    final fan = HandFanLayout(count: count, maxWidth: handFanWidth);
+    final fan = HandFanLayout(
+      count: count,
+      maxWidth: handFanWidth,
+      mirrored: !self,
+    );
     final offset = fan.centerAt(index.clamp(0, count - 1));
+    // 手牌是平铺的：扇形的"上"方向对应世界 -Z（远离相机），所以纵向凸弧
+    // 要落到 Z 上，而不是 Y（Y 只剩统一的抬高量）。
     return base +
-        Vector3(offset.dx / designPxPerUnit, -offset.dy / designPxPerUnit, 0);
+        Vector3(offset.dx / designPxPerUnit, 0, offset.dy / designPxPerUnit);
   }
 }

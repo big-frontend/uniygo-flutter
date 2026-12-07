@@ -5,7 +5,7 @@
 library;
 
 import 'package:biz/duel/models/lp_change_event.dart';
-import 'package:duel_room1/field/components/lp/lp_toast_feed.dart';
+import 'package:duel_room1/field/fx/lp_toast_feed.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 LpChangeEvent _damage(int value) =>

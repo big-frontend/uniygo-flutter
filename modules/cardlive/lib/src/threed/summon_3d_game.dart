@@ -80,13 +80,31 @@ class Summon3DGame extends FlameGame3D<World3D, CameraComponent3D> {
   /// loaded"。
   static Future<void>? _gpuBackendReady;
 
+  /// 拿可用的 GpuBackend：失败时复位缓存，允许下一次重试。
+  ///
+  /// 原写法 `_gpuBackendReady ??= GpuBackend.initialize()` 会把**失败的
+  /// Future** 缓存整个进程——首次失败（例如壳没开 FLTEnableFlutterGPU）
+  /// 之后，即使补好配置、重新进入这个页面，也永远拿到同一个错误。
+  static Future<void> _ensureGpuBackend() {
+    final cached = _gpuBackendReady;
+    if (cached != null) return cached;
+    final future = GpuBackend.initialize();
+    _gpuBackendReady = future;
+    // 不吞错：原 Future 仍以错误完成，调用方照常 catch；这里只复位缓存。
+    future.catchError((_) {
+      _gpuBackendReady = null;
+      return null;
+    });
+    return future;
+  }
+
   @override
   Color backgroundColor() => const Color(0x00000000);
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    await (_gpuBackendReady ??= GpuBackend.initialize());
+    await _ensureGpuBackend();
     await world.addAll([
       // flame_3d 无 IBL：金属材质全靠直射光，而点光按 1/d² 衰减
       // （d≈5 时仅剩 ~1/25），强度需按这个量级给。

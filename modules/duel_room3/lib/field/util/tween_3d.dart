@@ -1,28 +1,32 @@
 /// 轻量 3D 补间引擎（纯 Dart，可单测）。
 ///
-/// 场景层所有动画（立牌移动/缩放/翻转、光束伸缩、飞行轨迹）统一走这里：
-/// 每帧 [TweenEngine3D.tick] 推进，完成时触发回调并自动移除。
+/// 为什么不用 Flame 的 effects：Flame 的 MoveEffect / ScaleEffect /
+/// RotateEffect 全部挂在 EffectTarget<PositionProvider|ScaleProvider|
+/// ...> 上，这些 mixin 是 2D 的 PositionComponent 才有的；我们的目标
+/// 是 flame_3d 的 Component3D（Vector3 position / Quaternion rotation /
+/// Vector3 scale），一个都套不上。flame_3d 本身也没有补间层。
+///
+/// 这里只补两件它没有的东西：
+/// - Vector3 的插值（+ 可选中途抛物线弧，抽牌/送墓飞行用）；
+/// - 一个共享的 tick 列表：几十个瞬时特效（飞牌、离场轨迹、光束伸缩、
+///   伤害数字）共用一次遍历，不必各自往 3D 组件树里挂 Effect 组件。
+///
+/// 缓动函数不再手写——直接用 Flutter 的 Curves（Flame 本身就依赖它），
+/// 名字保持不变，调用方无感。
 library;
 
+import 'package:flutter/animation.dart' show Curves;
 import 'package:vector_math/vector_math.dart';
 
 typedef EaseFn = double Function(double t);
 
-double easeLinear(double t) => t;
-double easeInCubic(double t) => t * t * t;
-double easeInOutCubic(double t) =>
-    t < 0.5 ? 4 * t * t * t : 1 - 4 * (1 - t) * (1 - t) * (1 - t) * 0.25 * 4;
-double easeOutCubic(double t) {
-  final u = 1 - t;
-  return 1 - u * u * u;
-}
-
-double easeOutBack(double t) {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  final u = t - 1;
-  return 1 + c3 * u * u * u + c1 * u * u;
-}
+/// 缓动函数（薄包装：默认参数必须是编译期常量，所以用顶层函数而不是
+/// 直接引用 Curves 的实例方法）。
+double easeLinear(double t) => Curves.linear.transform(t);
+double easeInCubic(double t) => Curves.easeInCubic.transform(t);
+double easeInOutCubic(double t) => Curves.easeInOutCubic.transform(t);
+double easeOutCubic(double t) => Curves.easeOutCubic.transform(t);
+double easeOutBack(double t) => Curves.easeOutBack.transform(t);
 
 /// 单个补间：Vector3 从 [from] 到 [to]。
 class Vector3Tween {

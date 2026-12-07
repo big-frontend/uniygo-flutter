@@ -1,18 +1,18 @@
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
-import '../duel_field_world.dart';
+import '../duel_field_game.dart';
 
 /// 场地正中央计时器：仅显示当前回合方的剩余时间（MM:SS）。
 ///
 /// 位置固定在世界原点——两个 EMZ 槽位（x=±84，半宽 34 → 内沿 ±50）
 /// 之间的空位正中，88 宽的底板不压任何槽位。
 ///
-/// 数据每帧直读 [DuelFlameGame.snapshot]（selfTimeLeft /
+/// 数据每帧直读 [DuelFieldGame.snapshot]（selfTimeLeft /
 /// opponentTimeLeft 由 TIME_LIMIT 推送）；为 0（未下发）时隐藏。
 /// ≤30s 变红，否则金色（对齐旧 widget PhaseBar 语义）。
 class CenterTimerComponent extends PositionComponent
-    with HasWorldReference<DuelFieldWorld> {
+    with HasGameReference<DuelFieldGame> {
   CenterTimerComponent()
     : super(anchor: Anchor.center, size: Vector2(_width, _height));
 
@@ -43,7 +43,7 @@ class CenterTimerComponent extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    final snapshot = world.game.snapshot;
+    final snapshot = game.snapshot;
     final seconds = snapshot.currentPlayer == snapshot.myController
         ? snapshot.selfTimeLeft
         : snapshot.opponentTimeLeft;

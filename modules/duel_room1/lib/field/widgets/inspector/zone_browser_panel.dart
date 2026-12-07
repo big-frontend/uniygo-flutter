@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:biz/duel/models/duel_menu.dart';
 import 'package:biz/widgets/cyber_button.dart';
-import 'package:biz/widgets/card_image.dart';
+import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/field/widgets/docked_panel_shell.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duel_room1/platform/platform_adaptive.dart';
@@ -357,11 +357,12 @@ class _ZoneBrowserCardTile extends StatelessWidget {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          CardImage(
+                          CardWidget(
                             code: code,
                             width: 160,
                             height: 233,
                             fit: BoxFit.contain,
+                            radius: 8,
                           ),
                           // 可发动标记：左上角小胶囊（与选中态的整框
                           // 描边区分，非选中也可辨识）。

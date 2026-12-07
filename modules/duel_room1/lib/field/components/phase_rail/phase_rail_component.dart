@@ -5,7 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
-import 'package:duel_room1/field/duel_field_world.dart';
+import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 
 /// 阶段轨道：棋盘右侧的垂直阶段按钮列（DP/SP/M1/BP/M2/EP），
@@ -26,7 +26,7 @@ import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 /// 几何全部来自 [PhaseRailLayout]（纯数据，单测锁定与相机内容宽度的
 /// 关系）；组件尺寸固定，duel_flame_game 的菜单锚点按同一几何上报。
 class PhaseRailComponent extends PositionComponent
-    with TapCallbacks, HasWorldReference<DuelFieldWorld> {
+    with TapCallbacks, HasGameReference<DuelFieldGame> {
   final VoidCallback? onTap;
   final bool Function()? enabledGetter;
 
@@ -37,7 +37,7 @@ class PhaseRailComponent extends PositionComponent
   final bool Function()? surrenderEnabledGetter;
 
   /// 当前阶段（经游戏快照读取，widget 层推送）。
-  DuelPhase get _phase => world.game.snapshot.phase;
+  DuelPhase get _phase => game.snapshot.phase;
 
   /// 轨道四周为辉光/底色预留的边距。
   static const _haloMargin = 10.0;
@@ -134,7 +134,7 @@ class PhaseRailComponent extends PositionComponent
     _refreshEnabled();
   }
 
-  /// 快照变更后由 [DuelFieldWorld.refreshPhaseRail] 调用：刷新可点击态
+  /// 快照变更后由 [DuelFieldGame.refreshPhaseRail] 调用：刷新可点击态
   /// （阶段文本固定六个短码，无需重测字号）。
   void notifyStateChanged() {
     if (!isLoaded) return;
@@ -327,7 +327,7 @@ class PhaseRailComponent extends PositionComponent
   /// 顶部回合徽章：第几回合 + 当前行动方。我方回合青色描边/文字，
   /// 对方回合粉红；turnCount 未下发（0）时徽章整体降级为暗色。
   void _renderTurnBadge(Canvas canvas) {
-    final snapshot = world.game.snapshot;
+    final snapshot = game.snapshot;
     final isMyTurn = snapshot.currentPlayer == snapshot.myController;
     final active = snapshot.turnCount > 0;
     final accent = isMyTurn ? _accent : const Color(0xFFFF4B82);
@@ -451,7 +451,7 @@ class PhaseRailComponent extends PositionComponent
     );
     final hitRect = PhaseRailLayout.hitRectForVisual(
       visualRect,
-      screenScale: world.game.camera.viewfinder.zoom,
+      screenScale: game.camera.viewfinder.zoom,
     );
     return hitRect.contains(Offset(p.x, p.y));
   }

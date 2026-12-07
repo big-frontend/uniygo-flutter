@@ -1,33 +1,47 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
-import 'package:biz/duel/models/playmat_anchor_data.dart';
-import 'package:flame/events.dart';
-import 'package:flame/game.dart';
-import 'package:flame/components.dart';
-import 'package:flutter/material.dart';
-
+import 'package:biz/card_image_loader.dart';
 import 'package:biz/duel/models/draw_animation_event.dart';
 import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/models/field_zone_key.dart';
+import 'package:biz/duel/models/playmat_anchor_data.dart';
+import 'package:cardlive/cardlive.dart';
+import 'package:flame/components.dart';
+import 'package:flame/events.dart';
+import 'package:flame/game.dart';
+import 'package:flutter/material.dart';
 
-import 'components/card_flight_component.dart';
-import 'components/hand_card/hand_bar_component.dart';
-import 'components/lp/lp_change_toast_component.dart';
+import 'components/board_component.dart';
+import 'components/center_timer_component.dart';
+import 'components/hand_bar/hand_bar_component.dart';
+import 'components/phase_rail/phase_rail_component.dart';
 import 'components/player_status/player_status_card_component.dart';
-import 'duel_field_world.dart';
-import 'package:duel_room1/field/models/flame_field_snapshot.dart';
+import 'components/zone/zone_grid_component.dart';
+import 'fx/battle_presentation_component.dart';
+import 'fx/card_move_animator.dart';
+import 'fx/card_flight_component.dart';
+import 'fx/lp_change_toast_component.dart';
+import 'fx/summon_effect_adapter.dart';
+import 'models/flame_field_snapshot.dart';
+import 'util/camera_viewport_layout.dart';
+import 'util/duel_field_layout.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
-import 'package:duel_room1/field/util/camera_viewport_layout.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 
-/// 决斗场地 FlameGame：只持有 [DuelFieldWorld] 与观察它的
-/// [CameraComponent]，负责鼠标视差输入与 Flutter 侧锚点上报。
-/// 场地内容（棋盘、卡槽）全部挂在 world 下。
+// 布局常量经本文件继续 re-export，保持既有 page/component import 链。
+export 'util/duel_field_layout.dart';
+
+/// 决斗场地 FlameGame：持有相机、场地组件与 Flutter 侧锚点上报。
+///
+/// 场地内容（棋盘、卡槽、特效）挂在 Flame 默认的 [World] 下
+/// （相机变换必需），但不再有自定义 `DuelFieldWorld` 类：场景装配、
+/// 快照重建、坐标查询与卡图缓存都在本类收敛。
 ///
 /// 数据来源：widget 层（DuelFieldPage）watch biz/duel 的 Riverpod
 /// Provider 后，把 [FlameFieldSnapshot] 经 [applySnapshot] 推入本游戏；
 /// Flame 侧不订阅任何 Provider（渲染循环与状态管理解耦）。
-class DuelFieldGame extends FlameGame<DuelFieldWorld>
-    with ScaleDetector, ScrollDetector {
+class DuelFieldGame extends FlameGame with ScaleDetector, ScrollDetector {
   /// 阶段轨道（右侧垂直阶段按钮列，含顶端投降按钮、顶部回合徽章与
   /// 末端阶段菜单按钮）的组件尺寸，锚点上报用同一几何。
   static final _phaseRailSize = Size(
@@ -138,12 +152,19 @@ class DuelFieldGame extends FlameGame<DuelFieldWorld>
   final Set<CardFlightComponent> moveFlights = {};
 
   /// 移动飞牌期间隐藏的目标场上槽位 key（controller_zone_sequence）：
-  /// 飞行完成前目标槽位不显示该卡（ZonesComponent 重建时跳过）。
+  /// 飞行完成前目标槽位不显示该卡（ZoneGridComponent 重建时跳过）。
   final Set<String> concealedMoveTargetKeys = {};
 
   String? _lastAnchorSignature;
 
-  /// 当前状态快照；world 与各 component 经 `game.snapshot` 读取。
+  PhaseRailComponent? _phaseRail;
+  ZoneGridComponent? _fieldCards;
+  final SummonQueueDriver _summonDriver = SummonQueueDriver(priority: 25);
+  late final SummonEffectAdapter _summonAdapter = SummonEffectAdapter(
+    _summonDriver,
+  );
+
+  /// 当前状态快照；各 component 经 `game.snapshot` 读取。
   FlameFieldSnapshot snapshot = FlameFieldSnapshot.empty();
 
   DuelFieldGame({
@@ -159,7 +180,7 @@ class DuelFieldGame extends FlameGame<DuelFieldWorld>
     this.onFieldCardSecondaryTap,
     this.contextMenuEnabled = false,
     this.onAnchorsChanged,
-  }) : super(world: DuelFieldWorld());
+  });
 
   @override
   Color backgroundColor() => Colors.transparent;
@@ -170,7 +191,11 @@ class DuelFieldGame extends FlameGame<DuelFieldWorld>
     // 手牌栏挂 viewport（屏幕空间 HUD 层）：不随场地相机缩放。
     // 双方在首帧即常驻挂载，可见性由 setHudVisible 控制。
     oppHandBar = HandBarComponent(isSelfSide: false);
-    selfHandBar = HandBarComponent(isSelfSide: true, onCardTap: onHandCardTap, onCardSecondaryTap: onHandCardSecondaryTap,);
+    selfHandBar = HandBarComponent(
+      isSelfSide: true,
+      onCardTap: onHandCardTap,
+      onCardSecondaryTap: onHandCardSecondaryTap,
+    );
     camera.viewport.addAll([oppHandBar!, selfHandBar!]);
     // LP 变动 toast：与手牌栏同层（viewport 屏幕空间），
     // 锚定受影响玩家手牌栏附近。
@@ -179,11 +204,124 @@ class DuelFieldGame extends FlameGame<DuelFieldWorld>
       PlayerStatusCardComponent(isSelf: true),
       LpChangeToastComponent(isSelf: false),
       LpChangeToastComponent(isSelf: true),
-      _HandTapRouter(),
     ]);
+    _initWorldComponents();
     _applyImmersiveCamera();
     _emitAnchors();
   }
+
+  /// 世界层装配：棋盘、场上卡、特效、阶段轨道、中央计时器。
+  ///
+  /// 全部挂在 Flame 默认的 [world] 下（相机 viewfinder 只变换 World
+  /// 子树）；原自定义 `DuelFieldWorld` 只做这些装配，没有独立状态，
+  /// 因此直接收进本类。
+  void _initWorldComponents() {
+    world.add(BoardComponent());
+    _fieldCards = ZoneGridComponent(
+      onCardSelect: onCardSelect,
+      onZoneInspect: onZoneInspect,
+      onPlaceSlotTap: onPlaceSlotTap,
+    );
+    world.add(_fieldCards!);
+    _fieldCards!.rebuild();
+    _initWorldFx();
+    _phaseRail = PhaseRailComponent(
+      onTap: onPhaseLampTap,
+      enabledGetter: isPhaseLampEnabled,
+      onSurrenderTap: onSurrenderTap,
+      surrenderEnabledGetter: isSurrenderEnabled,
+    );
+    world.add(_phaseRail!);
+    // 场地中央计时器：直读快照渲染，无需重建触发。
+    world.add(CenterTimerComponent());
+  }
+
+  /// 决斗特效层：全部实现收在 field/fx/，只读快照/事件做表现，
+  /// 不参与任何对局事实（状态仍由 widget 层 snapshot 决定）。
+  void _initWorldFx() {
+    world.add(BattlePresentationComponent());
+    world.add(_summonDriver);
+    world.add(_summonAdapter);
+    world.add(CardMoveAnimator());
+  }
+
+  /// Hot reload：移除并重建 world 全部子组件，使修改后的组件定义生效。
+  void _reloadWorld() {
+    if (!world.isLoaded) return;
+    for (final child in world.children.toList()) {
+      child.removeFromParent();
+    }
+    _fieldCards = null;
+    _phaseRail = null;
+    _initWorldComponents();
+  }
+
+  /// 场上卡组件层（未挂载时为 null）。
+  ZoneGridComponent? get fieldCards => _fieldCards;
+
+  /// 阶段轨道组件（未挂载时为 null）。
+  PhaseRailComponent? get phaseRailComponent => _phaseRail;
+
+  /// 重建场上卡层（委托给 [ZoneGridComponent]）。
+  void rebuildField() => _fieldCards?.rebuild();
+
+  /// 快照变更后刷新阶段轨道（当前阶段/可点击态）。
+  void refreshPhaseRail() => _phaseRail?.notifyStateChanged();
+
+  /// 卡槽 key → 棋盘板面坐标。
+  Vector2? boardPositionForZoneKey(String zoneKey) {
+    final parsed = parseZoneKey(zoneKey);
+    if (parsed == null) return null;
+    final controller = parsed.controller;
+    final zone = parsed.zone;
+    final sequence = parsed.sequence;
+
+    const colX = DuelFieldLayout.colX;
+    final isSelf = controller == snapshot.myController;
+
+    if (zone == 4) {
+      if (sequence == 5) return Vector2(isSelf ? -84 : 84, 0);
+      if (sequence == 6) return Vector2(isSelf ? 84 : -84, 0);
+      if (sequence < 0 || sequence > 4) return null;
+      return Vector2(
+        colX[1 + (isSelf ? sequence : 4 - sequence)],
+        isSelf ? DuelFieldLayout.monsterY : -DuelFieldLayout.monsterY,
+      );
+    }
+
+    if (zone == 8) {
+      if (sequence == 5) {
+        return Vector2(
+          isSelf ? colX[0] : colX[6],
+          isSelf ? DuelFieldLayout.monsterY : -DuelFieldLayout.monsterY,
+        );
+      }
+      if (sequence < 0 || sequence > 4) return null;
+      return Vector2(
+        colX[1 + (isSelf ? sequence : 4 - sequence)],
+        isSelf ? DuelFieldLayout.stY : -DuelFieldLayout.stY,
+      );
+    }
+
+    return null;
+  }
+
+  /// 无 3D 投影：棋盘坐标即世界坐标，直接返回。
+  Vector2? worldPositionForZoneKey(String zoneKey) =>
+      boardPositionForZoneKey(zoneKey);
+
+  // ── 卡图图片缓存 ──────────────────────────────────────────────
+
+  /// 同步获取已缓存的卡图（未加载时返回 null）。
+  ui.Image? getCachedCardImage(int code) => CardImageLoader.I.get(code);
+
+  /// 异步加载卡图：委托给 [CardImageLoader]（统一缓存，跨 Flame /
+  /// Flutter Widget 复用）。按场地卡槽尺寸降采样解码。
+  Future<ui.Image?> loadCardImage(int code) =>
+      CardImageLoader.I.load(code, targetWidth: _fieldCardDecodeWidth);
+
+  /// Flame 场地卡槽的统一解码目标宽度。
+  static const int _fieldCardDecodeWidth = 256;
 
   /// 接收 widget 层推送的最新快照并驱动场地重建。
   ///
@@ -197,12 +335,12 @@ class DuelFieldGame extends FlameGame<DuelFieldWorld>
     final changed = next != snapshot;
     snapshot = next;
     if (world.isLoaded) {
-      if (changed) world.rebuildField();
+      if (changed) rebuildField();
       // 阶段灯不走判等短路：其可点击态依赖 phaseActionsProvider
       // （selectWindowProvider 的选择窗口/阶段动作可用性），该输入不在
       // FlameFieldSnapshot 字段里。空闲指令（MSG_SELECT_IDLE_CMD）到达时
       // 快照内容往往不变，判等短路会漏掉刷新，使灯停在禁用态点了没反应。
-      world.refreshPhaseRail();
+      refreshPhaseRail();
     }
     // 手牌栏独立差分更新：不依赖 world 加载态（viewport 子树自己维护），
     // 组件未挂载时 applySnapshot 为空操作，挂载时按其 onLoad 读快照补齐。
@@ -220,8 +358,8 @@ class DuelFieldGame extends FlameGame<DuelFieldWorld>
   bool get handBarsVisible => _handBarsVisible;
   void setFieldVisible(bool visible) {
     if (_handBarsVisible == visible) return;
-
   }
+
   /// HUD（手牌栏）可见性：等待室/猜拳等阶段场地页仅作背景时隐藏。
   /// 相机始终为上下栏预留空间（见 _applyImmersiveCamera），此处只切换
   /// 手牌栏组件的显示/隐藏，不改变场地适配尺寸。
@@ -335,7 +473,7 @@ class DuelFieldGame extends FlameGame<DuelFieldWorld>
     moveFlights.clear();
     if (concealedMoveTargetKeys.isNotEmpty) {
       concealedMoveTargetKeys.clear();
-      world.rebuildField();
+      rebuildField();
     }
     selfHandBar?.revealAll();
     oppHandBar?.revealAll();
@@ -347,7 +485,7 @@ class DuelFieldGame extends FlameGame<DuelFieldWorld>
   @override
   void onHotReload() {
     super.onHotReload();
-    world.reload();
+    _reloadWorld();
     _lastAnchorSignature = null;
     _emitAnchors();
   }
@@ -522,14 +660,6 @@ class DuelFieldGame extends FlameGame<DuelFieldWorld>
     );
   }
 
-  bool dispatchPrimaryTap(Vector2 screenPoint) {
-    return selfHandBar?.dispatchPrimaryTap(screenPoint) ?? false;
-  }
-
-  bool canDispatchPrimaryTap(Vector2 screenPoint) {
-    return selfHandBar?.canDispatchPrimaryTap(screenPoint) ?? false;
-  }
-
   void _emitAnchors() {
     final callback = onAnchorsChanged;
     if (callback == null || !hasLayout || size.x <= 0 || size.y <= 0) {
@@ -636,26 +766,4 @@ EdgeInsets cameraHudInsetsFor({required bool hudVisible}) {
     top: DuelFieldGame._topReserved,
     bottom: DuelFieldGame._bottomReserved,
   );
-}
-
-class _HandTapRouter extends PositionComponent
-    with TapCallbacks, HasGameReference<DuelFieldGame> {
-  @override
-  void onMount() {
-    super.onMount();
-    size.setFrom(game.size);
-  }
-
-  @override
-  void onGameResize(Vector2 size) {
-    super.onGameResize(size);
-    this.size.setFrom(size);
-  }
-
-  @override
-  bool containsLocalPoint(Vector2 point) => game.canDispatchPrimaryTap(point);
-
-  @override
-  void onTapUp(TapUpEvent event) =>
-      game.dispatchPrimaryTap(event.localPosition);
 }

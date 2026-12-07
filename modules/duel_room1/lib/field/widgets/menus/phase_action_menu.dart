@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:biz/duel/models/duel_menu.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 
-import 'hand_action_menu.dart';
+import 'action_menu.dart';
 
 class PhaseActionMenu extends StatelessWidget {
   final List<ActionMenuEntry> actions;

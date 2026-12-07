@@ -105,11 +105,7 @@ class _SideCountdownState extends State<SideCountdown> {
     final elapsed = DateTime.now().difference(startedAt);
     final remaining = widget.limit - elapsed;
     final clamped = remaining.isNegative ? Duration.zero : remaining;
-    return widget.builder(
-      context,
-      clamped,
-      clamped.inSeconds <= 60,
-    );
+    return widget.builder(context, clamped, clamped.inSeconds <= 60);
   }
 }
 

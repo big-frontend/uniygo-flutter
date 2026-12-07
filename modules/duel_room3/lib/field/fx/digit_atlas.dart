@@ -39,14 +39,23 @@ class DigitAtlas {
   Future<void> ensureBaked() {
     return _baking ??= () async {
       for (final ch in chars) {
-        _glyphs[ch] = await ImageTexture.create(_bakeGlyph(ch));
+        _glyphs[ch] = await ImageTexture.create(await _bakeGlyph(ch));
       }
     }();
   }
 
   ImageTexture? glyph(String ch) => _glyphs[ch];
 
-  static ui.Image _bakeGlyph(String ch, {int w = 64, int h = 88}) {
+  /// Flutter 热重载：丢掉已烘焙的字形，下次 [ensureBaked] 用新代码重烘。
+  ///
+  /// 只清字形表、不动使用方的材质引用：已经上屏的数字继续用旧字形，
+  /// 热重载之后新建的（伤害数字 / 连锁徽标）拿到的是新字形。
+  void invalidate() {
+    _glyphs.clear();
+    _baking = null;
+  }
+
+  static Future<ui.Image> _bakeGlyph(String ch, {int w = 64, int h = 88}) async {
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     final builder =
@@ -71,6 +80,6 @@ class DigitAtlas {
     final paragraph = builder.build()
       ..layout(ui.ParagraphConstraints(width: w.toDouble()));
     canvas.drawParagraph(paragraph, ui.Offset(0, (h - paragraph.height) / 2));
-    return recorder.endRecording().toImageSync(w, h);
+    return recorder.endRecording().toImage(w, h);
   }
 }

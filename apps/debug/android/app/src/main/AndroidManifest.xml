@@ -5,7 +5,12 @@
         android:label="debug"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <!-- flame_3d / Flutter GPU 召唤 3D 演出需要 Flutter GPU -->
+        <!-- flame_3d / Flutter GPU 召唤 3D 演出需要 Impeller + Flutter GPU。
+             某些机型/系统版本不会默认走 Impeller，显式打开避免
+             ShaderLibrary 初始化失败。 -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="true" />
         <meta-data
             android:name="io.flutter.embedding.android.EnableFlutterGPU"
             android:value="true" />

@@ -4,7 +4,7 @@
 /// 正上方 / 对方手牌栏正下方）必须保持同一镜像口径。
 library;
 
-import 'package:duel_room1/field/components/lp/lp_change_toast_component.dart';
+import 'package:duel_room1/field/fx/lp_change_toast_component.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';

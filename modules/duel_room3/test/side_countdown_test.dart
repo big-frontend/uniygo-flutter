@@ -55,11 +55,7 @@ void main() {
 
     testWidgets('刚进入换备：剩余接近 6 分钟', (tester) async {
       Duration? got;
-      await pump(
-        tester,
-        startedAt: DateTime.now(),
-        onBuild: (r, _) => got = r,
-      );
+      await pump(tester, startedAt: DateTime.now(), onBuild: (r, _) => got = r);
       expect(got, isNotNull);
       // 允许几秒执行误差。
       expect(got!.inSeconds, greaterThan(350));

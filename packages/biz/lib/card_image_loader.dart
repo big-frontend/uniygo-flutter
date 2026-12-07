@@ -96,8 +96,9 @@ class CardImageLoader {
   /// 400px 解码的内存与耗时。
   ///
   /// 注意：L1 命中后**不按更大目标重新解码**——重新解码会经 [_putMemory]
-  /// dispose 旧 [ui.Image]，而 Flame 侧 [CardSlotComponent] 仍持有旧图
-  /// 引用，`drawImageRect` 对已释放图会断言崩溃。首个解码尺寸即缓存尺寸。
+  /// dispose 旧 [ui.Image]，而 Flame 侧卡组件（duel_room1 的
+  /// `CardComponent`）仍持有旧图引用，`drawImageRect` 对已释放图会断言
+  /// 崩溃。首个解码尺寸即缓存尺寸。
   Future<ui.Image?> load(
     int code, {
     int? targetWidth,

@@ -51,7 +51,7 @@ void main() {
     });
   });
 
-  group('DuelFlameGame 右键回调透传', () {
+  group('DuelFieldGame 右键回调透传', () {
     test('构造参数正确保留', () {
       FieldCard? capturedCard;
       int? capturedFieldCode;

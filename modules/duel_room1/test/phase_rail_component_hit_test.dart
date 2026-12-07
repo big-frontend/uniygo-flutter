@@ -1,7 +1,6 @@
 import 'package:duel_room1/field/components/phase_rail/phase_rail_component.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
-import 'package:duel_room1/field/util/duel_field_layout.dart';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
@@ -92,7 +91,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       game.camera.viewfinder.zoom = 0.4;
-      final rail = game.world.phaseRailComponent!;
+      final rail = game.phaseRailComponent!;
       rail.notifyStateChanged();
 
       final boardPoint = Vector2(290, PhaseRailLayout.actionButtonCenterY);

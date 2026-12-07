@@ -74,7 +74,9 @@ class SideTopBar extends StatelessWidget {
           bottom: BorderSide(color: CyberSideTokens.rule, width: 1),
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: CyberSideTokens.pagePadding),
+      padding: const EdgeInsets.symmetric(
+        horizontal: CyberSideTokens.pagePadding,
+      ),
       // ── 布局分配策略 ──
       //
       // 三段固定 + 一段弹性，**不让 Row 按固有宽度自己摸**：
@@ -116,7 +118,9 @@ class SideTopBar extends StatelessWidget {
               ? 0.0
               : (wide ? 200.0 : available * 0.34);
           // 右段：宽屏 172（计时框 + 两行说明），窄屏按比例。
-          final rightWidth = !hasRight ? 0.0 : (wide ? 172.0 : available * 0.32);
+          final rightWidth = !hasRight
+              ? 0.0
+              : (wide ? 172.0 : available * 0.32);
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -156,13 +160,13 @@ class SideTopBar extends StatelessWidget {
       ),
     );
   }
+
   /// 中段：`GAME 2 / 3` 一行 + `我方 1 — 0 对手` 一行。
   ///
   /// 设计稿（531:2）的比分是等宽大字：名字在两侧小字、数字加粗放大、
   /// 中间用一道横线分隔。比分数字的颜色跟随 [accent]，与顶条状态一致。
   Widget _gameBlock() {
-    final hasScore =
-        showScore && myScore != null && opponentScore != null;
+    final hasScore = showScore && myScore != null && opponentScore != null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

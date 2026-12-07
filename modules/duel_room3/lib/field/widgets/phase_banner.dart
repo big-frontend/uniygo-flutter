@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'duel_hud_layer.dart';
-import '../models/hud_phase.dart';
+import 'package:duel_room3/field/util/hud.dart';
+import 'package:duelink/duelink.dart' show DuelPhase;
+
+import '../components/phase_rail/phase_rail_geometry.dart';
 
 /// 设计稿 F03 的「回合阶段提示」横幅（L4a 浮层）。
 ///
@@ -46,13 +48,13 @@ class PhaseBanner extends StatefulWidget {
   const PhaseBanner({super.key, required this.phase, this.autoplay = true});
 
   /// 当前阶段（变化时自动重播）。
-  final HudPhase phase;
+  final DuelPhase phase;
 
   /// 是否自动播放。测试里关掉，避免 pumpAndSettle 等不到静止。
   final bool autoplay;
 
-  /// 设计画布高度，与 [DuelHudLayer] 同一基准（`s = 屏高 / 900`）。
-  static const double designHeight = 900;
+  /// 设计画布高度，与 `hud_scale.dart` 同一基准（`s = 屏高 / 900`）。
+  static const double designHeight = kHudDesignHeight;
 
   // ── 几何（设计 px）──
   static const double bannerWidth = 602;
@@ -209,7 +211,7 @@ class _PhaseBannerState extends State<PhaseBanner>
 class _BannerBody extends StatelessWidget {
   const _BannerBody({required this.phase, required this.s});
 
-  final HudPhase phase;
+  final DuelPhase phase;
   final double s;
 
   /// 描边（设计稿实测 (164,199,57)）。
@@ -262,7 +264,7 @@ class _BannerBody extends StatelessWidget {
                   border: Border.all(color: _accent, width: 1.5 * s),
                 ),
                 child: Text(
-                  phase.code,
+                  _phaseCode(phase),
                   style: TextStyle(
                     fontSize: 21 * s,
                     height: 1,
@@ -281,7 +283,7 @@ class _BannerBody extends StatelessWidget {
               top: 23 * s,
               right: 60 * s,
               child: Text(
-                phase.englishLabel,
+                _phaseEnglishLabel(phase),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -332,7 +334,7 @@ class _PhaseSequence extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const phases = HudPhase.values;
+    const phases = PhaseRailGeometry.phases;
     // 设计稿实测节距 39.4px（DP 起点 605、SP 644、M1 681、BP 718…），
     // 6 个词总宽 197。等宽字体在 Android 上比 0.6em 宽，间距按 8.8
     // 反算（11 实测总宽 219，超 11%）。
@@ -353,7 +355,7 @@ class _PhaseSequence extends StatelessWidget {
               ),
             ),
           Text(
-            phases[i].code,
+            _phaseCode(phases[i]),
             style: TextStyle(
               fontSize: 10 * s,
               height: 1,
@@ -367,3 +369,23 @@ class _PhaseSequence extends StatelessWidget {
     );
   }
 }
+
+/// 阶段代号（横幅左侧的 DP/SP/M1…）。
+String _phaseCode(DuelPhase phase) => switch (phase) {
+  DuelPhase.sp => 'SP',
+  DuelPhase.m1 => 'M1',
+  DuelPhase.bp => 'BP',
+  DuelPhase.m2 => 'M2',
+  DuelPhase.ep => 'EP',
+  _ => 'DP',
+};
+
+/// 阶段英文全称（横幅大标题，设计稿写作 L4a BATTLE PHASE）。
+String _phaseEnglishLabel(DuelPhase phase) => switch (phase) {
+  DuelPhase.sp => 'STANDBY PHASE',
+  DuelPhase.m1 => 'MAIN PHASE 1',
+  DuelPhase.bp => 'BATTLE PHASE',
+  DuelPhase.m2 => 'MAIN PHASE 2',
+  DuelPhase.ep => 'END PHASE',
+  _ => 'DRAW PHASE',
+};

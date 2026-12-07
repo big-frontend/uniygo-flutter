@@ -3,6 +3,13 @@ import 'dart:math' as math;
 import 'package:duel_room3/field/models/field_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math.dart';
+import 'package:duelink/duelink.dart'
+    show
+        POS_FACEUP_ATTACK,
+        POS_FACEDOWN_ATTACK,
+        POS_FACEUP_DEFENSE,
+        POS_FACEDOWN_DEFENSE,
+        POS_FACEDOWN;
 
 /// 与 flame_3d `CameraComponent3D` 同构的投影：返回 NDC 坐标。
 ///
@@ -16,10 +23,7 @@ import 'package:vector_math/vector_math.dart';
   final v = p - pos;
   final tan = math.tan(fovY * math.pi / 180 / 2);
   final z = v.dot(fwd);
-  return (
-    x: v.dot(right) / (z * tan * aspect),
-    y: v.dot(up) / (z * tan),
-  );
+  return (x: v.dot(right) / (z * tan * aspect), y: v.dot(up) / (z * tan));
 }
 
 void main() {
@@ -112,19 +116,19 @@ void main() {
   group('立牌姿态', () {
     test('怪兽区：攻击表示不横置，守备表示横置 90°', () {
       expect(
-        Field3DLayout.standeeYaw(posFaceupAttack, isMonsterZone: true),
+        Field3DLayout.cardYaw(POS_FACEUP_ATTACK, isMonsterZone: true),
         0.0,
       );
       expect(
-        Field3DLayout.standeeYaw(posFacedownAttack, isMonsterZone: true),
+        Field3DLayout.cardYaw(POS_FACEDOWN_ATTACK, isMonsterZone: true),
         0.0,
       );
       expect(
-        Field3DLayout.standeeYaw(posFaceupDefense, isMonsterZone: true),
+        Field3DLayout.cardYaw(POS_FACEUP_DEFENSE, isMonsterZone: true),
         closeTo(-1.5708, 1e-3),
       );
       expect(
-        Field3DLayout.standeeYaw(posFacedownDefense, isMonsterZone: true),
+        Field3DLayout.cardYaw(POS_FACEDOWN_DEFENSE, isMonsterZone: true),
         closeTo(-1.5708, 1e-3),
       );
     });
@@ -133,13 +137,40 @@ void main() {
       // 盖放的魔法/陷阱在 biz 里同样是 POS_FACEDOWN_DEFENSE，
       // 但它不是怪兽，桌面内不能转 90°。
       expect(
-        Field3DLayout.standeeYaw(posFacedownDefense, isMonsterZone: false),
+        Field3DLayout.cardYaw(POS_FACEDOWN_DEFENSE, isMonsterZone: false),
         0.0,
       );
       expect(
-        Field3DLayout.standeeYaw(posFaceupDefense, isMonsterZone: false),
+        Field3DLayout.cardYaw(POS_FACEUP_DEFENSE, isMonsterZone: false),
         0.0,
       );
+    });
+
+    test('对方侧朝向再翻 180°：任意姿态都与己方互为点对称', () {
+      double yaw(int position, {required bool faceOpponent}) =>
+          Field3DLayout.orientedCardYaw(
+            position,
+            isMonsterZone: true,
+            faceOpponent: faceOpponent,
+          );
+
+      expect(yaw(POS_FACEUP_ATTACK, faceOpponent: true), closeTo(math.pi, 1e-6));
+      expect(
+        yaw(POS_FACEUP_DEFENSE, faceOpponent: true),
+        closeTo(math.pi / 2, 1e-3),
+      );
+
+      // 对方 = 我方 + π：攻击表示 0→π、守备表示 −π/2→+π/2。
+      for (final position in [
+        POS_FACEUP_ATTACK,
+        POS_FACEDOWN_ATTACK,
+        POS_FACEUP_DEFENSE,
+        POS_FACEDOWN_DEFENSE,
+      ]) {
+        final self = yaw(position, faceOpponent: false);
+        final opp = yaw(position, faceOpponent: true);
+        expect(opp - self, closeTo(math.pi, 1e-6));
+      }
     });
 
     test('role → 是否怪兽区（EMZ 也算怪兽区）', () {
@@ -154,17 +185,55 @@ void main() {
     });
 
     test('里侧判定', () {
-      expect(Field3DLayout.isFacedown(posFaceupAttack), isFalse);
-      expect(Field3DLayout.isFacedown(posFaceupDefense), isFalse);
-      expect(Field3DLayout.isFacedown(posFacedownAttack), isTrue);
-      expect(Field3DLayout.isFacedown(posFacedownDefense), isTrue);
+      expect(Field3DLayout.isFacedown(POS_FACEUP_ATTACK), isFalse);
+      expect(Field3DLayout.isFacedown(POS_FACEUP_DEFENSE), isFalse);
+      expect(Field3DLayout.isFacedown(POS_FACEDOWN_ATTACK), isTrue);
+      expect(Field3DLayout.isFacedown(POS_FACEDOWN_DEFENSE), isTrue);
+    });
+
+    test('守备判定只看表示形式（对方朝向翻转不影响拾取横置）', () {
+      expect(Field3DLayout.isDefensePosition(POS_FACEUP_ATTACK), isFalse);
+      expect(Field3DLayout.isDefensePosition(POS_FACEDOWN_ATTACK), isFalse);
+      expect(Field3DLayout.isDefensePosition(POS_FACEUP_DEFENSE), isTrue);
+      expect(Field3DLayout.isDefensePosition(POS_FACEDOWN_DEFENSE), isTrue);
+    });
+
+    test('只有怪兽区守备才横置：盖放魔陷仍竖放（拾取宽深不互换）', () {
+      expect(
+        Field3DLayout.isRotatedOnTable(POS_FACEUP_DEFENSE, ZoneRole.monster),
+        isTrue,
+      );
+      expect(
+        Field3DLayout.isRotatedOnTable(POS_FACEUP_DEFENSE, ZoneRole.extraMonster),
+        isTrue,
+      );
+      expect(
+        Field3DLayout.isRotatedOnTable(POS_FACEDOWN_DEFENSE, ZoneRole.spellTrap),
+        isFalse,
+      );
+      expect(
+        Field3DLayout.isRotatedOnTable(POS_FACEDOWN_DEFENSE, ZoneRole.fieldSpell),
+        isFalse,
+      );
+      expect(
+        Field3DLayout.isRotatedOnTable(POS_FACEUP_ATTACK, ZoneRole.monster),
+        isFalse,
+      );
     });
   });
 
   group('画幅自适应：竖向锁定设计画幅，宽度交给竞技场背景', () {
     // 场地四角（y=0）
-    final frontRight = Vector3(Field3DLayout.fieldW / 2, 0, Field3DLayout.fieldD / 2);
-    final backRight = Vector3(Field3DLayout.fieldW / 2, 0, -Field3DLayout.fieldD / 2);
+    final frontRight = Vector3(
+      Field3DLayout.fieldW / 2,
+      0,
+      Field3DLayout.fieldD / 2,
+    );
+    final backRight = Vector3(
+      Field3DLayout.fieldW / 2,
+      0,
+      -Field3DLayout.fieldD / 2,
+    );
 
     test('16:9 画幅下前缘宽 1180/1600、竖直占 588/900（F14 硬约束）', () {
       const aspect = 16 / 9;
@@ -173,9 +242,9 @@ void main() {
 
       final front = _project(frontRight, aspect, fov);
       final back = _project(backRight, aspect, fov);
-      // 前缘半宽 = 590/800 = 0.7375（NDC 对称，半宽即满宽占比）
+      // 前缘半宽 = 590/800 = 0.7375（F14 实测 1180/1600）
       expect(front.x, closeTo(1180 / 1600, 2e-3));
-      // 竖直占比 = 588.1/900 = 0.6534（NDC 跨度 / 2）
+      // 竖直占比 = 588.1/900 = 0.6534
       expect((back.y - front.y) / 2, closeTo(588.1 / 900, 2e-3));
       // 梯形透视比：后缘/前缘 = 794/1180
       expect(back.x / front.x, closeTo(794 / 1180, 2e-3));
@@ -189,7 +258,7 @@ void main() {
 
       final front = _project(frontRight, aspect, fov);
       final back = _project(backRight, aspect, fov);
-      // 竖直占比仍是 588.1/900 —— 与 16:9 完全一致（场地不再被放大）
+      // 竖直占比仍是 588.1/900 —— 与 16:9 完全一致（场地不随画幅放大）
       expect((back.y - front.y) / 2, closeTo(588.1 / 900, 2e-3));
       // 前缘水平占比按画幅比缩小：0.7375 × (16/9) / (20/9) = 0.59
       expect(front.x, closeTo(0.7375 * (16 / 9) / (20 / 9), 2e-3));
@@ -209,7 +278,10 @@ void main() {
         );
       }
       // 异常 aspect 不崩、也回设计值
-      expect(Field3DLayout.fovYForAspect(0), closeTo(Field3DLayout.defaultFovY, 1e-9));
+      expect(
+        Field3DLayout.fovYForAspect(0),
+        closeTo(Field3DLayout.defaultFovY, 1e-9),
+      );
       expect(
         Field3DLayout.fovYForAspect(double.nan),
         closeTo(Field3DLayout.defaultFovY, 1e-9),
@@ -229,18 +301,17 @@ void main() {
         expect(targets[i].y, closeTo(targets[4 - i].y, 1e-6));
       }
       expect(targets[2].x, closeTo(0, 1e-6));
-      // 凸弧：中心那张最高，两侧递减，最外侧回到基准高度
+      // 手牌是**平铺**的，所以扇形的凸弧落在 Z 上：中心那张最"靠里"
+      // （z 更负），两侧递减，最外侧回到基准 z；Y 只有统一的抬高量。
       final base = Field3DLayout.handFanBase(self: true);
-      expect(targets[2].y, greaterThan(targets[1].y));
-      expect(targets[1].y, greaterThan(targets[0].y));
-      expect(targets[0].y, closeTo(base.y, 1e-6));
+      expect(targets[2].z, lessThan(targets[1].z));
+      expect(targets[1].z, lessThan(targets[0].z));
+      expect(targets[0].z, closeTo(base.z, 1e-6));
+      expect(targets[2].y, closeTo(base.y, 1e-6));
       // 横向间距 = 手牌自然卡心间距 72px / designPxPerUnit
       expect(
         targets[3].x - targets[2].x,
-        closeTo(
-          72 / Field3DLayout.designPxPerUnit,
-          1e-6,
-        ),
+        closeTo(72 / Field3DLayout.designPxPerUnit, 1e-6),
       );
     });
 
@@ -255,13 +326,14 @@ void main() {
       );
     });
 
-    test('对方侧落在画面上方（-Z），与己方互为镜像', () {
+    test('对方侧落在画面上方（-Z），且横向左右镜像', () {
       final mine = Field3DLayout.handFanTarget(0, 5, self: true);
       final theirs = Field3DLayout.handFanTarget(0, 5, self: false);
       expect(mine.z, greaterThan(0));
       expect(theirs.z, lessThan(0));
-      // 横向展开一致，纵向各自从自己的基准点往上
-      expect(theirs.x, closeTo(mine.x, 1e-6));
+      // 下标 0：我方在左（负 X），对方在右（正 X）。
+      expect(mine.x, lessThan(0));
+      expect(theirs.x, closeTo(-mine.x, 1e-6));
     });
 
     test('落点必须投影在画幅内（不能飞出上下边缘）', () {
@@ -282,9 +354,9 @@ void main() {
         expect(y, lessThan(h), reason: '落点在画幅下边缘之外');
         // 己方落进底部手牌区、对方落进顶部手牌区
         if (self) {
-          expect(y, inInclusiveRange(790, 960));
+          expect(y, inInclusiveRange(h * 0.70, h));
         } else {
-          expect(y, inInclusiveRange(0, 90));
+          expect(y, inInclusiveRange(0, h * 0.30));
         }
       }
 

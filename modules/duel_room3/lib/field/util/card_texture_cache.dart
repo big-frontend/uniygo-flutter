@@ -22,7 +22,6 @@ class CardTextureCache {
   /// 加载中的卡号 → 等待回调队列（同卡多立牌都要拿到纹理）。
   final Map<int, List<void Function(ImageTexture texture)>> _pending = {};
   ImageTexture? _cardBack;
-  ImageTexture? _overlayShard;
 
   /// 已缓存的纹理（未加载返回 null）。命中重插末尾（LRU）。
   ImageTexture? getCached(int code) {
@@ -66,103 +65,24 @@ class CardTextureCache {
     }();
   }
 
+  /// Flutter 热重载：丢掉**程序化烘焙**的卡背 / 素材薄片，下次取用时按
+  /// 新代码重烘焙。卡图本身来自磁盘图片（[CardImageLoader]），不受影响，
+  /// 所以不动 `_textures`。
+  void invalidateBaked() {
+    _cardBack = null;
+  }
+
   /// 卡背纹理（懒烘焙一次）。
   Future<ImageTexture> cardBack() async {
     final cached = _cardBack;
     if (cached != null) return cached;
-    final texture = await ImageTexture.create(_bakeCardBack());
+    final texture = await ImageTexture.create(await _bakeCardBack());
     _cardBack = texture;
     return texture;
   }
 
-  /// 超量素材薄片纹理（懒烘焙一次）。
-  ///
-  /// 素材一度是纯黑（0xFF0C0E14）的 UnlitMaterial，实机上就是立在立牌
-  /// 边上的两块黑色方块，和场地完全不搭。改成一张**满幅不透明**的
-  /// 深蓝卡片：外框冷青、内部渐变、中心菱形徽记——与场地的线色一致，
-  /// 缩到 20px 也能读出「一叠卡」的形状。
-  ///
-  /// 必须满幅不透明：UnlitMaterial 不做 alpha 混合，烘焙图留透明边会
-  /// 直接渲染成黑边。
-  Future<ImageTexture> overlayShard() async {
-    final cached = _overlayShard;
-    if (cached != null) return cached;
-    final texture = await ImageTexture.create(_bakeOverlayShard());
-    _overlayShard = texture;
-    return texture;
-  }
-
-  /// 烘焙素材薄片：132×176（≈ 卡面比例），满幅不透明。
-  static ui.Image _bakeOverlayShard({int w = 132, int h = 176}) {
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder);
-    final rect = ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
-    final rrect = ui.RRect.fromRectAndRadius(rect, const ui.Radius.circular(7));
-
-    canvas.save();
-    canvas.clipRRect(rrect);
-    canvas.drawRect(
-      rect,
-      ui.Paint()
-        ..shader = ui.Gradient.linear(
-          ui.Offset.zero,
-          ui.Offset(0, h.toDouble()),
-          const [ui.Color(0xFF1D3350), ui.Color(0xFF0C1A2B)],
-        ),
-    );
-    // 顶部一道极淡的高光，避免整片死平。
-    canvas.drawRect(
-      ui.Rect.fromLTWH(0, 0, w.toDouble(), h * 0.32),
-      ui.Paint()
-        ..shader = ui.Gradient.linear(
-          ui.Offset.zero,
-          ui.Offset(0, h * 0.32),
-          const [ui.Color(0x22BFE9FF), ui.Color(0x00BFE9FF)],
-        ),
-    );
-    canvas.restore();
-
-    // 外框：冷青细线（与场地侧区边框同色系）。
-    canvas.drawRRect(
-      ui.RRect.fromRectAndRadius(
-        rect.deflate(2.5),
-        const ui.Radius.circular(6),
-      ),
-      ui.Paint()
-        ..color = const ui.Color(0xFF2F7E9E)
-        ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 3,
-    );
-    // 内圈发丝线。
-    canvas.drawRRect(
-      ui.RRect.fromRectAndRadius(rect.deflate(9), const ui.Radius.circular(5)),
-      ui.Paint()
-        ..color = const ui.Color(0x551C9AB7)
-        ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-    // 中心菱形徽记。
-    final c = rect.center;
-    final r = w * 0.22;
-    final diamond = ui.Path()
-      ..moveTo(c.dx, c.dy - r)
-      ..lineTo(c.dx + r * 0.78, c.dy)
-      ..lineTo(c.dx, c.dy + r)
-      ..lineTo(c.dx - r * 0.78, c.dy)
-      ..close();
-    canvas.drawPath(
-      diamond,
-      ui.Paint()
-        ..color = const ui.Color(0xAA4FD8E8)
-        ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 3,
-    );
-
-    return recorder.endRecording().toImageSync(w, h);
-  }
-
   /// 烘焙卡背：深渐变底 + 斜纹 + 金框 + 中心徽记（简化自 room1 卡背）。
-  static ui.Image _bakeCardBack({int w = 236, int h = 344}) {
+  static Future<ui.Image> _bakeCardBack({int w = 236, int h = 344}) async {
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     final rect = ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
@@ -227,6 +147,7 @@ class CardTextureCache {
       ..close();
     canvas.drawPath(diamond, ui.Paint()..color = const ui.Color(0xD900F0FF));
 
-    return recorder.endRecording().toImageSync(w, h);
+    // Picture.toImage 是异步的：Impeller 下 toImageSync 可能拿到空白图。
+    return recorder.endRecording().toImage(w, h);
   }
 }

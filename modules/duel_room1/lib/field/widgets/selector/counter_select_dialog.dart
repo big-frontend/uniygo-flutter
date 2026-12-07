@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/widgets/card_image.dart';
+import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
 
 /// 指示物移除选择弹窗（MSG_SELECT_COUNTER）。
@@ -103,10 +103,11 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
               width: 44,
               height: 64,
               child: Center(
-                child: CardImage(
+                child: CardWidget(
                   code: option.code,
                   width: 44,
                   height: 64,
+                  radius: 4,
                 ),
               ),
             ),

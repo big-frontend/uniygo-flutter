@@ -5,6 +5,8 @@ import 'package:biz/duel/field/card_confirm_state.dart';
 import 'package:biz/duel/field/duel_field_state.dart';
 import 'package:biz/duel/field/select_window_state.dart';
 import 'package:biz/duel/models/chain_link.dart';
+import 'package:biz/duel/models/field_zone_key.dart';
+import 'package:biz/duel/models/lp_change_event.dart' show LpChangeKind;
 import 'package:biz/duel/models/draw_animation_event.dart';
 import 'package:biz/duel/models/summon_effect_event.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,8 +16,21 @@ import '../duel_3d_game.dart';
 import '../fx/chain_marker_component.dart';
 import '../models/camera_shot.dart';
 import '../models/field_layout.dart';
-import '../models/standee_state.dart';
-import 'field_3d_mapper.dart';
+import '../components/card/card_state.dart';
+import 'chain_order_map.dart';
+import 'hud.dart';
+
+import 'package:duelink/duelink.dart'
+    show
+        CARD_ZONE_HAND,
+        CARD_ZONE_REMOVED,
+        DuelPhase,
+        CARD_ZONE_DECK,
+        CARD_ZONE_EXTRA,
+        CARD_ZONE_FZONE,
+        CARD_ZONE_GRAVE,
+        CARD_ZONE_MZONE,
+        CARD_ZONE_SZONE;
 
 /// 场景就绪闸（纯 Dart，可单测）：onLoad 完成前快照类指令缓存
 /// 最新一帧待就绪后重放；事件类 tick 特效（召唤/抽牌/LP/攻击/洗牌）
@@ -57,7 +72,7 @@ class SceneReadyGate<T> {
 ///
 /// 在房间页 initState 经 [attach] 挂接 listenManual 订阅，
 /// 把 DuelFieldState 的快照 diff / tick 事件翻译成 Duel3DGame 指令：
-/// - fieldCards → 立牌增删改
+/// - zoneGrid → 立牌增删改
 /// - summonEffectTick → 召唤特效 + 运镜 + 立牌登场
 /// - drawAnimationTick → 抽牌飞牌
 /// - selfLpEventId/opponentLpEventId → 伤害/回复数字 + 轻晃
@@ -71,14 +86,8 @@ class Duel3DBridge {
 
   final List<ProviderSubscription> _subs = [];
 
-  /// 己方/对方 LP 数字的世界锚点（贴近半场外沿，且保证在画面内）。
-  /// 机位对齐设计稿后俯角 63.7°、fovY 61.1°，抬高到 y≥1.2 的对方侧点
-  /// 会被顶出画幅（原 (-2.4,1.2,-3.2) 投影 y=-23），故压低并内收。
-  static final Vector3 selfLpAnchor = Vector3(2.4, 1.0, 2.6);
-  static final Vector3 oppLpAnchor = Vector3(-2.4, 0.8, -2.2);
-
-  /// 场景装配闸（B1）：onLoad 完成前 game 的 late 字段（standees/
-  /// zoneGrid/effects）不可触碰。
+  /// 场景装配闸（B1）：onLoad 完成前 game 的 late 字段（zoneGrid/
+  /// effects）不可触碰。
   final _gate = SceneReadyGate<DuelFieldState>();
   WidgetRef? _ref;
 
@@ -106,10 +115,7 @@ class Duel3DBridge {
       if (pending != null) {
         // 场景就绪时场上可能已经打完半个回合：直接落位，不补播入场动画，
         // 否则会像「加载页里突然在召唤」。
-        game.standees.applySnapshot(
-          mapFieldCards(pending.fieldCards),
-          animateAdded: false,
-        );
+        game.zoneGrid.applySnapshot(pending.fieldCards, animateAdded: false);
       }
       final r = _ref;
       if (r != null) _syncHighlights(r);
@@ -139,6 +145,46 @@ class Duel3DBridge {
     _gate.reset();
   }
 
+  // ───────────────────────── HUD ─────────────────────────
+
+  /// 把快照里的手牌 / 阶段 / 双方 LP 同步到 3D HUD。
+  ///
+  /// 手牌用 `selfHand`（己方）与 `opponentHand.length`（对方只露卡背，卡号
+  /// 无关，但数量要有）；导轨用 `phase` + `turnCount`；名牌文字是
+  /// `名字 · LP 8000`，名字协议里没有，按座位固定（见 [_selfName]）。
+  void _syncHud(DuelFieldState state) {
+    final self = game.handFanSelf;
+    final opp = game.handFanOpp;
+    self.setCodes(state.selfHand);
+    // 对方手牌仍然只画**卡背**（卡号不外显），但把真实卡号交给扇形，
+    // 这样点某一张能弹检查器（观战/公开手牌场景需要）。
+    opp.setCodes(state.opponentHand);
+
+    final phase = state.phase == DuelPhase.idle ? DuelPhase.dp : state.phase;
+    final turn = state.turnCount <= 0 ? 1 : state.turnCount;
+    final selfTurn = _isSelfTurn(state);
+    game.phaseRail..setPhase(phase);
+
+    game
+      ..selfLabel = '$_selfName  ·  LP ${state.selfLp}'
+      ..oppLabel = '$_oppName  ·  LP ${state.opponentLp}';
+  }
+
+  /// 我方名牌上的名字。协议不下发用户名，先用固定文案；
+  /// 想接真实昵称时改这里一处即可（页面已有 `board.playerNameOf()`）。
+  static const String _selfName = 'DUELIST';
+
+  /// 对方名牌上的名字。
+  static const String _oppName = 'NEON_RIVAL';
+
+  /// 当前是否己方行动：`turnCount` 为奇数时先手方行动，先手方由
+  /// `myController` 判定（先手 = controller 0 那一侧）。
+  bool _isSelfTurn(DuelFieldState state) {
+    final firstIsSelf = state.myController == 0;
+    final odd = state.turnCount.isOdd;
+    return firstIsSelf == odd;
+  }
+
   // ───────────────────────── 场地快照 ─────────────────────────
 
   void _onFieldChanged(
@@ -159,13 +205,32 @@ class Duel3DBridge {
       _pendingDrawController = next.myController;
     }
     if (!_gate.offerSnapshot(next)) return;
+    // 本帧是否有召唤/盖放事件：有的话，这张卡的入场动画交给
+    // [_playSummon]（summon/set/flip 三种不同演出），这里不能再让它走
+    // 默认的 appear——两条补间同时写 card.scale 会互相覆盖，实机表现为
+    // 「先缩放一下、又突然跳到另一种缩放」。
+    final summoning =
+        prev != null &&
+        next.summonEffectTick != prev.summonEffectTick &&
+        next.summonEffectEvent != null;
+    final summonedKey = summoning ? next.summonEffectEvent!.zoneKey : null;
     // 立牌摆放。离场去向要先算：applySnapshot 在同一个 diff 里就要知道
     // 消失的卡是「送墓 / 回卡组 / 回额外」，否则只能落到原地倒地。
-    game.standees.applySnapshot(
-      mapFieldCards(next.fieldCards),
+    game.zoneGrid.applySnapshot(
+      next.fieldCards,
       animateAdded: animateAdded,
       exits: _exitDestinations(prev, next),
+      // 正在召唤的那张卡跳过默认入场动画（由 _playSummon 播专属演出）。
+      skipEntranceFor: summonedKey == null ? const {} : {summonedKey},
     );
+
+    // 任意跨区移动的飞牌（回手/上场等）。离场三轨迹已经由
+    // applySnapshot 的 exits 处理，这里跳过，避免同一张卡飞两次。
+    _playCardMove(prev, next);
+
+    // HUD：手牌 / 阶段导轨 / 名牌。全部走「内容没变就跳过」的 setter，
+    // 不会因为每帧 tick 反复重烘焙纹理。
+    _syncHud(next);
 
     // 召唤特效
     if (prev != null &&
@@ -181,15 +246,23 @@ class Duel3DBridge {
       _playDraw(next.drawAnimationEvent!, next.myController);
     }
 
-    // LP 变化
-    if (prev != null && next.selfLpEventId != prev.selfLpEventId) {
-      final delta = next.selfLpDelta;
-      game.effects.playDamageNumber(selfLpAnchor, delta.abs(), heal: delta > 0);
-      game.cameraRig.shake(intensity: 0.12, duration: 0.3);
-    }
-    if (prev != null && next.opponentLpEventId != prev.opponentLpEventId) {
-      final delta = next.opponentLpDelta;
-      game.effects.playDamageNumber(oppLpAnchor, delta.abs(), heal: delta > 0);
+    // LP 变化：数字牌 + 名牌闪烁 + 震屏。
+    //
+    // 走 `lpChangeEvent`（带 kind：damage/recover/pay/set），而不是只看
+    // delta 的正负——「支付代价」和「直接改值」以前都被当成伤害或回复，
+    // 标签和配色都是错的。同侧同 kind 800ms 内的连续变动由 LpToastFeed
+    // 合并累加（连击伤害不会飘一串数字）。
+    if (prev != null &&
+        next.lpChangeTick != prev.lpChangeTick &&
+        next.lpChangeEvent != null) {
+      final event = next.lpChangeEvent!;
+      game.lpToast.show(event);
+      final heal = event.kind == LpChangeKind.recover;
+      if (event.player == next.myController) {
+        game.selfPlate.flash(heal: heal);
+      } else {
+        game.oppPlate.flash(heal: heal);
+      }
       game.cameraRig.shake(intensity: 0.12, duration: 0.3);
     }
 
@@ -258,11 +331,11 @@ class Duel3DBridge {
   Vector3 _chainAnchor(ChainLink link) {
     var zone = link.zone;
     var sequence = link.sequence;
-    if ((zone & zoneField) != 0) {
-      zone = zoneSpellTrap;
+    if ((zone & CARD_ZONE_FZONE) != 0) {
+      zone = CARD_ZONE_SZONE;
       sequence = 5;
     }
-    final center = game.standees.slotStandeeCenter(
+    final center = game.zoneGrid.slotCardCenter(
       '${link.controller}_${zone}_$sequence',
     );
     return (center ?? Vector3(0, 0, 0)) + Vector3(0, 0.95, 0);
@@ -277,7 +350,79 @@ class Duel3DBridge {
   ///
   /// 已知限制：biz 约定同帧多条移动只保留最后一条事件，所以同帧多张卡
   /// 同时离场时只有最后一张有精确轨迹。
-  Map<String, StandeeExit> _exitDestinations(
+  /// 任意卡牌移动的飞牌演出（room1 的 CardMoveAnimator 语义）。
+  ///
+  /// room3 之前只有「消失的卡」的三种离场轨迹，回手/上场这类移动是**瞬移**，
+  /// 实机看起来像 bug。这里用 [CardMoveFlightComponent] 补一条弧线。
+  void _playCardMove(DuelFieldState? prev, DuelFieldState next) {
+    final event = next.cardMoveEvent;
+    if (prev == null || event == null) return;
+    if (next.cardMoveTick == prev.cardMoveTick) return;
+    // 送墓 / 回卡组 / 回额外 由 applySnapshot 的离场轨迹负责。
+    if (event.toLocation == CARD_ZONE_GRAVE ||
+        event.toLocation == CARD_ZONE_DECK ||
+        event.toLocation == CARD_ZONE_EXTRA) {
+      return;
+    }
+    final from = _moveAnchor(
+      event.fromController,
+      event.fromLocation,
+      event.fromSequence,
+      next,
+    );
+    final to = _moveAnchor(
+      event.toController,
+      event.toLocation,
+      event.toSequence,
+      next,
+    );
+    if (from == null || to == null) return;
+    game.cardMoveFlight.fly(
+      from: from,
+      to: to,
+      code: event.code,
+      // 0 = 不可知（对方手牌/卡组），按卡背飞。
+      faceDown: event.code <= 0,
+      duration: 0.32,
+    );
+  }
+
+  /// 移动端点 → 世界坐标。手牌用扇形槽位，其余用卡槽中心（含侧区）。
+  Vector3? _moveAnchor(
+    int controller,
+    int zone,
+    int sequence,
+    DuelFieldState state,
+  ) {
+    // 场地魔法在 fieldCards 里归一化为魔陷区 5 号位（与 biz 一致）。
+    var z = zone;
+    var seq = sequence;
+    if ((z & CARD_ZONE_FZONE) != 0) {
+      z = CARD_ZONE_SZONE;
+      seq = 5;
+    }
+    if (z == CARD_ZONE_HAND) {
+      final isSelf = controller == state.myController;
+      final count = isSelf ? state.selfHand.length : state.opponentHand.length;
+      if (count <= 0) return null;
+      return Field3DLayout.handFanTarget(
+        seq.clamp(0, count - 1),
+        count,
+        self: isSelf,
+      );
+    }
+    // 侧区（墓地/除外/额外/卡组）只显示最上面一张，用 seq 0 的 key。
+    final key =
+        z == CARD_ZONE_GRAVE ||
+            z == CARD_ZONE_REMOVED ||
+            z == CARD_ZONE_EXTRA ||
+            z == CARD_ZONE_DECK
+        ? '${controller}_${z}_0'
+        : '${controller}_${z}_$seq';
+    return game.zoneGrid.slotCardCenter(key);
+  }
+
+  Map<String, CardExit> _exitDestinations(
     DuelFieldState? prev,
     DuelFieldState next,
   ) {
@@ -285,13 +430,13 @@ class Duel3DBridge {
     if (prev == null || event == null) return const {};
     if (next.cardMoveTick == prev.cardMoveTick) return const {};
 
-    final StandeeExit exit;
-    if (event.toLocation == zoneGrave) {
-      exit = StandeeExit.grave;
-    } else if (event.toLocation == zoneDeck) {
-      exit = StandeeExit.deck;
-    } else if (event.toLocation == zoneExtra) {
-      exit = StandeeExit.extra;
+    final CardExit exit;
+    if (event.toLocation == CARD_ZONE_GRAVE) {
+      exit = CardExit.grave;
+    } else if (event.toLocation == CARD_ZONE_DECK) {
+      exit = CardExit.deck;
+    } else if (event.toLocation == CARD_ZONE_EXTRA) {
+      exit = CardExit.extra;
     } else {
       return const {};
     }
@@ -300,8 +445,8 @@ class Duel3DBridge {
     // 与 biz 的 _normalizeFieldZone 保持一致，否则 from key 对不上。
     var zone = event.fromLocation;
     var sequence = event.fromSequence;
-    if ((zone & zoneField) != 0) {
-      zone = zoneSpellTrap;
+    if ((zone & CARD_ZONE_FZONE) != 0) {
+      zone = CARD_ZONE_SZONE;
       sequence = 5;
     }
     return {'${event.fromController}_${zone}_$sequence': exit};
@@ -336,28 +481,27 @@ class Duel3DBridge {
 
   void _playSummon(DuelFieldState state) {
     final event = state.summonEffectEvent!;
-    final fx = mapSummonFx(event.type);
-    final ground = game.standees.slotGroundCenter(event.zoneKey);
+    final fx = event.type;
+    final ground = game.zoneGrid.slotGroundCenter(event.zoneKey);
     if (ground != null) {
       game.effects.playSummonFx(ground, fx);
     }
     // 立牌登场动画（快照已插入该卡，升级为对应入场）。
-    // 穷举 enum switch（对照 mapSummonFx）：枚举重命名/新增值时
-    // 编译期报错，不再静默落到默认。
-    final standee = game.standees.at(event.zoneKey);
-    if (standee != null) {
+    // 穷举 enum switch：枚举重命名/新增值时编译期报错，不再静默落到默认。
+    final card = game.zoneGrid.at(event.zoneKey);
+    if (card != null) {
       final entrance = switch (event.type) {
-        SummonEffectType.flip => StandeeEntrance.flip,
-        SummonEffectType.set => StandeeEntrance.set,
+        SummonEffectType.flip => CardEntrance.flip,
+        SummonEffectType.set => CardEntrance.set,
         SummonEffectType.normal ||
         SummonEffectType.special ||
         SummonEffectType.ritual ||
         SummonEffectType.fusion ||
         SummonEffectType.synchro ||
         SummonEffectType.xyz ||
-        SummonEffectType.link => StandeeEntrance.summon,
+        SummonEffectType.link => CardEntrance.summon,
       };
-      standee.playEntrance(entrance);
+      game.zoneGrid.playEntrance(event.zoneKey, entrance);
     }
     // 运镜：推近特写后回默认位
     if (ground != null) {
@@ -382,26 +526,39 @@ class Duel3DBridge {
   void _playAttack(DuelFieldState state) {
     final fromKey = state.lastAttackFrom!;
     final toKey = state.lastAttackTo;
-    final attacker = game.standees.at(fromKey);
-    if (attacker == null) return;
-    // 冲刺起点要在 lunge 之前定格：lunge 会持续改 attacker.position，
+    if (game.zoneGrid.at(fromKey) == null) return;
+    // 冲刺起点要在 lunge 之前定格：lunge 会持续改卡的位置，
     // 命中回调里读到的已经是扑到一半的位置，算不出被打方的滑退方向。
-    final attackerOrigin = game.standees.slotStandeeCenter(fromKey);
+    final attackerOrigin = game.zoneGrid.slotCardCenter(fromKey);
     final targetPos = toKey != null
-        ? game.standees.slotStandeeCenter(toKey)
+        ? game.zoneGrid.slotCardCenter(toKey)
         : null;
     // 直接攻击时冲向对方牌手锚点（新机位下 -3.4 会落到画面外，收到 -2.4）
     final impactPos = targetPos ?? Vector3(0, 0.8, -2.4);
     // 卡牌平铺后卡心离地只有 0.03：命中特效/光束要抬到卡面上方，
     // 否则半张闪光片和整根光束都会被地砖切掉一半。
     final fxPos = impactPos + Vector3(0, 0.10, 0);
-    attacker.lunge(
+    // 战斗信息牌：攻守双方的名字 + ATK/DEF（直接攻击只弹攻方一块）。
+    // 锚点用卡位中心，牌面自己再抬高 0.7；缺锚点时跳过，不影响其它演出。
+    final battle = state.battlePresentation;
+    final attackAnchor = game.zoneGrid.slotCardCenter(fromKey);
+    if (battle != null && attackAnchor != null) {
+      game.battlePanel.show(
+        battle,
+        attackerAnchor: attackAnchor,
+        defenderAnchor: toKey == null
+            ? null
+            : game.zoneGrid.slotCardCenter(toKey),
+      );
+    }
+    game.zoneGrid.lunge(
+      fromKey,
       impactPos,
       onImpact: () {
         // 被打方沿「攻击者 → 目标」方向滑退 220ms（设计稿第 07 行
         // 「冲刺 180 + 命中 220」）。目标为空 = 直接攻击，没有立牌可推。
         if (toKey != null && attackerOrigin != null) {
-          game.standees.at(toKey)?.shove(impactPos - attackerOrigin);
+          game.zoneGrid.shove(toKey, impactPos - attackerOrigin);
         }
         game.effects.playImpactFx(fxPos);
         game.cameraRig.shake(intensity: 0.22, duration: 0.4);
@@ -410,7 +567,7 @@ class Duel3DBridge {
     // 高攻怪追加光束
     final atkValue = state.fieldCards[fromKey]?.attack ?? 0;
     if (atkValue >= 2000) {
-      final from = game.standees.slotStandeeCenter(fromKey);
+      final from = game.zoneGrid.slotCardCenter(fromKey);
       if (from != null) {
         game.effects.playBeamFx(from + Vector3(0, 0.10, 0), fxPos);
       }
@@ -441,7 +598,7 @@ class Duel3DBridge {
   // ───────────────────────── 高亮同步 ─────────────────────────
 
   void _syncHighlights(WidgetRef ref) {
-    // B1 闸：zoneGrid/standees 未装配时丢弃高亮同步
+    // B1 闸：zoneGrid 未装配时丢弃高亮同步
     // （就绪后的快照回放会补一次全量同步）。
     if (!_gate.offerEvent()) return;
     final select = ref.read(selectWindowProvider);
@@ -468,18 +625,74 @@ class Duel3DBridge {
       game.zoneGrid.setSlotHighlight(key, SlotHighlight.checked);
     }
 
-    // 立牌描边：可选中=青，已勾选=绿
+    // 手牌上扬：可选中 / 已勾选 / 单选高亮三种态都让卡微微抬起
+    // （设计稿《03 动效时间轴》第 09 行，与地砖/立牌高亮同一时机）。
+    game.handFanSelf.setSelection({
+      ...selectN.inlineSelectableHandSequences,
+      ...selectN.inlineSelectedHandSequences,
+    });
+
+    // 场上卡描边 / 连锁角标 / 红点提醒
+    //
+    // 三个态各自独立，全部由这里算好后写给组件层（CardComponent 只负责画）：
+    // - 描边：可选中或已勾选
+    // - 左上角 CLn：该卡在连锁链上的位置（field.chains 的下标 + 1）
+    // - 右上角红点：当前窗口这张卡有「发动效果」动作可选
     final field = ref.read(duelFieldProvider);
+    // 连锁序号：场上卡槽 / 手牌下标 / 区域堆 label 三套映射各取所需。
+    // 手牌与牌堆的角标此前缺失——玩家在墓地发动的卡看不到 CL，
+    // 手上发动时卡片也没有角标（room1 的 hand.dart 一直有）。
+    final chainByZone = chainOrderByZoneKey(field.chains);
+    final chainSelfHand = chainOrderByHandSequence(
+      field.chains,
+      controller: field.myController,
+      myController: field.myController,
+    );
+    final chainOppHand = chainOrderByHandSequence(
+      field.chains,
+      controller: 1 - field.myController,
+      myController: field.myController,
+    );
+    final chainByPile = chainOrderByPileLabel(
+      field.chains,
+      myController: field.myController,
+    );
+    game.handFanSelf.setChainOrders(chainSelfHand);
+    game.handFanOpp.setChainOrders(chainOppHand);
+    // 区域堆：先全清再按映射写（否则上一次连锁的角标会留在墓地上）。
+    for (final label in const [
+      'self_grave',
+      'opp_grave',
+      'self_removed',
+      'opp_removed',
+      'self_extra',
+      'opp_extra',
+      'self_deck',
+      'opp_deck',
+    ]) {
+      game.zoneGrid.setChainSequenceByLabel(label, chainByPile[label]);
+    }
+    final activatable = <String>{
+      for (final action in select.selectedIdleActions)
+        if (action.type == 5 &&
+            (action.location == CARD_ZONE_MZONE ||
+                action.location == CARD_ZONE_SZONE))
+          zoneKeyOf(
+            action.controller,
+            action.location,
+            action.locationSequence,
+          ),
+    };
     for (final entry in field.fieldCards.entries) {
-      final standee = game.standees.at(entry.key);
-      if (standee == null) continue;
-      if (checked.contains(entry.key) || confirmed.contains(entry.key)) {
-        standee.setGlow(const ui.Color(0xFF7CFF6B));
-      } else if (selectable.contains(entry.key)) {
-        standee.setGlow(const ui.Color(0xFF37E2FF));
-      } else {
-        standee.setGlow(null);
-      }
+      if (game.zoneGrid.at(entry.key) == null) continue;
+      final highlighted =
+          checked.contains(entry.key) ||
+          confirmed.contains(entry.key) ||
+          selectable.contains(entry.key);
+      game.zoneGrid
+        ..setSelectable(entry.key, highlighted)
+        ..setChainSequence(entry.key, chainByZone[entry.key])
+        ..setAlert(entry.key, activatable.contains(entry.key));
     }
   }
 }

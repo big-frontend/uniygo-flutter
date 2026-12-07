@@ -2,7 +2,6 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
 import '../../duel_field_game.dart';
-import '../../util/duel_field_layout.dart';
 import 'player_status_layout.dart';
 
 /// 玩家状态卡（LP 芯片，viewport 屏幕空间）：头像 + 名字 + LP，竖排。

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
 import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/widgets/card_image.dart';
+import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
 
 /// 表示形式选择弹窗（MSG_SELECT_POSITION）。
@@ -122,31 +122,16 @@ class PositionSelector extends StatelessWidget {
   Widget _buildPreviewCard(int code, int position) {
     const cardWidth = 92.0;
     const cardHeight = 132.0;
-    final isFacedown = _isFacedown(position);
     final isDefense = _isDefense(position);
-    final card = isFacedown
-        ? Container(
-            width: cardWidth,
-            height: cardHeight,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: Colors.grey),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF31475E), Color(0xFF0A1020)],
-              ),
-            ),
-          )
-        : const SizedBox.shrink();
-    final child = isFacedown
-        ? card
-        : CardImage(
-            code: code,
-            width: cardWidth,
-            height: cardHeight,
-            showCodeFallback: false,
-          );
+    // 里侧画卡背、表侧画卡图：与场上/手牌同一套卡面（CardWidget）。
+    final child = CardWidget(
+      code: code,
+      width: cardWidth,
+      height: cardHeight,
+      faceDown: _isFacedown(position),
+      radius: 4,
+      showCodeFallback: false,
+    );
     if (!isDefense) return child;
     return Transform.rotate(
       angle: math.pi / 2,

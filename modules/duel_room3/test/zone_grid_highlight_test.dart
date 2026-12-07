@@ -7,7 +7,7 @@
 library;
 
 import 'package:duel_room3/field/models/field_layout.dart';
-import 'package:duel_room3/field/components/zone_grid_component.dart';
+import 'package:duel_room3/field/components/zone/zone_grid_component.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

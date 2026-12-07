@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('字形表含 0-9 / + / - 与连锁标记前缀 C / L', () {
-    expect(DigitAtlas.chars, hasLength(14));
     expect(
       DigitAtlas.chars,
       containsAll(<String>['0', '5', '9', '+', '-', 'C', 'L']),

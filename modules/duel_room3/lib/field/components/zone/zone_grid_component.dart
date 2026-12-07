@@ -1,0 +1,441 @@
+import 'dart:async';
+
+import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/models/field_zone_key.dart' show parseZoneKey;
+import 'package:duelink/duelink.dart'
+    show CARD_ZONE_DECK, CARD_ZONE_EXTRA, CARD_ZONE_GRAVE, CARD_ZONE_REMOVED;
+import 'package:flame_3d/components.dart';
+import 'package:flame_3d/core.dart';
+import 'package:flame_3d/resources.dart';
+
+import '../../models/field_layout.dart';
+import '../../util/raycast_3d.dart';
+import '../../util/tween_3d.dart';
+import '../card/card_component.dart';
+import '../card/card_diff.dart';
+import '../card/card_motion.dart';
+import '../card/card_state.dart';
+import '../slot/slot_component.dart';
+import 'zone_paint.dart';
+
+/// 场地区域组件：**整块地板 + 32 个卡槽 + 场上卡层**都在这里。
+/// 卡片本体（[CardComponent]）只管画成什么样。
+///
+/// 槽位部分：
+/// - 地板：深蓝渐变底 + 列分隔 + 行色带 + 前亮后暗外框；
+/// - 为每个槽位实例化一个 [SlotComponent]（填充 + 边框 + 短码）；
+///   同 role 的槽位共用同一张填充底纹，短码由 [SlotComponent] 自己烘焙；
+/// - 槽位高亮（选择/放置）与静态纹理热重载。
+///
+/// 场上卡部分：
+/// - 摆放：卡槽 → 世界坐标 / yaw（守备横置 + 对方 180° 点对称）
+/// - 生命周期：快照 diff → 生成 / 更新 / 离场演出 / 回收
+/// - 动画：登场、送墓抛物线、回卡组收束、攻击前扑、受击滑退、破坏
+/// - 交互：射线拾取（命中判定在 [CardComponent] 内）、槽位坐标查询
+/// - UI 状态：可选择描边、连锁角标、红点提醒
+///
+/// 槽位高亮脉冲与暗角系数在 [SlotComponent] 内部维护，本组件只做转发。
+/// 静态地板/卡位贴图烘焙在 [zone_paint.dart]，单卡运动状态在 [CardMotion]；
+/// 本组件只保留场景装配、快照编排与对外 API，避免再拆出第二个场上组件。
+class ZoneGridComponent extends Component3D {
+  ZoneGridComponent({required this.slots, this.myController = 0})
+    : _slotByKey = {
+        for (final slot in slots)
+          for (final key in slot.slotKeys) key: slot,
+      },
+      _slotByLabel = {for (final slot in slots) slot.label: slot};
+
+  final List<ZoneSlot3D> slots;
+
+  /// 区域 key（controller_zone_sequence）→ 槽位；EMZ 携带双方两个 key。
+  /// setSlotHighlight 先翻译成 slot.id，否则对方侧 EMZ key 的高亮静默不亮。
+  final Map<String, ZoneSlot3D> _slotByKey;
+
+  /// 己方 controller（0/1）。离场落点 / 牌堆归属按它区分。
+  final int myController;
+
+  /// 卡槽 label → 槽位（侧区只有 label）。
+  final Map<String, ZoneSlot3D> _slotByLabel;
+
+  final Map<String, CardMotion> _byKey = {};
+  Map<String, FieldCard> _snapshot = {};
+
+  /// 场上卡动画补间引擎（所有卡共用一条 tick）。
+  final TweenEngine3D _tweens = TweenEngine3D();
+
+  /// 离场落地回调（世界坐标，y=0 地砖面），由 [Duel3DGame] 注入。
+  void Function(CardExit exit, Vector3 ground)? onExitLanded;
+
+  /// 卡片点击回调：参数是被点中的卡槽 key。由 [Duel3DGame] 注入。
+  void Function(String zoneKey)? onCardTap;
+
+  /// 槽位 id → 卡槽组件。
+  final Map<String, SlotComponent> _zones = {};
+
+  /// 槽位 id → 高亮态。
+  ///
+  /// 高亮可能在装配前就下发（桥接层按快照刷），所以网格自己也存一份，
+  /// 槽位组件建好后补上。
+  final Map<String, SlotHighlight> _highlights = {};
+
+  /// 贴图 key → 共用贴图（同角色卡位共用一张）。
+  final Map<String, Texture> _fillTextureByKey = {};
+
+  /// 贴图 key → 代表槽位（重烘焙时要它的 role/side）。
+  final Map<String, ZoneSlot3D> _probeSlotByKey = {};
+
+  /// 场地底板材质（热重载时整张贴图要重烘焙，必须留住引用）。
+  late final UnlitMaterial _fieldMaterial;
+
+  // ───────────────────────── 槽位：装配 / 高亮 ─────────────────────────
+
+  @override
+  Future<void> onLoad() async {
+    _fieldMaterial = UnlitMaterial(
+      albedoTexture: await ImageTexture.create(await paintZoneField()),
+    );
+    await add(
+      MeshComponent(
+        mesh: PlaneMesh(
+          size: Vector2(Field3DLayout.fieldW, Field3DLayout.fieldD),
+          material: _fieldMaterial,
+        ),
+        position: Vector3(0, 0, 0),
+      ),
+    );
+
+    for (final slot in slots) {
+      final fillKey = _textureKey(slot);
+      _probeSlotByKey[fillKey] ??= slot;
+      final fillTexture = _fillTextureByKey[fillKey] ??=
+          await ImageTexture.create(await paintZoneSlot(slot));
+
+      // 短码贴图由 SlotComponent 自己烘焙/持有，网格只共享填充底纹。
+      final zone = SlotComponent(slot: slot, fillTexture: fillTexture);
+      zone.highlight = _highlights[slot.id] ?? SlotHighlight.none;
+      _zones[slot.id] = zone;
+      await add(zone);
+    }
+  }
+
+  /// Flutter 热重载：地板与贴片都是 Canvas 程序化烘焙的，只换方法体不会
+  /// 重画，这里全部重烘焙一次（失败保持旧贴图，不抛进游戏循环）。
+  @override
+  void onHotReload() {
+    super.onHotReload();
+    if (!isLoaded) return;
+    unawaited(_rebakeStaticTextures().catchError((Object _) {}));
+  }
+
+  Future<void> _rebakeStaticTextures() async {
+    _fieldMaterial.albedoTexture = await ImageTexture.create(
+      await paintZoneField(),
+    );
+    for (final entry in _probeSlotByKey.entries) {
+      final texture = await ImageTexture.create(
+        await paintZoneSlot(entry.value),
+      );
+      _fillTextureByKey[entry.key] = texture;
+      for (final zone in _zones.values) {
+        if (_textureKey(zone.slot) == entry.key) {
+          zone.updateFillTexture(texture);
+        }
+      }
+    }
+  }
+
+  String _textureKey(ZoneSlot3D slot) {
+    // 贴片内容只由边框色（内沿柔光的颜色）决定，所以 key 只要能区分出
+    // 柔光色即可，不必细到单个槽位。
+    if (slot.isSideZone) return 'side:${slot.role.name}';
+    if (slot.role == ZoneRole.extraMonster) return 'emz';
+    return 'card:${slot.role.name}:${slot.side.name}';
+  }
+
+  /// 设置某槽位的高亮态。接受区域 key（controller_zone_sequence，EMZ 双方
+  /// key 都可）或 slot.id/label；内部统一翻译为 slot.id。
+  void setSlotHighlight(String key, SlotHighlight highlight) {
+    final id = _slotByKey[key]?.id ?? key;
+    _highlights[id] = highlight;
+    _zones[id]?.highlight = highlight;
+  }
+
+  /// 某槽位当前的高亮态（测试/调试用）。
+  SlotHighlight highlightOf(String key) {
+    final id = _slotByKey[key]?.id ?? key;
+    return _zones[id]?.highlight ?? _highlights[id] ?? SlotHighlight.none;
+  }
+
+  /// 清掉全部高亮。
+  void clearHighlights() {
+    _highlights.clear();
+    for (final zone in _zones.values) {
+      zone.highlight = SlotHighlight.none;
+    }
+  }
+
+  // ───────────────────────── 场上卡：查询 / UI 状态 / 快照 / 动画 / 拾取 ─────────────────────────
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _tweens.tick(dt);
+  }
+
+  // ───────────────────────── 查询 ─────────────────────────
+
+  /// 某卡槽上的卡片可视化组件（未知 key 返回 null）。
+  CardComponent? at(String zoneKey) => _byKey[zoneKey]?.card;
+
+  /// 卡槽的世界坐标（卡中心）。未知 key 返回 null。
+  Vector3? slotCardCenter(String zoneKey) {
+    final slot = _slotByKey[zoneKey];
+    return slot == null ? null : Field3DLayout.cardCenter(slot);
+  }
+
+  /// 卡槽地砖中心（y=0，效果落点用）。未知 key 返回 null。
+  Vector3? slotGroundCenter(String zoneKey) => _slotByKey[zoneKey]?.center;
+
+  // ───────────────────────── UI 状态（外部决定）─────────────────────────
+
+  /// 整卡描边高亮：可点选的卡。
+  void setSelectable(String zoneKey, bool value) {
+    _byKey[zoneKey]?.card.selectable = value;
+  }
+
+  /// 左上角连锁序列（null 清除）。
+  void setChainSequence(String zoneKey, int? sequence) {
+    _byKey[zoneKey]?.card.chainSequence = sequence;
+  }
+
+  /// 按**区域 label**（self_grave / opp_removed / self_extra …）写连锁角标。
+  ///
+  /// 侧区的卡在 _byKey 里用的是卡槽 key（0_16_0 这种），而连锁映射按区域
+  /// 归并（墓地整叠共用一个序号），所以这里按 label 反查。
+  void setChainSequenceByLabel(String label, int? sequence) {
+    for (final motion in _byKey.values) {
+      if (motion.slot.label != label) continue;
+      motion.card.chainSequence = sequence;
+      return;
+    }
+  }
+
+  /// 右上角红点提醒。
+  void setAlert(String zoneKey, bool value) {
+    _byKey[zoneKey]?.card.alert = value;
+  }
+
+  // ───────────────────────── 快照 ─────────────────────────
+
+  void applySnapshot(
+    Map<String, FieldCard> next, {
+    bool animateAdded = true,
+    Map<String, CardExit> exits = const {},
+    Map<String, int> stackCounts = const {},
+    Set<String> skipEntranceFor = const {},
+  }) {
+    final diff = diffFieldCards(_snapshot, next);
+    if (diff.isEmpty) return;
+    _snapshot = Map.of(next);
+
+    for (final key in diff.removed.keys) {
+      final motion = _byKey[key];
+      if (motion == null) continue;
+      // 演出中的卡仍然留在表里（at() 查得到、位置在动），播完再摘。
+      if (motion.dying) {
+        motion.card.removeFromParent();
+        _byKey.remove(key);
+        continue;
+      }
+      void finish() {
+        motion.card.removeFromParent();
+        _byKey.remove(key);
+      }
+
+      final exit = exits[key];
+      final target = exit == null ? null : _exitTarget(key, exit);
+      if (exit == null || target == null) {
+        motion.die(onDone: finish);
+        continue;
+      }
+      motion.playExit(
+        exit,
+        target,
+        onDone: () {
+          onExitLanded?.call(exit, Vector3(target.x, 0, target.z));
+          finish();
+        },
+      );
+    }
+    for (final entry in diff.added.entries) {
+      // 召唤/盖放的那张卡由桥接层播专属入场演出（summon/set/flip），
+      // 这里跳过默认的 appear，避免两条补间同时写 scale。
+      _spawn(
+        entry.key,
+        entry.value,
+        animate: animateAdded && !skipEntranceFor.contains(entry.key),
+      );
+    }
+    for (final entry in diff.updated.entries) {
+      final motion = _byKey[entry.key];
+      if (motion == null) continue;
+      motion.card.setFace(
+        code: entry.value.code,
+        faceDown: Field3DLayout.isFacedown(entry.value.position),
+      );
+      motion.card.overlayCount = entry.value.overlayCount;
+      // 额外怪兽区的角标是**素材数**：素材变化要立刻反映到右下角。
+      if (motion.slot.role == ZoneRole.extraMonster) {
+        motion.card.count = entry.value.overlayCount;
+      }
+      motion.updatePose(entry.value.position);
+    }
+    _syncStackCounts(next, stackCounts);
+  }
+
+  /// 牌堆叠放张数：墓地/除外/额外卡组可以按快照自己数（每个 sequence
+  /// 都是一张卡），卡组不在快照里，只能由调用方显式给（[stackCounts]）。
+  void _syncStackCounts(
+    Map<String, FieldCard> next,
+    Map<String, int> explicit,
+  ) {
+    final counts = <String, int>{};
+    for (final key in next.keys) {
+      final parsed = parseZoneKey(key);
+      if (parsed == null) continue;
+      final prefix = parsed.controller == myController ? 'self' : 'opp';
+      final label = switch (parsed.zone) {
+        CARD_ZONE_GRAVE => '${prefix}_grave',
+        CARD_ZONE_REMOVED => '${prefix}_banish',
+        CARD_ZONE_EXTRA => '${prefix}_extra',
+        CARD_ZONE_DECK => '${prefix}_deck',
+        _ => null,
+      };
+      if (label == null) continue;
+      counts[label] = (counts[label] ?? 0) + 1;
+    }
+    for (final entry in explicit.entries) {
+      counts[entry.key] = entry.value;
+    }
+    for (final motion in _byKey.values) {
+      final slot = motion.slot;
+      final n = counts[slot.label] ?? 1;
+      // 牌堆区（卡组/额外/墓地/除外）：有叠放感 + 右下角显示剩余张数。
+      motion.card.stackCount = n;
+      motion.card.count = switch (slot.role) {
+        ZoneRole.deck ||
+        ZoneRole.extra ||
+        ZoneRole.grave ||
+        ZoneRole.banish => n,
+        // 额外怪兽区不显示张数，而是**素材数**（超量叠放素材）。
+        ZoneRole.extraMonster => motion.card.overlayCount,
+        _ => null,
+      };
+    }
+  }
+
+  /// 直接清场（新对局/离房）。
+  void clearAll() {
+    _snapshot.clear();
+    for (final motion in _byKey.values) {
+      motion.card.removeFromParent();
+    }
+    _byKey.clear();
+    _tweens.clear();
+  }
+
+  void _spawn(String key, FieldCard card, {bool animate = true}) {
+    final slot = _slotByKey[key];
+    if (slot == null) return; // 手牌/额外等区域不立卡
+    final isSelf = key.startsWith('${myController}_');
+    final component = CardComponent(
+      code: card.code,
+      faceDown: Field3DLayout.isFacedown(card.position),
+      overlayCount: card.overlayCount,
+    );
+    // 卡片自己判命中，这里只把「哪张卡」翻成「哪个卡槽」。
+    component.onTap = (_) => onCardTap?.call(key);
+    final motion = CardMotion(
+      slot: slot,
+      card: component,
+      cardPosition: card.position,
+      faceOpponent: !isSelf,
+      engine: _tweens,
+    );
+    _byKey[key] = motion;
+    add(component);
+    motion.place();
+    // 侧区（墓地/除外/额外卡组/场地魔法）只展示最上面那张，卡是「已经
+    // 在那儿」的，不该再播一次登场；只有怪兽区/魔陷区才做缩放登场。
+    if (animate && !slot.isSideZone) {
+      motion.playEntrance(CardEntrance.appear);
+    }
+  }
+
+  // ───────────────────────── 动画（对外按 key 调用）─────────────────────────
+
+  void playEntrance(String zoneKey, CardEntrance entrance) {
+    _byKey[zoneKey]?.playEntrance(entrance);
+  }
+
+  void playExit(
+    String zoneKey,
+    CardExit exit,
+    Vector3 target, {
+    void Function()? onDone,
+  }) {
+    _byKey[zoneKey]?.playExit(exit, target, onDone: onDone);
+  }
+
+  /// 攻击前扑（命中瞬间回调）。
+  void lunge(String zoneKey, Vector3 target, {void Function()? onImpact}) =>
+      _byKey[zoneKey]?.lunge(target, onImpact: onImpact);
+
+  /// 受击滑退。
+  void shove(String zoneKey, Vector3 awayDir) =>
+      _byKey[zoneKey]?.shove(awayDir);
+
+  /// 离场落点：按 key 的 controller 前缀选己方/对方侧区。
+  Vector3? _exitTarget(String zoneKey, CardExit exit) {
+    final prefix = zoneKey.startsWith('${myController}_') ? 'self' : 'opp';
+    final label = switch (exit) {
+      CardExit.grave => '${prefix}_grave',
+      CardExit.deck => '${prefix}_deck',
+      CardExit.extra => '${prefix}_extra',
+    };
+    final slot = _slotByLabel[label];
+    return slot == null ? null : Field3DLayout.cardCenter(slot);
+  }
+
+  /// 射线拾取：命中最近一张卡的卡槽 key（纯查询，不派发）。
+  String? hitTest(Ray3D ray) {
+    String? bestKey;
+    var bestT = double.infinity;
+    for (final entry in _byKey.entries) {
+      if (entry.value.dying) continue;
+      final t = entry.value.card.rayDistance(ray);
+      if (t != null && t < bestT) {
+        bestT = t;
+        bestKey = entry.key;
+      }
+    }
+    return bestKey;
+  }
+
+  /// 点一下：最近的那张卡自己派发 [CardComponent.onTap]，返回它的卡槽 key。
+  ///
+  /// 命中判定与派发都在卡片内部；这层只决定「哪张最近」并把 key 交回去，
+  /// 未命中返回 null。
+  String? tapAt(Ray3D ray) {
+    final key = hitTest(ray);
+    if (key == null) return null;
+    return _byKey[key]!.card.tapAt(ray) ? key : null;
+  }
+
+  /// 场地底图：1400×1000 = 7:5，1 世界单位 = 200px。
+  ///
+  /// 设计稿 F00 的关键特征：**场地是平的**——卡位内外同色（实测卡位内
+  /// (16,44,67)、缝隙 (15,44,69)，肉眼不可分），卡位完全靠霓虹描边读出
+  /// 形状。任何「面板提亮」都会把场地画成一堆凸起的方块，所以这里只画
+  /// 线、不画块。
+}

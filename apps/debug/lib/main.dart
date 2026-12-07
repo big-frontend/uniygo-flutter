@@ -10,7 +10,6 @@ import 'package:biz/service_providers.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:debug/duel_1_preview_page.dart';
 import 'package:debug/duel_3d_preview_page.dart';
-import 'package:debug/duel_field_preview_page.dart';
 import 'package:deck_editor3/deck_editor3.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -54,8 +53,7 @@ class DebugHubPage extends StatelessWidget {
 
   static final List<_HubEntry> _entries = [
     _HubEntry('duel_room1 · 2D 场地预览', () => const Duel1PreviewPage()),
-    _HubEntry('duel_room3 · 3D 场景预览', () => const Duel3DPreviewPage()),
-    _HubEntry('duel_room3 · 对局页（空局）', () => const DuelFieldPreviewPage()),
+    _HubEntry('duel_room3 · 3D 场景调试台', () => const Duel3DPreviewPage()),
     _HubEntry('deck_editor3 · 卡组中心', () => const DeckHubPage()),
   ];
 
@@ -84,9 +82,9 @@ class DebugHubPage extends StatelessWidget {
               style: const TextStyle(color: Colors.white),
             ),
             trailing: const Icon(Icons.chevron_right, color: Colors.white54),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => entry.builder()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => entry.builder())),
           );
         },
       ),

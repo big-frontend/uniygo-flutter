@@ -150,7 +150,7 @@ class PhaseRailLayout {
     return rightEdge > leftCardEdge ? rightEdge : leftCardEdge;
   }
 
-  /// 包含轨道与左侧状态卡的棋盘内容宽度（供 DuelFlameGame 相机自适配
+  /// 包含轨道与左侧状态卡的棋盘内容宽度（供 DuelFieldGame 相机自适配
   /// 引用）。横屏高度受限场景 zoom 不变，左右附件免费入镜；
   /// 窄屏（宽受限）才轻微缩出。
   static final boardContentWidth = 2 * (contentHalfExtent + 8); // 792

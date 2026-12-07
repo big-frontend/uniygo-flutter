@@ -1,9 +1,8 @@
 /// 对局场地 HUD 新增组件的 widget 测试。
 ///
-/// 覆盖本子域新增的四个纯展示组件：
+/// 覆盖本子域的三个纯展示组件：
 /// - ConfirmCardsDialog（确认多卡弹窗 A2a）
 /// - ConfirmFloatingCard（顶部浮动确认卡 A2b）
-/// - ZoneCountBar（区域计数条 B2）
 /// - TurnOrderHint（先后攻提示 B4）
 ///
 /// 这些组件都不读取 Riverpod 状态，数据/回调由调用方注入，故直接用
@@ -11,10 +10,9 @@
 /// 属既有徽章区扩展，不在此单独测试）。
 library;
 
-import 'package:duel_room3/field/widgets/confirm_cards_dialog.dart';
-import 'package:duel_room3/field/widgets/confirm_floating_card.dart';
+import 'package:duel_room3/field/widgets/confirm/confirm_cards_dialog.dart';
+import 'package:duel_room3/field/widgets/confirm/confirm_floating_card.dart';
 import 'package:duel_room3/field/widgets/turn_order_hint.dart';
-import 'package:duel_room3/field/widgets/zone_count_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,77 +21,6 @@ Widget _wrap(Widget child) => MaterialApp(
 );
 
 void main() {
-  group('ZoneCountBar', () {
-    testWidgets('渲染 HAND/DECK/EXTRA/GY/B 计数', (tester) async {
-      await tester.pumpWidget(
-        _wrap(
-          const ZoneCountBar(
-            handCount: 5,
-            deckCount: 35,
-            extraCount: 8,
-            graveCount: 3,
-            removedCount: 1,
-          ),
-        ),
-      );
-
-      expect(find.text('HAND 5'), findsOneWidget);
-      expect(find.text('DECK 35'), findsOneWidget);
-      expect(find.text('EXTRA 8'), findsOneWidget);
-      expect(find.text('GY 3'), findsOneWidget);
-      expect(find.text('B 1'), findsOneWidget);
-    });
-
-    testWidgets('EXTRA/GY/B 可点击，HAND/DECK 只读', (tester) async {
-      final taps = <String>[];
-      await tester.pumpWidget(
-        _wrap(
-          ZoneCountBar(
-            handCount: 5,
-            deckCount: 35,
-            extraCount: 8,
-            graveCount: 3,
-            removedCount: 1,
-            onExtraTap: () => taps.add('extra'),
-            onGraveTap: () => taps.add('grave'),
-            onRemovedTap: () => taps.add('removed'),
-          ),
-        ),
-      );
-
-      await tester.tap(find.text('EXTRA 8'));
-      await tester.tap(find.text('GY 3'));
-      await tester.tap(find.text('B 1'));
-      // HAND/DECK 无回调：点它不报错也不追加记录。
-      await tester.tap(find.text('HAND 5'));
-      await tester.tap(find.text('DECK 35'));
-
-      expect(taps, ['extra', 'grave', 'removed']);
-    });
-
-    testWidgets('scale：整条高度等比收（0.42 倍）', (tester) async {
-      Widget bar(double scale) => _wrap(
-        ZoneCountBar(
-          handCount: 5,
-          deckCount: 35,
-          extraCount: 8,
-          graveCount: 3,
-          removedCount: 1,
-          scale: scale,
-        ),
-      );
-
-      await tester.pumpWidget(bar(1));
-      final full = tester.getSize(find.byType(ZoneCountBar)).height;
-      await tester.pumpWidget(bar(0.42));
-      final scaled = tester.getSize(find.byType(ZoneCountBar)).height;
-
-      // 字号与内距都乘了 s，只有描边有下限，所以留 1.5 的余量。
-      expect(scaled, lessThan(full));
-      expect(scaled, closeTo(full * 0.42, 1.5));
-    });
-  });
-
   group('ConfirmCardsDialog', () {
     testWidgets('展示标题/数量/确认按钮，点确认关闭', (tester) async {
       var dismissed = false;

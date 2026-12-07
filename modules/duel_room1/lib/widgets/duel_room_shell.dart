@@ -8,19 +8,6 @@ bool shouldShowDuelRoomBackButton({
   required bool hasResult,
 }) => !isInDuel && !hasResult;
 
-class DuelRoomScaffold extends StatelessWidget {
-  const DuelRoomScaffold({super.key, required this.body});
-
-  final Widget body;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    key: const ValueKey('duel-room-page'),
-    backgroundColor: Colors.brown.shade900,
-    body: body,
-  );
-}
-
 class DuelRoomShell extends StatelessWidget {
   const DuelRoomShell({
     super.key,
@@ -43,7 +30,9 @@ class DuelRoomShell extends StatelessWidget {
   Widget build(BuildContext context) => DuelImmersiveMode(
     platform: platform,
     controller: controller,
-    child: DuelRoomScaffold(
+    child: Scaffold(
+      key: const ValueKey('duel-room-page'),
+      backgroundColor: Colors.brown.shade900,
       body: Stack(
         fit: StackFit.expand,
         children: [
