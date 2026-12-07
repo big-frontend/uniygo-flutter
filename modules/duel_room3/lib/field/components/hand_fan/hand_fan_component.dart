@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/game.dart';
 
@@ -78,6 +80,13 @@ class HandFanComponent extends Component3D {
   final Map<int, HandFanPose> _to = {};
 
   double _t = 1;
+
+  /// 手牌洗牌抖动的进度；1 = 结束。
+  double _shuffleT = 1;
+
+  /// 洗牌抖动时长。
+  static const double _shuffleDuration = 0.28;
+
   Set<int> _lifted = const {};
   final Set<int> _entering = {};
 
@@ -85,9 +94,57 @@ class HandFanComponent extends Component3D {
 
   void setCodes(List<int> codes) {
     if (_sameCodes(codes, _codes)) return;
+    // 手牌洗切：服务端 MSG_SHUFFLE_HAND 会下发新的 selfHand 顺序。
+    // 如果只是同一批卡换序，按「卡身份」重排实体，让它们在扇形里真的
+    // 换位置；下标仍与新顺序一一对应，点击/连锁/选择不会错位。
+    if (_tryReorder(codes)) return;
     _codes = List<int>.of(codes);
     _syncEntries();
     _relayout(animate: true);
+  }
+
+  /// 同一批卡只换顺序时，把现有实体按新顺序重排。
+  ///
+  /// 只有长度相同、卡号多重集完全一致才走这里；增删牌仍走原来的
+  /// 按位置复用路径，避免抽牌/出牌时重建整把扇形。
+  bool _tryReorder(List<int> codes) {
+    if (codes.length != _entries.length) return false;
+    final remaining = <int, int>{};
+    for (final code in codes) {
+      remaining[code] = (remaining[code] ?? 0) + 1;
+    }
+    for (final entry in _entries) {
+      final left = remaining[entry.code];
+      if (left == null || left == 0) return false;
+      remaining[entry.code] = left - 1;
+    }
+    if (remaining.values.any((count) => count != 0)) return false;
+
+    final byCode = <int, List<_FanEntry>>{};
+    for (final entry in _entries) {
+      byCode.putIfAbsent(entry.code, () => []).add(entry);
+    }
+    final reordered = <_FanEntry>[];
+    for (final code in codes) {
+      reordered.add(byCode[code]!.removeLast());
+    }
+    _entries
+      ..clear()
+      ..addAll(reordered);
+    _codes = List<int>.of(codes);
+    _lifted = const {};
+    _relayout(animate: true);
+    return true;
+  }
+
+  /// 手牌洗牌演出：卡面做一次错峰左右抖动，**不改变下标与 `_codes` 的顺序**。
+  ///
+  /// 这一点很关键：手牌点击、`onCardTap(sequence, code)` 和连锁角标都按
+  /// 扇形下标工作；如果这里真的 shuffle `_entries`，视觉顺序就会和
+  /// 服务端 `selfHand` 下标错位，点击会派给错误的卡。因此只做视觉抖动。
+  void playShuffle() {
+    if (_entries.length < 2) return;
+    _shuffleT = 0;
   }
 
   /// 手牌连锁角标：手牌下标 → 连锁序号（1 起），空 Map 表示全清。
@@ -132,7 +189,6 @@ class HandFanComponent extends Component3D {
       }
       final entry = _FanEntry(id: _nextId++, code: code, faceDown: !selfSide);
       // 命中判定与派发都收在卡里；这里只负责把卡翻成手牌下标。
-      entry.card.onTap = _handleCardTap;
       _entries.add(entry);
     }
   }
@@ -200,11 +256,21 @@ class HandFanComponent extends Component3D {
       _t = (_t + dt * 1000 / HandFanProfile.rearrangeDuration.inMilliseconds)
           .clamp(0.0, 1.0);
     }
+    if (_shuffleT < 1) {
+      _shuffleT = (_shuffleT + dt / _shuffleDuration).clamp(0.0, 1.0);
+    }
     // 深度补偿依赖组件自身在 HUD 平面上的位置，而它由 _relayoutHud 每帧
     // 按相机/画幅重算，所以卡位姿也要每帧同步（state setter 有 dirty
     // 判断，不会重复烘焙纹理）。
     _commit();
     if (_t >= 1) _entering.clear();
+  }
+
+  /// 洗牌抖动的横向偏移：两端为 0，中间错峰摆动。
+  double _shuffleOffset(int index) {
+    if (_shuffleT >= 1) return 0;
+    final envelope = math.sin(_shuffleT * math.pi);
+    return math.sin(_shuffleT * math.pi * 4 + index * 1.3) * envelope * 0.10;
   }
 
   /// 把当前（插值后的）位姿写进 3D 卡面。
@@ -215,7 +281,8 @@ class HandFanComponent extends Component3D {
       final e = _entries[i];
       final pose = _currentPose(e.id);
       if (pose == null) continue;
-      final lx = (pose.centerX - boxW / 2) * worldPerDesignPx;
+      final lx =
+          (pose.centerX - boxW / 2) * worldPerDesignPx + _shuffleOffset(i);
       final ly = (boxH / 2 - pose.top - pose.height / 2) * worldPerDesignPx;
       final sx = pose.width * worldPerDesignPx;
       final sy = pose.height * worldPerDesignPx;
@@ -273,19 +340,12 @@ class HandFanComponent extends Component3D {
   /// 「下标 + 卡号」再交给 [onCardTap]。返回 null 表示没点到牌。
   int? tapAt(Ray3D ray) {
     for (var i = _entries.length - 1; i >= 0; i--) {
-      if (_entries[i].card.tapAt(ray)) return i;
+      final card = _entries[i].card;
+      if (!card.hitTest(ray)) continue;
+      onCardTap?.call(i, card.code);
+      return i;
     }
     return null;
-  }
-
-  /// 卡片命中后的派发：用**身份**反查下标。
-  ///
-  /// 不能在创建时用闭包捕获下标——手牌一减，后面的卡整体前移，闭包里的
-  /// 旧下标会把点击派给错误的卡。
-  void _handleCardTap(CardComponent card) {
-    final index = _entries.indexWhere((e) => identical(e.card, card));
-    if (index < 0) return;
-    onCardTap?.call(index, card.code);
   }
 
   int get cardCount => _entries.length;

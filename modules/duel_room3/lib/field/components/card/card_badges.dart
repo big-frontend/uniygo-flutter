@@ -8,7 +8,7 @@ import 'package:flame_3d/resources.dart';
 /// - 右上角：红色圆圈提醒（只烘一次）
 /// - 右下角：数量 / 素材数（按数值缓存）
 abstract final class CardBadges {
-  /// 连锁角标的世界尺寸（设计上必须明显窄于一张卡，见 ChainMarkerComponent）。
+  /// 连锁角标的世界尺寸（设计上必须明显窄于一张卡）。
   static const double chainW = 0.26;
   static const double chainH = 0.12;
 

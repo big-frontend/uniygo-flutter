@@ -353,8 +353,7 @@ class ZoneGridComponent extends Component3D {
       faceDown: Field3DLayout.isFacedown(card.position),
       overlayCount: card.overlayCount,
     );
-    // 卡片自己判命中，这里只把「哪张卡」翻成「哪个卡槽」。
-    component.onTap = (_) => onCardTap?.call(key);
+
     final motion = CardMotion(
       slot: slot,
       card: component,
@@ -422,14 +421,15 @@ class ZoneGridComponent extends Component3D {
     return bestKey;
   }
 
-  /// 点一下：最近的那张卡自己派发 [CardComponent.onTap]，返回它的卡槽 key。
+  /// 点一下：命中最近的卡后由本层派发 [onCardTap]，返回卡槽 key。
   ///
-  /// 命中判定与派发都在卡片内部；这层只决定「哪张最近」并把 key 交回去，
-  /// 未命中返回 null。
+  /// [CardComponent] 只负责几何命中；业务分发留在容器，避免卡片反向
+  /// 持有“自己在哪个区域”的上下文。
   String? tapAt(Ray3D ray) {
     final key = hitTest(ray);
     if (key == null) return null;
-    return _byKey[key]!.card.tapAt(ray) ? key : null;
+    onCardTap?.call(key);
+    return key;
   }
 
   /// 场地底图：1400×1000 = 7:5，1 世界单位 = 200px。

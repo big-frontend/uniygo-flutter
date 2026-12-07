@@ -7,7 +7,7 @@
 /// 类承载全部关键语义。）
 library;
 
-import 'package:duel_room3/field/util/duel_3d_bridge.dart';
+import 'package:duel_room3/field/game/duel_3d_state_playback.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

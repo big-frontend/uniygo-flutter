@@ -1,8 +1,8 @@
 import 'package:biz/duel/models/duel_menu.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../theme/hud_theme.dart';
-import '../../duel_3d_game.dart';
 import '../../models/card_menu_request.dart';
 
 /// 卡片菜单浮层：注册为 flame overlay（game.cardMenuOverlay），
@@ -14,9 +14,21 @@ import '../../models/card_menu_request.dart';
 /// - 位置完全由我们自己排（CardMenuRequest.anchor），3D 侧每帧重投影锚点
 ///   就能实现「菜单跟着卡走」（手牌扇形重排时不会脱节）。
 class CardMenuOverlay extends StatelessWidget {
-  const CardMenuOverlay({super.key, required this.game});
+  const CardMenuOverlay({
+    super.key,
+    required this.request,
+    required this.onDismiss,
+    required this.onEntryTap,
+  });
 
-  final Duel3DGame game;
+  /// 当前菜单请求；由调用方提供，不依赖 Duel3DGame。
+  final ValueListenable<CardMenuRequest?> request;
+
+  /// 点空白处 / 执行操作前关闭菜单。
+  final VoidCallback onDismiss;
+
+  /// 点击某个菜单项（关闭菜单由本组件先调用 [onDismiss]）。
+  final ValueChanged<ActionMenuEntry> onEntryTap;
 
   /// 菜单宽度（逻辑像素）：够放「改变表示形式」这种 6 字按钮。
   static const double menuWidth = 176;
@@ -24,7 +36,7 @@ class CardMenuOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<CardMenuRequest?>(
-      valueListenable: game.cardMenu,
+      valueListenable: request,
       builder: (context, request, _) {
         if (request == null) return const SizedBox.shrink();
         return LayoutBuilder(
@@ -38,14 +50,18 @@ class CardMenuOverlay extends StatelessWidget {
                 Positioned.fill(
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
-                    onTap: game.closeCardMenu,
+                    onTap: onDismiss,
                   ),
                 ),
                 Positioned(
                   left: left,
                   top: top,
                   width: menuWidth,
-                  child: _MenuBody(game: game, request: request),
+                  child: _MenuBody(
+                    request: request,
+                    onDismiss: onDismiss,
+                    onEntryTap: onEntryTap,
+                  ),
                 ),
               ],
             );
@@ -57,10 +73,15 @@ class CardMenuOverlay extends StatelessWidget {
 }
 
 class _MenuBody extends StatelessWidget {
-  const _MenuBody({required this.game, required this.request});
+  const _MenuBody({
+    required this.request,
+    required this.onDismiss,
+    required this.onEntryTap,
+  });
 
-  final Duel3DGame game;
   final CardMenuRequest request;
+  final VoidCallback onDismiss;
+  final ValueChanged<ActionMenuEntry> onEntryTap;
 
   @override
   Widget build(BuildContext context) {
@@ -89,8 +110,8 @@ class _MenuBody extends StatelessWidget {
               _MenuRow(
                 entry: entry,
                 onTap: () {
-                  game.closeCardMenu();
-                  entry.onTap();
+                  onDismiss();
+                  onEntryTap(entry);
                 },
               ),
             if (request.entries.isEmpty)

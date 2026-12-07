@@ -43,7 +43,9 @@ class PhaseRailComponent extends GroundPanelComponent {
          designHeight: displayHeight,
          pixelRatio: 2,
        ) {
-    final i = phase.index;
+    // DuelPhase 枚举含 idle，不能直接拿 phase.index 当“第几个阶段行”；
+    // DP 的 index 是 1，但它在导轨里是第 0 行。
+    final i = PhaseRailGeometry.indexOf(phase);
     _fromTop = _toTop = _boundAt(i);
     _fromBottom = _toBottom = _boundAt(i + 1);
     _painter
@@ -102,7 +104,7 @@ class PhaseRailComponent extends GroundPanelComponent {
     final t = Curves.easeInOutCubic.transform(_t);
     _fromTop = _fromTop + (_toTop - _fromTop) * t;
     _fromBottom = _fromBottom + (_toBottom - _fromBottom) * t;
-    final i = next.index;
+    final i = PhaseRailGeometry.indexOf(next);
     _toTop = _boundAt(i);
     _toBottom = _boundAt(i + 1);
     _t = 0;
@@ -122,6 +124,69 @@ class PhaseRailComponent extends GroundPanelComponent {
       ..bandTop = _currentTop
       ..bandBottom = _currentBottom;
     markDirty();
+  }
+
+  /// 屏幕空间兜底命中：先把面板四角投影出来，只有点在导轨四边形内
+  /// 才继续取最近的行。
+  ///
+  /// 不能只按“离行心最近”判断：主卡组就在导轨旁边，90px 容差会把
+  /// 点卡组误判成点阶段行。
+  int? hitTestScreen({
+    required Vector2 screenPoint,
+    required Vector2 viewportSize,
+    required Matrix4 viewMatrix,
+    required Matrix4 projectionMatrix,
+  }) {
+    Vector2? project(double x, double z) {
+      final world = worldTransformMatrix.transform3(Vector3(x, 0, z));
+      return worldToScreen(
+        worldPoint: world,
+        viewportSize: viewportSize,
+        viewMatrix: viewMatrix,
+        projectionMatrix: projectionMatrix,
+      );
+    }
+
+    final hw = worldWidth / 2;
+    final hh = worldHeight / 2;
+    final corners = <Vector2?>[
+      project(-hw, -hh),
+      project(hw, -hh),
+      project(hw, hh),
+      project(-hw, hh),
+    ];
+    if (corners.any((p) => p == null)) return null;
+    final polygon = corners.cast<Vector2>();
+    if (!_pointInPolygon(screenPoint, polygon)) return null;
+
+    int? best;
+    var bestDist = double.infinity;
+    for (var i = 0; i < PhaseRailGeometry.phases.length; i++) {
+      // 行 i 的实际行号是 i + 1（0 是表头），行心在局部 z 轴。
+      final z =
+          ((i + 1.5) / PhaseRailGeometry.rowCount - 0.5) * worldHeight;
+      final projected = project(0, z);
+      if (projected == null) continue;
+      final d = (projected - screenPoint).length;
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  static bool _pointInPolygon(Vector2 p, List<Vector2> poly) {
+    var inside = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      final a = poly[i];
+      final b = poly[j];
+      final intersects =
+          ((a.y > p.y) != (b.y > p.y)) &&
+          (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x);
+      if (intersects) inside = !inside;
+    }
+    return inside;
   }
 
   @override
@@ -148,8 +213,10 @@ class PhaseRailComponent extends GroundPanelComponent {
     } on Object {
       return null;
     }
-    final localOrigin = inv.transform3(ray.origin);
-    final localDir = inv.transform3(ray.direction)..normalize();
+    // transform3 会就地修改入参：这里必须 clone，否则同一根射线交给
+    // 后面的卡牌/地砖拾取时已经被换算到导轨局部空间，全部 miss。
+    final localOrigin = inv.transform3(ray.origin.clone());
+    final localDir = inv.transform3(ray.direction.clone())..normalize();
     if (localDir.y.abs() < 1e-9) return null;
     final t = -localOrigin.y / localDir.y;
     if (t <= 0) return null;

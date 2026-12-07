@@ -6,21 +6,28 @@ import 'package:duel_room3/field/models/field_layout.dart';
 import 'package:duel_room3/field/widgets/menus/hud_action.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;
 import 'package:duel_room3/field/components/phase_rail/phase_rail_geometry.dart';
+import 'package:biz/duel/field/card_confirm_state.dart';
+import 'package:biz/duel/field/select_window_state.dart';
 import 'package:biz/duel/models/duel_menu.dart';
 import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/models/select_state.dart';
 import 'package:biz/duel/models/lp_change_event.dart';
 import 'package:duel_room3/field/components/card/card_state.dart';
 import 'package:duel_room3/field/util/hud.dart';
 import 'package:duel_room3/field/widgets/menus/hud_top_right_bar.dart';
 import 'package:duel_room3/field/widgets/phase_banner.dart';
-import 'package:duel_room3/field/duel_3d_game.dart';
+import 'package:duel_room3/field/widgets/confirm/confirm_cards_dialog.dart';
+import 'package:duel_room3/field/widgets/confirm/confirm_floating_card.dart';
+import 'package:duel_room3/field/widgets/duel_select_overlay.dart';
+import 'package:duel_room3/field/game/duel_3d_game.dart';
 import 'package:duel_room3/field/models/card_menu_request.dart';
 import 'package:duel_room3/field/widgets/menus/card_menu_overlay.dart';
-import 'package:duel_room3/field/fx/chain_marker_component.dart';
 import 'package:duel_room3/theme/hud_theme.dart';
 import 'package:biz/duel/models/summon_effect_event.dart';
-import 'package:flame/game.dart';
+import 'package:flame_3d/core.dart';
+import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:duelink/duelink.dart'
@@ -41,6 +48,8 @@ class Duel3DPreviewPage extends StatefulWidget {
 }
 
 class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
+  final _gameWidgetKey =
+      GlobalKey<RiverpodAwareGameWidgetState<Duel3DGame>>();
   late final Duel3DGame _game;
 
   // 场地/手牌用的卡号。全部取自仓库测试用例，并已用 ygopro 卡库核对过
@@ -58,6 +67,10 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   bool _gpuReady = false;
   bool _autoDemoOn = false;
   bool _showDebug = true;
+
+  /// 右上角卡片转场 / 卡片效果调试面板默认展开。
+  bool _showTransitionPanel = true;
+  bool _showEffectsPanel = true;
 
   /// 最后一次点击的屏幕坐标（全局）：卡片菜单锚在这点（官方 showMenu）。
   Offset? _lastTap;
@@ -119,6 +132,11 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       final card = _mockCards[zoneKey];
       final name = card == null ? '未知卡' : _cardTitle(card.code);
       _openCardMenu(name + ' · ' + zoneKey, zoneKey: zoneKey);
+    };
+    // 空地砖也要有反馈：预览页没有真实对局动作，至少弹一个场地菜单，
+    // 否则点非卡牌区域看起来像「点击完全没生效」。
+    _game.onSlotTap = (slotId) {
+      _openCardMenu('场地卡槽 · ' + slotId);
     };
     _game.onPhaseTap = (phaseIndex) {
       setState(() => _phase = PhaseRailGeometry.phases[phaseIndex]);
@@ -202,7 +220,12 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         '0_4_0': _mockCard('0_4_0', _blueEyes, POS_FACEUP_ATTACK),
         '0_4_1': _mockCard('0_4_1', _darkMagician, POS_FACEUP_DEFENSE),
         // 额外怪兽区只能放额外卡组召唤出来的怪兽：超量怪 + 2 个素材。
-        '0_4_5': _mockCard('0_4_5', _xyzMonster, POS_FACEUP_ATTACK, overlay: 2), // 超量：2 个叠放素材
+        '0_4_5': _mockCard(
+          '0_4_5',
+          _xyzMonster,
+          POS_FACEUP_ATTACK,
+          overlay: 2,
+        ), // 超量：2 个叠放素材
         '0_8_0': _mockCard('0_8_0', _potOfGreed, POS_FACEUP_ATTACK),
         '0_8_1': _mockCard('0_8_1', _trapHole, POS_FACEDOWN_DEFENSE),
         '0_8_5': _mockCard('0_8_5', _fieldSpell, POS_FACEUP_ATTACK),
@@ -237,7 +260,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   /// 把 mock 数据喂给 3D HUD（手牌扇形 / 阶段导轨 / 双方名牌）。
   ///
-  /// 正式对局里这一步由 `Duel3DBridge._syncHud()` 从 `DuelFieldState` 驱动；
+  /// 正式对局里这一步由 `DuelStatePlayback._syncHud()` 从 `DuelFieldState` 驱动；
   /// 预览页没有 bridge、也没有服务器，所以必须**自己调一次**——否则
   /// `HandFanComponent` 的 `codes` 永远是空列表（一张卡都不建），
   /// `Duel3DGame` 的名牌文案也停在默认值。
@@ -290,6 +313,122 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       ..addAll(next);
   }
 
+  /// 预览任意 A→B 飞牌。
+  ///
+  /// 只播 EffectsManager 的临时飞牌，不推进 mock 场面：这样每个按钮都能
+  /// 反复点，不会因为源卡已被上一个转场移走而失效；需要恢复按「场面复位」。
+  void _playMovePreview(
+    String sourceKey, {
+    String? destKey,
+    Vector3? target,
+  }) {
+    if (!_mockCards.containsKey(sourceKey)) _seedMockField();
+    final from = _game.zoneGrid.slotCardCenter(sourceKey);
+    final to = target ??
+        (destKey == null ? null : _game.zoneGrid.slotCardCenter(destKey));
+    if (from == null || to == null) return;
+    final card = _mockCards[sourceKey];
+    _game.effects.playCardFlight(
+      from: from,
+      to: to,
+      code: card?.code ?? _blueEyes,
+      faceDown: card == null
+          ? false
+          : Field3DLayout.isFacedown(card.position),
+      duration: 0.32,
+      trail: false,
+    );
+  }
+
+  /// 所有卡片转场动作：左下调试面板和右上角快捷菜单共用这一份。
+  List<_DebugAction>
+  _cardTransitionActions() => [
+    _DebugAction(label: '抽牌飞牌', shortLabel: '抽牌', onTap: _playDraw),
+    _DebugAction(
+      label: '送墓 240ms',
+      shortLabel: '送墓',
+      onTap: () => _playExit(CardExit.grave),
+    ),
+    _DebugAction(
+      label: '回卡组 260ms',
+      shortLabel: '卡组',
+      onTap: () => _playExit(CardExit.deck),
+    ),
+    _DebugAction(
+      label: '回额外 260ms',
+      shortLabel: '额外',
+      onTap: () => _playExit(CardExit.extra),
+    ),
+    _DebugAction(
+      label: '到手牌 320ms',
+      shortLabel: '手牌',
+      onTap: () => _playMovePreview(
+        '0_8_0',
+        target: Field3DLayout.handFanTarget(0, _handCount, self: true),
+      ),
+    ),
+    _DebugAction(
+      label: '到除外区 320ms',
+      shortLabel: '除外',
+      onTap: () => _playMovePreview('0_8_1', destKey: '0_32_0'),
+    ),
+    _DebugAction(
+      label: '到怪兽区 320ms',
+      shortLabel: '怪兽',
+      onTap: () => _playMovePreview('0_4_0', destKey: '0_4_2'),
+    ),
+    _DebugAction(
+      label: '到额外怪兽区 320ms',
+      shortLabel: '超量',
+      onTap: () => _playMovePreview('0_4_0', destKey: '0_4_6'),
+    ),
+    _DebugAction(
+      label: '到魔陷区 320ms',
+      shortLabel: '魔陷',
+      onTap: () => _playMovePreview('0_4_1', destKey: '0_8_2'),
+    ),
+    _DebugAction(
+      label: '到场地区 320ms',
+      shortLabel: '场地',
+      onTap: () => _playMovePreview('0_4_5', destKey: '0_8_5'),
+    ),
+  ];
+
+  /// 卡片效果动作：与转场共用右上角的紧凑面板。
+  List<_DebugAction> _effectActions() => [
+    _DebugAction(
+      label: '卡组洗牌 280ms',
+      shortLabel: '牌堆',
+      onTap: _playDeckShuffle,
+    ),
+    _DebugAction(
+      label: '手牌洗牌',
+      shortLabel: '手牌',
+      onTap: _playHandShuffle,
+    ),
+    _DebugAction(label: '召唤特效', shortLabel: '召唤', onTap: _playSummon),
+    _DebugAction(label: '攻击+光束', shortLabel: '攻击', onTap: _playAttack),
+    _DebugAction(label: '伤害/回复', shortLabel: '伤害', onTap: _playDamage),
+    _DebugAction(
+      label: 'LP 飘字 · ${_lpKindLabel(_lpDemoStep)}',
+      shortLabel: 'LP',
+      onTap: _playLpToast,
+    ),
+    _DebugAction(label: '连锁 CL', shortLabel: '连锁', onTap: _playChain),
+    _DebugAction(
+      label: _alertMonster ? '怪兽召唤提醒 · 开' : '怪兽召唤提醒 · 关',
+      shortLabel: '怪兽',
+      onTap: _toggleMonsterAlert,
+      highlight: _alertMonster,
+    ),
+    _DebugAction(
+      label: _alertSpell ? '魔陷发动提醒 · 开' : '魔陷发动提醒 · 关',
+      shortLabel: '魔陷',
+      onTap: _toggleSpellAlert,
+      highlight: _alertSpell,
+    ),
+  ];
+
   void _playSummon() {
     final rng = math.Random();
     final fx = SummonEffectType.values[rng.nextInt(SummonEffectType.values.length)];
@@ -325,8 +464,8 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   void _playDamage() {
     final swap = _demoSwapLp;
     _demoSwapLp = !_demoSwapLp;
-    // 走与对局一致的 LP 演出：LpToastComponent（带 kind 标签 + 合并）。
-    _game.lpToast.show(
+    // 走与对局一致的 LP 演出：EffectsManager 的 LP 飘字（带 kind 标签 + 合并）。
+    _game.effects.showLpChange(
       LpChangeEvent(
         player: 0,
         delta: swap ? 2300 : -2300,
@@ -334,7 +473,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       ),
     );
     _game.selfPlate.flash(heal: swap);
-    _game.lpToast.show(
+    _game.effects.showLpChange(
       LpChangeEvent(
         player: 1,
         delta: swap ? -1500 : 1500,
@@ -345,43 +484,53 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     _game.cameraRig.shake(intensity: 0.12, duration: 0.3);
   }
 
-  /// 连锁标记：三张卡同时入链（CL1/CL2/CL3），再点一次收链。
-  final List<ChainMarkerComponent> _chainMarkers = [];
+  /// LP 飘字逐档演示：伤害 / 回复 / 支付 / 变值，左右玩家交替。
+  int _lpDemoStep = 0;
 
-  /// 连锁标记：点一次三张卡入链（CL1/CL2/CL3），再点一次收链。
-  ///
-  /// 收链走 [ChainMarkerComponent.hide]（160ms 收回 = 06 行的
-  /// `CHAIN_END` 复位），不要直接 removeFromParent，否则看不到收尾。
-  void _playChain() {
-    if (_chainMarkers.isNotEmpty) {
-      for (final marker in _chainMarkers) {
-        if (marker.isMounted) marker.hide();
-      }
-      _chainMarkers.clear();
-      for (final key in const ['0_4_0', '0_4_1', '1_4_0']) {
-        _game.zoneGrid.setChainSequence(key, null);
-      }
-      return;
+  String _lpKindLabel(int step) => switch (LpChangeKind.values[step % 4]) {
+    LpChangeKind.damage => '伤害',
+    LpChangeKind.recover => '回复',
+    LpChangeKind.pay => '支付',
+    LpChangeKind.set => '变值',
+  };
+
+  void _playLpToast() {
+    final kind = LpChangeKind.values[_lpDemoStep % 4];
+    final player = _lpDemoStep % 2;
+    final delta = switch (kind) {
+      LpChangeKind.damage => -2400,
+      LpChangeKind.recover => 1800,
+      LpChangeKind.pay => -800,
+      LpChangeKind.set => -1200,
+    };
+    _game.effects.showLpChange(
+      LpChangeEvent(player: player, delta: delta, kind: kind),
+    );
+    (player == 0 ? _game.selfPlate : _game.oppPlate).flash(
+      heal: kind == LpChangeKind.recover,
+    );
+    if (kind == LpChangeKind.damage || kind == LpChangeKind.pay) {
+      _game.cameraRig.shake(intensity: 0.10, duration: 0.25);
     }
+    setState(() => _lpDemoStep++);
+  }
+
+  /// 连锁标记：点一次三张卡显示 CL1/CL2/CL3，再点一次清空。
+  bool _chainDemoOn = false;
+
+  void _playChain() {
+    _chainDemoOn = !_chainDemoOn;
     const keys = ['0_4_0', '0_4_1', '1_4_0'];
     for (var i = 0; i < keys.length; i++) {
       // 卡面左上角同步 CL 角标（真实对局由桥接层按连锁链写入）。
-      _game.zoneGrid.setChainSequence(keys[i], i + 1);
-    }
-    for (var i = 0; i < keys.length; i++) {
-      final center = _game.zoneGrid.slotCardCenter(keys[i]);
-      if (center == null) continue;
-      final marker = ChainMarkerComponent(
-        camera: _game.camera,
-        anchor: center + Vector3(0, 0.95, 0),
+      _game.zoneGrid.setChainSequence(
+        keys[i],
+        _chainDemoOn ? i + 1 : null,
       );
-      _game.world.add(marker);
-      marker.show(i + 1);
-      _chainMarkers.add(marker);
     }
   }
 
-  void _playShuffle() {
+  void _playDeckShuffle() {
     // 09 行「切洗」：卡堆抖动 280ms + 粒子爆发。
     final deck = _game.slots.firstWhere((s) => s.label == 'self_deck');
     _game.effects.playDeckShuffle(deck.center);
@@ -392,6 +541,22 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       speed: 1.6,
       life: 0.6,
     );
+  }
+
+  void _playHandShuffle() {
+    // 手牌洗切：让扇形里的卡沿弧线重新排位，两侧各自洗。
+    _game.handFanSelf.playShuffle();
+    _game.handFanOpp.playShuffle();
+    for (final self in [true, false]) {
+      final base = Field3DLayout.handFanBase(self: self);
+      _game.effects.particles.burst(
+        origin: base + Vector3(0, 0.12, 0),
+        color: const ui.Color(0xFF9FE8FF),
+        count: 10,
+        speed: 1.0,
+        life: 0.45,
+      );
+    }
   }
 
   void _playDraw() {
@@ -439,8 +604,9 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   @override
   Widget build(BuildContext context) {
     final hudScale = hudScaleOf(context);
-    return Scaffold(
-      backgroundColor: HudTheme.bgDeep,
+    return ProviderScope(
+      child: Scaffold(
+        backgroundColor: HudTheme.bgDeep,
       // 不加 AppBar：3D 画布必须是整块屏幕。
       body: Stack(
         fit: StackFit.expand,
@@ -486,11 +652,18 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                     details.delta.dx,
                     details.delta.dy,
                   ),
-                  child: GameWidget(
+                  child: RiverpodAwareGameWidget<Duel3DGame>(
+                    key: _gameWidgetKey,
                     game: _game,
                     overlayBuilderMap: {
-                      Duel3DGame.cardMenuOverlay: (context, gameRef) =>
-                          CardMenuOverlay(game: gameRef as Duel3DGame),
+                      Duel3DGame.cardMenuOverlay: (context, gameRef) {
+                        final game = gameRef as Duel3DGame;
+                        return CardMenuOverlay(
+                          request: game.cardMenu,
+                          onDismiss: game.closeCardMenu,
+                          onEntryTap: (entry) => entry.onTap(),
+                        );
+                      },
                     },
                   ),
                 ),
@@ -510,6 +683,72 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                 s: hudScale,
                 actions: _previewActions(),
               ),
+            ),
+            // 右上角快捷转场调试：放在四个方块下方，避免遮挡设计稿 HUD。
+            Positioned(
+              right: (kHudDesignWidth - 1590) * hudScale,
+              top: (14 + 42) * hudScale,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _buildTransitionPanel(),
+                  const SizedBox(height: 6),
+                  _buildEffectPanel(),
+                ],
+              ),
+            ),
+            const DuelSelectOverlay(),
+            // 确认多卡弹窗调试。
+            Consumer(
+              builder: (context, ref, _) {
+                final panel = ref.watch(
+                  cardConfirmProvider.select((s) => s.confirmPanel),
+                );
+                if (panel == null) return const SizedBox.shrink();
+                return Positioned.fill(
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.65),
+                    child: ConfirmCardsDialog(
+                      title: panel.title,
+                      codes: panel.codes,
+                      cardNameBuilder: (code) => _cardTitle(code),
+                      onDismiss: ref
+                          .read(cardConfirmProvider.notifier)
+                          .dismissConfirmPanel,
+                    ),
+                  ),
+                );
+              },
+            ),
+            // 卡组顶部浮动确认卡调试。
+            Consumer(
+              builder: (context, ref, _) {
+                final preview = ref.watch(
+                  cardConfirmProvider.select(
+                    (s) => (
+                      isFloat: s.isFloatPreview,
+                      index: s.floatPreviewIndex,
+                      codes: s.floatPreviewCodes,
+                      isExtra: s.floatPreviewIsExtra,
+                    ),
+                  ),
+                );
+                if (!preview.isFloat) return const SizedBox.shrink();
+                return Positioned(
+                  right: 150,
+                  bottom: 180,
+                  child: ConfirmFloatingCard(
+                    codes: preview.codes,
+                    currentIndex: preview.index,
+                    title: preview.isExtra ? '额外卡组顶部' : '卡组顶部',
+                    cardNameBuilder: (code) => _cardTitle(code),
+                    onDismiss: ref
+                        .read(cardConfirmProvider.notifier)
+                        .dismissConfirmPanel,
+                  ),
+                );
+              },
             ),
             PhaseBanner(phase: _phase),
           ] else
@@ -547,6 +786,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -698,43 +938,117 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     );
   }
 
+  /// 右上角卡片转场调试面板：默认展开，按钮可折叠。
+  ///
+  /// 与左下角调试面板共用 [_cardTransitionActions]；放在右上角是为了
+  /// 手机横屏时不用先展开左下角长面板。
+  Widget _buildTransitionPanel() => _buildCompactPanel(
+    title: '转场',
+    icon: Icons.animation,
+    expanded: _showTransitionPanel,
+    onToggle: () =>
+        setState(() => _showTransitionPanel = !_showTransitionPanel),
+    actions: _cardTransitionActions(),
+  );
+
+  Widget _buildEffectPanel() => _buildCompactPanel(
+    title: '效果',
+    icon: Icons.auto_awesome,
+    expanded: _showEffectsPanel,
+    onToggle: () => setState(() => _showEffectsPanel = !_showEffectsPanel),
+    actions: _effectActions(),
+  );
+
+  /// 右上角紧凑调试面板：转场 / 卡片效果共用同一套布局。
+  Widget _buildCompactPanel({
+    required String title,
+    required IconData icon,
+    required bool expanded,
+    required VoidCallback onToggle,
+    required List<_DebugAction> actions,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: onToggle,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF183D62),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: const Color(0xFF22E6FF).withValues(alpha: 0.22),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: HudTheme.cyan),
+                const SizedBox(width: 6),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: HudTheme.cyan,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  expanded ? Icons.expand_less : Icons.expand_more,
+                  size: 15,
+                  color: HudTheme.cyan,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (expanded) ...[
+          const SizedBox(height: 6),
+          Container(
+            width: 194,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0A1421).withValues(alpha: 0.96),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: const Color(0xFF22E6FF).withValues(alpha: 0.22),
+              ),
+            ),
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final action in actions)
+                  SizedBox(
+                    width: 34,
+                    child: Tooltip(
+                      message: action.label,
+                      child: _MiniTransitionButton(
+                        label: action.shortLabel,
+                        onTap: action.onTap,
+                        highlight: action.highlight,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   /// 调试面板：按「转场动画 / 卡片效果 / 场面机位」分组，别混成一个长列表。
   Widget _buildDebugPanel() {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _GroupTitle('卡片转场动画'),
-        _PreviewButton(label: '抽牌飞牌', onTap: _playDraw),
-        _PreviewButton(
-          label: '送墓 240ms',
-          onTap: () => _playExit(CardExit.grave),
-        ),
-        _PreviewButton(
-          label: '回卡组 260ms',
-          onTap: () => _playExit(CardExit.deck),
-        ),
-        _PreviewButton(
-          label: '回额外 260ms',
-          onTap: () => _playExit(CardExit.extra),
-        ),
-        _PreviewButton(label: '洗牌 280ms', onTap: _playShuffle),
-        _GroupTitle('卡片效果'),
-        _PreviewButton(label: '召唤特效', onTap: _playSummon),
-        _PreviewButton(label: '攻击+光束', onTap: _playAttack),
-        _PreviewButton(label: '伤害/回复', onTap: _playDamage),
-        _PreviewButton(label: '连锁 CL', onTap: _playChain),
-        _PreviewButton(
-          label: _alertMonster ? '怪兽召唤提醒 · 开' : '怪兽召唤提醒 · 关',
-          highlight: _alertMonster,
-          onTap: _toggleMonsterAlert,
-        ),
-        _PreviewButton(
-          label: _alertSpell ? '魔陷发动提醒 · 开' : '魔陷发动提醒 · 关',
-          highlight: _alertSpell,
-          onTap: _toggleSpellAlert,
-        ),
-        _GroupTitle('场面 / 机位'),
+        _GroupTitle('场面'),
         _PreviewButton(label: '场面复位', onTap: _seedMockField),
         _PreviewButton(
           label: '手牌 $_handCount 张 · ＋1',
@@ -744,12 +1058,12 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
           label: '手牌 −1',
           onTap: () => _changeHandCount(-1),
         ),
-        _PreviewButton(label: '回默认机位', onTap: _resetCamera),
         _PreviewButton(
           label: _autoDemoOn ? '演示中 · 停' : '自动演示 · 开',
           highlight: _autoDemoOn,
           onTap: _toggleAutoDemo,
         ),
+        const _DebugSelectorPanel(),
       ],
     );
   }
@@ -766,6 +1080,203 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     _game.zoneGrid.setAlert('0_8_1', _alertSpell);
   }
 
+}
+
+/// 选择窗口 / 确认弹窗的调试入口。
+class _DebugSelectorPanel extends ConsumerWidget {
+  const _DebugSelectorPanel();
+
+  static const _codes = <int>[89631139, 46986414, 34909328];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectN = ref.read(selectWindowProvider.notifier);
+    final confirmN = ref.read(cardConfirmProvider.notifier);
+    void show(SelectState state) => selectN.setSelect(state);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _GroupTitle('选择窗'),
+        _PreviewButton(
+          label: '是否 / 效果确认',
+          onTap: () => show(
+            const SelectState(
+              type: SelectType.effectYn,
+              player: 0,
+              cancelable: true,
+              hint: '演示：是否发动效果？',
+            ),
+          ),
+        ),
+        _PreviewButton(
+          label: '选项',
+          onTap: () => show(
+            const SelectState(
+              type: SelectType.option,
+              player: 0,
+              cancelable: true,
+              hint: '演示：请选择一项',
+              options: [
+                SelectOption(code: 0, label: '选项 A'),
+                SelectOption(code: 0, label: '选项 B'),
+                SelectOption(code: 0, label: '选项 C'),
+              ],
+            ),
+          ),
+        ),
+        _PreviewButton(
+          label: '表示形式',
+          onTap: () => show(
+            const SelectState(
+              type: SelectType.position,
+              player: 0,
+              cancelable: true,
+              options: [
+                SelectOption(code: 89631139, position: 0x1),
+                SelectOption(code: 89631139, position: 0x4),
+                SelectOption(code: 89631139, position: 0x8),
+              ],
+            ),
+          ),
+        ),
+        _PreviewButton(
+          label: '卡网格',
+          onTap: () => show(
+            const SelectState(
+              type: SelectType.card,
+              player: 0,
+              min: 1,
+              max: 2,
+              cancelable: true,
+              hint: '演示：选择 1-2 张卡',
+              options: [
+                SelectOption(code: 89631139),
+                SelectOption(code: 46986414),
+                SelectOption(code: 34909328),
+              ],
+            ),
+          ),
+        ),
+        _PreviewButton(
+          label: '指示物',
+          onTap: () => show(
+            const SelectState(
+              type: SelectType.counter,
+              player: 0,
+              counterRequired: 2,
+              cancelable: true,
+              options: [
+                SelectOption(code: 89631139, level: 2),
+                SelectOption(code: 46986414, level: 2),
+              ],
+            ),
+          ),
+        ),
+        _PreviewButton(
+          label: '排序',
+          onTap: () => show(
+            const SelectState(
+              type: SelectType.sort,
+              player: 0,
+              cancelable: true,
+              hint: '演示：按顺序点击卡片排序',
+              options: [
+                SelectOption(code: 89631139),
+                SelectOption(code: 46986414),
+                SelectOption(code: 34909328),
+              ],
+            ),
+          ),
+        ),
+        _PreviewButton(
+          label: '关闭选择窗',
+          onTap: selectN.clearSelect,
+        ),
+        const _GroupTitle('确认'),
+        _PreviewButton(
+          label: '多卡确认弹窗',
+          onTap: () => confirmN.showConfirmPanel(
+            title: '演示：确认卡片',
+            codes: _codes,
+          ),
+        ),
+        _PreviewButton(
+          label: '卡组顶部浮卡',
+          onTap: () => confirmN.showFloatPreview(
+            _codes,
+            0,
+            isExtra: false,
+          ),
+        ),
+        _PreviewButton(
+          label: '额外顶部浮卡',
+          onTap: () => confirmN.showFloatPreview(
+            _codes,
+            0,
+            isExtra: true,
+          ),
+        ),
+        _PreviewButton(
+          label: '关闭确认',
+          onTap: confirmN.dismissConfirmPanel,
+        ),
+      ],
+    );
+  }
+}
+
+class _DebugAction {
+  const _DebugAction({
+    required this.label,
+    required this.shortLabel,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final String label;
+  final String shortLabel;
+  final VoidCallback onTap;
+  final bool highlight;
+}
+
+class _MiniTransitionButton extends StatelessWidget {
+  const _MiniTransitionButton({
+    required this.label,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 24,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: highlight ? HudTheme.cyan : HudTheme.cyanDim,
+          foregroundColor: highlight ? HudTheme.bgDeep : Colors.white,
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(4),
+          ),
+          textStyle: const TextStyle(fontSize: 11, height: 1.1),
+        ),
+        onPressed: onTap,
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
 }
 
 class _PreviewButton extends StatelessWidget {

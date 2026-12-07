@@ -16,6 +16,7 @@ dependencies:
   go_router: ^14.0.0
   flutter_portal: ^1.1.4
   flame: ^1.38.0
+  flame_riverpod: ^5.5.5
   vector_math: ^2.1.4
   flame_3d: 0.3.2
   biz:

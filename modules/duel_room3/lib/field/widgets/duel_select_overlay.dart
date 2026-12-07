@@ -1,0 +1,265 @@
+import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/field/select_window_state.dart';
+import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'selector/card_grid_select_dialog.dart';
+import 'selector/select_inline_action_bar.dart';
+import 'selector/select_option_dialog.dart';
+import 'selector/select_position_dialog.dart';
+import 'selector/select_window_dispatch.dart';
+import 'selector/select_yes_no_dialog.dart';
+
+import 'selector/announce_card_dialog.dart';
+import 'selector/counter_allocator_dialog.dart';
+import '../../theme/hud_theme.dart';
+import 'package:duel_room3/field/util/hud.dart';
+
+import '../models/select_modal.dart';
+
+
+
+
+/// 选择窗口 HUD（MDPro3 风格）：顶部提示横幅 + 就地选择操作栏 +
+/// 模态对话框（是否/选项/表示形式/卡网格/指示物/排序/宣言卡名）。
+///
+/// 分发逻辑在 select_window_dispatch.dart，各类弹窗各自独立文件；
+/// 响应回包的 generation 在 build 时捕获并逐处传入，
+/// 迟到响应由 biz 的 _acceptGeneration 门卫丢弃。
+class DuelSelectOverlay extends ConsumerWidget {
+  const DuelSelectOverlay({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final select = ref.watch(selectWindowProvider);
+    final current = select.currentSelect;
+    if (current == null) return const SizedBox.shrink();
+
+    final board = ref.watch(duelFieldProvider);
+    // modal/inline 分流由 biz 的纯函数判定：选项落在墓地/卡组/除外/
+    // 对方手牌等不可点击区域时必须出 modal 卡网格，否则软锁。
+    final mode = resolveSelectPromptMode(select, board);
+    final selectN = ref.read(selectWindowProvider.notifier);
+    // 与场地页同一条 s：提示横幅是常驻浮层，尺寸/字号都按设计 canvas 收。
+    final s = hudScaleOf(context);
+    final topRow = hudTopRowOf(ref.watch(duelRoomProvider));
+
+    return Stack(
+      children: [
+        // 顶部提示横幅。
+        //
+        // 原来写死 top:8，加了 HUD 层之后正好压在对方卡背扇形（12..102）
+        // 上面；现在跟等待提示 / 比分共用同一条「顶部行」规则。
+        Positioned(
+          top: topRow * s,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: 16 * s,
+                vertical: 8 * s,
+              ),
+              decoration: HudTheme.glowPanel(radius: 20 * s),
+              child: Text(
+                select.inlineSelectHint,
+                style: HudTheme.body.copyWith(
+                  fontSize: 13 * s,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // 模态对话框（含遮罩与返回键拦截）
+        if (mode == SelectPromptMode.modal)
+          Positioned.fill(
+            child: _ModalScaffold(select: current, selectN: selectN),
+          ),
+        // 就地选择操作栏：取消（chain=「不连锁」）+ 确认/完成。
+        //
+        // 位置乘 s（贴着收窄后的手牌扇形上沿），但**栏内按钮不缩**：
+        // 「确认」要能点中，0.42 倍后只剩 7dp 高。
+        if (mode == SelectPromptMode.inline)
+          Positioned(
+            bottom: 155 * s,
+            left: 0,
+            right: 0,
+            child: Center(child: DuelInlineActionBar(select: select)),
+          ),
+      ],
+    );
+  }
+}
+
+/// modal 弹窗脚手架：65% 黑遮罩阻断场地点击穿透；
+/// PopScope 拦截返回键——可取消窗口的返回键 = 取消本次选择，
+/// 不可取消时直接拦截（否则触发页面级「退出房间」）。
+class _ModalScaffold extends StatelessWidget {
+  const _ModalScaffold({required this.select, required this.selectN});
+
+  final SelectState select;
+  final SelectWindowNotifier selectN;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (select.cancelable) selectN.cancelInlineSelect();
+      },
+      child: Container(
+        color: Colors.black.withValues(alpha: 0.65),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: _ModalForSelect(select: select),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 按窗口类型分发 modal 弹窗；所有 respond* 调用都携带 build 时捕获的
+/// generation（biz _acceptGeneration 依赖它丢弃迟到响应）。
+class _ModalForSelect extends ConsumerWidget {
+  const _ModalForSelect({required this.select});
+
+  final SelectState select;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(selectWindowProvider.notifier);
+    final generation = select.generation;
+    switch (selectModalKind(select.type)) {
+      case SelectModalKind.yesNo:
+        final isEffect = select.type == SelectType.effectYn;
+        // 是/否按钮恒显：cancelable 是「可取消窗口」语义（控制返回键），
+        // 不是「可拒绝」；否则玩家无法拒绝发动效果（对局级错误）。
+        return DuelYesNoDialog(
+          title: select.hint ?? '是否发动效果？',
+          onYes: () => isEffect
+              ? notifier.respondSelectEffectYn(true, generation: generation)
+              : notifier.respondSelectYesNo(true, generation: generation),
+          onNo: () => isEffect
+              ? notifier.respondSelectEffectYn(false, generation: generation)
+              : notifier.respondSelectYesNo(false, generation: generation),
+        );
+      case SelectModalKind.option:
+        return DuelOptionDialog(select: select);
+      case SelectModalKind.position:
+        return DuelPositionDialog(select: select);
+      case SelectModalKind.announceCard:
+        final declarable = ref.watch(
+          selectWindowProvider.select((s) => s.announceCardDeclarableCodes),
+        );
+        return AnnounceCardDialog(
+          hint: select.hint,
+          declarableCodes: declarable,
+          onLoadDeclarable: notifier.loadDeclarableCards,
+          onSearch: notifier.searchAnnounceCards,
+          onSelect: (code) =>
+              notifier.respondAnnounceCard(code, generation: generation),
+        );
+      case SelectModalKind.cardGrid:
+        return _cardGridFor(select, notifier, generation);
+      case SelectModalKind.counter:
+        final boardN = ref.read(duelFieldProvider.notifier);
+        return CounterAllocatorDialog(
+          select: select,
+          cardNameBuilder: (code) =>
+              boardN.getCardInfo(code)?.name ?? 'Card #$code',
+          onSubmit: (counts) =>
+              notifier.respondSelectCounter(counts, generation: generation),
+          onCancel: select.cancelable
+              ? () => notifier.respondSelectCounter(
+                  const [],
+                  generation: generation,
+                )
+              : null,
+        );
+      case SelectModalKind.sort:
+        return CardGridSelectDialog(
+          select: select,
+          title: select.hint ?? '按顺序点击卡片进行排序',
+          ordered: true,
+          submitLabel: '确认排序',
+          onSubmit: (indices) =>
+              notifier.respondSortCard(indices, generation: generation),
+        );
+      case SelectModalKind.none:
+        return const SizedBox.shrink();
+    }
+  }
+
+  /// card/tribute/chain/unselect/sum 的 modal 卡网格回包分发。
+  Widget _cardGridFor(
+    SelectState select,
+    SelectWindowNotifier notifier,
+    int generation,
+  ) {
+    final title = select.hint ?? '请选择卡片';
+    switch (select.type) {
+      case SelectType.chain:
+        return CardGridSelectDialog(
+          select: select,
+          title: title,
+          onImmediateTap: (i) =>
+              notifier.respondSelectChain(i, generation: generation),
+          onCancel: select.cancelable
+              ? () => notifier.respondSelectChain(-1, generation: generation)
+              : null,
+          cancelLabel: '不连锁',
+        );
+      case SelectType.unselect:
+        // 点卡即回 toggle；「完成」回 -1 确认当前勾选。
+        return CardGridSelectDialog(
+          select: select,
+          title: title,
+          onImmediateTap: (i) =>
+              notifier.respondSelectUnselectCard(i, generation: generation),
+          submitLabel: '完成',
+          onSubmit: (_) =>
+              notifier.respondSelectUnselectCard(null, generation: generation),
+          onCancel: select.cancelable
+              ? () => notifier.respondSelectUnselectCard(
+                  null,
+                  generation: generation,
+                )
+              : null,
+        );
+      case SelectType.sum:
+        return CardGridSelectDialog(
+          select: select,
+          title: title,
+          canSubmit: notifier.isSumSelectionValid,
+          onSubmit: (indices) =>
+              notifier.respondSelectSum(indices, generation: generation),
+          onCancel: select.cancelable
+              ? () =>
+                    notifier.respondSelectSum(const [], generation: generation)
+              : null,
+        );
+      default:
+        // card / tribute：单选点卡即答，多选确认提交。
+        final single = select.min == 1 && select.max == 1;
+        return CardGridSelectDialog(
+          select: select,
+          title: title,
+          onImmediateTap: single
+              ? (i) => notifier.respondSelectCard([i], generation: generation)
+              : null,
+          onSubmit: (indices) =>
+              notifier.respondSelectCard(indices, generation: generation),
+          onCancel: select.cancelable
+              ? () =>
+                    notifier.respondSelectCard(const [], generation: generation)
+              : null,
+        );
+    }
+  }
+}

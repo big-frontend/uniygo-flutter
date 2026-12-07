@@ -125,9 +125,10 @@ class PhaseRailPainter {
 
     // 6 个阶段：代号 + 中文，两行一起在本行竖直居中。
     final phases = PhaseRailGeometry.phases;
+    final activeIndex = PhaseRailGeometry.indexOf(phase);
     for (var i = 0; i < phases.length; i++) {
-      final active = i == phase.index;
-      final passed = i < phase.index;
+      final active = i == activeIndex;
+      final passed = i < activeIndex;
       final centerY = rowH * (i + 1) + rowH / 2;
 
       final code = _paragraph(

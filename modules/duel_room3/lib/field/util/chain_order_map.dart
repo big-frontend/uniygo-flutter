@@ -42,7 +42,7 @@ import 'package:duelink/duelink.dart'
 ///
 /// 场地魔法（FZONE）仍按 room1/room3 的既有约定归一化为魔陷区 5 号位：
 /// 3D 布局里场地魔法卡本身就占 `*_8_5` 槽，不归一化的话这条连锁的角标
-/// 永远查不到（桥接层 `_chainAnchor` 用的是同一条规则）。
+/// 永远查不到（桥接层与显示层共用这条归一化）。
 Map<String, int> chainOrderByZoneKey(List<ChainLink> chains) {
   final orderByKey = <String, int>{};
   for (var i = 0; i < chains.length; i++) {

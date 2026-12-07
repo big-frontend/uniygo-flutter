@@ -8,15 +8,15 @@ import 'package:biz/duel/field/field_overlay_state.dart';
 import 'package:biz/duel/field/select_window_state.dart';
 import 'package:biz/duel/models/duel_menu.dart';
 import 'package:biz/duel/models/field_zone_key.dart' show parseZoneKey;
+import 'package:biz/duel/models/playmat_resolved_action.dart';
 import 'package:biz/duel/models/select_state.dart';
 import 'package:biz/duel/room/duel_room_state.dart';
 import 'package:duel_room3/field/widgets/inspector/zone_browser.dart';
 import 'package:duelink/duelink.dart';
-import 'package:flame/game.dart' show GameWidget;
+import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'util/duel_3d_bridge.dart';
 import 'package:duel_room3/field/util/hud.dart';
 import '../util/duel_room_exit.dart';
 import 'widgets/menus/hud_top_right_bar.dart';
@@ -24,14 +24,14 @@ import 'widgets/inspector/card_detail_panel.dart';
 import 'widgets/confirm/confirm_cards_dialog.dart';
 import 'widgets/confirm/confirm_floating_card.dart';
 import 'widgets/cyber_overlay.dart';
-import 'duel_overlays.dart';
+import 'widgets/duel_select_overlay.dart';
 import 'models/card_menu_request.dart';
 import 'widgets/menus/card_menu_overlay.dart';
 import '../theme/hud_theme.dart';
 import 'widgets/phase_banner.dart';
 import 'widgets/turn_order_hint.dart';
 import 'components/hand_fan/hand_fan_geometry.dart';
-import 'duel_3d_game.dart';
+import 'game/duel_3d_game.dart';
 import '../theme/cyber_skin.dart';
 import 'components/phase_rail/phase_rail_geometry.dart';
 import 'widgets/menus/hud_action.dart';
@@ -66,7 +66,8 @@ class DuelFieldPage3D extends ConsumerStatefulWidget {
 
 class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   Duel3DGame? _game;
-  Duel3DBridge? _bridge;
+  final _gameWidgetKey =
+      GlobalKey<RiverpodAwareGameWidgetState<Duel3DGame>>();
   bool _logDrawerOpen = false;
 
   /// 最后一次点击的屏幕坐标（全局）。场上卡菜单（官方 showMenu）锚在这一点。
@@ -128,7 +129,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   @override
   void dispose() {
     _bannerTimer?.cancel();
-    _bridge?.detach();
+    _game?.detachPlayback();
     super.dispose();
   }
 
@@ -184,13 +185,36 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     // 直接复用协议已经算好的「阶段动作」，不自己拼命令。
     game.onPhaseTap = (phaseIndex) {
       final board = ref.read(duelFieldProvider);
-      if (phaseIndex <= PhaseRailGeometry.indexOf(board.phase)) return;
-      final actions = ref.read(phaseActionMenuProvider);
-      if (actions.isEmpty) return;
-      actions.first.onTap();
+      final current = PhaseRailGeometry.indexOf(board.phase);
+      if (phaseIndex <= current) return;
+      final targetKind = _phaseKindForIndex(phaseIndex);
+      if (targetKind == null) return;
+      // 协议只提供“当前窗口允许进入的阶段”动作：主阶段是 BP/EP，
+      // 战斗阶段是 M2/EP。按点击行选择对应动作，而不是永远取第一个。
+      PlaymatResolvedAction? action;
+      for (final candidate in ref.read(phaseActionsProvider)) {
+        if (candidate.kind == targetKind) {
+          action = candidate;
+          break;
+        }
+      }
+      if (action == null) return;
+      _overlayN.closePhaseMenu();
+      _selectN.respondCurrentCommand(action.response);
     };
     _game = game;
-    _bridge = Duel3DBridge(game: game)..attach(ref);
+  }
+
+  /// 导轨行 → 协议阶段动作类别。DP/SP/M1 是已经过的自动阶段，
+  /// 只能通过 BP/M2/EP 三个动作推进。
+  static PlaymatResolvedActionKind? _phaseKindForIndex(int index) {
+    if (index < 0 || index >= PhaseRailGeometry.phases.length) return null;
+    return switch (PhaseRailGeometry.phases[index]) {
+      DuelPhase.bp => PlaymatResolvedActionKind.toBattlePhase,
+      DuelPhase.m2 => PlaymatResolvedActionKind.toMainPhase2,
+      DuelPhase.ep => PlaymatResolvedActionKind.toEndPhase,
+      _ => null,
+    };
   }
 
   /// 场景首帧已上屏：通知外部（可为 null）。
@@ -489,7 +513,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     // 那个座位对齐出来的 myController」；提示语必须中性化。
     //
     // 我方/对方的名牌与座位文案已经搬到 3D HUD（`Duel3DGame` 的
-    // `selfLabel` / `oppLabel`，由 `Duel3DBridge._syncHud` 直接喂），这里
+    // `selfLabel` / `oppLabel`，由 `DuelStatePlayback._syncHud` 直接喂），这里
     // 只留「对方行动中」提示用得到的 oppSeatLabel。
     final oppSeatLabel = seatLabel(
       1 - board.myController,
@@ -593,13 +617,20 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                   _lastTapPosition = box.localToGlobal(down);
                   game.handleTap(down, box.size);
                 },
-                child: GameWidget(
+                child: RiverpodAwareGameWidget<Duel3DGame>(
+                  key: _gameWidgetKey,
                   game: game,
                   // 卡片菜单用 flame overlay 承载：普通 Flutter widget 浮在
                   // 画布之上，不参与 flame 的手势竞技场。
                   overlayBuilderMap: {
-                    Duel3DGame.cardMenuOverlay: (context, gameRef) =>
-                        CardMenuOverlay(game: gameRef as Duel3DGame),
+                    Duel3DGame.cardMenuOverlay: (context, gameRef) {
+                      final game = gameRef as Duel3DGame;
+                      return CardMenuOverlay(
+                        request: game.cardMenu,
+                        onDismiss: game.closeCardMenu,
+                        onEntryTap: (entry) => entry.onTap(),
+                      );
+                    },
                   },
                   // 场景装配完成（Game.load + mount 都跑完）即认为可交接。
                   // 用 loadingBuilder 当探针而不是另加 `onLoad`——flame 的

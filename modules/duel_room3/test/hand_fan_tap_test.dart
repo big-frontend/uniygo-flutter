@@ -51,6 +51,12 @@ void main() {
       expect(taps, [(0, 11)]);
     });
 
+    test('同一批卡换序会走重排路径，下标对应新顺序', () {
+      final fan = fanOf([11, 22, 33]);
+      fan.setCodes([33, 11, 22]);
+      expect(fan.codes, [33, 11, 22]);
+    });
+
     test('卡号变更后派发的是新卡号，不是构造时冻结的', () {
       final fan = fanOf([11]);
       final taps = <(int, int)>[];

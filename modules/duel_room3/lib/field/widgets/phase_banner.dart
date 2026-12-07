@@ -296,7 +296,7 @@ class _BannerBody extends StatelessWidget {
               ),
             ),
 
-            // 阶段序列：全场 6 个阶段的缩略轴。
+            // 阶段序列：6 个阶段的缩略轴，填充标题下方的横向空间。
             // 设计稿基线 y=436（横幅内 51），字号 10、行高 1 时字形顶
             // 比容器顶低 1.8，所以容器取 49 而不是字形顶 51。
             Positioned(
@@ -324,9 +324,7 @@ class _BannerBody extends StatelessWidget {
 
 /// `DP · SP · M1 · BP · M2 · EP`。
 ///
-/// 设计稿里 6 个阶段**亮度一致**（实测都在 (155..171, 175..190,
-/// 181..198) 这个区间，差异只来自抗锯齿），当前阶段靠左侧大号方块
-/// 表达，所以这里不做高亮——这是设计稿的取舍，不是漏实现。
+/// 设计稿里 6 个阶段亮度一致，当前阶段靠左侧大号方块表达，这里不做高亮。
 class _PhaseSequence extends StatelessWidget {
   const _PhaseSequence({required this.s});
 
@@ -335,9 +333,6 @@ class _PhaseSequence extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const phases = PhaseRailGeometry.phases;
-    // 设计稿实测节距 39.4px（DP 起点 605、SP 644、M1 681、BP 718…），
-    // 6 个词总宽 197。等宽字体在 Android 上比 0.6em 宽，间距按 8.8
-    // 反算（11 实测总宽 219，超 11%）。
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

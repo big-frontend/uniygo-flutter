@@ -24,9 +24,9 @@ import 'card_badges.dart';
 /// 三个角标都收敛为 [TexturePlaneComponent]：卡体只决定显隐和贴图来源，
 /// 角标组件自己管 mesh/材质/异步加载/透明度/热重载。
 ///
-/// **拾取也在卡片内部**：卡知道自己的世界矩阵（位置/朝向/父级扇形变换）
-/// 与尺寸，所以「射线有没有打在我身上」由 [rayDistance] 回答，命中后
-/// 通过 [onTap] 通知订阅者。容器不再各写一套带旋转的矩形判定。
+/// **几何拾取在卡片内部**：卡知道自己的世界矩阵（位置/朝向/父级扇形
+/// 变换）与尺寸，所以「射线有没有打在我身上」由 [rayDistance] 回答。
+/// 命中后的业务分发由容器负责（手牌扇形 / 场地卡层各自知道自己要什么）。
 ///
 /// 位置、朝向、入场/离场/受击动画一律不在这里——那些属于
 /// ZoneGridComponent（场地逻辑），卡片只是它的一个可视子组件。
@@ -409,12 +409,6 @@ class CardComponent extends Component3D {
 
   // ───────────────────────── 交互 ─────────────────────────
 
-  /// 点击响应监听器：射线命中本卡时回调。
-  ///
-  /// 卡片只回答「我有没有被点到」，不关心自己在哪个区域——挂监听的人
-  /// （场上卡层 / 手牌扇形）负责把它翻成卡槽 key 或手牌下标。
-  void Function(CardComponent card)? onTap;
-
   /// 射线命中本卡时返回世界距离，未命中返回 null。
   ///
   /// 判定在卡体自己的平面里做（见 [intersectLocalRect]）：竖立卡已经由
@@ -434,13 +428,6 @@ class CardComponent extends Component3D {
   }
 
   bool hitTest(Ray3D ray) => rayDistance(ray) != null;
-
-  /// 命中就通知 [onTap]；返回是否命中。
-  bool tapAt(Ray3D ray) {
-    if (!hitTest(ray)) return false;
-    onTap?.call(this);
-    return true;
-  }
 
   @override
   void update(double dt) {

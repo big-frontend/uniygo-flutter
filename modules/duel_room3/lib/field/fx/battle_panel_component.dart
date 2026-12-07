@@ -12,8 +12,8 @@
 /// - 牌面 = Canvas 程序化贴图贴在一块 `PlaneMesh` 上。flame_3d 没有文本
 ///   组件，而名字可能是中文，只能用 [ui.ParagraphBuilder] 让字体引擎排版，
 ///   **不能**走 `DigitAtlas`（那里只烘了 0-9 / + / - / C / L）；
-/// - 朝向 = billboard 永远面向相机（与 `ChainMarkerComponent`、
-///   `EffectsManager.playDamageNumber` 同一算法）；
+/// - 朝向 = billboard 永远面向相机（与 `EffectsManager.playDamageNumber`
+///   同一算法）；
 /// - 攻方青 / 守方品红，与场地「我方青 / 对方品红」同一套侧别语义；
 /// - 守备表示（[POS_DEFENSE] 位）高亮 DEF，攻击表示高亮 ATK。
 library;
