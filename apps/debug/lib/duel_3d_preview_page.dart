@@ -7,6 +7,7 @@ import 'package:duel_room3/field/widgets/menus/hud_action.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;
 import 'package:duel_room3/field/components/phase_rail/phase_rail_geometry.dart';
 import 'package:biz/duel/field/card_confirm_state.dart';
+import 'package:biz/duel/field/field_overlay_state.dart';
 import 'package:biz/duel/field/select_window_state.dart';
 import 'package:biz/duel/models/duel_menu.dart';
 import 'package:biz/duel/models/field_card.dart';
@@ -18,6 +19,7 @@ import 'package:duel_room3/field/widgets/menus/hud_top_right_bar.dart';
 import 'package:duel_room3/field/widgets/phase_banner.dart';
 import 'package:duel_room3/field/widgets/confirm/confirm_cards_dialog.dart';
 import 'package:duel_room3/field/widgets/confirm/confirm_floating_card.dart';
+import 'package:duel_room3/field/widgets/inspector/card_detail_panel.dart';
 import 'package:duel_room3/field/widgets/duel_select_overlay.dart';
 import 'package:duel_room3/field/game/duel_3d_game.dart';
 import 'package:duel_room3/field/models/card_menu_request.dart';
@@ -71,6 +73,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   /// 右上角卡片转场 / 卡片效果调试面板默认展开。
   bool _showTransitionPanel = true;
   bool _showEffectsPanel = true;
+  bool _showModalPanel = true;
 
   /// 最后一次点击的屏幕坐标（全局）：卡片菜单锚在这点（官方 showMenu）。
   Offset? _lastTap;
@@ -123,6 +126,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     _game.canTapPhase = true;
     // 点卡 → 弹官方菜单。预览页没有 provider，菜单项是调试开关。
     _game.onHandCardTap = (sequence, code) {
+      _showInspector(code);
       _openCardMenu(
         '手牌 #' + (sequence + 1).toString() + ' · ' + _cardTitle(code),
         handIndex: sequence,
@@ -130,6 +134,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     };
     _game.onFieldCardTap = (zoneKey) {
       final card = _mockCards[zoneKey];
+      if (card != null) _showInspector(card.code);
       final name = card == null ? '未知卡' : _cardTitle(card.code);
       _openCardMenu(name + ' · ' + zoneKey, zoneKey: zoneKey);
     };
@@ -695,8 +700,32 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                   _buildTransitionPanel(),
                   const SizedBox(height: 6),
                   _buildEffectPanel(),
+                  const SizedBox(height: 6),
+                  _buildModalPanel(),
                 ],
               ),
+            ),
+            // 卡片详情面板调试。
+            Consumer(
+              builder: (context, ref, _) {
+                final overlay = ref.watch(fieldOverlayProvider);
+                final code = overlay.inspectedCardCode;
+                if (!overlay.showInspector || code == null) {
+                  return const SizedBox.shrink();
+                }
+                return Positioned(
+                  left: 12,
+                  top: 96,
+                  bottom: 132,
+                  child: CardDetailPanel(
+                    code: code,
+                    info: overlay.inspectedCardInfo,
+                    onClose: ref
+                        .read(fieldOverlayProvider.notifier)
+                        .dismissInspector,
+                  ),
+                );
+              },
             ),
             const DuelSelectOverlay(),
             // 确认多卡弹窗调试。
@@ -789,6 +818,14 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       ),
       ),
     );
+  }
+
+  void _showInspector(int code) {
+    final ctx = _gameWidgetKey.currentContext;
+    if (ctx == null || code <= 0) return;
+    ProviderScope.containerOf(ctx, listen: false)
+        .read(fieldOverlayProvider.notifier)
+        .applyInspect(code, null);
   }
 
   /// 左下角一行点击读数：命中结果 / 菜单异常。
@@ -959,6 +996,139 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     actions: _effectActions(),
   );
 
+  Widget _buildModalPanel() => _buildCompactPanel(
+    title: '弹窗',
+    icon: Icons.layers,
+    expanded: _showModalPanel,
+    onToggle: () => setState(() => _showModalPanel = !_showModalPanel),
+    actions: _modalActions(),
+  );
+
+  List<_DebugAction> _modalActions() {
+    final ctx = _gameWidgetKey.currentContext;
+    if (ctx == null) return const [];
+    final container = ProviderScope.containerOf(ctx, listen: false);
+    final selectN = container.read(selectWindowProvider.notifier);
+    final confirmN = container.read(cardConfirmProvider.notifier);
+    void show(SelectState state) => selectN.setSelect(state);
+    return [
+      _DebugAction(
+        label: '是否 / 效果确认',
+        shortLabel: '是否',
+        onTap: () => show(
+          const SelectState(
+            type: SelectType.effectYn,
+            player: 0,
+            cancelable: true,
+            hint: '演示：是否发动效果？',
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '选项',
+        shortLabel: '选项',
+        onTap: () => show(
+          const SelectState(
+            type: SelectType.option,
+            player: 0,
+            cancelable: true,
+            hint: '演示：请选择一项',
+            options: [
+              SelectOption(code: 0, label: '选项 A'),
+              SelectOption(code: 0, label: '选项 B'),
+              SelectOption(code: 0, label: '选项 C'),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '表示形式',
+        shortLabel: '表示',
+        onTap: () => show(
+          const SelectState(
+            type: SelectType.position,
+            player: 0,
+            cancelable: true,
+            options: [
+              SelectOption(code: 89631139, position: 0x1),
+              SelectOption(code: 89631139, position: 0x4),
+              SelectOption(code: 89631139, position: 0x8),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '卡网格',
+        shortLabel: '卡网',
+        onTap: () => show(
+          const SelectState(
+            type: SelectType.card,
+            player: 0,
+            min: 1,
+            max: 2,
+            cancelable: true,
+            hint: '演示：选择 1-2 张卡',
+            options: [
+              SelectOption(code: 89631139),
+              SelectOption(code: 46986414),
+              SelectOption(code: 34909328),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '指示物',
+        shortLabel: '指示',
+        onTap: () => show(
+          const SelectState(
+            type: SelectType.counter,
+            player: 0,
+            counterRequired: 2,
+            cancelable: true,
+            options: [
+              SelectOption(code: 89631139, level: 2),
+              SelectOption(code: 46986414, level: 2),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '排序',
+        shortLabel: '排序',
+        onTap: () => show(
+          const SelectState(
+            type: SelectType.sort,
+            player: 0,
+            cancelable: true,
+            hint: '演示：按顺序点击卡片排序',
+            options: [
+              SelectOption(code: 89631139),
+              SelectOption(code: 46986414),
+              SelectOption(code: 34909328),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '多卡确认弹窗',
+        shortLabel: '确认',
+        onTap: () => confirmN.showConfirmPanel(
+          title: '演示：确认卡片',
+          codes: const [89631139, 46986414, 34909328],
+        ),
+      ),
+      _DebugAction(
+        label: '卡组顶部浮卡',
+        shortLabel: '浮卡',
+        onTap: () => confirmN.showFloatPreview(
+          const [89631139, 46986414, 34909328],
+          0,
+          isExtra: false,
+        ),
+      ),
+    ];
+  }
+
   /// 右上角紧凑调试面板：转场 / 卡片效果共用同一套布局。
   Widget _buildCompactPanel({
     required String title,
@@ -1063,7 +1233,6 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
           highlight: _autoDemoOn,
           onTap: _toggleAutoDemo,
         ),
-        const _DebugSelectorPanel(),
       ],
     );
   }
@@ -1080,150 +1249,6 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     _game.zoneGrid.setAlert('0_8_1', _alertSpell);
   }
 
-}
-
-/// 选择窗口 / 确认弹窗的调试入口。
-class _DebugSelectorPanel extends ConsumerWidget {
-  const _DebugSelectorPanel();
-
-  static const _codes = <int>[89631139, 46986414, 34909328];
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selectN = ref.read(selectWindowProvider.notifier);
-    final confirmN = ref.read(cardConfirmProvider.notifier);
-    void show(SelectState state) => selectN.setSelect(state);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _GroupTitle('选择窗'),
-        _PreviewButton(
-          label: '是否 / 效果确认',
-          onTap: () => show(
-            const SelectState(
-              type: SelectType.effectYn,
-              player: 0,
-              cancelable: true,
-              hint: '演示：是否发动效果？',
-            ),
-          ),
-        ),
-        _PreviewButton(
-          label: '选项',
-          onTap: () => show(
-            const SelectState(
-              type: SelectType.option,
-              player: 0,
-              cancelable: true,
-              hint: '演示：请选择一项',
-              options: [
-                SelectOption(code: 0, label: '选项 A'),
-                SelectOption(code: 0, label: '选项 B'),
-                SelectOption(code: 0, label: '选项 C'),
-              ],
-            ),
-          ),
-        ),
-        _PreviewButton(
-          label: '表示形式',
-          onTap: () => show(
-            const SelectState(
-              type: SelectType.position,
-              player: 0,
-              cancelable: true,
-              options: [
-                SelectOption(code: 89631139, position: 0x1),
-                SelectOption(code: 89631139, position: 0x4),
-                SelectOption(code: 89631139, position: 0x8),
-              ],
-            ),
-          ),
-        ),
-        _PreviewButton(
-          label: '卡网格',
-          onTap: () => show(
-            const SelectState(
-              type: SelectType.card,
-              player: 0,
-              min: 1,
-              max: 2,
-              cancelable: true,
-              hint: '演示：选择 1-2 张卡',
-              options: [
-                SelectOption(code: 89631139),
-                SelectOption(code: 46986414),
-                SelectOption(code: 34909328),
-              ],
-            ),
-          ),
-        ),
-        _PreviewButton(
-          label: '指示物',
-          onTap: () => show(
-            const SelectState(
-              type: SelectType.counter,
-              player: 0,
-              counterRequired: 2,
-              cancelable: true,
-              options: [
-                SelectOption(code: 89631139, level: 2),
-                SelectOption(code: 46986414, level: 2),
-              ],
-            ),
-          ),
-        ),
-        _PreviewButton(
-          label: '排序',
-          onTap: () => show(
-            const SelectState(
-              type: SelectType.sort,
-              player: 0,
-              cancelable: true,
-              hint: '演示：按顺序点击卡片排序',
-              options: [
-                SelectOption(code: 89631139),
-                SelectOption(code: 46986414),
-                SelectOption(code: 34909328),
-              ],
-            ),
-          ),
-        ),
-        _PreviewButton(
-          label: '关闭选择窗',
-          onTap: selectN.clearSelect,
-        ),
-        const _GroupTitle('确认'),
-        _PreviewButton(
-          label: '多卡确认弹窗',
-          onTap: () => confirmN.showConfirmPanel(
-            title: '演示：确认卡片',
-            codes: _codes,
-          ),
-        ),
-        _PreviewButton(
-          label: '卡组顶部浮卡',
-          onTap: () => confirmN.showFloatPreview(
-            _codes,
-            0,
-            isExtra: false,
-          ),
-        ),
-        _PreviewButton(
-          label: '额外顶部浮卡',
-          onTap: () => confirmN.showFloatPreview(
-            _codes,
-            0,
-            isExtra: true,
-          ),
-        ),
-        _PreviewButton(
-          label: '关闭确认',
-          onTap: confirmN.dismissConfirmPanel,
-        ),
-      ],
-    );
-  }
 }
 
 class _DebugAction {
