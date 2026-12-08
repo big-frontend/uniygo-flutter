@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 import 'package:duel_room3/field/components/card/card_diff.dart';
 import 'package:flutter_test/flutter_test.dart';
 

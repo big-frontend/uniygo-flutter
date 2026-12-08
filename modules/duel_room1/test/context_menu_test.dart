@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';

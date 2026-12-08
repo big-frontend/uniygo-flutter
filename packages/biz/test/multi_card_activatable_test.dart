@@ -8,11 +8,8 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_derived.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/idle_action.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/field/multi_card_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -21,6 +18,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:biz/duel/states/select_state.dart';
 
 // ── 服务桩（与 attack_event_test 同一套：provider 链会触达数据服务）──
 
@@ -74,17 +73,17 @@ void main() {
   });
   tearDown(() => container.dispose());
 
-  void setSelect(SelectWindowState s) =>
-      container.read(selectWindowProvider.notifier).state = s;
+  void setSelect(SelectState s) =>
+      container.read(selectProvider.notifier).state = s;
 
   Set<int> read(String zoneKey) =>
       container.read(multiCardActivatableSequencesProvider(zoneKey));
 
-  const idleWindow = SelectState(type: SelectType.idleCmd, player: 0);
+  const idleWindow = IdleCmdPrompt();
 
   test('idle 窗口下按区域收集可发动卡位 sequence', () {
     setSelect(
-      const SelectWindowState(
+      const SelectState(
         currentSelect: idleWindow,
         selectedIdleActions: [
           // 己方墓地两张可发动。
@@ -149,8 +148,8 @@ void main() {
 
   test('无 idle 窗口时为空（残留动作不标记）', () {
     setSelect(
-      const SelectWindowState(
-        currentSelect: SelectState(type: SelectType.card, player: 0),
+      const SelectState(
+        currentSelect: CardPrompt(),
         selectedIdleActions: [
           IdleAction(
             type: 5,
@@ -167,11 +166,10 @@ void main() {
     expect(read('self_grave'), isEmpty);
   });
 
-  test('窗口不属于己方时不标记', () {
-    // myController 默认 0；窗口属于对方（player=1）。
+  test('战斗指令窗口下不标记空闲动作', () {
     setSelect(
-      const SelectWindowState(
-        currentSelect: SelectState(type: SelectType.idleCmd, player: 1),
+      const SelectState(
+        currentSelect: BattleCmdPrompt(),
         selectedIdleActions: [
           IdleAction(
             type: 5,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:biz/duel/models/duel_menu.dart';
+import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/widgets/cyber_button.dart';
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/field/widgets/docked_panel_shell.dart';

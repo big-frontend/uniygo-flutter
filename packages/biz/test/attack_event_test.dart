@@ -9,8 +9,12 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/states/duel_effect_state.dart';
+import 'package:biz/duel/field/duel_field_orchestrator.dart';
+import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -145,8 +149,8 @@ void main() {
   });
   tearDown(() => container.dispose());
 
-  DuelFieldState read() => container.read(duelFieldProvider);
-  DuelFieldNotifier notifier() => container.read(duelFieldProvider.notifier);
+  DuelEffectState read() => container.read(duelEffectProvider);
+  DuelEffectNotifier notifier() => container.read(duelEffectProvider.notifier);
 
   group('attackEventId', () {
     test('默认 0', () {
@@ -168,9 +172,9 @@ void main() {
     });
 
     test('攻击宣言即带上场上已知攻防与名称（不再有 ATK ? 占位期）', () {
-      final n = notifier();
-      n.state = n.state.copyWith(
-        fieldCards: const {
+      // 场上卡面归 board：直接写 board 子状态（不再经已删除的单体 notifier）。
+      container.read(duelBoardProvider.notifier).state = const DuelBoardState(
+        fieldCards: {
           '0_4_0': FieldCard(
             code: 123,
             controller: 0,
@@ -191,7 +195,7 @@ void main() {
           ),
         },
       );
-      n.handleAttack(_attack());
+      notifier().handleAttack(_attack());
       final p = read().battlePresentation!;
       expect(p.attackerName, '电子龙');
       expect(p.attackerAttack, 2100);
@@ -206,7 +210,8 @@ void main() {
       notifier().handleAttack(_attack());
       expect(read().lastAttackFrom, isNotNull);
 
-      notifier().handleStart(_start());
+      // MSG_START 是复合消息，走编排层（effect 段清掉上一局的战斗演出残留）。
+      DuelFieldOrchestrator(container).handleStart(_start());
       expect(read().lastAttackFrom, isNull);
       expect(read().lastAttackTo, isNull);
       // attackEventId 不归零也无妨（单调递增语义），但残留 key 必须清掉

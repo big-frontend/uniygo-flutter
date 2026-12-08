@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/field_zone_key.dart';
+import 'package:biz/duel/states/field_zone_key.dart';
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';

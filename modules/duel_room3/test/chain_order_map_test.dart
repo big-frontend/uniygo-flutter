@@ -7,7 +7,7 @@
 /// 4. 三份映射各自只认自己的 key 空间，互不串味。
 library;
 
-import 'package:biz/duel/models/chain_link.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:duel_room3/field/util/chain_order_map.dart';
 import 'package:duelink/duelink.dart'
     show

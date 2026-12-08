@@ -1,16 +1,19 @@
 /// LP 变动事件流测试。
 ///
-/// DuelFieldNotifier 在 handleDamage / handleRecover / handlePayLife /
+/// DuelHudNotifier 在 handleDamage / handleRecover / handlePayLife /
 /// handleLpUpdate 时除更新 LP 数值外，还要推一条 LpChangeEvent
 /// （lpChangeTick 自增 + lpChangeEvent 记录最新一条），供 Flame 侧
 /// LP 变动锚定 toast 按 tick diff 消费。
 library;
+///
+/// 拆分后 LP 与 LP 变动事件都归 hud 子状态（同一份事实的派生观察）。
 
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/models/lp_change_event.dart';
+import 'package:biz/duel/field/duel_field_orchestrator.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/states/duel_hud_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -119,23 +122,24 @@ void main() {
       ),
       ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
     ]);
-    container.read(duelFieldProvider.notifier).handleStart(
-          const MsgStart(
-            playerType: 0,
-            life1: 8000,
-            life2: 8000,
-            deckSize1: 40,
-            extraSize1: 15,
-            deckSize2: 40,
-            extraSize2: 15,
-          ),
-        );
+    // MSG_START 是复合消息，走编排层（本文件只断言其中的 LP 变动事件）。
+    DuelFieldOrchestrator(container).handleStart(
+      const MsgStart(
+        playerType: 0,
+        life1: 8000,
+        life2: 8000,
+        deckSize1: 40,
+        extraSize1: 15,
+        deckSize2: 40,
+        extraSize2: 15,
+      ),
+    );
   });
 
   tearDown(() => container.dispose());
 
-  DuelFieldState read() => container.read(duelFieldProvider);
-  DuelFieldNotifier notifier() => container.read(duelFieldProvider.notifier);
+  DuelHudState read() => container.read(duelHudProvider);
+  DuelHudNotifier notifier() => container.read(duelHudProvider.notifier);
 
   group('LP 变动事件流', () {
     test('初始：无事件，tick 为 0', () {

@@ -5,8 +5,8 @@
 /// [disambiguateActionLabels] 应按去向/序号为它们生成可区分的标签。
 library;
 
-import 'package:biz/duel/field/duel_field_derived.dart';
-import 'package:biz/duel/models/playmat_resolved_action.dart';
+import 'package:biz/duel/field/action_resolve.dart';
+import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/card_info.dart' as pkg;
 

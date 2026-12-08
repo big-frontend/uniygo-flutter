@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/duel_menu.dart';
+import 'package:biz/duel/states/duel_menu.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 

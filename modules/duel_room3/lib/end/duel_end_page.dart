@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,8 +32,11 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
 
   @override
   Widget build(BuildContext context) {
-    final field = ref.watch(duelFieldProvider);
-    final result = field.duelResult;
+    // 结算页只需要双方状态（胜负/回合数/初始 LP）与战报：
+    // 分别订阅 hud 与 log 子 provider，不订阅场地事实。
+    final hud = ref.watch(duelHudProvider);
+    final logs = ref.watch(duelLogProvider.select((s) => s.logs));
+    final result = hud.duelResult;
     if (result == null || identical(_dismissed, result)) {
       return const ColoredBox(color: HudTheme.bgDeep);
     }
@@ -57,7 +62,9 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
         ? (didWin ? '你赢下了这场决斗' : '这场决斗落败')
         : (didWin ? '$selfName 获胜' : '$opponentName 获胜');
     final history = _DuelHistory.from(
-      field: field,
+      turnCount: hud.turnCount,
+      startLp: hud.startLp,
+      logs: logs,
       selfName: selfName,
       opponentName: opponentName,
       selfEndLp: selfLp,
@@ -78,7 +85,11 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
               color: const Color(0xFF05070F),
               child: Column(
                 children: [
-                  _TopBar(room: room, field: field, opponentName: opponentName),
+                  _TopBar(
+                    room: room,
+                    turnCount: hud.turnCount,
+                    opponentName: opponentName,
+                  ),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -98,7 +109,7 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
                               opponentLp: opponentLp,
                               didWin: didWin,
                               room: room,
-                              startLp: field.startLp,
+                              startLp: hud.startLp,
                             ),
                           ),
                           const SizedBox(width: 30),
@@ -109,7 +120,8 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
                           const SizedBox(width: 30),
                           Expanded(
                             child: _StatsPanel(
-                              field: field,
+                              turnCount: hud.turnCount,
+                              startLp: hud.startLp,
                               room: room,
                               selfLp: selfLp,
                               onYdk: () => _unavailable(' YDK 导出'),
@@ -144,11 +156,11 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.room,
-    required this.field,
+    required this.turnCount,
     required this.opponentName,
   });
   final DuelRoomState room;
-  final DuelFieldState field;
+  final int turnCount;
   final String opponentName;
 
   String get _mode => switch (room.roomOptions?.mode) {
@@ -185,7 +197,7 @@ class _TopBar extends StatelessWidget {
         Text('用时 --:--', style: _style(9, const Color(0xFF8A93A7))),
         const SizedBox(width: 20),
         Text(
-          'TURN ${field.turnCount.toString().padLeft(2, '0')}',
+          'TURN ${turnCount.toString().padLeft(2, '0')}',
           style: _style(9, const Color(0xFF8A93A7)),
         ),
         const SizedBox(width: 34),
@@ -401,12 +413,14 @@ class _HistoryPanel extends StatelessWidget {
 
 class _StatsPanel extends StatelessWidget {
   const _StatsPanel({
-    required this.field,
+    required this.turnCount,
+    required this.startLp,
     required this.room,
     required this.selfLp,
     required this.onYdk,
   });
-  final DuelFieldState field;
+  final int turnCount;
+  final int startLp;
   final DuelRoomState room;
   final int selfLp;
   final VoidCallback onYdk;
@@ -419,7 +433,7 @@ class _StatsPanel extends StatelessWidget {
       children: [
         Row(
           children: [
-            _Stat('TURNS', field.turnCount.toString().padLeft(2, '0')),
+            _Stat('TURNS', turnCount.toString().padLeft(2, '0')),
             const SizedBox(width: 35),
             const _Stat('TIME', '--:--'),
           ],
@@ -429,7 +443,7 @@ class _StatsPanel extends StatelessWidget {
           children: [
             _Stat(
               'TAKEN',
-              '${math.max(0, field.startLp - selfLp)}',
+              '${math.max(0, startLp - selfLp)}',
               gold: true,
             ),
             const SizedBox(width: 35),
@@ -630,16 +644,18 @@ class _DuelHistory {
   final int startLp;
 
   factory _DuelHistory.from({
-    required DuelFieldState field,
+    required int turnCount,
+    required int startLp,
+    required List<String> logs,
     required String selfName,
     required String opponentName,
     required int selfEndLp,
     required int opponentEndLp,
   }) {
-    final maxTurn = math.max(1, field.turnCount);
+    final maxTurn = math.max(1, turnCount);
     var turn = 0;
-    var own = field.startLp;
-    var other = field.startLp;
+    var own = startLp;
+    var other = startLp;
     final turns = <int>[0], ownValues = <int>[own], otherValues = <int>[other];
     final events = <_TurnEvent>[];
     final amount = RegExp(r'(\d+) 点');
@@ -649,7 +665,7 @@ class _DuelHistory {
       otherValues.add(other);
     }
 
-    for (final log in field.duelLogs) {
+    for (final log in logs) {
       if (log.contains('的回合。')) {
         turn = math.min(maxTurn, turn + 1);
         addPoint();
@@ -680,7 +696,7 @@ class _DuelHistory {
       ownValues,
       otherValues,
       events.reversed.take(4).toList().reversed.toList(),
-      math.max(1, field.startLp),
+      math.max(1, startLp),
     );
   }
 

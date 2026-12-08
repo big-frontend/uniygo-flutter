@@ -10,11 +10,19 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/duel_chain_provider.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
+import 'package:biz/duel/field/duel_field_orchestrator.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
+import 'package:biz/duel/states/duel_log_state.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -24,6 +32,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 // ── 桩（对齐 field_start_lp_test） ──
 
@@ -251,7 +260,11 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  DuelFieldState field() => container.read(duelFieldProvider);
+  // 字段归属：拆分后不再有整份快照 provider，按字段读对应子 provider。
+  DuelBoardState board() => container.read(duelBoardProvider);
+  DuelHudState hud() => container.read(duelHudProvider);
+  DuelChainState chain() => container.read(duelChainProvider);
+  DuelLogState log() => container.read(duelLogProvider);
 
   group('DuelMessageRouter 节奏泵接线', () {
     test('MSG_NEW_PHASE 由队列驱动：首条直通，后续按节奏应用', () {
@@ -262,14 +275,14 @@ void main() {
 
         service.emit(_phaseMsg(PHASE_DRAW));
         // 假服务的 onDuelPhaseMessage 是空流：相位若仍走独立流则永远不更新。
-        expect(field().phase, DuelPhase.dp, reason: '队列空闲时首条直通');
+        expect(hud().phase, DuelPhase.dp, reason: '队列空闲时首条直通');
 
         service.emit(_phaseMsg(PHASE_MAIN1));
-        expect(field().phase, DuelPhase.dp, reason: '第二条应排队等待节奏');
+        expect(hud().phase, DuelPhase.dp, reason: '第二条应排队等待节奏');
         async.elapse(const Duration(milliseconds: 119));
-        expect(field().phase, DuelPhase.dp);
+        expect(hud().phase, DuelPhase.dp);
         async.elapse(const Duration(milliseconds: 1));
-        expect(field().phase, DuelPhase.m1);
+        expect(hud().phase, DuelPhase.m1);
       });
     });
 
@@ -286,12 +299,12 @@ void main() {
         service.emit(_startMsg()); // Match 第二局：清队（丢弃上一条） + 直通
         async.elapse(const Duration(seconds: 10));
 
-        final s = field();
+        final hudState = hud();
         final tossLogs =
-            s.duelLogs.where((l) => l.contains('抛硬币')).length;
+            log().logs.where((l) => l.contains('抛硬币')).length;
         expect(tossLogs, 1, reason: '排队中的上局抛硬币应被 MSG_START 清队丢弃');
-        expect(s.startLp, 8000, reason: '第二局 MSG_START 已应用');
-        expect(s.phase, DuelPhase.idle, reason: 'handleStart 重置阶段');
+        expect(hudState.startLp, 8000, reason: '第二局 MSG_START 已应用');
+        expect(hudState.phase, DuelPhase.idle, reason: 'handleStart 重置阶段');
       });
     });
 
@@ -310,7 +323,7 @@ void main() {
           service.emit(_phaseMsg(PHASE_BATTLE));
         }
 
-        expect(field().phase, DuelPhase.bp, reason: 'jump 应同步追平到最新阶段');
+        expect(hud().phase, DuelPhase.bp, reason: 'jump 应同步追平到最新阶段');
         expect(sound.newPhaseSuppressStates.length, 21);
         expect(sound.newPhaseSuppressStates.every((s) => s), isTrue,
             reason: 'jump 清场期间的音效调用应处于 suppress');
@@ -334,11 +347,11 @@ void main() {
           service.emit(_phaseMsg(PHASE_BATTLE));
         }
 
-        expect(field().phase, DuelPhase.idle,
+        expect(hud().phase, DuelPhase.idle,
             reason: '玩家对局不触发 jump，阶段消息仍排队');
 
         async.elapse(const Duration(milliseconds: 120));
-        expect(field().phase, DuelPhase.bp, reason: '按节奏消费第一条');
+        expect(hud().phase, DuelPhase.bp, reason: '按节奏消费第一条');
         expect(sound.newPhaseSuppressStates, [false],
             reason: '玩家对局音效不 suppress');
 
@@ -355,14 +368,14 @@ void main() {
         service.emit(_startMsg()); // 直通 + 120ms 冷却窗口
         service.emit(_winMsg()); // 冷却窗口内 → 排队未消费
 
-        expect(field().duelResult, isNull, reason: '节奏未到，结果仍排在泵队列里');
+        expect(hud().duelResult, isNull, reason: '节奏未到，结果仍排在泵队列里');
         expect(router.hasPendingWin, isTrue, reason: 'MSG_WIN 入队即置位');
 
         // 断连结算收尾（房间页 RoomNotJoined 且 hold 命中时的调用）：
         // 同步静音排空，终局立即落位，不等节奏泵慢慢播完。
         router.flushPendingMessages();
         expect(router.hasPendingWin, isFalse, reason: '消费后清除');
-        expect(field().duelResult, isNotNull, reason: 'flush 后 duelResult 立即可读');
+        expect(hud().duelResult, isNotNull, reason: 'flush 后 duelResult 立即可读');
 
         async.elapse(const Duration(seconds: 5)); // 确认无残留定时器
       });
@@ -380,7 +393,7 @@ void main() {
 
         service.emit(_startMsg()); // Match 第二局：清队 + 复位
         expect(router.hasPendingWin, isFalse, reason: '第二局不得带上局 pendingWin');
-        expect(field().duelResult, isNull, reason: '上局排队结果已被清队丢弃');
+        expect(hud().duelResult, isNull, reason: '上局排队结果已被清队丢弃');
 
         async.elapse(const Duration(seconds: 5));
       });
@@ -399,12 +412,12 @@ void main() {
             const StocTimeLimit(player: 0, leftTime: 5)));
 
         // 不流逝时间：计时应立即生效（绕过队列），阶段消息仍排队未应用。
-        expect(field().selfTimeLeft, 5, reason: 'TIME_LIMIT 不入队，立即应用');
-        expect(field().phase, DuelPhase.idle, reason: '排队消息不受影响');
+        expect(hud().selfTimeLeft, 5, reason: 'TIME_LIMIT 不入队，立即应用');
+        expect(hud().phase, DuelPhase.idle, reason: '排队消息不受影响');
 
         // 队列按节奏消费：120ms 后 dp 应用，m1 仍在排队。
         async.elapse(const Duration(milliseconds: 120));
-        expect(field().phase, DuelPhase.dp);
+        expect(hud().phase, DuelPhase.dp);
 
         // 排空队列并耗尽倒计时（每秒 -1，5 秒后自停），避免 fakeAsync
         // 结束时仍有 pending Timer。
@@ -429,18 +442,18 @@ void main() {
         service.emit(_startMsg());
         service.emit(_phaseMsg(PHASE_DRAW));
         expect(router.isConsumptionGated(), isTrue);
-        expect(field().phase, DuelPhase.idle, reason: '一条都不许消费');
+        expect(hud().phase, DuelPhase.idle, reason: '一条都不许消费');
 
         // 入场演出 2.7 秒：画面外不该有任何动静。
         async.elapse(const Duration(seconds: 3));
-        expect(field().phase, DuelPhase.idle);
+        expect(hud().phase, DuelPhase.idle);
 
         router.resumeMessageConsumption();
         expect(router.isConsumptionGated(), isFalse);
         async.elapse(Duration.zero);
-        expect(field().startLp, 8000, reason: 'MSG_START 补齐，初始事实不丢');
+        expect(hud().startLp, 8000, reason: 'MSG_START 补齐，初始事实不丢');
         async.elapse(const Duration(milliseconds: 120));
-        expect(field().phase, DuelPhase.dp, reason: '阶段消息按原顺序补齐');
+        expect(hud().phase, DuelPhase.dp, reason: '阶段消息按原顺序补齐');
         async.elapse(const Duration(seconds: 10));
       });
     });
@@ -461,7 +474,7 @@ void main() {
         // pump.paused 打开以同步排空，绝不能因此把声音漏到加载页上。
         router.flushPendingMessages();
 
-        expect(field().phase, DuelPhase.m1, reason: '静默清场仍要把状态落位');
+        expect(hud().phase, DuelPhase.m1, reason: '静默清场仍要把状态落位');
         expect(sound.newPhaseSuppressStates, hasLength(2));
         expect(sound.newPhaseSuppressStates.every((s) => s), isTrue,
             reason: '闸门压着时即便清场，音效也必须静默');
@@ -491,13 +504,13 @@ void main() {
 
         service.emit(_startMsg());
         service.emit(_phaseMsg(PHASE_DRAW));
-        expect(field().phase, DuelPhase.idle, reason: '新泵默认不暂停，闸门必须补上');
+        expect(hud().phase, DuelPhase.idle, reason: '新泵默认不暂停，闸门必须补上');
         expect(sound.newPhaseSuppressStates, isEmpty,
             reason: '重建后不能直通出声');
 
         router.resumeMessageConsumption();
         async.elapse(const Duration(seconds: 5));
-        expect(field().phase, DuelPhase.dp);
+        expect(hud().phase, DuelPhase.dp);
       });
     });
 
@@ -512,13 +525,13 @@ void main() {
         service.emit(_startMsg());
         service.emit(_phaseMsg(PHASE_DRAW));
         async.elapse(const Duration(seconds: 3));
-        expect(field().phase, DuelPhase.idle);
+        expect(hud().phase, DuelPhase.idle);
 
         router.resumeMessageConsumption();
         router.resumeMessageConsumption();
         async.elapse(const Duration(seconds: 5));
-        expect(field().startLp, 8000);
-        expect(field().phase, DuelPhase.dp);
+        expect(hud().startLp, 8000);
+        expect(hud().phase, DuelPhase.dp);
       });
     });
   });
@@ -526,8 +539,9 @@ void main() {
   group('场地状态同步', () {
     test('TAG_SWAP / DECK_TOP / 连锁无效', () {
       container = makeContainer();
-      final n = container.read(duelFieldProvider.notifier);
-      n.handleStart(
+      // MSG_START 是复合消息，走编排层分发；随后逐条验证各子 provider。
+      final boardN = container.read(duelBoardProvider.notifier);
+      DuelFieldOrchestrator(container).handleStart(
         const MsgStart(
           playerType: 0,
           life1: 8000,
@@ -539,7 +553,7 @@ void main() {
         ),
       );
 
-      n.applyTagSwap(
+      boardN.applyTagSwap(
         const MsgTagSwap(
           player: 0,
           mainCount: 35,
@@ -551,11 +565,11 @@ void main() {
           extraCodes: [333],
         ),
       );
-      expect(field().selfHand, [111, 222]);
-      expect(field().selfDeck, 35);
-      expect(field().selfDeckTop?.code, 123);
+      expect(board().selfHand, [111, 222]);
+      expect(board().selfDeck, 35);
+      expect(board().selfDeckTop?.code, 123);
 
-      n.handleDeckTop(
+      boardN.handleDeckTop(
         const MsgDeckTop(
           player: 0,
           sequence: 0,
@@ -563,10 +577,11 @@ void main() {
           isReversed: true,
         ),
       );
-      expect(field().selfDeckTop?.code, 444);
-      expect(field().selfDeckTop?.isReversed, isTrue);
+      expect(board().selfDeckTop?.code, 444);
+      expect(board().selfDeckTop?.isReversed, isTrue);
 
-      n.handleChaining(
+      final chainN = container.read(duelChainProvider.notifier);
+      chainN.applyChaining(
         const MsgChaining(
           code: 1,
           location: CardLocation(
@@ -576,8 +591,8 @@ void main() {
           ),
         ),
       );
-      n.negateChain(0);
-      expect(field().chains.single.negated, isTrue);
+      chainN.negateChain(0);
+      expect(chain().chains.single.negated, isTrue);
 
       // 协议 chaincount 从 1 起：MSG 的 1 对应 chains[0]。
       container.dispose();
@@ -585,7 +600,7 @@ void main() {
       fakeAsync((async) {
         final router = container.read(duelMessageRouterProvider.notifier);
         router.start();
-        container.read(duelFieldProvider.notifier).handleChaining(
+        container.read(duelChainProvider.notifier).applyChaining(
           const MsgChaining(
             code: 1,
             location: CardLocation(
@@ -596,7 +611,7 @@ void main() {
           ),
         );
         service.emit(_chainNegatedMsg(1));
-        expect(field().chains.single.negated, isTrue);
+        expect(chain().chains.single.negated, isTrue);
         async.elapse(const Duration(seconds: 3));
       });
     });
@@ -610,49 +625,48 @@ void main() {
         router.start();
 
         service.emit(_rpsMsg(0));
-        expect(container.read(selectWindowProvider).rpsPlayer, 0);
+        expect(container.read(selectProvider).rpsPlayer, 0);
 
         container
-            .read(selectWindowProvider.notifier)
+            .read(selectProvider.notifier)
             .respondRockPaperScissors(HandType.scissors);
         expect(service.lastResponse?.selectRpsHand, 1);
-        expect(container.read(selectWindowProvider).rpsPlayer, isNull);
+        expect(container.read(selectProvider).rpsPlayer, isNull);
 
         // 被服务端拒绝（MSG_RETRY）时重新出题。
-        container.read(selectWindowProvider.notifier).handleRetry();
-        expect(container.read(selectWindowProvider).rpsPlayer, 0);
+        container.read(selectProvider.notifier).handleRetry();
+        expect(container.read(selectProvider).rpsPlayer, 0);
         container
-            .read(selectWindowProvider.notifier)
+            .read(selectProvider.notifier)
             .respondRockPaperScissors(HandType.rock);
 
         service.emit(_rpsMsg(1));
-        expect(container.read(selectWindowProvider).rpsPlayer, isNull);
+        expect(container.read(selectProvider).rpsPlayer, isNull);
         async.elapse(const Duration(seconds: 3));
       });
     });
 
     test('MSG_RETRY 重开刚刚被拒的通用窗口', () {
       container = makeContainer();
-      final selectN = container.read(selectWindowProvider.notifier);
-      selectN.setSelect(
-        const SelectState(type: SelectType.card, player: 0),
-      );
+      final selectN = container.read(selectProvider.notifier);
+      selectN.setSelect(const CardPrompt(), 0);
       selectN.respondSelectCard(const [0]);
-      expect(container.read(selectWindowProvider).currentSelect, isNull);
+      expect(container.read(selectProvider).currentSelect, isNull);
 
       selectN.handleRetry();
       expect(
-        container.read(selectWindowProvider).currentSelect?.type,
-        SelectType.card,
+        container.read(selectProvider).currentSelect,
+        isA<CardPrompt>(),
       );
     });
 
     test('对手的选择窗口不弹给本机（AI 房防闪窗）', () {
       container = makeContainer();
-      container.read(selectWindowProvider.notifier).setSelect(
-        const SelectState(type: SelectType.card, player: 1),
-      );
-      expect(container.read(selectWindowProvider).currentSelect, isNull);
+      container
+          .read(selectProvider.notifier)
+          // 对手（player=1）的窗口由 setSelect 丢弃，不进本机题面。
+          .setSelect(const CardPrompt(), 1);
+      expect(container.read(selectProvider).currentSelect, isNull);
     });
 
     test('MSG_MISSED_EFFECT 进入场地提醒并自动消失', () {
@@ -677,12 +691,12 @@ void main() {
         router.start();
 
         service.emit(_waitMsg());
-        expect(field().waitingForOpponent, isTrue);
+        expect(hud().waitingForOpponent, isTrue);
 
-        container.read(selectWindowProvider.notifier).setSelect(
-          const SelectState(type: SelectType.card, player: 0),
-        );
-        expect(field().waitingForOpponent, isFalse);
+        container
+            .read(selectProvider.notifier)
+            .setSelect(const CardPrompt(), 0);
+        expect(hud().waitingForOpponent, isFalse);
       });
     });
   });

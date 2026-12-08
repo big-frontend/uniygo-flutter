@@ -1,6 +1,10 @@
-import 'package:biz/duel/field/card_confirm_state.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/states/card_confirm_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/duel_card_info_provider.dart';
+import 'package:biz/duel/states/duel_card_info_state.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:duel_room1/field/widgets/confirm/confirm_floating_card.dart';
 import 'package:duel_room1/field/widgets/confirm/duel_confirm_dialog.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
@@ -110,7 +114,8 @@ void main() {
         ProviderScope(
           overrides: [
             cardConfirmProvider.overrideWith(_FloatConfirmNotifier.new),
-            duelFieldProvider.overrideWith(_TestDuelFieldNotifier.new),
+            duelBoardProvider.overrideWith(_TestDuelBoardNotifier.new),
+            duelCardInfoProvider.overrideWith(_TestCardInfoNotifier.new),
           ],
           child: MaterialApp(
             home: MediaQuery(
@@ -151,9 +156,16 @@ class _FloatConfirmNotifier extends CardConfirmNotifier {
       const CardConfirmState(floatPreviewCodes: [1001], floatPreviewOwner: 0);
 }
 
-class _TestDuelFieldNotifier extends DuelFieldNotifier {
+/// 只覆盖 board 子状态：浮动卡片归属读 board 的 myController。
+class _TestDuelBoardNotifier extends DuelBoardNotifier {
   @override
-  DuelFieldState build() => const DuelFieldState(myController: 0);
+  DuelBoardState build() => const DuelBoardState(myController: 0);
+}
+
+/// 卡名统一返回 null（渲染成 Card #code），避免测试依赖真实卡库服务。
+class _TestCardInfoNotifier extends DuelCardInfoNotifier {
+  @override
+  DuelCardInfoState build() => const DuelCardInfoState();
 
   @override
   pkg.CardInfo? getCardInfo(int code) => null;

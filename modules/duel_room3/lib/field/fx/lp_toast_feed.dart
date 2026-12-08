@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/lp_change_event.dart';
+import 'package:biz/duel/states/duel_hud_state.dart';
 
 /// LP toast 当前条目：某一侧合并后的累计 delta、类型与已播放时长。
 ///

@@ -19,8 +19,8 @@ import 'package:duelink_ai_edo/duelink_puzzle.dart' as _i3;
 import 'package:resource_card_baige/ygo_card_baige.dart' as _i4;
 import 'package:resource_card_mycard/ygo_card_mycard.dart' as _i5;
 import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart' as _i6;
-import 'package:resource_deck_mdpro3/ygo_deck_mdpro3.dart' as _i7;
-import 'package:resource_deck_mycard/ygo_deck_mycard.dart' as _i8;
+import 'package:resource_deck_mycard/ygo_deck_mycard.dart' as _i7;
+import 'package:resource_deck_mdpro3/ygo_deck_mdpro3.dart' as _i8;
 
 /// 注册本包内所有标注了 [Service] 的服务。
 void registerAllServices() {
@@ -40,6 +40,6 @@ void registerAllServices() {
   ServiceFactory.register<BaigeCardService>(() => BaigeCardService());
   ServiceFactory.register<MyCardCardService>(() => MyCardCardService());
   ServiceFactory.register<IBanlistService>(createMyCardBanListService);
-  ServiceFactory.register<MdPro3DeckService>(() => MdPro3DeckService());
   ServiceFactory.register<MycardDeckService>(() => MycardDeckService());
+  ServiceFactory.register<MdPro3DeckService>(() => MdPro3DeckService());
 }

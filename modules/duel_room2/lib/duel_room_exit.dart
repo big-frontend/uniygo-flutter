@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 
 /// 退出决斗前的确认弹窗。
 void backHomeDialog({
@@ -106,7 +106,8 @@ Future<void> backHome(
   // 若本函数持有的页面已销毁（对局页随卸载失效），ref 不可再用，
   // 这里直接返回，由 leaveRoomAfterNotJoined 用房间页自身的 ref 完成导航。
   if (!context.mounted) return;
-  final duelResult = ref.read(duelFieldProvider).duelResult;
+  // 结算结果归 hud 子状态。
+  final duelResult = ref.read(duelHudProvider).duelResult;
   console.log('backHome: duelResult=$duelResult');
   // 单次导航直达目标：有结算去结算页，否则回首页
   // （旧实现先 go('/') 再 go('/duel-result')，多一次无谓跳转）。
@@ -140,7 +141,7 @@ Future<void> leaveRoomAfterNotJoined(
     await ref.read(duelServiceProvider).disconnect();
     if (!context.mounted) return;
   }
-  final duelResult = ref.read(duelFieldProvider).duelResult;
+  final duelResult = ref.read(duelHudProvider).duelResult;
   if (duelResult != null) {
     context.go('/duel-result', extra: duelResult);
   } else {

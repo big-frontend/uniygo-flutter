@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/lp_change_event.dart';
+import 'package:biz/duel/states/duel_hud_state.dart';
 
 /// LP toast 当前条目：合并后的累计 delta 与类型。
 class LpToastEntry {

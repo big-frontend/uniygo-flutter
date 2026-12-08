@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:biz/service_providers.dart';
-import 'package:biz/duel/chat/duel_chat_state.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:duel_room2/waiting/waiting_room_page.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
@@ -10,14 +10,19 @@ import 'package:go_router/go_router.dart';
 
 import 'constants.dart';
 import 'duel_room_exit.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
-import 'package:biz/duel/field/card_confirm_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'field/duel_field_page.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/field/duel_chain_provider.dart';
+import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/states/select_state.dart';
 
 // 条件导出分发器：Web 上解析到 ocgcore_web_debug_web.dart（真实探测），
 // 其他平台解析到 stub。此前直接 import stub，Web 上永远显示 'n/a'。
@@ -48,10 +53,14 @@ class DuelRoomPage extends StatelessWidget {
         overrides: [
           duelRoomProvider.overrideWith(DuelRoomNotifier.new),
           duelChatProvider.overrideWith(DuelChatNotifier.new),
-          // 四个子状态在房间 scope 内重建（不 override 会解析到 parent
+          // 战场四个子状态在房间 scope 内重建（不 override 会解析到 parent
           // 容器变成跨房间单例）；协调器读取子状态并负责流订阅回收。
-          duelFieldProvider.overrideWith(DuelFieldNotifier.new),
-          selectWindowProvider.overrideWith(SelectWindowNotifier.new),
+          duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+          duelHudProvider.overrideWith(DuelHudNotifier.new),
+          duelEffectProvider.overrideWith(DuelEffectNotifier.new),
+          duelChainProvider.overrideWith(DuelChainNotifier.new),
+          duelLogProvider.overrideWith(DuelLogNotifier.new),
+          selectProvider.overrideWith(SelectNotifier.new),
           cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
           fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
           duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
@@ -172,8 +181,9 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
     // 与 backHome 里的显式 disconnect 幂等共存。
     ref.watch(roomConnectionLifetimeProvider);
     // 房间玩家列表（日志文案中的玩家名）同步到对局 store。
+    // 玩家列表是 hud 子状态，归 DuelHudNotifier 管。
     ref.listen(duelRoomProvider.select((s) => s.players), (prev, next) {
-      ref.read(duelFieldProvider.notifier).syncPlayers(next);
+      ref.read(duelHudProvider.notifier).syncPlayers(next);
     });
     // 服务器错误 → SnackBar（替代原 build 内 addPostFrameCallback 写法）。
     ref.listen(duelRoomProvider.select((s) => s.errorMessage), (prev, next) {
@@ -212,7 +222,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
         // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
         // 这里不再叠加房间退出确认。
         final modalActive =
-            ref.read(selectWindowProvider.notifier).selectPromptMode ==
+            ref.read(selectProvider.notifier).selectPromptMode ==
             SelectPromptMode.modal;
         if (modalActive) return;
         backHomeDialog(

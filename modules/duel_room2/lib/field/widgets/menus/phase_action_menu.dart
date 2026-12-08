@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
-import 'package:biz/duel/models/duel_menu.dart';
+import 'package:biz/duel/states/duel_menu.dart';
 
 
 

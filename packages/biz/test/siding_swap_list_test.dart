@@ -6,7 +6,7 @@
 /// 一份和实际提交不符的清单，所以单独覆盖。
 library;
 
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/ygo_data.dart';

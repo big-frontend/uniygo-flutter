@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:biz/duel/field/card_confirm_state.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_card_info_provider.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:duel_room1/field/widgets/confirm/confirm_cards_panel.dart';
 import 'package:duel_room1/field/widgets/confirm/confirm_floating_card.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
@@ -25,7 +26,7 @@ Rect clampFloatingCardRect(Rect desired, Rect safeRect) {
 /// 确认消息只展示、不回包、**不阻塞对局**（区别于选择窗口）：
 /// 卡列表面板是右停靠的非模态面板（[ConfirmCardsPanel]），面板外点击
 /// 穿透到场地；关闭分发（dismissConfirmPanel）收口在这里。卡名解析直连
-/// duelFieldProvider 缓存。浮动卡片的定位需要场地槽位的屏幕坐标，
+/// duelBoardProvider 的卡信息缓存。浮动卡片的定位需要场地槽位的屏幕坐标，
 /// 由页面注入 [slotRectOf] 查询闭包（Flame 锚点更新不走页面重建，
 /// 传值会过期，闭包在 build 时读取最新锚点）。
 ///
@@ -72,13 +73,14 @@ class DuelConfirmDialog extends ConsumerWidget {
     final visiblePreview = showFloatingPreview && preview.isFloat;
     if (visiblePanel == null && !visiblePreview) return const SizedBox.shrink();
     // 卡名缓存到达时刷新面板/浮卡文字。
-    ref.watch(duelFieldProvider.select((s) => s.cardInfoVersion));
+    // 卡信息缓存与双方控制者编号都归 board 子状态。
+    ref.watch(duelCardInfoProvider.select((s) => s.version));
     final myController = ref.watch(
-      duelFieldProvider.select((s) => s.myController),
+      duelBoardProvider.select((s) => s.myController),
     );
     final confirmN = ref.read(cardConfirmProvider.notifier);
     String cardNameBuilder(int code) =>
-        ref.read(duelFieldProvider.notifier).getCardInfo(code)?.name ??
+        ref.read(duelCardInfoProvider.notifier).getCardInfo(code)?.name ??
         'Card #$code';
 
     return Positioned.fill(

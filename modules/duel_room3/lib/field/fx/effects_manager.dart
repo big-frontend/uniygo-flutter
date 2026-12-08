@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flame_3d/camera.dart';
-import 'package:biz/duel/models/lp_change_event.dart';
-import 'package:biz/duel/models/summon_effect_event.dart';
+import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
@@ -1058,7 +1058,7 @@ class _LpToastLayer extends Component3D {
   /// [selfAnchor] / [oppAnchor] 是两块牌面的**世界坐标**（通常放在玩家
   /// 名牌上方一点）；[selfPlayer] 是坐在 [selfAnchor] 一侧的引擎玩家编号。
   ///
-  /// 为什么要显式给 selfPlayer：`DuelFieldState.myController` 不一定是 0
+  /// 为什么要显式给 selfPlayer：`DuelBoardState.myController` 不一定是 0
   ///（换边/观战时由房间决定），而构造签名里的两个锚点只区分「我方/对方」。
   /// 默认 0 覆盖绝大多数的自机在下半场的情况；换边时调用方传真实编号即可。
   _LpToastLayer({

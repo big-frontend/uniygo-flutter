@@ -4,7 +4,7 @@
 /// 标题栏显示「N 可发动」计数 chip；不可发动卡不出现角标。
 library;
 
-import 'package:biz/duel/models/duel_menu.dart';
+import 'package:biz/duel/states/duel_menu.dart';
 import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

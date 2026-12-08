@@ -1,5 +1,5 @@
-import 'package:biz/duel/models/chain_link.dart';
-import 'package:biz/duel/models/field_zone_key.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
+import 'package:biz/duel/states/field_zone_key.dart';
 import 'package:duelink/duelink.dart'
     show
         CARD_ZONE_DECK,

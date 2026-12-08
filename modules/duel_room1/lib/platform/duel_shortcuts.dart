@@ -1,12 +1,12 @@
-import 'package:biz/duel/field/card_confirm_state.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:duel_room1/platform/platform_adaptive.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// 决斗房间页级键盘意图：ESC 用于关闭当前浮层，Enter 用于确认当前弹窗。
 class _EscapeIntent extends Intent {
@@ -66,8 +66,8 @@ class DuelShortcuts extends ConsumerWidget {
   bool _handleEscape(WidgetRef ref) {
     final overlay = ref.read(fieldOverlayProvider);
     final overlayN = ref.read(fieldOverlayProvider.notifier);
-    final select = ref.read(selectWindowProvider);
-    final selectN = ref.read(selectWindowProvider.notifier);
+    final select = ref.read(selectProvider);
+    final selectN = ref.read(selectProvider.notifier);
 
     // 1. 卡详情抽屉
     if (overlay.showInspector) {
@@ -93,9 +93,10 @@ class DuelShortcuts extends ConsumerWidget {
       return true;
     }
 
-    // 5. 模态选择窗口：可取消的优先取消。
+    // 5. 模态选择题面：可取消的优先取消。
     if (select.currentSelect != null) {
-      if (select.currentSelect!.cancelable) {
+      // 可取消性读作答槽位（SelectState.cancelable），不是题面字段。
+      if (select.cancelable) {
         selectN.cancelInlineSelect();
       }
       return true;
@@ -116,34 +117,34 @@ class DuelShortcuts extends ConsumerWidget {
 
   /// Enter 确认当前模态窗口。
   bool _handleConfirm(WidgetRef ref) {
-    final select = ref.read(selectWindowProvider);
-    final selectN = ref.read(selectWindowProvider.notifier);
+    final select = ref.read(selectProvider);
+    final selectN = ref.read(selectProvider.notifier);
     final current = select.currentSelect;
     if (current == null) return false;
 
-    switch (current.type) {
-      case SelectType.yesNo:
-      case SelectType.effectYn:
+    switch (current) {
+      case YesNoPrompt():
+      case EffectYnPrompt():
         selectN.respondSelectYesNo(true);
         return true;
-      case SelectType.card:
-      case SelectType.tribute:
-      case SelectType.option:
-      case SelectType.sort:
-      case SelectType.sum:
+      case CardPrompt():
+      case TributePrompt():
+      case OptionPrompt():
+      case SortPrompt():
+      case SumPrompt():
         // 多选/单选：走确认逻辑（与 inline 的「确认」按钮一致）。
         if (select.inlineSelectCanConfirm) {
           selectN.confirmInlineSelect();
           return true;
         }
         return false;
-      case SelectType.unselect:
+      case UnselectPrompt():
         if (select.inlineSelectCanConfirm) {
           selectN.finishInlineUnselect();
           return true;
         }
         return false;
-      case SelectType.chain:
+      case ChainPrompt():
         // 连锁窗口默认不自动确认，防止误发动。
         return false;
       default:

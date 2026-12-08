@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
-import 'package:biz/duel/models/select_state.dart';
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// 表示形式选择弹窗（MSG_SELECT_POSITION）。
 ///
@@ -15,13 +15,30 @@ import 'package:duel_room1/layout/responsive_panel.dart';
 ///
 /// 与 [CardSelector] 不合并的原因见 CardSelector 的类注释。
 class PositionSelector extends StatelessWidget {
-  final SelectState? select;
+  final SelectPrompt? select;
   final void Function(int position) onSelect;
   const PositionSelector({super.key, this.select, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
-    final options = select?.options ?? const <SelectOption>[];
+    // 表示形式候选：携带 options 的窗口变体各自持有该字段（空表兜底）。
+    final options = switch (select) {
+      CardPrompt(:final options) ||
+      ChainPrompt(:final options) ||
+      OptionPrompt(:final options) ||
+      AnnounceNumberPrompt(:final options) ||
+      AnnounceAttribPrompt(:final options) ||
+      AnnounceRacePrompt(:final options) ||
+      PositionPrompt(:final options) ||
+      EffectYnPrompt(:final options) ||
+      PlacePrompt(:final options) ||
+      TributePrompt(:final options) ||
+      UnselectPrompt(:final options) ||
+      SumPrompt(:final options) ||
+      CounterPrompt(:final options) ||
+      SortPrompt(:final options) => options,
+      _ => const <SelectOption>[],
+    };
     return ResponsivePanel(
       maxWidth: 520,
       maxHeight: 250,
@@ -146,9 +163,7 @@ class PositionSelector extends StatelessWidget {
 
 @Preview(name: 'PositionSelector', size: Size(420, 240))
 Widget positionSelectorPreview() => PositionSelector(
-  select: const SelectState(
-    type: SelectType.position,
-    player: 0,
+  select: const PositionPrompt(
     options: [
       SelectOption(code: 46986414, position: 0x1, label: '表侧攻击'),
       SelectOption(code: 46986414, position: 0x4, label: '表侧守备'),

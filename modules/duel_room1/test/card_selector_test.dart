@@ -1,4 +1,3 @@
-import 'package:biz/duel/models/select_state.dart';
 import 'package:biz/widgets/card_image.dart';
 import 'package:duel_room1/field/widgets/selector/card_selector.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
@@ -8,12 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'dart:ui' show Tristate;
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 void main() {
   testWidgets('选卡弹窗显示每张卡的来源区域徽标', (tester) async {
-    final select = SelectState(
-      type: SelectType.card,
-      player: 0, // 选择发起方：己方
+    final select = CardPrompt(// 选择发起方：己方
       min: 1,
       max: 1,
       options: const [
@@ -31,6 +29,7 @@ void main() {
         home: Scaffold(
           body: CardSelector(
             select: select,
+            myController: 0,
             onSelect: (_) {},
             onCancel: () {},
             onInspectCard: (_) {},
@@ -44,10 +43,8 @@ void main() {
     expect(find.text('怪兽区'), findsOneWidget);
   });
 
-  testWidgets('效果选项（SelectType.option）不显示来源徽标', (tester) async {
-    final select = SelectState(
-      type: SelectType.option,
-      player: 0,
+  testWidgets('效果选项（OptionPrompt）不显示来源徽标', (tester) async {
+    final select = OptionPrompt(
       options: const [
         SelectOption(code: 0, zone: CARD_ZONE_GRAVE, label: '选项一'),
       ],
@@ -58,6 +55,7 @@ void main() {
         home: Scaffold(
           body: CardSelector(
             select: select,
+            myController: 0,
             onSelect: (_) {},
             onCancel: () {},
             onInspectCard: (_) {},
@@ -72,9 +70,7 @@ void main() {
   testWidgets('20 张卡按 layout spec 列数铺满网格且卡图保持 59:86', (tester) async {
     const size = Size(1280, 800);
     final spec = DuelRoomLayoutSpec.fixed;
-    final select = SelectState(
-      type: SelectType.card,
-      player: 0,
+    final select = CardPrompt(
       min: 1,
       max: 20,
       options: List.generate(20, (index) => SelectOption(code: index + 1)),
@@ -95,6 +91,7 @@ void main() {
             spec: spec,
             child: CardSelector(
               select: select,
+              myController: 0,
               onSelect: (_) {},
               onCancel: () {},
               onInspectCard: (_) {},
@@ -127,13 +124,11 @@ void main() {
 
   testWidgets('长效果选项不横向溢出且仍可选择', (tester) async {
     final selected = <int>[];
-    final select = SelectState(
-      type: SelectType.option,
-      player: 0,
+    final select = OptionPrompt(
       options: const [
         SelectOption(
           code: 0,
-          label: '这是一个非常长的效果选项说明，用于验证狭窄窗口中不会横向溢出并且仍然可以点击选择',
+          label: '这是一个非常长的效果选项说明，用于验证狭窄窗口中不会横向溢出并且仍然可以点击选择'
         ),
       ],
     );
@@ -142,6 +137,7 @@ void main() {
         home: Scaffold(
           body: CardSelector(
             select: select,
+            myController: 0,
             onSelect: selected.addAll,
             onCancel: () {},
             onInspectCard: (_) {},
@@ -159,10 +155,10 @@ void main() {
 
   testWidgets('同 generation 补全 label 时保留勾选，新 generation 重置', (tester) async {
     late StateSetter update;
-    var select = const SelectState(
-      type: SelectType.card,
-      player: 0,
-      generation: 7,
+    // generation 是作答槽位元数据（SelectState.generation），由 dispatch 传参，
+    // 不再挂在题面上。
+    var generation = 7;
+    var select = const CardPrompt(
       options: [SelectOption(code: 1)],
     );
     await tester.pumpWidget(
@@ -173,6 +169,8 @@ void main() {
               update = setState;
               return CardSelector(
                 select: select,
+                generation: generation,
+                myController: 0,
                 onSelect: (_) {},
                 onCancel: () {},
                 onInspectCard: (_) {},
@@ -191,10 +189,8 @@ void main() {
     );
 
     update(() {
-      select = const SelectState(
-        type: SelectType.card,
-        player: 0,
-        generation: 7,
+      // 同一次作答（generation 不变）里题面内容被补全：保留勾选。
+      select = const CardPrompt(
         options: [SelectOption(code: 1, label: '补全名称')],
       );
     });
@@ -204,7 +200,11 @@ void main() {
       Tristate.isTrue,
     );
 
-    update(() => select = select.copyWith(generation: 8));
+    update(() {
+      // 进入新一次作答（generation 变化）：勾选状态重置。
+      select = const CardPrompt(options: [SelectOption(code: 1)]);
+      generation = 8;
+    });
     await tester.pump();
     expect(
       tester.getSemantics(option).flagsCollection.isSelected,
@@ -218,15 +218,14 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: CardSelector(
-            select: const SelectState(
-              type: SelectType.card,
-              player: 0,
+            select: const CardPrompt(
               min: 0,
               max: 1,
               options: [
                 SelectOption(code: 1, zone: CARD_ZONE_GRAVE, label: '测试卡'),
               ],
             ),
+            myController: 0,
             onSelect: selected.addAll,
             onCancel: () {},
             onInspectCard: (_) {},

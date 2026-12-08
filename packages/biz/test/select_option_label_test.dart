@@ -8,12 +8,14 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/card_confirm_state.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/field/duel_chain_provider.dart';
+import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -23,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:resource_strings_mycard/ygo_strings_mycard.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// 可按需返回带 strings 卡信息的桩卡服务。
 class _StubCardService extends ICardService {
@@ -152,8 +155,12 @@ const _code = 12345678;
     parent: appContainer,
     overrides: [
       duelRoomProvider.overrideWith(DuelRoomNotifier.new),
-      duelFieldProvider.overrideWith(DuelFieldNotifier.new),
-      selectWindowProvider.overrideWith(SelectWindowNotifier.new),
+      // 单体 duelFieldProvider 已拆成四个子 provider，房间 scope 逐个 override。
+      duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+      duelHudProvider.overrideWith(DuelHudNotifier.new),
+      duelEffectProvider.overrideWith(DuelEffectNotifier.new),
+      duelChainProvider.overrideWith(DuelChainNotifier.new),
+      selectProvider.overrideWith(SelectNotifier.new),
       cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
       fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
     ],
@@ -165,15 +172,15 @@ const _code = 12345678;
   return (room: room, data: data);
 }
 
-SelectState _open(ProviderContainer room, List<int> descs) {
+OptionPrompt _open(ProviderContainer room, List<int> descs) {
   room
-      .read(selectWindowProvider.notifier)
+      .read(selectProvider.notifier)
       .applySelectOption(
         MsgSelectOption(player: 0, count: descs.length, codes: descs),
       );
-  final select = room.read(selectWindowProvider).currentSelect;
-  expect(select, isNotNull, reason: '选项窗口应已打开');
-  return select!;
+  final select = room.read(selectProvider).currentSelect;
+  expect(select, isA<OptionPrompt>(), reason: '选项窗口应已打开');
+  return select! as OptionPrompt;
 }
 
 void main() {
@@ -222,26 +229,27 @@ void main() {
     // 等异步补齐（getCard 为立即完成的 Future）
     for (var i = 0; i < 20; i++) {
       await Future<void>.delayed(Duration.zero);
-      final cur = h.room.read(selectWindowProvider).currentSelect;
-      if (cur != null && cur.options[0].label == '选卡破坏') break;
+      final cur = h.room.read(selectProvider).currentSelect;
+      if (cur is OptionPrompt && cur.options[0].label == '选卡破坏') break;
     }
-    final refreshed = h.room.read(selectWindowProvider).currentSelect;
-    expect(refreshed, isNotNull);
-    expect(refreshed!.options[0].label, '选卡破坏', reason: '卡信息到达后应刷新文案');
-    expect(refreshed.options[1].label, '选卡送回卡组');
+    final refreshed = h.room.read(selectProvider).currentSelect;
+    expect(refreshed, isA<OptionPrompt>());
+    final refreshedOptions = (refreshed! as OptionPrompt).options;
+    expect(refreshedOptions[0].label, '选卡破坏', reason: '卡信息到达后应刷新文案');
+    expect(refreshedOptions[1].label, '选卡送回卡组');
   });
 
   test('异步补齐期间窗口已关闭：迟到结果不写 state', () async {
     final h = _harness();
     final select = _open(h.room, [stringId(_code, 0)]);
     expect(select.options[0].label, '选项 1');
-    h.room.read(selectWindowProvider.notifier).clearSelect();
+    h.room.read(selectProvider.notifier).clearSelect();
 
     for (var i = 0; i < 20; i++) {
       await Future<void>.delayed(Duration.zero);
     }
     expect(
-      h.room.read(selectWindowProvider).currentSelect,
+      h.room.read(selectProvider).currentSelect,
       isNull,
       reason: '窗口已关闭，迟到的文案刷新不得复活窗口',
     );

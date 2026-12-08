@@ -2,14 +2,18 @@ import 'dart:async';
 import 'dart:developer' as console;
 
 import 'package:biz/service_providers.dart';
-import 'package:biz/duel/chat/duel_chat_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
-import 'package:biz/duel/field/card_confirm_state.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/field/duel_chain_provider.dart';
+import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/widgets/duel_log_drawer.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +34,7 @@ import 'package:duel_room1/side_decking/side_decking_page.dart';
 import 'package:duel_room1/tab.dart';
 import 'package:duel_room1/turn/turn_page.dart';
 import 'duel_room_exit.dart';
+import 'package:biz/duel/states/select_state.dart';
 
 class DuelResultDismissal {
   Object? _dismissedResult;
@@ -68,10 +73,17 @@ class DuelRoomPage extends StatelessWidget {
           overrides: [
             duelRoomProvider.overrideWith(DuelRoomNotifier.new),
             duelChatProvider.overrideWith(DuelChatNotifier.new),
-            // 四个子状态在房间 scope 内重建（不 override 会解析到 parent
+            // 战场四个子状态在房间 scope 内重建（不 override 会解析到 parent
             // 容器变成跨房间单例）；协调器读取子状态并负责流订阅回收。
-            duelFieldProvider.overrideWith(DuelFieldNotifier.new),
-            selectWindowProvider.overrideWith(SelectWindowNotifier.new),
+            // 四个子 provider 都是 keepAlive 手写 Notifier，各自按房间
+            // scope 覆盖，等价原单体 duelFieldProvider 的一次覆盖。
+            duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+            duelHudProvider.overrideWith(DuelHudNotifier.new),
+            duelEffectProvider.overrideWith(DuelEffectNotifier.new),
+            duelChainProvider.overrideWith(DuelChainNotifier.new),
+            // 战报是独立的纯展示状态，同样按房间 scope 重建。
+            duelLogProvider.overrideWith(DuelLogNotifier.new),
+            selectProvider.overrideWith(SelectNotifier.new),
             cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
             fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
             duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
@@ -290,7 +302,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     ref.watch(roomConnectionLifetimeProvider);
     // 房间玩家列表（日志文案中的玩家名）同步到对局状态。
     ref.listen(duelRoomProvider.select((s) => s.players), (prev, next) {
-      ref.read(duelFieldProvider.notifier).syncPlayers(next);
+      ref.read(duelHudProvider.notifier).syncPlayers(next);
     });
     // 服务器错误 → SnackBar。
     ref.listen(duelRoomProvider.select((s) => s.errorMessage), (prev, next) {
@@ -312,7 +324,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
         // 已有结果，否则正常结算会被误判成意外断连。
         final router = ref.read(duelMessageRouterProvider.notifier);
         final hasResult =
-            ref.read(duelFieldProvider).duelResult != null ||
+            ref.read(duelHudProvider).duelResult != null ||
             router.hasPendingWin;
         // 决斗刚结束就被断开（AI 对决的本地服务端在 MSG_WIN 后立即
         // 关连接）：停留展示结算弹窗，导航由其「返回首页」按钮触发。
@@ -348,7 +360,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     });
     // 断连弹窗弹出期间 MSG_WIN 才消费到（结果曾排在节奏泵队列里）：
     // 关掉断连弹窗，结算弹窗随之按既有 roundResult 逻辑挂载。
-    ref.listen(duelFieldProvider.select((s) => s.duelResult), (prev, next) {
+    ref.listen(duelHudProvider.select((s) => s.duelResult), (prev, next) {
       if (next != null && _disconnectDialogOpen) {
         _disconnectDialogOpen = false;
         Navigator.of(context, rootNavigator: true).pop();
@@ -356,7 +368,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     });
     final room = ref.watch(duelRoomProvider);
     final roundResult = ref.watch(
-      duelFieldProvider.select((s) => s.duelResult),
+      duelHudProvider.select((s) => s.duelResult),
     );
     final effectiveRoundResult = _resultDismissal.effective(roundResult);
     final stage = room.stage;
@@ -478,7 +490,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
             // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
             // 这里不再叠加房间退出确认。
             final modalActive =
-                ref.read(selectWindowProvider.notifier).selectPromptMode ==
+                ref.read(selectProvider.notifier).selectPromptMode ==
                 SelectPromptMode.modal;
             if (modalActive) return;
             backHomeDialog(

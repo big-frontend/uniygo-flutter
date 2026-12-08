@@ -1,4 +1,4 @@
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:duel_room1/turn/widgets/select_turn.dart';
 import 'package:duel_room1/widgets/stage_selection_panel_host.dart';
 import 'package:flutter/material.dart';

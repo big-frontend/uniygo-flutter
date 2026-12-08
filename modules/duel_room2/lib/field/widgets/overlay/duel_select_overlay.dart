@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/field/duel_card_info_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'announce_card_dialog.dart';
 import 'announce_choice_dialog.dart';
 import 'card_selector.dart';
@@ -11,6 +11,8 @@ import 'counter_allocator_dialog.dart';
 import 'position_selector.dart';
 import 'select_prompt_layer.dart';
 import 'yes_no_dialog.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:biz/duel/states/select_state.dart';
 
 /// 选择提示层：把 select 子状态组装成 [SelectPromptLayer] 的纯 UI props。
 ///
@@ -29,12 +31,15 @@ class DuelSelectOverlay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(selectWindowProvider);
+    final state = ref.watch(selectProvider);
     final select = state.currentSelect;
-    final selectN = ref.read(selectWindowProvider.notifier);
-    final boardN = ref.read(duelFieldProvider.notifier);
-    final myController =
-        ref.watch(duelFieldProvider.select((b) => b.myController));
+    final selectN = ref.read(selectProvider.notifier);
+    // 本层只用到场地事实里的我方控制者编号（订阅 board 子 provider 即可），
+    // 卡名回查走 cardInfo 子 notifier。
+    final cardInfoN = ref.read(duelCardInfoProvider.notifier);
+    final myController = ref.watch(
+      duelBoardProvider.select((b) => b.myController),
+    );
 
     switch (mode) {
       case SelectPromptMode.none:
@@ -45,20 +50,35 @@ class DuelSelectOverlay extends ConsumerWidget {
           placeTargetCount: state.placeTargetFieldKeys.length,
         );
       case SelectPromptMode.inline:
+        // 张数约束（min, max）：只有卡选类变体持有该字段，其余变体无约束。
+        final (min, max) = switch (select) {
+          CardPrompt(:final min, :final max) ||
+          PlacePrompt(:final min, :final max) ||
+          TributePrompt(:final min, :final max) ||
+          UnselectPrompt(:final min, :final max) ||
+          SumPrompt(:final min, :final max) ||
+          SortPrompt(:final min, :final max) => (min, max),
+          ChainPrompt(:final min) => (min, 1),
+          _ => (1, 1),
+        };
         // 多选（非单张、非连锁、非解除选择）才需要本地确认按钮。
         final showConfirm =
             select != null &&
-            select.type != SelectType.chain &&
-            select.type != SelectType.unselect &&
-            !(select.min == 1 && select.max == 1);
+            select is! ChainPrompt &&
+            select is! UnselectPrompt &&
+            !(min == 1 && max == 1);
         return SelectPromptLayer(
           mode: mode,
           inlineHint: state.inlineSelectHint,
-          inlineCancelLabel: select?.cancelable == true
-              ? (select!.type == SelectType.chain ? '不连锁' : '取消')
+          // 可取消性读作答槽位（state.cancelable），不是题面字段。
+          inlineCancelLabel: state.cancelable
+              ? (select is ChainPrompt ? '不连锁' : '取消')
               : null,
-          inlineShowFinish:
-              select?.type == SelectType.unselect && select!.finishable,
+          // 解除选择窗口才需要「完成」按钮（finishable 由服务端下发）。
+          inlineShowFinish: switch (select) {
+            UnselectPrompt(:final finishable) => finishable,
+            _ => false,
+          },
           inlineShowConfirm: showConfirm,
           inlineCanConfirm: state.inlineSelectCanConfirm,
           onInlineCancel: selectN.cancelInlineSelect,
@@ -72,28 +92,35 @@ class DuelSelectOverlay extends ConsumerWidget {
               ? null
               : _buildSelectModal(
                   selectN,
-                  boardN,
+                  cardInfoN,
                   select,
                   state.announceCardDeclarableCodes,
                   myController,
+                  generation: state.generation,
+                  hint: state.hint,
+                  cancelable: state.cancelable,
                 ),
-          modalCancelable: select?.cancelable ?? false,
+          modalCancelable: state.cancelable,
           onModalCancel: selectN.cancelInlineSelect,
         );
     }
   }
 
   Widget _buildSelectModal(
-    SelectWindowNotifier selectN,
-    DuelFieldNotifier boardN,
-    SelectState select,
+    SelectNotifier selectN,
+    DuelCardInfoNotifier cardInfoN,
+    SelectPrompt select,
     Set<int>? declarableCodes,
-    int myController,
-  ) {
-    final generation = select.generation;
-    switch (select.type) {
-      case SelectType.card:
-      case SelectType.tribute:
+    int myController, {
+    required int generation,
+    required String? hint,
+    required bool cancelable,
+  }) {
+    // 直接对窗口变体做模式匹配：只有对应变体才携带所需字段（如 effectYn /
+    // yesNo 的卡图来源、announce* 的候选表），sealed 体系下编译器可穷尽校验。
+    switch (select) {
+      case CardPrompt():
+      case TributePrompt():
         return CardSelector(
           select: select,
           onSelect: (sequences) =>
@@ -101,8 +128,10 @@ class DuelSelectOverlay extends ConsumerWidget {
           onCancel: () => selectN.respondSelectCard([], generation: generation),
           onInspectCard: onInspectCard,
           myController: myController,
+          hint: hint,
+          cancelable: cancelable,
         );
-      case SelectType.unselect:
+      case UnselectPrompt():
         return CardSelector(
           select: select,
           onSelect: (sequences) => selectN.respondSelectUnselectCard(
@@ -113,8 +142,10 @@ class DuelSelectOverlay extends ConsumerWidget {
               selectN.respondSelectUnselectCard(null, generation: generation),
           onInspectCard: onInspectCard,
           myController: myController,
+          hint: hint,
+          cancelable: cancelable,
         );
-      case SelectType.chain:
+      case ChainPrompt():
         return CardSelector(
           select: select,
           onSelect: (sequences) => selectN.respondSelectChain(
@@ -125,36 +156,35 @@ class DuelSelectOverlay extends ConsumerWidget {
               selectN.respondSelectChain(-1, generation: generation),
           onInspectCard: onInspectCard,
           myController: myController,
+          hint: hint,
+          cancelable: cancelable,
         );
-      case SelectType.position:
+      case PositionPrompt():
         return PositionSelector(
           select: select,
           onSelect: (position) =>
               selectN.respondSelectPosition(position, generation: generation),
         );
-      case SelectType.effectYn:
+      case EffectYnPrompt(:final options):
         return YesNoDialog(
           message: '是否发动效果？',
-          cardCode: select.options.isNotEmpty
-              ? select.options.first.code
-              : null,
+          cardCode: options.isNotEmpty ? options.first.code : null,
           onInspectCard: onInspectCard,
           onYes: () =>
               selectN.respondSelectEffectYn(true, generation: generation),
           onNo: () =>
               selectN.respondSelectEffectYn(false, generation: generation),
         );
-      case SelectType.yesNo:
+      case YesNoPrompt():
         return YesNoDialog(
           message: '是否执行？',
-          cardCode: select.options.isNotEmpty
-              ? select.options.first.code
-              : null,
+          // 一般的是/否确认不携带被问询的卡（引擎不下发），无卡图。
+          cardCode: null,
           onInspectCard: onInspectCard,
           onYes: () => selectN.respondSelectYesNo(true, generation: generation),
           onNo: () => selectN.respondSelectYesNo(false, generation: generation),
         );
-      case SelectType.option:
+      case OptionPrompt():
         return CardSelector(
           select: select,
           onSelect: (sequences) => selectN.respondSelectOption(
@@ -165,8 +195,10 @@ class DuelSelectOverlay extends ConsumerWidget {
               selectN.respondSelectOption(0, generation: generation),
           onInspectCard: onInspectCard,
           myController: myController,
+          hint: hint,
+          cancelable: cancelable,
         );
-      case SelectType.announceCard:
+      case AnnounceCardPrompt():
         return AnnounceCardDialog(
           declarableCodes: declarableCodes,
           onLoadDeclarable: selectN.loadDeclarableCards,
@@ -175,28 +207,28 @@ class DuelSelectOverlay extends ConsumerWidget {
               selectN.respondAnnounceCard(code, generation: generation),
           onInspectCard: onInspectCard,
         );
-      case SelectType.announceNumber:
+      case AnnounceNumberPrompt(:final options):
         return AnnounceChoiceDialog(
           title: '宣言数值',
-          options: select.options,
+          options: options,
           onSelect: (index) =>
               selectN.respondAnnounceNumber(index, generation: generation),
         );
-      case SelectType.announceAttrib:
+      case AnnounceAttribPrompt(:final options):
         return AnnounceChoiceDialog(
           title: '宣言属性',
-          options: select.options,
+          options: options,
           onSelect: (index) =>
               selectN.respondAnnounceAttrib(index, generation: generation),
         );
-      case SelectType.announceRace:
+      case AnnounceRacePrompt(:final options):
         return AnnounceChoiceDialog(
           title: '宣言种族',
-          options: select.options,
+          options: options,
           onSelect: (index) =>
               selectN.respondAnnounceRace(index, generation: generation),
         );
-      case SelectType.sum:
+      case SumPrompt():
         return CardSelector(
           select: select,
           isSumSelectionValid: selectN.isSumSelectionValid,
@@ -205,23 +237,26 @@ class DuelSelectOverlay extends ConsumerWidget {
           onCancel: () => selectN.respondSelectSum([], generation: generation),
           onInspectCard: onInspectCard,
           myController: myController,
+          hint: hint,
+          cancelable: cancelable,
         );
-      case SelectType.counter:
+      case CounterPrompt():
         return CounterAllocatorDialog(
           select: select,
           cardNameBuilder: (code) =>
-              boardN.getCardInfo(code)?.name ?? 'Card #$code',
+              cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
           onInspectCard: onInspectCard,
           onSubmit: (counts) =>
               selectN.respondSelectCounter(counts, generation: generation),
-          onCancel: select.cancelable
+          // 可取消性读作答槽位，不是题面字段。
+          onCancel: cancelable
               ? () => selectN.respondSelectCounter(
                   const [],
                   generation: generation,
                 )
               : null,
         );
-      case SelectType.sort:
+      case SortPrompt():
         return CardSelector(
           select: select,
           onSelect: (sequences) =>
@@ -229,8 +264,13 @@ class DuelSelectOverlay extends ConsumerWidget {
           onCancel: () => selectN.respondSortCard([], generation: generation),
           onInspectCard: onInspectCard,
           myController: myController,
+          hint: hint,
+          cancelable: cancelable,
         );
-      default:
+      // 空闲/战斗指令与放置题面不弹模态框（由阶段菜单与场地槽位承载）。
+      case IdleCmdPrompt():
+      case BattleCmdPrompt():
+      case PlacePrompt():
         return const SizedBox.shrink();
     }
   }

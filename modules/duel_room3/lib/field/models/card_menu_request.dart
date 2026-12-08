@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:biz/duel/models/duel_menu.dart';
+import 'package:biz/duel/states/duel_menu.dart';
 
 /// 「卡片菜单」请求：由 3D 场景发起，交给 Flutter overlay 渲染。
 ///

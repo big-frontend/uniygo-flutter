@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
 import 'package:biz/widgets/card_image.dart';
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 import '../duel_shuffle_shake.dart';
 import 'duel_field_background.dart';
 import 'duel_field_layout.dart';
 import 'phase_lamp.dart';
-import 'package:biz/duel/models/playmat_anchor_data.dart';
+import 'package:biz/duel/states/playmat_anchor_data.dart';
 import 'package:duel_room2/field/models/playmat_field_view_data.dart';
 
 /// PrototypePlaymatField 是一个用于展示游戏场地的 Flutter 组件，

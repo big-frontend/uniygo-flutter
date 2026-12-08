@@ -1,7 +1,6 @@
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/field/duel_card_info_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +18,8 @@ import '../../theme/hud_theme.dart';
 import 'package:duel_room3/field/util/hud.dart';
 
 import '../models/select_modal.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:biz/duel/states/select_state.dart';
 
 
 
@@ -34,9 +35,9 @@ class DuelSelectOverlay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final select = ref.watch(selectWindowProvider);
-    final selectN = ref.read(selectWindowProvider.notifier);
-    // 局内猜拳是独立必答窗口（不是 SelectState），优先于普通选择窗。
+    final select = ref.watch(selectProvider);
+    final selectN = ref.read(selectProvider.notifier);
+    // 局内猜拳是独立必答窗口（不是 SelectPrompt），优先于普通选择窗。
     if (select.rpsPlayer != null) {
       return Stack(
         children: [
@@ -59,11 +60,9 @@ class DuelSelectOverlay extends ConsumerWidget {
 
     final current = select.currentSelect;
     if (current == null) return const SizedBox.shrink();
-
-    final board = ref.watch(duelFieldProvider);
     // modal/inline 分流由 biz 的纯函数判定：选项落在墓地/卡组/除外/
     // 对方手牌等不可点击区域时必须出 modal 卡网格，否则软锁。
-    final mode = resolveSelectPromptMode(select, board);
+    final mode = ref.read(selectProvider.notifier).selectPromptMode;
     // 与场地页同一条 s：提示横幅是常驻浮层，尺寸/字号都按设计 canvas 收。
     final s = hudScaleOf(context);
     return Stack(
@@ -96,7 +95,15 @@ class DuelSelectOverlay extends ConsumerWidget {
         // 模态对话框（含遮罩与返回键拦截）
         if (mode == SelectPromptMode.modal)
           Positioned.fill(
-            child: _ModalScaffold(select: current, selectN: selectN),
+            // 作答槽位元数据（generation / hint / cancelable）从 state 取出后传参：
+            // 题面本身只描述「这道题的内容」。
+            child: _ModalScaffold(
+              select: current,
+              selectN: selectN,
+              generation: select.generation,
+              hint: select.hint,
+              cancelable: select.cancelable,
+            ),
           ),
         // 就地选择操作栏：取消（chain=「不连锁」）+ 确认/完成。
         //
@@ -118,10 +125,25 @@ class DuelSelectOverlay extends ConsumerWidget {
 /// PopScope 拦截返回键——可取消窗口的返回键 = 取消本次选择，
 /// 不可取消时直接拦截（否则触发页面级「退出房间」）。
 class _ModalScaffold extends StatelessWidget {
-  const _ModalScaffold({required this.select, required this.selectN});
+  const _ModalScaffold({
+    required this.select,
+    required this.selectN,
+    required this.generation,
+    required this.hint,
+    required this.cancelable,
+  });
 
-  final SelectState select;
-  final SelectWindowNotifier selectN;
+  final SelectPrompt select;
+  final SelectNotifier selectN;
+
+  /// 作答槽位序号（SelectState.generation），回包时原样带回。
+  final int generation;
+
+  /// 引擎下发的选择提示（SelectState.hint）。
+  final String? hint;
+
+  /// 作答槽位是否可取消（SelectState.cancelable）。
+  final bool cancelable;
 
   @override
   Widget build(BuildContext context) {
@@ -129,14 +151,19 @@ class _ModalScaffold extends StatelessWidget {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (select.cancelable) selectN.cancelInlineSelect();
+        if (cancelable) selectN.cancelInlineSelect();
       },
       child: Container(
         color: Colors.black.withValues(alpha: 0.65),
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: _ModalForSelect(select: select),
+            child: _ModalForSelect(
+              select: select,
+              generation: generation,
+              hint: hint,
+              cancelable: cancelable,
+            ),
           ),
         ),
       ),
@@ -147,22 +174,34 @@ class _ModalScaffold extends StatelessWidget {
 /// 按窗口类型分发 modal 弹窗；所有 respond* 调用都携带 build 时捕获的
 /// generation（biz _acceptGeneration 依赖它丢弃迟到响应）。
 class _ModalForSelect extends ConsumerWidget {
-  const _ModalForSelect({required this.select});
+  const _ModalForSelect({
+    required this.select,
+    required this.generation,
+    required this.hint,
+    required this.cancelable,
+  });
 
-  final SelectState select;
+  final SelectPrompt select;
+
+  /// 作答槽位序号（SelectState.generation），回包时原样带回。
+  final int generation;
+
+  /// 引擎下发的选择提示（SelectState.hint）。
+  final String? hint;
+
+  /// 作答槽位是否可取消（SelectState.cancelable）。
+  final bool cancelable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notifier = ref.read(selectWindowProvider.notifier);
-    final generation = select.generation;
-    switch (selectModalKind(select.type)) {
+    final notifier = ref.read(selectProvider.notifier);
+    switch (selectModalKind(select)) {
       case SelectModalKind.yesNo:
-        final isEffect = select.type == SelectType.effectYn;
+        final isEffect = select is EffectYnPrompt;
         // 是/否按钮恒显：cancelable 是「可取消窗口」语义（控制返回键），
         // 不是「可拒绝」；否则玩家无法拒绝发动效果（对局级错误）。
         return DuelYesNoDialog(
-          title:
-              select.hint ?? (isEffect ? '是否发动效果？' : '是否执行？'),
+          title: hint ?? (isEffect ? '是否发动效果？' : '是否执行？'),
           onYes: () => isEffect
               ? notifier.respondSelectEffectYn(true, generation: generation)
               : notifier.respondSelectYesNo(true, generation: generation),
@@ -171,15 +210,22 @@ class _ModalForSelect extends ConsumerWidget {
               : notifier.respondSelectYesNo(false, generation: generation),
         );
       case SelectModalKind.option:
-        return DuelOptionDialog(select: select);
+        return DuelOptionDialog(
+          select: select,
+          generation: generation,
+          hint: hint,
+        );
       case SelectModalKind.position:
-        return DuelPositionDialog(select: select);
+        return DuelPositionDialog(
+          select: select,
+          generation: generation,
+        );
       case SelectModalKind.announceCard:
         final declarable = ref.watch(
-          selectWindowProvider.select((s) => s.announceCardDeclarableCodes),
+          selectProvider.select((s) => s.announceCardDeclarableCodes),
         );
         return AnnounceCardDialog(
-          hint: select.hint,
+          hint: hint,
           declarableCodes: declarable,
           onLoadDeclarable: notifier.loadDeclarableCards,
           onSearch: notifier.searchAnnounceCards,
@@ -187,16 +233,24 @@ class _ModalForSelect extends ConsumerWidget {
               notifier.respondAnnounceCard(code, generation: generation),
         );
       case SelectModalKind.cardGrid:
-        return _cardGridFor(select, notifier, generation);
+        return _cardGridFor(
+          select,
+          notifier,
+          generation,
+          hint,
+          cancelable,
+        );
       case SelectModalKind.counter:
-        final boardN = ref.read(duelFieldProvider.notifier);
+        final boardN = ref.read(duelBoardProvider.notifier);
+  final cardInfoN = ref.read(duelCardInfoProvider.notifier);
         return CounterAllocatorDialog(
           select: select,
+          hint: hint,
           cardNameBuilder: (code) =>
-              boardN.getCardInfo(code)?.name ?? 'Card #$code',
+              cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
           onSubmit: (counts) =>
               notifier.respondSelectCounter(counts, generation: generation),
-          onCancel: select.cancelable
+          onCancel: cancelable
               ? () => notifier.respondSelectCounter(
                   const [],
                   generation: generation,
@@ -206,7 +260,7 @@ class _ModalForSelect extends ConsumerWidget {
       case SelectModalKind.sort:
         return CardGridSelectDialog(
           select: select,
-          title: select.hint ?? '按顺序点击卡片进行排序',
+          title: hint ?? '按顺序点击卡片进行排序',
           ordered: true,
           submitLabel: '确认排序',
           onSubmit: (indices) =>
@@ -219,24 +273,26 @@ class _ModalForSelect extends ConsumerWidget {
 
   /// card/tribute/chain/unselect/sum 的 modal 卡网格回包分发。
   Widget _cardGridFor(
-    SelectState select,
-    SelectWindowNotifier notifier,
+    SelectPrompt select,
+    SelectNotifier notifier,
     int generation,
+    String? hint,
+    bool cancelable,
   ) {
-    final title = select.hint ?? '请选择卡片';
-    switch (select.type) {
-      case SelectType.chain:
+    final title = hint ?? '请选择卡片';
+    switch (select) {
+      case ChainPrompt():
         return CardGridSelectDialog(
           select: select,
           title: title,
           onImmediateTap: (i) =>
               notifier.respondSelectChain(i, generation: generation),
-          onCancel: select.cancelable
+          onCancel: cancelable
               ? () => notifier.respondSelectChain(-1, generation: generation)
               : null,
           cancelLabel: '不连锁',
         );
-      case SelectType.unselect:
+      case UnselectPrompt():
         // 点卡即回 toggle；「完成」回 -1 确认当前勾选。
         return CardGridSelectDialog(
           select: select,
@@ -246,28 +302,33 @@ class _ModalForSelect extends ConsumerWidget {
           submitLabel: '完成',
           onSubmit: (_) =>
               notifier.respondSelectUnselectCard(null, generation: generation),
-          onCancel: select.cancelable
+          onCancel: cancelable
               ? () => notifier.respondSelectUnselectCard(
                   null,
                   generation: generation,
                 )
               : null,
         );
-      case SelectType.sum:
+      case SumPrompt():
         return CardGridSelectDialog(
           select: select,
           title: title,
           canSubmit: notifier.isSumSelectionValid,
           onSubmit: (indices) =>
               notifier.respondSelectSum(indices, generation: generation),
-          onCancel: select.cancelable
+          onCancel: cancelable
               ? () =>
                     notifier.respondSelectSum(const [], generation: generation)
               : null,
         );
       default:
-        // card / tribute：单选点卡即答，多选确认提交。
-        final single = select.min == 1 && select.max == 1;
+        // card / tribute：单选（min==max==1）点卡即答，多选确认提交。
+        final single = switch (select) {
+          CardPrompt(:final min, :final max) ||
+          TributePrompt(:final min, :final max) => min == 1 && max == 1,
+          // 其余变体不携带数量字段，等价于 min==max==1。
+          _ => true,
+        };
         return CardGridSelectDialog(
           select: select,
           title: title,
@@ -276,7 +337,7 @@ class _ModalForSelect extends ConsumerWidget {
               : null,
           onSubmit: (indices) =>
               notifier.respondSelectCard(indices, generation: generation),
-          onCancel: select.cancelable
+          onCancel: cancelable
               ? () =>
                     notifier.respondSelectCard(const [], generation: generation)
               : null,

@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:biz/service_providers.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/widgets/automation_switch.dart';
 import 'package:duel_room1/lobby/widgets/deck_selector.dart';
 import 'package:duel_room1/lobby/widgets/playerslot.dart';

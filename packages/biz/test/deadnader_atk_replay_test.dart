@@ -4,7 +4,8 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -114,8 +115,8 @@ void main() {
   });
   tearDown(() => container.dispose());
 
-  DuelFieldState read() => container.read(duelFieldProvider);
-  DuelFieldNotifier notifier() => container.read(duelFieldProvider.notifier);
+  DuelBoardState read() => container.read(duelBoardProvider);
+  DuelBoardNotifier notifier() => container.read(duelBoardProvider.notifier);
 
   test('死旋爆震机召唤到 s5 后 attack 在整区重建后仍为 3100', () {
     // 1. MSG_MOVE：EXTRA s9 → MZONE s5（表侧攻击表示）

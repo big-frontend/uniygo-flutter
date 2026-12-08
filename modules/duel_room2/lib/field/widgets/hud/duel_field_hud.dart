@@ -5,16 +5,19 @@ import 'package:duelink/duelink.dart' show PlayerInfo;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+// 只为 teamDisplayName / seatsOfTeam 等顶层纯函数。
+import 'package:biz/duel/states/duel_field_state.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
 import '../../../duel_room_exit.dart';
 import 'phase_bar.dart';
 import 'player_status_card.dart';
 
 /// 顶部 HUD：返回按钮 + 双方 PlayerStatusCard + PhaseBar。
 ///
-/// 玩家名从 [players] 解析，其余字段直连 [duelFieldProvider]；打开区域
-/// 浏览器（墓地/除外/额外）与退出决斗分别经 [onOpenMultiCardInspector] /
-/// backHomeDialog 处理。
+/// 玩家名从 [players] 解析，其余字段直连 duelBoardProvider（场地卡与各区
+/// 计数）与 duelHudProvider（LP/回合/计时）；打开区域浏览器（墓地/除外/额外）
+/// 与退出决斗分别经 [onOpenMultiCardInspector] / backHomeDialog 处理。
 class DuelFieldHud extends ConsumerWidget {
   const DuelFieldHud({
     super.key,
@@ -29,7 +32,10 @@ class DuelFieldHud extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final board = ref.watch(duelFieldProvider);
+    // 本 HUD 同时消费场地事实（手牌张数/各区计数/控制者）与双方状态
+    // （LP/LP 增量/回合数/计时）：分别订阅两个子 provider，不再订阅整份快照。
+    final board = ref.watch(duelBoardProvider);
+    final hud = ref.watch(duelHudProvider);
     final mc = board.myController;
     // 引擎玩家编号 → 队伍 → 座位名字：tag（双打）模式引擎只看到两个
     // 「玩家」（队伍 0/1），同队两名队友的名字以 " / " 连接展示；
@@ -38,19 +44,20 @@ class DuelFieldHud extends ConsumerWidget {
     // 引擎编号 → 队伍/座位经 teamOfEnginePlayer 的「myController ↔ mySeat」
     // 锚点映射：服务端猜拳 TPResult 可能交换 players[]（引擎编号 ≠ 座位号），
     // 直接拿引擎编号当座位会把名字与 LP 错位（观感即"生命值对调"）。
+    // 座位映射需要的玩家列表来自 hud 子状态（与旧的整份快照口径一致）。
     final selfName = teamDisplayName(
-      board.teamOfEnginePlayer(mc),
+      board.teamOfEnginePlayer(mc, hud.players),
       players,
       fallback: '我方',
     );
     final oppName = teamDisplayName(
-      board.teamOfEnginePlayer(1 - mc),
+      board.teamOfEnginePlayer(1 - mc, hud.players),
       players,
       fallback: '对方',
     );
-    final turnTimeLeft = board.currentPlayer == mc
-        ? board.selfTimeLeft
-        : board.opponentTimeLeft;
+    final turnTimeLeft = hud.currentPlayer == mc
+        ? hud.selfTimeLeft
+        : hud.opponentTimeLeft;
     return Positioned(
       top: 0,
       left: 0,
@@ -81,9 +88,9 @@ class DuelFieldHud extends ConsumerWidget {
                   children: [
                     PlayerStatusCard(
                       name: oppName,
-                      lp: board.opponentLp,
-                      lpDelta: board.opponentLpDelta,
-                      lpEventId: board.opponentLpEventId,
+                      lp: hud.opponentLp,
+                      lpDelta: hud.opponentLpDelta,
+                      lpEventId: hud.opponentLpEventId,
                       isSelf: false,
                       isActiveTurn: !isMyTurn,
                       handCount: board.opponentHand.length,
@@ -97,16 +104,16 @@ class DuelFieldHud extends ConsumerWidget {
                     ),
                     const SizedBox(width: 16),
                     PhaseBar(
-                      turnCount: board.turnCount,
+                      turnCount: hud.turnCount,
                       isMyTurn: isMyTurn,
                       leftTimeSeconds: turnTimeLeft,
                     ),
                     const SizedBox(width: 16),
                     PlayerStatusCard(
                       name: selfName,
-                      lp: board.selfLp,
-                      lpDelta: board.selfLpDelta,
-                      lpEventId: board.selfLpEventId,
+                      lp: hud.selfLp,
+                      lpDelta: hud.selfLpDelta,
+                      lpEventId: hud.selfLpEventId,
                       isSelf: true,
                       isActiveTurn: isMyTurn,
                       handCount: board.selfHand.length,

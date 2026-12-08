@@ -1,23 +1,24 @@
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../theme/hud_theme.dart';
 import '../../models/select_modal.dart';
 import 'select_window_dispatch.dart';
+import 'package:biz/duel/states/select_state.dart';
 
 /// 就地选择操作栏（对照 room2 select_prompt_layer 的 inline bar）。
 class DuelInlineActionBar extends ConsumerWidget {
   const DuelInlineActionBar({required this.select});
 
-  final SelectWindowState select;
+  final SelectState select;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = select.currentSelect!;
-    final selectN = ref.read(selectWindowProvider.notifier);
-    final cancelLabel = inlineCancelLabel(current);
+    final selectN = ref.read(selectProvider.notifier);
+    // 可取消性读作答槽位（SelectState.cancelable），不是题面字段。
+    final cancelLabel = inlineCancelLabel(current, select.cancelable);
     final action = inlineSelectAction(current);
     if (cancelLabel == null && action == InlineSelectAction.none) {
       return const SizedBox.shrink();

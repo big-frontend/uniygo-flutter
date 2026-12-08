@@ -8,8 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:resource_data/lf_table.dart';
 
-import 'package:biz/duel/chat/duel_chat_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'widgets/chat_panel.dart';
 import 'widgets/control_bar.dart';
 import 'widgets/deck_selector.dart';
@@ -115,6 +115,18 @@ class WaitingRoomPage extends ConsumerWidget {
     );
     final chatCtl = ref.read(duelChatProvider.notifier);
     final opts = room.roomOptions;
+    // 禁限卡表：getLfTable 已是同步读取（表在 notifier 内按 hash 记忆化），
+    // 这里直接取，读取异常单独标成 banlistError——不再把错误吞掉后
+    // 误显示「不限制」。
+    LfTable? lfTable;
+    var banlistError = false;
+    if (opts != null) {
+      try {
+        lfTable = roomCtl.getLfTable(opts.lfTableHash);
+      } catch (_) {
+        banlistError = true;
+      }
+    }
     final mySlotVal = room.selfType.slot;
     final stage = room.stage;
     final showHandResults = stage is RoomSelectingHand ||
@@ -241,23 +253,11 @@ class WaitingRoomPage extends ConsumerWidget {
                 child: Column(
                   children: [
                     if (opts != null)
-                      FutureBuilder<LfTable?>(
-                        // future 已按 hash 在 notifier 内记忆化，
-                        // build 重建不会重跑请求。
-                        future: roomCtl.getLfTable(opts.lfTableHash),
-                        builder: (context, snapshot) {
-                          return RoomInfoPanel(
-                            opts: opts,
-                            lfTable: snapshot.data,
-                            // 禁限表加载失败（如未 preload）时显式提示，
-                            // 不再把错误吞掉后误显示「不限制」。
-                            banlistLoading:
-                                snapshot.connectionState !=
-                                ConnectionState.done,
-                            banlistError: snapshot.hasError,
-                            cardLoader: ref.read(dataServiceProvider).getCard,
-                          );
-                        },
+                      RoomInfoPanel(
+                        opts: opts,
+                        lfTable: lfTable,
+                        banlistError: banlistError,
+                        cardLoader: ref.read(dataServiceProvider).getCard,
                       ),
                     Expanded(
                       child: ChatPanel(

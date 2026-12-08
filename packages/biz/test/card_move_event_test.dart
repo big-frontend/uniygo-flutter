@@ -3,11 +3,20 @@
 /// 断言矩阵：各方向移动生成事件 / 涉及对方手牌隐私 code=0 /
 /// 抽卡（卡组→手牌）不生成（走 drawAnimationEvent 管线）/ tick 单调。
 library;
+///
+/// 拆分后：飞牌事件与场地事实归 board（duelBoardProvider），
+/// 抽卡动画事件归 effect（duelEffectProvider）。MSG_MOVE 是复合消息，
+/// 统一走 DuelFieldOrchestrator.applyMove（先落 board 事实、再按 board
+/// 返回的展示方补 effect 抽卡动画），测试因此直接经编排层驱动。
 
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/states/duel_effect_state.dart';
+import 'package:biz/duel/field/duel_field_orchestrator.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -121,8 +130,8 @@ void main() {
       ),
       ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
     ]);
-    // 锚定己方 controller=0
-    container.read(duelFieldProvider.notifier).handleStart(
+    // 锚定己方 controller=0：MSG_START 是复合消息，走编排层分发。
+    DuelFieldOrchestrator(container).handleStart(
       const MsgStart(
         playerType: 0,
         life1: 8000,
@@ -136,65 +145,68 @@ void main() {
   });
   tearDown(() => container.dispose());
 
-  DuelFieldState read() => container.read(duelFieldProvider);
-  DuelFieldNotifier notifier() => container.read(duelFieldProvider.notifier);
+  DuelBoardState board() => container.read(duelBoardProvider);
+  DuelEffectState effect() => container.read(duelEffectProvider);
 
+  /// MSG_MOVE 是复合消息（board 事实 + 抽卡动画），走编排层分发。
   void move(int code, CardLocation from, CardLocation to) {
-    notifier().applyMove(MsgMove(code: code, from: from, to: to, reason: 0));
+    DuelFieldOrchestrator(container).applyMove(
+      MsgMove(code: code, from: from, to: to, reason: 0),
+    );
   }
 
   group('CardMoveEvent 生成矩阵', () {
     test('手牌→墓地：生成事件，code 保留', () {
       move(89631139, loc(0, CARD_ZONE_HAND, 0), loc(0, CARD_ZONE_GRAVE, 0));
-      final e = read().cardMoveEvent;
+      final e = board().cardMoveEvent;
       expect(e, isNotNull);
       expect(e!.code, 89631139);
       expect(e.fromLocation, CARD_ZONE_HAND);
       expect(e.toLocation, CARD_ZONE_GRAVE);
-      expect(read().cardMoveTick, e.id);
+      expect(board().cardMoveTick, e.id);
     });
 
     test('墓地→手牌 / 场上→墓地 / 墓地→场上 / 场上→手牌：都生成', () {
       move(100, loc(0, CARD_ZONE_GRAVE, 0), loc(0, CARD_ZONE_HAND, 0));
-      expect(read().cardMoveEvent!.toLocation, CARD_ZONE_HAND);
+      expect(board().cardMoveEvent!.toLocation, CARD_ZONE_HAND);
       move(200, loc(0, CARD_ZONE_MZONE, 0), loc(0, CARD_ZONE_GRAVE, 0));
-      expect(read().cardMoveEvent!.fromLocation, CARD_ZONE_MZONE);
+      expect(board().cardMoveEvent!.fromLocation, CARD_ZONE_MZONE);
       move(300, loc(0, CARD_ZONE_GRAVE, 1), loc(0, CARD_ZONE_MZONE, 2));
-      expect(read().cardMoveEvent!.toLocation, CARD_ZONE_MZONE);
+      expect(board().cardMoveEvent!.toLocation, CARD_ZONE_MZONE);
       move(400, loc(0, CARD_ZONE_MZONE, 1), loc(0, CARD_ZONE_HAND, 0));
-      expect(read().cardMoveEvent!.toLocation, CARD_ZONE_HAND);
+      expect(board().cardMoveEvent!.toLocation, CARD_ZONE_HAND);
     });
 
     test('涉及对方手牌：code 置 0（隐私）', () {
       // 对方手牌 → 对方墓地
       move(89631139, loc(1, CARD_ZONE_HAND, 0), loc(1, CARD_ZONE_GRAVE, 0));
-      expect(read().cardMoveEvent!.code, 0);
+      expect(board().cardMoveEvent!.code, 0);
       // 对方墓地 → 对方手牌
       move(89631139, loc(1, CARD_ZONE_GRAVE, 0), loc(1, CARD_ZONE_HAND, 0));
-      expect(read().cardMoveEvent!.code, 0);
+      expect(board().cardMoveEvent!.code, 0);
     });
 
     test('对方区域间移动（不涉及手牌）：code 保留', () {
       move(89631139, loc(1, CARD_ZONE_MZONE, 0), loc(1, CARD_ZONE_GRAVE, 0));
-      expect(read().cardMoveEvent!.code, 89631139);
+      expect(board().cardMoveEvent!.code, 89631139);
     });
 
     test('抽卡（卡组→手牌）不生成 CardMoveEvent', () {
       // 己方抽卡
       move(89631139, loc(0, CARD_ZONE_DECK, 0), loc(0, CARD_ZONE_HAND, 0));
-      expect(read().cardMoveEvent, isNull);
+      expect(board().cardMoveEvent, isNull);
       // 对方抽卡：走既有 drawAnimationEvent 管线
       move(0, loc(1, CARD_ZONE_DECK, 0), loc(1, CARD_ZONE_HAND, 0));
-      expect(read().cardMoveEvent, isNull);
-      expect(read().drawAnimationEvent, isNotNull);
+      expect(board().cardMoveEvent, isNull);
+      expect(effect().drawAnimationEvent, isNotNull);
     });
 
     test('tick 单调递增', () {
       move(1, loc(0, CARD_ZONE_MZONE, 0), loc(0, CARD_ZONE_GRAVE, 0));
       move(2, loc(0, CARD_ZONE_MZONE, 1), loc(0, CARD_ZONE_GRAVE, 1));
       move(3, loc(0, CARD_ZONE_GRAVE, 0), loc(0, CARD_ZONE_REMOVED, 0));
-      expect(read().cardMoveTick, 3);
-      expect(read().cardMoveEvent!.id, 3);
+      expect(board().cardMoveTick, 3);
+      expect(board().cardMoveEvent!.id, 3);
     });
 
     test('msg.code<=0 时从 from 位置字段卡补充卡码', () {
@@ -204,7 +216,7 @@ void main() {
       // 再一次 code=0 的 move 送墓验证补充逻辑。
       move(46986414, loc(0, CARD_ZONE_HAND, 0), loc(0, CARD_ZONE_MZONE, 0));
       move(0, loc(0, CARD_ZONE_MZONE, 0), loc(0, CARD_ZONE_GRAVE, 0));
-      expect(read().cardMoveEvent!.code, 46986414);
+      expect(board().cardMoveEvent!.code, 46986414);
     });
 
     test('applyMove 只发一次通知（表现层同帧拿到离场去向）', () {
@@ -214,7 +226,7 @@ void main() {
       move(1000, loc(0, CARD_ZONE_HAND, 1), loc(0, CARD_ZONE_MZONE, 0));
       var notifications = 0;
       final sub = container.listen(
-        duelFieldProvider,
+        duelBoardProvider,
         (prev, next) => notifications++,
       );
       move(1000, loc(0, CARD_ZONE_MZONE, 0), loc(0, CARD_ZONE_GRAVE, 0));

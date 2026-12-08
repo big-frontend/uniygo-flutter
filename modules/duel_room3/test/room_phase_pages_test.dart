@@ -4,8 +4,10 @@
 /// 拆成 `lobby/` + `hand/` + `turn/` 三页，本文件同时覆盖三页，故改名。
 library;
 
-import 'package:biz/duel/chat/duel_chat_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/states/duel_chat_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duel_room3/hand/hand_page.dart';

@@ -1,21 +1,44 @@
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../theme/hud_theme.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 class DuelPositionDialog extends ConsumerWidget {
-  const DuelPositionDialog({required this.select});
+  const DuelPositionDialog({
+    required this.select,
+    required this.generation,
+  });
 
-  final SelectState select;
+  final SelectPrompt select;
+
+  /// 作答槽位序号（SelectState.generation），回包时原样带回。
+  final int generation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notifier = ref.read(selectWindowProvider.notifier);
-    final generation = select.generation;
+    final notifier = ref.read(selectProvider.notifier);
+    // 表示形式候选：携带 options 的窗口变体各自持有该字段（空表兜底）。
+    final options = switch (select) {
+      CardPrompt(:final options) ||
+      ChainPrompt(:final options) ||
+      OptionPrompt(:final options) ||
+      AnnounceNumberPrompt(:final options) ||
+      AnnounceAttribPrompt(:final options) ||
+      AnnounceRacePrompt(:final options) ||
+      PositionPrompt(:final options) ||
+      EffectYnPrompt(:final options) ||
+      PlacePrompt(:final options) ||
+      TributePrompt(:final options) ||
+      UnselectPrompt(:final options) ||
+      SumPrompt(:final options) ||
+      CounterPrompt(:final options) ||
+      SortPrompt(:final options) => options,
+      _ => const <SelectOption>[],
+    };
     final entries = <(String, IconData, int)>[
-      for (final option in select.options)
+      for (final option in options)
         if (option.position != null)
           (
             _positionLabel(option.position!),

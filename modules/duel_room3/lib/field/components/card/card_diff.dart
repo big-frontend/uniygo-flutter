@@ -8,7 +8,7 @@
 /// controller/zone/sequence（zoneKey 派生）、position、overlayCount。
 library;
 
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 
 import 'card_state.dart';
 

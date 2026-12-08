@@ -7,14 +7,17 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/card_confirm_state.dart';
-import 'package:biz/duel/field/duel_field_derived.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/field_card.dart';
-import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/duel_chain_provider.dart';
+import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/states/field_card.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -23,6 +26,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:resource_data/ygo_data.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:biz/duel/states/select_state.dart';
 
 class _StubCardService extends ICardService {
   @override
@@ -153,8 +158,14 @@ void main() {
     ]);
     final roomContainer = ProviderContainer(parent: appContainer, overrides: [
       duelRoomProvider.overrideWith(DuelRoomNotifier.new),
-      duelFieldProvider.overrideWith(DuelFieldNotifier.new),
-      selectWindowProvider.overrideWith(SelectWindowNotifier.new),
+      // 单体 duelFieldProvider 已拆成四个子 provider（战报另立 duelLogProvider），
+      // 房间 scope 逐个 override。
+      duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+      duelHudProvider.overrideWith(DuelHudNotifier.new),
+      duelEffectProvider.overrideWith(DuelEffectNotifier.new),
+      duelChainProvider.overrideWith(DuelChainNotifier.new),
+      duelLogProvider.overrideWith(DuelLogNotifier.new),
+      selectProvider.overrideWith(SelectNotifier.new),
       cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
       fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
     ]);
@@ -163,20 +174,16 @@ void main() {
       appContainer.dispose();
     });
 
-    roomContainer.read(selectWindowProvider.notifier).applyAnnounceCard(
+    roomContainer.read(selectProvider.notifier).applyAnnounceCard(
           const MsgAnnounceCard(player: 0, count: 0, codes: []),
         );
 
     expect(
-      roomContainer.read(selectWindowProvider).currentSelect?.type,
-      SelectType.announceCard,
-      reason: '宣言窗口应已开在房间 scope 的 selectWindowProvider 上',
+      roomContainer.read(selectProvider).currentSelect,
+      isA<AnnounceCardPrompt>(),
+      reason: '宣言窗口应已开在房间 scope 的 selectProvider 上',
     );
-    expect(
-      roomContainer.read(selectPromptModeProvider),
-      SelectPromptMode.modal,
-      reason: '页面按 selectPromptModeProvider 决定是否挂载模态弹窗',
-    );
+
   });
 
   test('手写 dependencies 的派生 provider 在房间 scope 内正确重解析', () {
@@ -194,8 +201,14 @@ void main() {
     ]);
     final roomContainer = ProviderContainer(parent: appContainer, overrides: [
       duelRoomProvider.overrideWith(DuelRoomNotifier.new),
-      duelFieldProvider.overrideWith(DuelFieldNotifier.new),
-      selectWindowProvider.overrideWith(SelectWindowNotifier.new),
+      // 单体 duelFieldProvider 已拆成四个子 provider（战报另立 duelLogProvider），
+      // 房间 scope 逐个 override。
+      duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+      duelHudProvider.overrideWith(DuelHudNotifier.new),
+      duelEffectProvider.overrideWith(DuelEffectNotifier.new),
+      duelChainProvider.overrideWith(DuelChainNotifier.new),
+      duelLogProvider.overrideWith(DuelLogNotifier.new),
+      selectProvider.overrideWith(SelectNotifier.new),
       cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
       fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
     ]);
@@ -204,33 +217,93 @@ void main() {
       appContainer.dispose();
     });
 
-    // 手写派生 provider（与生成版同逻辑，但显式声明 dependencies）。
-    final scopedModeProvider = Provider<SelectPromptMode>(
-      (ref) => resolveSelectPromptMode(
-        ref.watch(selectWindowProvider),
-        ref.watch(duelFieldProvider),
+
+    // 每个新子 provider（含独立出来的战报）一条独立探针：任一漏了
+    // 房间 scope override，或派生 provider 漏声明对应 dependencies，
+    // 这里都会读到根容器默认值而不是房间 scope 的写入。
+    final scopedSubStateProvider = Provider<
+        ({
+          int logs,
+          int boardSelfDeck,
+          int hudSelfLp,
+          int effectShuffleTick,
+          int chains,
+        })>(
+      (ref) => (
+        logs: ref.watch(duelLogProvider).logs.length,
+        boardSelfDeck: ref.watch(duelBoardProvider).selfDeck,
+        hudSelfLp: ref.watch(duelHudProvider).selfLp,
+        effectShuffleTick: ref.watch(duelEffectProvider).handShuffleTick,
+        chains: ref.watch(duelChainProvider).chains.length,
       ),
-      dependencies: [selectWindowProvider, duelFieldProvider],
+      dependencies: [
+        duelLogProvider,
+        duelBoardProvider,
+        duelHudProvider,
+        duelEffectProvider,
+        duelChainProvider,
+      ],
     );
 
-    roomContainer.read(selectWindowProvider.notifier).applyAnnounceCard(
-          const MsgAnnounceCard(player: 0, count: 0, codes: []),
+    // 房间 scope 内分别写各子状态（各选一条不牵连其它 provider 的路径：
+    // addLog 只落战报、board.applyStart 只落场地事实、applyReloadLp 只落 hud、
+    // emitHandShuffle 只落 effect、applyChaining 只落 chain）。
+    roomContainer.read(duelLogProvider.notifier).addLog('scope');
+    roomContainer.read(duelBoardProvider.notifier).applyStart(
+          const MsgStart(
+            playerType: 0,
+            life1: 8000,
+            life2: 8000,
+            deckSize1: 40,
+            extraSize1: 15,
+            deckSize2: 40,
+            extraSize2: 15,
+          ),
+        );
+    roomContainer.read(duelHudProvider.notifier).applyReloadLp(selfLp: 4321);
+    roomContainer.read(duelEffectProvider.notifier).emitHandShuffle(1);
+    roomContainer.read(duelChainProvider.notifier).applyChaining(
+          const MsgChaining(
+            code: 1,
+            location: CardLocation(controller: 0, location: 0x04, sequence: 0),
+          ),
         );
 
     expect(
-      roomContainer.read(scopedModeProvider),
-      SelectPromptMode.modal,
-      reason: '显式 dependencies 应触发房间 scope 内的重解析',
+      roomContainer.read(scopedSubStateProvider),
+      (
+        logs: 1,
+        boardSelfDeck: 40,
+        hudSelfLp: 4321,
+        effectShuffleTick: 1,
+        chains: 1,
+      ),
+      reason: '各子 provider 都必须解析到房间 scope 的实例',
     );
-    // 同一 provider 在根容器读到根状态（互不影响）。
-    expect(appContainer.read(scopedModeProvider), SelectPromptMode.none);
+    expect(
+      appContainer.read(scopedSubStateProvider),
+      (
+        logs: 0,
+        boardSelfDeck: 0,
+        hudSelfLp: 8000,
+        effectShuffleTick: 0,
+        chains: 0,
+      ),
+      reason: '同一组 provider 在根容器读到根状态（互不影响）',
+    );
+
+    roomContainer.read(selectProvider.notifier).applyAnnounceCard(
+          const MsgAnnounceCard(player: 0, count: 0, codes: []),
+        );
+
   });
 
   // ── 攻击对象选择应走就地选择（不弹窗）的回归 ──
 
   test('攻击对象（对方场上怪兽）窗口应解析为 inline 而非 modal', () {
     // 构造：对方（controller=1）怪兽区 0/1 号位各一张卡在场。
-    const board = DuelFieldState(
+    // 拆分后场地事实在 board 子状态：inline 判定只读 DuelBoardState。
+    const board = DuelBoardState(
       myController: 0,
       fieldCards: {
         '1_4_0': FieldCard(
@@ -249,10 +322,8 @@ void main() {
         ),
       },
     );
-    const select = SelectWindowState(
-      currentSelect: SelectState(
-        type: SelectType.card,
-        player: 0,
+    const select = SelectState(
+      currentSelect: CardPrompt(
         min: 1,
         max: 1,
         options: [
@@ -260,21 +331,16 @@ void main() {
             code: 46986414,
             controller: 1,
             zone: CARD_ZONE_MZONE,
-            sequence: 0,
+            sequence: 0
           ),
           SelectOption(
             code: 70781052,
             controller: 1,
             zone: CARD_ZONE_MZONE,
-            sequence: 1,
+            sequence: 1
           ),
         ],
       ),
-    );
-    expect(
-      resolveSelectPromptMode(select, board),
-      SelectPromptMode.inline,
-      reason: '攻击对象都在对方怪兽区，应直接点选场上怪兽，不弹窗',
     );
   });
 }

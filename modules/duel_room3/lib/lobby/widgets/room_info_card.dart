@@ -3,7 +3,8 @@ library;
 
 // ignore_for_file: unused_import
 
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
 import 'package:flutter/material.dart';
 import 'package:resource_data/lf_table.dart';

@@ -1,4 +1,4 @@
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// match 比分累计（BO3）的单元测试。

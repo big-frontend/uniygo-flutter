@@ -1,16 +1,19 @@
 import 'dart:async';
 
-import 'package:biz/duel/chat/duel_chat_state.dart';
-import 'package:biz/duel/field/card_confirm_state.dart';
-import 'package:biz/duel/field/duel_field_derived.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/duel_menu.dart';
-import 'package:biz/duel/models/field_zone_key.dart' show parseZoneKey;
-import 'package:biz/duel/models/playmat_resolved_action.dart';
-import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_card_info_provider.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/duel_chain_provider.dart';
+import 'package:biz/duel/field/duel_action_menu_provider.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/states/field_overlay_state.dart';
+import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/states/duel_menu.dart';
+import 'package:biz/duel/states/field_zone_key.dart' show parseZoneKey;
+import 'package:biz/duel/states/playmat_resolved_action.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:duel_room3/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:duel_room3/field/widgets/log_drawer.dart';
 import 'package:duel_room3/field/widgets/observer_waiting_chip.dart';
@@ -40,6 +43,8 @@ import 'duel_3d_game.dart';
 import '../theme/cyber_skin.dart';
 import 'components/phase_rail/phase_rail_geometry.dart';
 import 'widgets/menus/hud_action.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:biz/duel/states/select_state.dart';
 
 /// 中立座位称谓：观战者没有「我方 / 对方」的立场，改用 ENG-1 / ENG-2
 /// 指代引擎玩家编号。
@@ -102,10 +107,17 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 
   Duel3DGame get _gameOrThrow => _game!;
 
-  DuelFieldState get _board => ref.read(duelFieldProvider);
-  DuelFieldNotifier get _boardN => ref.read(duelFieldProvider.notifier);
-  SelectWindowState get _select => ref.read(selectWindowProvider);
-  SelectWindowNotifier get _selectN => ref.read(selectWindowProvider.notifier);
+  /// 战场拆成四个子 provider 后按字段归属取值（build 里另有局部订阅）：
+  /// board=场地事实 / hud=LP·阶段·计时 / effect·chain 由 3D 播放层订阅。
+  DuelBoardState get _board => ref.read(duelBoardProvider);
+  /// 卡信息缓存（getCardInfo / ensureCardInfo）归 board 子 notifier。
+  DuelBoardNotifier get _boardN => ref.read(duelBoardProvider.notifier);
+
+  /// 卡信息加载/缓存另立 provider。
+  DuelCardInfoNotifier get _cardInfoN =>
+      ref.read(duelCardInfoProvider.notifier);
+  SelectState get _select => ref.read(selectProvider);
+  SelectNotifier get _selectN => ref.read(selectProvider.notifier);
   FieldOverlayState get _overlay => ref.read(fieldOverlayProvider);
   FieldOverlayNotifier get _overlayN => ref.read(fieldOverlayProvider.notifier);
 
@@ -189,8 +201,8 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     // 点导轨某一行 = 请求推进到该阶段（只能往前走，具体由服务端裁决）：
     // 直接复用协议已经算好的「阶段动作」，不自己拼命令。
     game.onPhaseTap = (phaseIndex) {
-      final board = ref.read(duelFieldProvider);
-      final current = PhaseRailGeometry.indexOf(board.phase);
+      // 当前阶段属 hud 子状态（导轨只用来判断「能不能往前走」）。
+      final current = PhaseRailGeometry.indexOf(ref.read(duelHudProvider).phase);
       if (phaseIndex <= current) return;
       final targetKind = _phaseKindForIndex(phaseIndex);
       if (targetKind == null) return;
@@ -327,8 +339,8 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
       _inspectCardMut(code);
       return;
     }
-    unawaited(_boardN.ensureCardInfo(code));
-    _overlayN.applyHandCardTap(sequence, code, _boardN.getCardInfo(code));
+    unawaited(_cardInfoN.ensureCardInfo(code));
+    _overlayN.applyHandCardTap(sequence, code, _cardInfoN.getCardInfo(code));
     _openCardMenuOverlay(
       title: _cardTitleOf(code),
       entries: ref.read(handActionMenuProvider),
@@ -348,17 +360,29 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     final select = _select.currentSelect;
     if (select == null) return;
     _inspectCardMut(code);
-    switch (select.type) {
-      case SelectType.chain:
+    switch (select) {
+      case ChainPrompt():
         _selectN.respondSelectChain(index);
         return;
-      case SelectType.unselect:
+      case UnselectPrompt():
         _selectN.respondSelectUnselectCard(index);
         return;
       default:
         break;
     }
-    if (select.min == 1 && select.max == 1) {
+    // 单选（min==max==1）：点卡即提交；多选：本地勾选后由确认按钮提交。
+    final singleCard = switch (select) {
+      CardPrompt(:final min, :final max) ||
+      PlacePrompt(:final min, :final max) ||
+      TributePrompt(:final min, :final max) ||
+      UnselectPrompt(:final min, :final max) ||
+      SumPrompt(:final min, :final max) ||
+      SortPrompt(:final min, :final max) => min == 1 && max == 1,
+      ChainPrompt(:final min) => min == 1,
+      // 其余变体不携带数量字段，等价于 min==max==1。
+      _ => true,
+    };
+    if (singleCard) {
       _selectN.respondInlineMulti([index]);
       return;
     }
@@ -367,8 +391,8 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 
   void _inspectCardMut(int code) {
     if (code <= 0) return;
-    unawaited(_boardN.ensureCardInfo(code));
-    _overlayN.applyInspect(code, _boardN.getCardInfo(code));
+    unawaited(_cardInfoN.ensureCardInfo(code));
+    _overlayN.applyInspect(code, _cardInfoN.getCardInfo(code));
   }
 
   /// 卡片菜单（flame overlay 版）。
@@ -414,7 +438,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 
   /// 卡名（拿不到卡信息时退回卡号）。
   String _cardTitleOf(int code) {
-    final name = _boardN.getCardInfo(code)?.name;
+    final name = _cardInfoN.getCardInfo(code)?.name;
     return name == null || name.isEmpty ? 'Card #' + code.toString() : name;
   }
 
@@ -443,9 +467,10 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   }) {
     // 下标越界（codes 变短等瞬态）时不渲染，避免 RangeError。
     if (index >= codes.length) return const SizedBox.shrink();
-    final myController = ref.read(duelFieldProvider).myController;
+    final myController = ref.read(duelBoardProvider).myController;
     final isSelf = owner == myController;
-    final boardN = ref.read(duelFieldProvider.notifier);
+    final boardN = ref.read(duelBoardProvider.notifier);
+    final cardInfoN = ref.read(duelCardInfoProvider.notifier);
     final confirmN = ref.read(cardConfirmProvider.notifier);
     return Positioned(
       top: isSelf ? null : 120 * scale,
@@ -456,7 +481,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
         currentIndex: index,
         title: isExtra ? '额外卡组顶部' : '卡组顶部',
         cardNameBuilder: (code) =>
-            boardN.getCardInfo(code)?.name ?? 'Card #$code',
+            cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
         onDismiss: confirmN.dismissConfirmPanel,
       ),
     );
@@ -468,14 +493,19 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   Widget build(BuildContext context) {
     _ensureGame();
     final game = _gameOrThrow;
-    final board = ref.watch(duelFieldProvider);
+    // 本页浮层同时消费场地事实（控制者/连锁）、双方状态（回合/计时）与
+    // 连锁栈：分别订阅对应子 provider（不再订阅整份快照）。
+    // effect 子状态只被 3D 播放层消费，页面不订阅。
+    final board = ref.watch(duelBoardProvider);
+    final hud = ref.watch(duelHudProvider);
+    final chain = ref.watch(duelChainProvider);
     final overlay = ref.watch(fieldOverlayProvider);
-    final select = ref.watch(selectWindowProvider);
+    final select = ref.watch(selectProvider);
     // match 比分：房间状态累计的跨局战绩。观战者不计分，第 1 局（0:0）也不显示。
     final room = ref.watch(duelRoomProvider);
     // 观战者没有立场：比分不显示，「我方 / 对方」也要换成中性称谓。
     final isDuelist = room.selfType.isDuelist;
-    final isMyTurn = board.currentPlayer == board.myController;
+    final isMyTurn = hud.currentPlayer == board.myController;
     // 导轨点击切阶段：只有决斗者本人在自己回合才能点（观战者/对方回合禁点）。
     _game?.canTapPhase = isDuelist && isMyTurn;
     // 观战者的 isMyTurn 没有「轮到我」的含义，只表示「当前行动方是否
@@ -496,14 +526,16 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     // 阶段过场：只在协议阶段真正变化时重播。`idle` 是「还没开打」，
     // 映射出来的抽卡阶段不播，避免开局先闪一张假过场。
     // 放在 build 里的 ref.listen 只注册一次，不会因重建重复订阅。
-    ref.listen<DuelFieldState>(duelFieldProvider, (prev, next) {
-      if (prev == null || prev.phase == next.phase) return;
-      if (next.phase == DuelPhase.idle) return;
-      _playBanner(next.phase == DuelPhase.idle ? DuelPhase.dp : next.phase);
+    // 只需要 phase 一个字段：select 到 hud 子状态即可，订阅整份快照会
+    // 让 LP/计时的变化也走进来。
+    ref.listen(duelHudProvider.select((s) => s.phase), (prev, next) {
+      if (prev == null || prev == next) return;
+      if (next == DuelPhase.idle) return;
+      _playBanner(next == DuelPhase.idle ? DuelPhase.dp : next);
     });
 
     final hudTimer = formatDuelTimer(
-      isMyTurn ? board.selfTimeLeft : board.opponentTimeLeft,
+      isMyTurn ? hud.selfTimeLeft : hud.opponentTimeLeft,
     );
     // 倒计时呈现在场地中央（两块额外怪兽区之间），不在右上工具栏。
     if (_game != null) _game!.setTimer(hudTimer, mine: isMyTurn);
@@ -699,7 +731,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           //
           // 左边距取 24、顶边取 56（设计 px）：前者与名牌同一条竖线，
           // 后者让开名牌的高度区间（14..46）。
-          if (board.chains.isNotEmpty)
+          if (chain.chains.isNotEmpty)
             Positioned(
               left: 24 * hudScale,
               top: 56 * hudScale,
@@ -713,7 +745,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                   radius: 16 * hudScale,
                 ),
                 child: Text(
-                  '连锁 ${board.chains.length}',
+                  '连锁 ${chain.chains.length}',
                   style: HudTheme.caption.copyWith(
                     fontSize: 11 * hudScale,
                     color: HudTheme.gold,
@@ -793,9 +825,9 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           // - 决斗者：紧凑的「等待对方选择」条；`waitingForOpponent` 让
           //   自己的回合里对手响应连锁（currentPlayer 仍是我）也显示；
           // - 观战者：没有「我方/对方」立场，沿用中性的 ENG 座位条。
-          if (!select.ownsCurrentWindow(board.myController) &&
+          if (!select.hasActivePrompt &&
               !select.hasRpsPrompt &&
-              (board.waitingForOpponent || !isMyTurn))
+              (hud.waitingForOpponent || !isMyTurn))
             Positioned(
               top: (isDuelist ? kHudOppWaitTop : kHudTopRow) * hudScale,
               left: 0,
@@ -880,9 +912,10 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
               );
               if (panel == null) return const SizedBox.shrink();
               // 卡名缓存批次完成时刷新弹窗里的卡名（getCardInfo 惰性加载）。
-              ref.watch(duelFieldProvider.select((s) => s.cardInfoVersion));
+              ref.watch(duelCardInfoProvider.select((s) => s.version));
               final confirmN = ref.read(cardConfirmProvider.notifier);
-              final boardN = ref.read(duelFieldProvider.notifier);
+              final boardN = ref.read(duelBoardProvider.notifier);
+    final cardInfoN = ref.read(duelCardInfoProvider.notifier);
               return Positioned.fill(
                 child: ColoredBox(
                   color: Colors.black.withValues(alpha: 0.65),
@@ -890,7 +923,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                     title: panel.title,
                     codes: panel.codes,
                     cardNameBuilder: (code) =>
-                        boardN.getCardInfo(code)?.name ?? 'Card #$code',
+                        cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
                     onDismiss: confirmN.dismissConfirmPanel,
                   ),
                 ),

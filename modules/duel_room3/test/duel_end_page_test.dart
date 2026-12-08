@@ -7,8 +7,12 @@
 /// - 结算页是平级 tab 页（无遮罩），空结果时退化为空白占位。
 library;
 
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
+import 'package:biz/duel/states/duel_log_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart';
 import 'package:duel_room3/end/duel_end_page.dart';
 import 'package:flutter/material.dart';
@@ -18,8 +22,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  /// 用固定状态 override 两个 provider，避免实例化真实 notifier 的
-  /// 服务依赖；结算页只读 duelResult / selfType / stage。
+  /// 用固定状态分别 override 子 provider，避免实例化真实 notifier 的
+  /// 服务依赖；结算页只读 hud（duelResult / turnCount / startLp）、
+  /// log（战报）与房间状态（selfType / stage）。
   Future<void> pumpWith(
     WidgetTester tester, {
     required Map<String, Object?>? result,
@@ -30,14 +35,14 @@ void main() {
   }) async {
     final container = ProviderContainer(
       overrides: [
-        duelFieldProvider.overrideWithValue(
-          DuelFieldState(
+        duelHudProvider.overrideWithValue(
+          DuelHudState(
             duelResult: result,
             turnCount: turnCount,
-            duelLogs: duelLogs,
             startLp: startLp,
           ),
         ),
+        duelLogProvider.overrideWithValue(DuelLogState(logs: duelLogs)),
         duelRoomProvider.overrideWithValue(room),
       ],
     );

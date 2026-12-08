@@ -10,7 +10,9 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/duel_card_info_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -176,8 +178,8 @@ void main() {
   });
   tearDown(() => container.dispose());
 
-  DuelFieldState read() => container.read(duelFieldProvider);
-  DuelFieldNotifier notifier() => container.read(duelFieldProvider.notifier);
+  DuelBoardState read() => container.read(duelBoardProvider);
+  DuelBoardNotifier notifier() => container.read(duelBoardProvider.notifier);
 
   test('对方召唤丁吉尔苏：无服务器攻守 → 卡查库基础值兜底，服务器值后达仍优先', () async {
     // 对方（c:1）从墓地特殊召唤丁吉尔苏到 MZONE s4（MSG_MOVE 不含攻守）。
@@ -202,7 +204,7 @@ void main() {
     expect(read().fieldCards[key]!.attack, isNull);
 
     // 卡查库入库后回退基础攻守（applyMove 触发的 ensureCardInfo 异步完成）。
-    await notifier().ensureCardInfo(93808927);
+    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(93808927);
     expect(read().fieldCards[key]!.attack, 2600);
     expect(read().fieldCards[key]!.defense, 2100);
 
@@ -248,7 +250,7 @@ void main() {
         reason: 0,
       ),
     );
-    await notifier().ensureCardInfo(40605147);
+    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(40605147);
     expect(read().fieldCards['1_8_3']!.attack, isNull,
         reason: '魔陷不回填攻守（否则误显示 ATK 0）');
 
@@ -263,7 +265,7 @@ void main() {
         reason: 2048,
       ),
     );
-    await notifier().ensureCardInfo(99999999);
+    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(99999999);
     expect(read().fieldCards['0_4_0']!.attack, isNull);
   });
 }

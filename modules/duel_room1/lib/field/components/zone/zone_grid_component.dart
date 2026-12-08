@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 import 'package:duelink/duelink.dart'
     show CARD_ZONE_DECK, CARD_ZONE_MZONE, POS_DEFENSE, POS_FACEDOWN;
 import 'package:flame/components.dart';

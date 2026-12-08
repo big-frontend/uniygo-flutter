@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/playmat_anchor_data.dart';
+import 'package:biz/duel/states/playmat_anchor_data.dart';
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';

@@ -10,7 +10,7 @@ import 'dart:ui' show Offset;
 
 import 'package:duelink/duelink.dart';
 
-import 'package:biz/duel/models/card_move_event.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
 
 import '../util/duel_field_layout.dart';
 

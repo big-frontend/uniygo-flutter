@@ -2,7 +2,7 @@
 ///
 /// 为什么单独成一个组件，而不是继续堆进 `EffectsManager`：
 /// - **锚点由调用方给**（卡位中心），组件不查 `ZoneGridComponent`、也不读
-///   `DuelFieldState`。数据只有一份 [BattlePresentation] 快照，单测里给两个
+///   `DuelEffectState`。数据只有一份 [BattlePresentation] 快照，单测里给两个
 ///   `Vector3` 就能跑，换房间 / 换入口复用也不用改组件；
 /// - 生命周期是「弹入 → 停留 → 淡出」的定长演出（180 / 900 / 300 ms），
 ///   和光束、闪光那种瞬时特效不是一类东西，自带 [TweenEngine3D] 收尾
@@ -22,7 +22,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:biz/duel/models/battle_presentation.dart';
+import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:duelink/duelink.dart' show POS_DEFENSE;
 import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/components.dart';

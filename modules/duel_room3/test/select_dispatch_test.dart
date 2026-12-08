@@ -8,133 +8,139 @@
 /// - 取消按钮：chain 显示「不连锁」，其余可取消窗口显示「取消」。
 library;
 
-import 'package:biz/duel/models/select_state.dart';
 import 'package:duel_room3/field/models/select_modal.dart';
 import 'package:duel_room3/field/widgets/selector/select_window_dispatch.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
-SelectState _select({
-  SelectType type = SelectType.card,
-  int min = 1,
-  int max = 1,
-  bool cancelable = false,
-  bool finishable = false,
-}) => SelectState(
-  type: type,
-  player: 0,
-  min: min,
-  max: max,
-  cancelable: cancelable,
-  finishable: finishable,
-  options: const [SelectOption(code: 89631139)],
-);
+const _options = [SelectOption(code: 89631139)];
+
+// 题面只构造「这道题的内容」；可取消性（作答槽位元数据）已上移到
+// SelectState.cancelable，由各用例单独传入 inlineCancelLabel。
+SelectPrompt _card({int min = 1, int max = 1}) =>
+    CardPrompt(min: min, max: max, options: _options);
+
+SelectPrompt _tribute({int min = 1, int max = 1}) =>
+    TributePrompt(min: min, max: max, options: _options);
+
+SelectPrompt _chain({int min = 1}) =>
+    ChainPrompt(min: min, options: _options);
+
+SelectPrompt _unselect({int min = 1, int max = 1, bool finishable = false}) =>
+    UnselectPrompt(
+      min: min,
+      max: max,
+      finishable: finishable,
+      options: _options,
+    );
+
+SelectPrompt _sum({int min = 1, int max = 1}) =>
+    SumPrompt(min: min, max: max, options: _options);
+
+SelectPrompt _counter() => CounterPrompt(options: _options);
 
 void main() {
   group('selectModalKind', () {
     test('是否/效果确认 → yesNo', () {
-      expect(selectModalKind(SelectType.yesNo), SelectModalKind.yesNo);
-      expect(selectModalKind(SelectType.effectYn), SelectModalKind.yesNo);
+      expect(selectModalKind(const YesNoPrompt()), SelectModalKind.yesNo);
+      expect(selectModalKind(const EffectYnPrompt()), SelectModalKind.yesNo);
     });
 
     test('选项与数值/属性/种族宣言 → option', () {
-      expect(selectModalKind(SelectType.option), SelectModalKind.option);
+      expect(selectModalKind(const OptionPrompt()), SelectModalKind.option);
       expect(
-        selectModalKind(SelectType.announceNumber),
+        selectModalKind(const AnnounceNumberPrompt()),
         SelectModalKind.option,
       );
       expect(
-        selectModalKind(SelectType.announceAttrib),
+        selectModalKind(const AnnounceAttribPrompt()),
         SelectModalKind.option,
       );
-      expect(selectModalKind(SelectType.announceRace), SelectModalKind.option);
+      expect(
+        selectModalKind(const AnnounceRacePrompt()),
+        SelectModalKind.option,
+      );
     });
 
     test('position / announceCard', () {
-      expect(selectModalKind(SelectType.position), SelectModalKind.position);
+      expect(selectModalKind(const PositionPrompt()), SelectModalKind.position);
       expect(
-        selectModalKind(SelectType.announceCard),
+        selectModalKind(const AnnounceCardPrompt()),
         SelectModalKind.announceCard,
       );
     });
 
     test('就地类型必须有 modal 卡网格回退（墓地取对象等场景）', () {
-      for (final t in [
-        SelectType.card,
-        SelectType.tribute,
-        SelectType.chain,
-        SelectType.unselect,
-        SelectType.sum,
+      for (final window in [
+        _card(),
+        _tribute(),
+        _chain(),
+        _unselect(),
+        _sum(),
       ]) {
-        expect(selectModalKind(t), SelectModalKind.cardGrid, reason: '$t');
+        expect(
+          selectModalKind(window),
+          SelectModalKind.cardGrid,
+          reason: '${window.runtimeType}',
+        );
       }
     });
 
     test('counter / sort 有专门弹窗，不再落入 shrink 死锁', () {
-      expect(selectModalKind(SelectType.counter), SelectModalKind.counter);
-      expect(selectModalKind(SelectType.sort), SelectModalKind.sort);
+      expect(selectModalKind(const CounterPrompt()), SelectModalKind.counter);
+      expect(selectModalKind(const SortPrompt()), SelectModalKind.sort);
     });
 
     test('阶段指令/放置等不出 modal', () {
-      expect(selectModalKind(SelectType.idleCmd), SelectModalKind.none);
-      expect(selectModalKind(SelectType.battleCmd), SelectModalKind.none);
-      expect(selectModalKind(SelectType.place), SelectModalKind.none);
+      expect(selectModalKind(const IdleCmdPrompt()), SelectModalKind.none);
+      expect(selectModalKind(const BattleCmdPrompt()), SelectModalKind.none);
+      expect(selectModalKind(const PlacePrompt()), SelectModalKind.none);
     });
   });
 
   group('inlineSelectAction', () {
     test('unselect 是「完成」语义（finishable 时），不走确认', () {
       expect(
-        inlineSelectAction(
-          _select(type: SelectType.unselect, finishable: true),
-        ),
+        inlineSelectAction(_unselect(finishable: true)),
         InlineSelectAction.finish,
       );
-      expect(
-        inlineSelectAction(_select(type: SelectType.unselect)),
-        InlineSelectAction.none,
-      );
+      expect(inlineSelectAction(_unselect()), InlineSelectAction.none);
     });
 
     test('chain 点卡即答，无确认按钮', () {
       expect(
-        inlineSelectAction(_select(type: SelectType.chain, cancelable: true)),
+        inlineSelectAction(_chain()),
         InlineSelectAction.none,
       );
     });
 
     test('tribute/sum 恒需确认；card 仅多选需确认', () {
+      expect(inlineSelectAction(_tribute()), InlineSelectAction.confirm);
       expect(
-        inlineSelectAction(_select(type: SelectType.tribute)),
+        inlineSelectAction(_sum(max: 0)),
         InlineSelectAction.confirm,
       );
-      expect(
-        inlineSelectAction(_select(type: SelectType.sum, max: 0)),
-        InlineSelectAction.confirm,
-      );
-      expect(inlineSelectAction(_select(max: 2)), InlineSelectAction.confirm);
-      expect(inlineSelectAction(_select()), InlineSelectAction.none);
+      expect(inlineSelectAction(_card(max: 2)), InlineSelectAction.confirm);
+      expect(inlineSelectAction(_card()), InlineSelectAction.none);
     });
 
     test('counter 不是确认分支（死分支已移除）', () {
-      expect(
-        inlineSelectAction(_select(type: SelectType.counter)),
-        InlineSelectAction.none,
-      );
+      expect(inlineSelectAction(_counter()), InlineSelectAction.none);
     });
   });
 
   group('inlineCancelLabel', () {
     test('可取消 chain → 「不连锁」；其余 → 「取消」', () {
       expect(
-        inlineCancelLabel(_select(type: SelectType.chain, cancelable: true)),
+        inlineCancelLabel(_chain(), true),
         '不连锁',
       );
-      expect(inlineCancelLabel(_select(cancelable: true)), '取消');
+      expect(inlineCancelLabel(_card(), true), '取消');
     });
 
     test('不可取消 → null（不显示按钮）', () {
-      expect(inlineCancelLabel(_select(type: SelectType.chain)), isNull);
-      expect(inlineCancelLabel(_select()), isNull);
+      expect(inlineCancelLabel(_chain(), false), isNull);
+      expect(inlineCancelLabel(_card(), false), isNull);
     });
   });
 }

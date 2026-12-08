@@ -1,4 +1,5 @@
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duel_room1/hand/widgets/select_hand.dart';
 import 'package:duel_room1/widgets/stage_selection_panel_host.dart';
 import 'package:duelink/duelink.dart';

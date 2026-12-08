@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/summon_effect_event.dart';
+import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:cardlive/cardlive.dart';
 import 'package:flame/components.dart';
 

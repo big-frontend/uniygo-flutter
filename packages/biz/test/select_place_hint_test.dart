@@ -4,21 +4,19 @@
 /// MSG_SELECT_PLACE(player:1 count:1 field:0xFFFFE1FF)（可用区域为
 /// 己方魔陷区 1-4 号位），duel_room3 的通用横幅对所有窗口类型一律
 /// 展示 inlineSelectHint —— 而 inlineSelectHint 的 switch 没有
-/// SelectType.place 分支，落到 default 显示「请选择 1 张卡」，
+/// PlacePrompt 分支，落到 default 显示「请选择 1 张卡」，
 /// 引导用户去点卡而不是点场地槽位，造成「不知道选择哪里」。
 library;
 
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/select_state.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:biz/duel/states/select_state.dart';
 
 /// 构造一个放置选择窗口（模拟 0xFFFFE1FF 位图解析结果：
 /// 己方 SZONE 1-4 号位可选；CARD_ZONE_SZONE = 0x08）。
-SelectWindowState _placeWindow({int optionCount = 4, int player = 1}) {
-  return SelectWindowState(
-    currentSelect: SelectState(
-      type: SelectType.place,
-      player: player,
+SelectState _placeWindow({int optionCount = 4, int player = 1}) {
+  return SelectState(
+    currentSelect: PlacePrompt(
       min: 1,
       max: 1,
       options: [
@@ -27,7 +25,7 @@ SelectWindowState _placeWindow({int optionCount = 4, int player = 1}) {
             code: 0,
             controller: player,
             zone: 0x08, // CARD_ZONE_SZONE
-            sequence: s + 1,
+            sequence: s + 1
           ),
       ],
     ),
@@ -59,10 +57,8 @@ void main() {
     });
 
     test('placeTargetFieldKeys 排除非场上区域（如手牌/墓地）', () {
-      final state = SelectWindowState(
-        currentSelect: SelectState(
-          type: SelectType.place,
-          player: 0,
+      final state = SelectState(
+        currentSelect: PlacePrompt(
           options: const [
             SelectOption(code: 0, controller: 0, zone: 0x08, sequence: 2),
             SelectOption(code: 0, controller: 0, zone: 0x02, sequence: 0),
@@ -73,10 +69,8 @@ void main() {
     });
 
     test('回归：card 窗口 max==1 仍显示「请选择 1 张卡」', () {
-      const state = SelectWindowState(
-        currentSelect: SelectState(
-          type: SelectType.card,
-          player: 1,
+      const state = SelectState(
+        currentSelect: CardPrompt(
           options: [SelectOption(code: 89631139)],
         ),
       );

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

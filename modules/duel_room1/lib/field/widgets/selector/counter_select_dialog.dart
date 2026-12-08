@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 
-import 'package:biz/duel/models/select_state.dart';
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// 指示物移除选择弹窗（MSG_SELECT_COUNTER）。
 ///
 /// 不与 CardSelector 共用的原因：引擎（playerop.cpp select_counter）要求的
 /// 应答是「每卡一个移除计数」——窗口顺序的完整 int16 列表、各值 ≤ 该卡
 /// 可用指示物数（[SelectOption.level]）、总和恰好等于
-/// [SelectState.counterRequired]，而不是「选哪几张卡」的下标列表。
+/// [CounterPrompt.counterRequired]，而不是「选哪几张卡」的下标列表。
 /// 每张卡一行：卡图 + 步进器（0..该卡指示物数），实时显示合计，
 /// 合计达标才允许确认。引擎的 counter 窗口不可取消，故无取消按钮。
 class CounterSelectDialog extends StatefulWidget {
-  final SelectState select;
+  final SelectPrompt select;
   final void Function(List<int> counts) onSelect;
   final void Function(int code) onInspectCard;
 
@@ -29,7 +29,24 @@ class CounterSelectDialog extends StatefulWidget {
 }
 
 class _CounterSelectDialogState extends State<CounterSelectDialog> {
-  late List<int> _counts = List.filled(widget.select.options.length, 0);
+  late List<int> _counts = List.filled(_options.length, 0);
+
+  // ──────────────────────────────────────────
+  // 指示物窗口字段解构（Phase B：不再读基类过渡 getter，改为对 counter
+  // 变体做模式匹配；非 counter 窗口取该字段缺失时的中性值）。
+  // ──────────────────────────────────────────
+
+  /// 候选卡（[SelectOption.level] 为该卡当前可用指示物数）。
+  List<SelectOption> get _options => switch (widget.select) {
+    CounterPrompt(:final options) => options,
+    _ => const <SelectOption>[],
+  };
+
+  /// 需要移除的指示物总数。
+  int get _counterRequired => switch (widget.select) {
+    CounterPrompt(:final counterRequired) => counterRequired,
+    _ => 0,
+  };
 
   int get _sum => _counts.fold(0, (a, b) => a + b);
 
@@ -37,14 +54,13 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
   void didUpdateWidget(covariant CounterSelectDialog oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.select, widget.select)) {
-      _counts = List.filled(widget.select.options.length, 0);
+      _counts = List.filled(_options.length, 0);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final select = widget.select;
-    final required = select.counterRequired;
+    final required = _counterRequired;
     final satisfied = _sum == required;
     return ResponsivePanel(
       maxWidth: 520,
@@ -61,9 +77,9 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
       ),
       body: ListView.separated(
         shrinkWrap: true,
-        itemCount: select.options.length,
+        itemCount: _options.length,
         separatorBuilder: (context, index) => const SizedBox(height: 8),
-        itemBuilder: (context, index) => _buildRow(index, select),
+        itemBuilder: (context, index) => _buildRow(index),
       ),
       actions: Center(
         child: ElevatedButton(
@@ -85,8 +101,8 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
     );
   }
 
-  Widget _buildRow(int index, SelectState select) {
-    final option = select.options[index];
+  Widget _buildRow(int index) {
+    final option = _options[index];
     final max = option.level ?? 0;
     final count = _counts[index];
     return Row(
@@ -156,10 +172,10 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
         Semantics(
           key: ValueKey('counter-increase-$index'),
           button: true,
-          enabled: count < max && _sum < select.counterRequired,
+          enabled: count < max && _sum < _counterRequired,
           label: '增加该卡指示物',
           excludeSemantics: true,
-          onTap: count < max && _sum < select.counterRequired
+          onTap: count < max && _sum < _counterRequired
               ? () => setState(() => _counts[index] = count + 1)
               : null,
           child: IconButton(
@@ -170,7 +186,7 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
             disabledColor: Colors.white24,
             // 单卡上限 = 该卡可用指示物数；全局合计不得超过需移除总数
             // （超过的回包会被本地校验与服务端双双拒绝）。
-            onPressed: count < max && _sum < select.counterRequired
+            onPressed: count < max && _sum < _counterRequired
                 ? () => setState(() => _counts[index] = count + 1)
                 : null,
           ),

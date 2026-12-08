@@ -1,15 +1,15 @@
 import 'dart:math' as math;
 
-import 'package:biz/duel/models/select_state.dart';
 import 'package:flutter/material.dart';
 
 import '../card/card_widget.dart';
 import '../../../theme/hud_theme.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// MSG_SELECT_COUNTER 模态弹窗：为每张候选卡分配要移除的指示物数量。
 ///
 /// 移植自 modules/duel_room2/.../counter_allocator_dialog.dart（对齐功能，
-/// 样式换 HudTheme）：仅当分配总数恰好等于 [SelectState.counterRequired]
+/// 样式换 HudTheme）：仅当分配总数恰好等于 [CounterPrompt.counterRequired]
 /// 时才允许确认，确认后经 [onSubmit] 回传与 options 等长的分配数组。
 class CounterAllocatorDialog extends StatefulWidget {
   const CounterAllocatorDialog({
@@ -17,13 +17,18 @@ class CounterAllocatorDialog extends StatefulWidget {
     required this.select,
     required this.cardNameBuilder,
     required this.onSubmit,
+    this.hint,
     this.onCancel,
   });
 
-  final SelectState select;
+  final SelectPrompt select;
+
+  /// 引擎下发的选择提示（SelectState.hint）；null 时用默认文案。
+  final String? hint;
+
   final String Function(int code) cardNameBuilder;
 
-  /// 确认时回传每张卡的分配数量（下标与 [SelectState.options] 对齐）。
+  /// 确认时回传每张卡的分配数量（下标与 [CounterPrompt.options] 对齐）。
   final void Function(List<int> counts) onSubmit;
 
   /// 取消回调；为 null 时不显示取消按钮（计数器窗口通常不可取消）。
@@ -35,6 +40,23 @@ class CounterAllocatorDialog extends StatefulWidget {
 
 class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
   late List<int> _counts;
+
+  // ──────────────────────────────────────────
+  // 指示物窗口字段解构（Phase B：不再读基类过渡 getter，改为对 counter
+  // 变体做模式匹配；非 counter 窗口取该字段缺失时的中性值）。
+  // ──────────────────────────────────────────
+
+  /// 候选卡（[SelectOption.level] 为该卡当前可用指示物数）。
+  List<SelectOption> get _options => switch (widget.select) {
+    CounterPrompt(:final options) => options,
+    _ => const <SelectOption>[],
+  };
+
+  /// 需要移除的指示物总数。
+  int get _counterRequired => switch (widget.select) {
+    CounterPrompt(:final counterRequired) => counterRequired,
+    _ => 0,
+  };
 
   @override
   void initState() {
@@ -51,11 +73,11 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
   }
 
   void _resetCounts() {
-    _counts = List<int>.filled(widget.select.options.length, 0);
+    _counts = List<int>.filled(_options.length, 0);
   }
 
   int _maxCountFor(int index) =>
-      math.max(0, widget.select.options[index].level ?? 0);
+      math.max(0, _options[index].level ?? 0);
 
   int get _allocatedTotal => _counts.fold(0, (sum, value) => sum + value);
 
@@ -67,8 +89,7 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final select = widget.select;
-    final required = select.counterRequired;
+    final required = _counterRequired;
     final total = _allocatedTotal;
     final canConfirm = total == required;
 
@@ -82,7 +103,7 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            select.hint ?? '移除指示物',
+            widget.hint ?? '移除指示物',
             textAlign: TextAlign.center,
             style: HudTheme.title,
           ),
@@ -96,11 +117,11 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
           Flexible(
             child: ListView.separated(
               shrinkWrap: true,
-              itemCount: select.options.length,
+              itemCount: _options.length,
               separatorBuilder: (_, _) =>
                   const Divider(color: HudTheme.panelBorder, height: 1),
               itemBuilder: (context, index) =>
-                  _buildOptionRow(index, select.options[index]),
+                  _buildOptionRow(index, _options[index]),
             ),
           ),
           const SizedBox(height: 12),

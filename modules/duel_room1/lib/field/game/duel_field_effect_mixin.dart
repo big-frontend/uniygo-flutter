@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/draw_animation_event.dart';
+import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 

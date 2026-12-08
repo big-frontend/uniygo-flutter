@@ -8,7 +8,6 @@
 /// 所以合成一个文件，避免到处 import 四个。
 library;
 
-import 'package:biz/duel/room/duel_room_state.dart';
 import 'package:flutter/widgets.dart';
 
 

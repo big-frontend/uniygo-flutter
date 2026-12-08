@@ -4,7 +4,7 @@
 /// 完全一致（用户曾反馈"我方洗卡组动画落在额外卡组位置"）。
 library;
 
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 import 'package:duel_room1/field/components/hand_bar/hand.dart';
 import 'package:duel_room1/field/util/duel_field_layout.dart';
 import 'package:duel_room1/field/models/flame_field_snapshot.dart';

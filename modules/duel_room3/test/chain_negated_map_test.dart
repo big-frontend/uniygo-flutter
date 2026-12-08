@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/chain_link.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:duel_room3/field/util/chain_order_map.dart';
 import 'package:duelink/duelink.dart'
     show CARD_ZONE_GRAVE, CARD_ZONE_HAND, CARD_ZONE_MZONE, CARD_ZONE_SZONE;

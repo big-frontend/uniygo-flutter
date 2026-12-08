@@ -1,8 +1,9 @@
 /// 等待室底栏操作（设计稿 05a：聊天 / 转为观战 / 开始决斗 / 准备）。
 library;
 
-import 'package:biz/duel/chat/duel_chat_state.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -2,8 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:biz/card_image_loader.dart';
 import 'package:cardlive/cardlive.dart';
-import 'package:biz/duel/models/field_card.dart';
-import 'package:biz/duel/models/playmat_anchor_data.dart';
+import 'package:biz/duel/states/field_card.dart';
+import 'package:biz/duel/states/playmat_anchor_data.dart';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';

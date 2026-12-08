@@ -1,8 +1,7 @@
 /// 指示物分配 / 宣言卡名 / LP 条 / 卡片详情面板的 widget 测试。
 library;
 
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:duel_room3/field/widgets/duel_notice_toast.dart';
 import 'package:duel_room3/field/widgets/opponent_waiting_pill.dart';
 import 'package:duel_room3/field/widgets/selector/duel_rps_dialog.dart';
@@ -14,6 +13,7 @@ import 'package:duel_room3/field/widgets/selector/counter_allocator_dialog.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/card_info.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
   home: Scaffold(body: Center(child: child)),
@@ -75,9 +75,7 @@ void main() {
   });
 
   group('CounterAllocatorDialog', () {
-    const select = SelectState(
-      type: SelectType.counter,
-      player: 0,
+    const select = CounterPrompt(
       counterRequired: 2,
       options: [
         SelectOption(code: 89631139, level: 3),

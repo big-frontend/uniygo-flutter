@@ -5,7 +5,7 @@
 /// 离场去向，逐帧 update 推进补间。
 library;
 
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 import 'package:duel_room3/field/components/card/card_state.dart';
 import 'package:duel_room3/field/components/zone/zone_grid_component.dart';
 import 'package:duel_room3/field/models/field_layout.dart';

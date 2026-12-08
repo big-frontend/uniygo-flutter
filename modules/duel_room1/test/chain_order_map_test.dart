@@ -1,7 +1,7 @@
 /// 连锁序号 → 槽位 key 映射测试（连锁徽章直接画在卡片组件上，不走 overlay）。
 library;
 
-import 'package:biz/duel/models/chain_link.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:duel_room1/field/util/chain_order_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 

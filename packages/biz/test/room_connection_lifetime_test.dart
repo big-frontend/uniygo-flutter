@@ -8,7 +8,7 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
 import 'package:flutter_riverpod/flutter_riverpod.dart';

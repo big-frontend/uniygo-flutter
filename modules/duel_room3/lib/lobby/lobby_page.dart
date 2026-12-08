@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:biz/duel/field/duel_field_state.dart' show teamOfSeat;
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/states/duel_field_state.dart' show teamOfSeat;
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/widgets/banlist_detail_dialog.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;

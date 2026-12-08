@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 

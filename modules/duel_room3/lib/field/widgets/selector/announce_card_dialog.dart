@@ -13,7 +13,7 @@ import '../../../theme/hud_theme.dart';
 /// - 受限宣言（[declarableCodes] 非 null，如抹杀之指名者）：打开即经
 ///   [onLoadDeclarable] 加载并直接罗列可宣言卡；
 /// - 自由宣言（[declarableCodes] 为 null）：可宣言任意卡名，无有限列表，
-///   经 [onSearch] 按关键字检索（biz SelectWindowNotifier.
+///   经 [onSearch] 按关键字检索（biz SelectNotifier.
 ///   searchAnnounceCards）。
 class AnnounceCardDialog extends StatefulWidget {
   const AnnounceCardDialog({

@@ -7,13 +7,16 @@
 /// 此处只测纯函数 resolveSelectOptionCode；发回包副作用由
 /// applySelectCard 承担，依赖 Riverpod/IDuelService，不在本单测范围。
 library;
+///
+/// 拆分后回查只读 board 字段（各区域卡密列表 + myController），
+/// 纯函数签名因此收窄为 DuelBoardState。
 
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-DuelFieldState _board({
+DuelBoardState _board({
   int myController = 0,
   List<int> selfGrave = const [],
   List<int> oppGrave = const [],
@@ -22,7 +25,7 @@ DuelFieldState _board({
   List<int> selfExtra = const [],
   List<int> oppExtra = const [],
 }) {
-  return DuelFieldState(
+  return DuelBoardState(
     myController: myController,
     selfGraveCodes: selfGrave,
     opponentGraveCodes: oppGrave,

@@ -1,4 +1,4 @@
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 import 'package:cardlive/cardlive.dart';
 import 'package:flame/game.dart';
 

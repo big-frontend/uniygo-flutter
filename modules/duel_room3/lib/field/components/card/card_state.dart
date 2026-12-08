@@ -4,7 +4,7 @@
 /// 离场枚举与快照 diff 结果，diff 算法在 util/card_diff.dart。
 library;
 
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 
 /// 平铺卡牌的登场方式（场景层自有枚举，biz 的 `SummonEffectType`
 /// 由桥接层映射）。

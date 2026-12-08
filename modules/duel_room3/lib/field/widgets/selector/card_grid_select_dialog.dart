@@ -1,8 +1,8 @@
-import 'package:biz/duel/models/select_state.dart';
 import 'package:flutter/material.dart';
 
 import '../../../theme/hud_theme.dart';
 import '../card/card_widget.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// 卡网格选择对话框：modal 回退场景（选项在墓地/卡组/除外/对方手牌等
 /// 不可就地点击的区域）的卡选择 UI。
@@ -27,7 +27,7 @@ class CardGridSelectDialog extends StatefulWidget {
     this.ordered = false,
   });
 
-  final SelectState select;
+  final SelectPrompt select;
   final String title;
 
   /// 点卡即回包模式（chain / 单选 / unselect toggle）。
@@ -55,6 +55,77 @@ class CardGridSelectDialog extends StatefulWidget {
 class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
   final List<int> _selected = []; // ordered 时保序；否则当集合用
 
+  // ──────────────────────────────────────────
+  // 选择窗口字段解构（Phase B：不再读基类过渡 getter，改为对具体变体做
+  // 模式匹配；未携带该字段的变体取「无此字段」时的中性值，与迁移前一致）。
+  // ──────────────────────────────────────────
+
+  /// 候选项：携带 options 的变体各自持有该字段，其余变体为空表。
+  List<SelectOption> get _options => switch (widget.select) {
+    CardPrompt(:final options) ||
+    ChainPrompt(:final options) ||
+    OptionPrompt(:final options) ||
+    AnnounceNumberPrompt(:final options) ||
+    AnnounceAttribPrompt(:final options) ||
+    AnnounceRacePrompt(:final options) ||
+    PositionPrompt(:final options) ||
+    EffectYnPrompt(:final options) ||
+    PlacePrompt(:final options) ||
+    TributePrompt(:final options) ||
+    UnselectPrompt(:final options) ||
+    SumPrompt(:final options) ||
+    CounterPrompt(:final options) ||
+    SortPrompt(:final options) => options,
+    _ => const <SelectOption>[],
+  };
+
+  /// 张数下限：携带数量约束的变体各自持有该字段，其余变体为 1。
+  int get _min => switch (widget.select) {
+    CardPrompt(:final min) ||
+    ChainPrompt(:final min) ||
+    PlacePrompt(:final min) ||
+    TributePrompt(:final min) ||
+    UnselectPrompt(:final min) ||
+    SumPrompt(:final min) ||
+    SortPrompt(:final min) => min,
+    _ => 1,
+  };
+
+  /// 张数上限：携带数量约束的变体各自持有该字段，其余变体为 1。
+  int get _max => switch (widget.select) {
+    CardPrompt(:final max) ||
+    PlacePrompt(:final max) ||
+    TributePrompt(:final max) ||
+    UnselectPrompt(:final max) ||
+    SumPrompt(:final max) ||
+    SortPrompt(:final max) => max,
+    _ => 1,
+  };
+
+  /// 点卡即回包的逐张 toggle 语义：只有 unselect 窗口具有。
+  bool get _immediateToggle => switch (widget.select) {
+    UnselectPrompt() => true,
+    _ => false,
+  };
+
+  /// 「完成」按钮是否可用：只有 unselect 窗口携带该字段。
+  bool get _finishable => switch (widget.select) {
+    UnselectPrompt(:final finishable) => finishable,
+    _ => false,
+  };
+
+  /// SUM 精确合计模式（msg.max == 0，无张数上限）：只有 sum 窗口具有。
+  bool get _sumExact => switch (widget.select) {
+    SumPrompt(:final sumExact) => sumExact,
+    _ => false,
+  };
+
+  /// 已勾选的选项下标：只有 unselect 窗口携带该字段（重开窗口时同步）。
+  List<int> get _initialSelectedIndices => switch (widget.select) {
+    UnselectPrompt(:final initialSelectedIndices) => initialSelectedIndices,
+    _ => const <int>[],
+  };
+
   @override
   void initState() {
     super.initState();
@@ -73,26 +144,26 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
   void _resetFromWidget() {
     _selected
       ..clear()
-      ..addAll(widget.select.initialSelectedIndices);
+      ..addAll(_initialSelectedIndices);
   }
 
   bool get _isImmediate => widget.onImmediateTap != null;
 
   bool get _canSubmit {
     if (widget.ordered) {
-      return _selected.length == widget.select.options.length;
+      return _selected.length == _options.length;
     }
     final custom = widget.canSubmit;
     if (custom != null) return custom(_selected.toSet());
     // unselect「完成」由服务端 finishable 控制；勾选数下限仍按 min。
-    return _selected.length >= widget.select.min;
+    return _selected.length >= _min;
   }
 
   /// 是否显示提交按钮：unselect（immediateSingleToggle）仅在可完成时；
   /// immediate 单选/chain 无提交按钮；其余多选恒显示。
   bool get _showSubmit {
     if (widget.onSubmit == null) return false;
-    if (widget.select.immediateSingleToggle) return widget.select.finishable;
+    if (_immediateToggle) return _finishable;
     return !_isImmediate || widget.ordered;
   }
 
@@ -114,8 +185,8 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
       }
       if (_selected.contains(index)) {
         _selected.remove(index);
-      } else if (_selected.length < widget.select.max ||
-          widget.select.type == SelectType.sum && widget.select.sumExact) {
+      } else if (_selected.length < _max ||
+          widget.select is SumPrompt && _sumExact) {
         _selected.add(index);
       }
     });
@@ -123,7 +194,6 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final select = widget.select;
     return Container(
       width: 520,
       constraints: const BoxConstraints(maxHeight: 460),
@@ -147,7 +217,7 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
               ),
-              itemCount: select.options.length,
+              itemCount: _options.length,
               itemBuilder: (context, index) => _buildCardItem(index),
             ),
           ),
@@ -176,7 +246,7 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
                       : null,
                   child: Text(
                     widget.ordered
-                        ? '${widget.submitLabel} (${_selected.length}/${select.options.length})'
+                        ? '${widget.submitLabel} (${_selected.length}/${_options.length})'
                         : widget.submitLabel,
                   ),
                 ),
@@ -188,7 +258,7 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
   }
 
   Widget _buildCardItem(int index) {
-    final option = widget.select.options[index];
+    final option = _options[index];
     final selected = _selected.contains(index);
     final order = widget.ordered && selected ? _selected.indexOf(index) + 1 : 0;
     return GestureDetector(

@@ -16,7 +16,7 @@ import 'package:resource_data/ygo_data.dart' show IBanlistService;
 import 'package:resource_deck_mycard/ygo_deck_mycard.dart' show MycardDeckService;
 import 'package:resource_strings_mycard/ygo_strings_mycard.dart';
 
-export 'ygo_settings.dart';
+export 'settings/ygo_settings_provider.dart';
 
 part 'service_providers.g.dart';
 

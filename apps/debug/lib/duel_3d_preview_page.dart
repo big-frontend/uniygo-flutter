@@ -6,13 +6,12 @@ import 'package:duel_room3/field/models/field_layout.dart';
 import 'package:duel_room3/field/widgets/menus/hud_action.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;
 import 'package:duel_room3/field/components/phase_rail/phase_rail_geometry.dart';
-import 'package:biz/duel/field/card_confirm_state.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/duel_menu.dart';
-import 'package:biz/duel/models/field_card.dart';
-import 'package:biz/duel/models/select_state.dart';
-import 'package:biz/duel/models/lp_change_event.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/states/duel_menu.dart';
+import 'package:biz/duel/states/field_card.dart';
+import 'package:biz/duel/states/duel_hud_state.dart';
 import 'package:duel_room3/field/components/card/card_state.dart';
 import 'package:duel_room3/field/util/hud.dart';
 import 'package:duel_room3/field/widgets/top_bar/top_bar.dart';
@@ -25,7 +24,7 @@ import 'package:duel_room3/field/duel_3d_game.dart';
 import 'package:duel_room3/field/models/card_menu_request.dart';
 import 'package:duel_room3/field/widgets/menus/card_menu_overlay.dart';
 import 'package:duel_room3/theme/hud_theme.dart';
-import 'package:biz/duel/models/summon_effect_event.dart';
+import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
@@ -34,6 +33,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:duelink/duelink.dart'
     show POS_FACEUP_ATTACK, POS_FACEUP_DEFENSE, POS_FACEDOWN_DEFENSE;
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// 3D 场景调试预览页：不连服务器，直接摆 mock 立牌 + 触发全套效果。
 ///
@@ -695,11 +695,11 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                     key: _gameWidgetKey,
                     game: _game,
                     overlayBuilderMap: {
+                      // gameRef 已是 Duel3DGame（RiverpodAwareGameWidget 的泛型），无需再强转。
                       Duel3DGame.cardMenuOverlay: (context, gameRef) {
-                        final game = gameRef as Duel3DGame;
                         return CardMenuOverlay(
-                          request: game.cardMenu,
-                          onDismiss: game.closeCardMenu,
+                          request: gameRef.cardMenu,
+                          onDismiss: gameRef.closeCardMenu,
                           onEntryTap: (entry) => entry.onTap(),
                         );
                       },
@@ -1059,47 +1059,48 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     final ctx = _gameWidgetKey.currentContext;
     if (ctx == null) return const [];
     final container = ProviderScope.containerOf(ctx, listen: false);
-    final selectN = container.read(selectWindowProvider.notifier);
+    final selectN = container.read(selectProvider.notifier);
     final confirmN = container.read(cardConfirmProvider.notifier);
-    void show(SelectState state) => selectN.setSelect(state);
+    // 预览页固定按 0 号玩家（先攻方）演示。
+    //
+    // 提示文案与可取消性是作答槽位元数据（SelectState.hint / cancelable），
+    // 不再挂在题面上：提示走 setSelectHint 的待消费缓存，与真实链路一致。
+    void show(
+      SelectPrompt prompt, {
+      String? hint,
+      bool cancelable = true,
+    }) {
+      if (hint != null) selectN.setSelectHint(hint);
+      selectN.setSelect(prompt, 0, cancelable: cancelable);
+    }
     return [
       _DebugAction(
         label: '是否 / 效果确认',
         shortLabel: '是否',
         onTap: () => show(
-          const SelectState(
-            type: SelectType.effectYn,
-            player: 0,
-            cancelable: true,
-            hint: '演示：是否发动效果？',
-          ),
+          const EffectYnPrompt(),
+          hint: '演示：是否发动效果？',
         ),
       ),
       _DebugAction(
         label: '选项',
         shortLabel: '选项',
         onTap: () => show(
-          const SelectState(
-            type: SelectType.option,
-            player: 0,
-            cancelable: true,
-            hint: '演示：请选择一项',
+          const OptionPrompt(
             options: [
               SelectOption(code: 0, label: '选项 A'),
               SelectOption(code: 0, label: '选项 B'),
               SelectOption(code: 0, label: '选项 C'),
             ],
           ),
+          hint: '演示：请选择一项',
         ),
       ),
       _DebugAction(
         label: '表示形式',
         shortLabel: '表示',
         onTap: () => show(
-          const SelectState(
-            type: SelectType.position,
-            player: 0,
-            cancelable: true,
+          const PositionPrompt(
             options: [
               SelectOption(code: 89631139, position: 0x1),
               SelectOption(code: 89631139, position: 0x4),
@@ -1112,30 +1113,24 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         label: '卡网格',
         shortLabel: '卡网',
         onTap: () => show(
-          const SelectState(
-            type: SelectType.card,
-            player: 0,
+          const CardPrompt(
             min: 1,
             max: 2,
-            cancelable: true,
-            hint: '演示：选择 1-2 张卡',
             options: [
               SelectOption(code: 89631139),
               SelectOption(code: 46986414),
               SelectOption(code: 34909328),
             ],
           ),
+          hint: '演示：选择 1-2 张卡',
         ),
       ),
       _DebugAction(
         label: '指示物',
         shortLabel: '指示',
         onTap: () => show(
-          const SelectState(
-            type: SelectType.counter,
-            player: 0,
+          const CounterPrompt(
             counterRequired: 2,
-            cancelable: true,
             options: [
               SelectOption(code: 89631139, level: 2),
               SelectOption(code: 46986414, level: 2),
@@ -1147,17 +1142,14 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         label: '排序',
         shortLabel: '排序',
         onTap: () => show(
-          const SelectState(
-            type: SelectType.sort,
-            player: 0,
-            cancelable: true,
-            hint: '演示：按顺序点击卡片排序',
+          const SortPrompt(
             options: [
               SelectOption(code: 89631139),
               SelectOption(code: 46986414),
               SelectOption(code: 34909328),
             ],
           ),
+          hint: '演示：按顺序点击卡片排序',
         ),
       ),
       _DebugAction(

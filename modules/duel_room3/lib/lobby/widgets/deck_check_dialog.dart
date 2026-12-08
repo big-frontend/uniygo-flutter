@@ -1,4 +1,4 @@
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/hud_theme.dart';

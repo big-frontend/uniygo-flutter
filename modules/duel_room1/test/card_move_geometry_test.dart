@@ -4,7 +4,7 @@
 /// 卡面朝向规则。
 library;
 
-import 'package:biz/duel/models/card_move_event.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:duel_room1/field/fx/card_move_geometry.dart';
 import 'package:duel_room1/field/util/duel_field_layout.dart';
 import 'package:duelink/duelink.dart';

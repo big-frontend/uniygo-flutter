@@ -1,7 +1,6 @@
-import 'dart:async';
 
-import 'package:biz/duel/chat/duel_chat_state.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../theme/hud_theme.dart';
@@ -27,7 +26,8 @@ class _LogDrawerState extends ConsumerState<LogDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    final logs = ref.watch(duelFieldProvider).duelLogs;
+    // 战报独立成 duelLogProvider，只订阅 logs 这一个字段。
+    final logs = ref.watch(duelLogProvider.select((s) => s.logs));
     final chat = ref.watch(duelChatProvider).messages;
     return Row(
       children: [

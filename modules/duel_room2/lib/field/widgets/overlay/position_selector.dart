@@ -4,16 +4,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
 import 'package:biz/widgets/card_image.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 class PositionSelector extends StatelessWidget {
-  final SelectState? select;
+  final SelectPrompt? select;
   final void Function(int position) onSelect;
   const PositionSelector({super.key, this.select, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
-    final options = select?.options ?? const [];
+    // 表示形式候选：携带 options 的窗口变体各自持有该字段（空表兜底）。
+    final options = switch (select) {
+      CardPrompt(:final options) ||
+      ChainPrompt(:final options) ||
+      OptionPrompt(:final options) ||
+      AnnounceNumberPrompt(:final options) ||
+      AnnounceAttribPrompt(:final options) ||
+      AnnounceRacePrompt(:final options) ||
+      PositionPrompt(:final options) ||
+      EffectYnPrompt(:final options) ||
+      PlacePrompt(:final options) ||
+      TributePrompt(:final options) ||
+      UnselectPrompt(:final options) ||
+      SumPrompt(:final options) ||
+      CounterPrompt(:final options) ||
+      SortPrompt(:final options) => options,
+      _ => const <SelectOption>[],
+    };
     if (options.isEmpty) {
       // 空选项兜底：异常/竞态下不渲染空白面板，展示提示并提供关闭途径。
       return Container(
@@ -192,9 +209,7 @@ class PositionSelector extends StatelessWidget {
 
 @Preview(name: 'PositionSelector', size: Size(420, 240))
 Widget positionSelectorPreview() => PositionSelector(
-  select: const SelectState(
-    type: SelectType.position,
-    player: 0,
+  select: const PositionPrompt(
     options: [
       SelectOption(code: 46986414, position: 0x1, label: '表侧攻击'),
       SelectOption(code: 46986414, position: 0x4, label: '表侧守备'),

@@ -1,9 +1,8 @@
 import 'dart:ui';
 
-import 'package:biz/duel/chat/duel_chat_state.dart';
-import 'package:biz/duel/field/duel_field_derived.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/models/chat_message.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
+import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -75,7 +74,8 @@ class _DuelLogDrawerState extends ConsumerState<DuelLogDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    final logs = ref.watch(duelFieldProvider.select(selectLogSlice));
+    // 战报已独立成 duelLogProvider：只订阅该切片，日志变化不带动整页重建。
+    final logs = ref.watch(duelLogProvider.select((s) => s.logs));
     final messages = ref.watch(duelChatProvider).messages;
 
     // 抽屉经 showGeneralDialog 挂在根 Navigator 的 Overlay 上，

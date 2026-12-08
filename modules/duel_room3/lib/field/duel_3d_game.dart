@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:ui' show Color;
 
-import 'package:biz/duel/field/card_confirm_state.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/field/duel_chain_provider.dart';
+import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
@@ -63,6 +66,9 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
   final List<ProviderSubscription> _playbackSubs = [];
   bool _playbackSubscribed = false;
 
+  /// 上一次推给播放层的快照：四个子 provider 分开订阅后，prev 得自己存。
+  FieldSnapshot? _lastField;
+
   static Future<void>? _gpuBackendReady;
 
   @override
@@ -74,17 +80,44 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     await assembleScene();
   }
 
+  /// 当前战场快照：四个子 provider 各取一份最新值组合。
+  ///
+  /// 聚合 provider 已禁用，播放层要的四份状态由这里组合成 [FieldSnapshot]。
+  /// 同一次回调里只读一次，保证一份快照内部不会新旧混用。
+  FieldSnapshot _readField() => (
+    board: ref.read(duelBoardProvider),
+    hud: ref.read(duelHudProvider),
+    effect: ref.read(duelEffectProvider),
+    chain: ref.read(duelChainProvider),
+  );
+
   /// Game 层统一管理的状态订阅。
+  ///
+  /// 战场状态拆成四个子 provider 后分别订阅，任一子状态变化都推一次
+  /// 「合成快照 + 与上一次的 diff」给播放层；等值变化直接跳过。
   void _attachPlaybackSubscriptions() {
     if (_playbackSubscribed) return;
+    void onSubChanged() {
+      final next = _readField();
+      final prev = _lastField;
+      if (prev == next) return;
+      _lastField = next;
+      onFieldChanged(prev, next);
+    }
+
     _playbackSubs.addAll([
-      ref.listenManual<DuelFieldState>(duelFieldProvider, onFieldChanged),
-      ref.listenManual(selectWindowProvider, (_, __) => _syncHighlights()),
-      ref.listenManual(cardConfirmProvider, (_, __) => _syncHighlights()),
+      ref.listenManual(duelBoardProvider, (_, _) => onSubChanged()),
+      ref.listenManual(duelHudProvider, (_, _) => onSubChanged()),
+      ref.listenManual(duelEffectProvider, (_, _) => onSubChanged()),
+      ref.listenManual(duelChainProvider, (_, _) => onSubChanged()),
+      ref.listenManual(selectProvider, (_, _) => _syncHighlights()),
+      ref.listenManual(cardConfirmProvider, (_, _) => _syncHighlights()),
     ]);
     _playbackSubscribed = true;
     // B2：listenManual 不推存量——主动回放初始快照与高亮。
-    onFieldChanged(null, ref.read(duelFieldProvider), animateAdded: false);
+    final initial = _readField();
+    _lastField = initial;
+    onFieldChanged(null, initial, animateAdded: false);
     _syncHighlights();
     if (isSceneReady) {
       _onSceneReady();
@@ -98,18 +131,18 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
 
   void _syncHighlights() {
     syncHighlights(
-      field: ref.read(duelFieldProvider),
-      select: ref.read(selectWindowProvider),
-      selectN: ref.read(selectWindowProvider.notifier),
+      field: _readField(),
+      select: ref.read(selectProvider),
+      selectN: ref.read(selectProvider.notifier),
       confirm: ref.read(cardConfirmProvider),
     );
   }
 
   void _onSceneReady() {
     onSceneReady(
-      field: ref.read(duelFieldProvider),
-      select: ref.read(selectWindowProvider),
-      selectN: ref.read(selectWindowProvider.notifier),
+      field: _readField(),
+      select: ref.read(selectProvider),
+      selectN: ref.read(selectProvider.notifier),
       confirm: ref.read(cardConfirmProvider),
     );
   }
@@ -121,6 +154,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     }
     _playbackSubs.clear();
     _playbackSubscribed = false;
+    _lastField = null;
     resetPlayback();
   }
 

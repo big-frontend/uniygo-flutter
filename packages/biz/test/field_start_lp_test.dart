@@ -1,14 +1,21 @@
 /// MSG_START 初始 LP（startLp）记录测试。
 ///
 /// 背景：room3 LP 条曾硬编码 maxLp=8000，match/tag 初始 LP 16000 时
-/// 比例/分档全错。DuelFieldNotifier.handleStart 现在记录 startLp
-/// （取双方初始 LP 最大值兜底），页面 LP 条以它为满格基准。
+/// 比例/分档全错。开局现在记录 startLp（取双方初始 LP 最大值兜底），
+/// 页面 LP 条以它为满格基准。
+///
+/// 拆分后 LP 归 hud、引擎玩家编号归 board：MSG_START 由编排层按
+/// 「board 事实 → hud 事实」顺序分发，单测按同样顺序调两个子 notifier。
 library;
 
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/duel_field_orchestrator.dart';
+import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/states/duel_hud_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -132,42 +139,41 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  DuelFieldState read() => container.read(duelFieldProvider);
+  DuelHudState hud() => container.read(duelHudProvider);
+  DuelBoardState board() => container.read(duelBoardProvider);
+
+  /// MSG_START 是复合消息，走编排层按「board 事实 → hud 事实」分发。
+  void start(MsgStart msg) =>
+      DuelFieldOrchestrator(container).handleStart(msg);
 
   group('handleStart 记录初始 LP', () {
     test('默认兜底：未开局时 startLp=8000', () {
-      expect(read().startLp, 8000);
+      expect(hud().startLp, 8000);
     });
 
     test('标准单局 8000：双方 LP 与 startLp 均为 8000', () {
-      container.read(duelFieldProvider.notifier).handleStart(_msg());
-      expect(read().selfLp, 8000);
-      expect(read().opponentLp, 8000);
-      expect(read().startLp, 8000);
+      start(_msg());
+      expect(hud().selfLp, 8000);
+      expect(hud().opponentLp, 8000);
+      expect(hud().startLp, 8000);
     });
 
     test('match/tag 16000：startLp 记录真实初始 LP', () {
-      container.read(duelFieldProvider.notifier).handleStart(
-        _msg(life1: 16000, life2: 16000),
-      );
-      expect(read().startLp, 16000);
-      expect(read().selfLp, 16000);
+      start(_msg(life1: 16000, life2: 16000));
+      expect(hud().startLp, 16000);
+      expect(hud().selfLp, 16000);
     });
 
     test('视角为引擎 1 号玩家：self/opponent 正确镜像，startLp 不变', () {
-      container.read(duelFieldProvider.notifier).handleStart(
-        _msg(playerType: 1, life1: 16000, life2: 16000),
-      );
-      expect(read().myController, 1);
-      expect(read().selfLp, 16000);
-      expect(read().startLp, 16000);
+      start(_msg(playerType: 1, life1: 16000, life2: 16000));
+      expect(board().myController, 1);
+      expect(hud().selfLp, 16000);
+      expect(hud().startLp, 16000);
     });
 
     test('双方不等（非标准）：startLp 取最大值兜底', () {
-      container.read(duelFieldProvider.notifier).handleStart(
-        _msg(life1: 4000, life2: 8000),
-      );
-      expect(read().startLp, 8000);
+      start(_msg(life1: 4000, life2: 8000));
+      expect(hud().startLp, 8000);
     });
   });
 }

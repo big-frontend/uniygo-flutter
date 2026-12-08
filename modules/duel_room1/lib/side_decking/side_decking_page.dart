@@ -1,4 +1,4 @@
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duel_room1/side_decking/widgets/side_decking_panel.dart';
 import 'package:flutter/material.dart';

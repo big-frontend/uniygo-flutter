@@ -6,7 +6,8 @@
 /// 现改为队列：新面板排队，关闭当前面板后按序接续。
 library;
 
-import 'package:biz/duel/field/card_confirm_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

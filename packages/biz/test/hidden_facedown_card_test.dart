@@ -11,10 +11,10 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/select_window_state.dart';
-import 'package:biz/duel/models/field_zone_key.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/states/field_zone_key.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 class _StubCardService extends ICardService {
   @override
@@ -144,8 +145,9 @@ void main() {
   });
   tearDown(() => container.dispose());
 
-  DuelFieldState read() => container.read(duelFieldProvider);
-  DuelFieldNotifier notifier() => container.read(duelFieldProvider.notifier);
+  // inline 判定只读场地事实（DuelBoardState）。
+  DuelBoardState read() => container.read(duelBoardProvider);
+  DuelBoardNotifier notifier() => container.read(duelBoardProvider.notifier);
 
   test('里侧怪兽在整区重建后存续：占位卡背，位置里侧守备', () {
     final msg = MsgUpdateData.decode(_oppMzoneWithHidden([2]));
@@ -168,18 +170,15 @@ void main() {
       MsgUpdateData.decode(_oppMzoneWithHidden([2])),
     );
     // 攻击目标选择窗口：唯一选项为对方里侧怪兽（code=0，与线协议一致）。
-    const select = SelectState(
-      type: SelectType.card,
-      player: 0,
+    const select = CardPrompt(
       min: 1,
       max: 1,
-      cancelable: true,
       options: [
         SelectOption(
           code: 0,
           controller: 1,
           zone: CARD_ZONE_MZONE,
-          sequence: 2,
+          sequence: 2
         ),
       ],
     );
@@ -189,6 +188,6 @@ void main() {
       reason: '里侧卡在场上存在时应走内联点选，而不是模态弹窗',
     );
     // resolveSelectPromptMode 是 resolveInlineSelectActive 的薄封装
-    // （inline 条件不满足才回退 modal），此处不再重复构造 SelectWindowState。
+    // （inline 条件不满足才回退 modal），此处不再重复构造 SelectState。
   });
 }

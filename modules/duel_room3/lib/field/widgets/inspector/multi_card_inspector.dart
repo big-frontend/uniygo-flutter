@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:biz/duel/field/duel_field_derived.dart';
-import 'package:biz/duel/field/duel_field_state.dart';
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/models/duel_menu.dart';
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/field/duel_card_info_provider.dart';
+import 'package:biz/duel/field/multi_card_provider.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/states/duel_menu.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../card/card_widget.dart';
@@ -73,8 +74,10 @@ class _MultiCardInspectorState extends ConsumerState<MultiCardInspector>
       multiCardActivatableSequencesProvider(zoneKey),
     );
     final overlayN = ref.read(fieldOverlayProvider.notifier);
-    final boardN = ref.read(duelFieldProvider.notifier);
-    final board = ref.watch(duelFieldProvider);
+    // 区域卡密、卡数回查与卡信息缓存都归 board 子状态。
+    final boardN = ref.read(duelBoardProvider.notifier);
+  final cardInfoN = ref.read(duelCardInfoProvider.notifier);
+    final board = ref.watch(duelBoardProvider);
     final isDuelist = ref.watch(
       duelRoomProvider.select((s) => s.selfType.isDuelist),
     );
@@ -131,13 +134,13 @@ class _MultiCardInspectorState extends ConsumerState<MultiCardInspector>
                           glow: _glow,
                           onTap: () {
                             final code = entry.code;
-                            unawaited(boardN.ensureCardInfo(code));
+                            unawaited(cardInfoN.ensureCardInfo(code));
                             // 点卡 = 选中（驱动动作菜单）+ 检视；动作经下方
                             // 动作条回包应答（biz 已译成选择窗口应答）。
                             overlayN.applyMultiCardCardInspect(
                               entry.sequence,
                               code,
-                              boardN.getCardInfo(code),
+                              cardInfoN.getCardInfo(code),
                             );
                           },
                         );

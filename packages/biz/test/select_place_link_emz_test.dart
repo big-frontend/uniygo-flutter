@@ -14,10 +14,10 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/select_window_state.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
-import 'package:biz/ygo_settings.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -170,8 +170,8 @@ void main() {
   });
   tearDown(() => container.dispose());
 
-  SelectWindowNotifier selectN() =>
-      container.read(selectWindowProvider.notifier);
+  SelectNotifier selectN() =>
+      container.read(selectProvider.notifier);
 
   CtosSelectPlace? lastPlace() => duelService.lastResponse?.selectPlace;
 

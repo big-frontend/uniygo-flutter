@@ -5,13 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
 import 'package:biz/widgets/card_image.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 @Preview(name: 'CardSelector', size: Size(500, 320), brightness: Brightness.dark)
 Widget previewCardSelector() => CardSelector(
-      select: const SelectState(
-        type: SelectType.card,
-        player: 0,
+      select: const CardPrompt(
         options: [
           SelectOption(code: 89631139),
           SelectOption(code: 46986414),
@@ -19,7 +17,6 @@ Widget previewCardSelector() => CardSelector(
         ],
         min: 1,
         max: 2,
-        cancelable: true,
       ),
       onSelect: (_) {},
       onCancel: () {},
@@ -28,7 +25,7 @@ Widget previewCardSelector() => CardSelector(
     );
 
 class CardSelector extends StatefulWidget {
-  final SelectState select;
+  final SelectPrompt select;
   final void Function(List<int> indices) onSelect;
   final VoidCallback onCancel;
   final void Function(int code) onInspectCard;
@@ -39,9 +36,15 @@ class CardSelector extends StatefulWidget {
   final int myController;
 
   /// SUM 窗口的选择合法性判定（业务侧注入
-  /// SelectWindowNotifier.isSumSelectionValid）。为 null 时回退
-  /// 「已选数量非空」。仅 [SelectType.sum] 使用。
+  /// SelectNotifier.isSumSelectionValid）。为 null 时回退
+  /// 「已选数量非空」。仅 [SumPrompt] 使用。
   final bool Function(Set<int> selectedIndices)? isSumSelectionValid;
+
+  /// 引擎下发的选择提示（SelectState.hint）；null 时按题型回退默认文案。
+  final String? hint;
+
+  /// 作答槽位是否可取消（SelectState.cancelable）：决定是否显示「取消」。
+  final bool cancelable;
 
   const CardSelector({
     super.key,
@@ -51,6 +54,8 @@ class CardSelector extends StatefulWidget {
     required this.onInspectCard,
     required this.myController,
     this.isSumSelectionValid,
+    this.hint,
+    this.cancelable = false,
   });
 
   @override
@@ -60,7 +65,79 @@ class CardSelector extends StatefulWidget {
 class _CardSelectorState extends State<CardSelector> {
   final List<int> _selectedIndices = [];
 
-  bool get _isSum => widget.select.type == SelectType.sum;
+  // ──────────────────────────────────────────
+  // 选择窗口字段解构（Phase B：不再读基类过渡 getter，改为对具体变体做
+  // 模式匹配；未携带该字段的变体取「无此字段」时的中性值，与迁移前一致）。
+  // ──────────────────────────────────────────
+
+  /// 是否为 SUM 窗口（按合计数值而非张数判定合法性）。
+  bool get _isSum => widget.select is SumPrompt;
+
+  /// 候选项：携带 options 的变体各自持有该字段，其余变体为空表。
+  List<SelectOption> get _options => switch (widget.select) {
+    CardPrompt(:final options) ||
+    ChainPrompt(:final options) ||
+    OptionPrompt(:final options) ||
+    AnnounceNumberPrompt(:final options) ||
+    AnnounceAttribPrompt(:final options) ||
+    AnnounceRacePrompt(:final options) ||
+    PositionPrompt(:final options) ||
+    EffectYnPrompt(:final options) ||
+    PlacePrompt(:final options) ||
+    TributePrompt(:final options) ||
+    UnselectPrompt(:final options) ||
+    SumPrompt(:final options) ||
+    CounterPrompt(:final options) ||
+    SortPrompt(:final options) => options,
+    _ => const <SelectOption>[],
+  };
+
+  /// SUM 必选段（不参与勾选，回包时占位）：只有 sum 窗口携带。
+  List<SelectOption> get _mustOptions => switch (widget.select) {
+    SumPrompt(:final mustOptions) => mustOptions,
+    _ => const <SelectOption>[],
+  };
+
+  /// 张数下限：携带数量约束的变体各自持有该字段，其余变体为 1。
+  int get _min => switch (widget.select) {
+    CardPrompt(:final min) ||
+    ChainPrompt(:final min) ||
+    PlacePrompt(:final min) ||
+    TributePrompt(:final min) ||
+    UnselectPrompt(:final min) ||
+    SumPrompt(:final min) ||
+    SortPrompt(:final min) => min,
+    _ => 1,
+  };
+
+  /// 张数上限：携带数量约束的变体各自持有该字段，其余变体为 1。
+  int get _max => switch (widget.select) {
+    CardPrompt(:final max) ||
+    PlacePrompt(:final max) ||
+    TributePrompt(:final max) ||
+    UnselectPrompt(:final max) ||
+    SumPrompt(:final max) ||
+    SortPrompt(:final max) => max,
+    _ => 1,
+  };
+
+  /// 点卡即回包的逐张 toggle 语义：只有 unselect 窗口具有。
+  bool get _immediateToggle => switch (widget.select) {
+    UnselectPrompt() => true,
+    _ => false,
+  };
+
+  /// 「完成」按钮是否可用：只有 unselect 窗口携带该字段。
+  bool get _finishable => switch (widget.select) {
+    UnselectPrompt(:final finishable) => finishable,
+    _ => false,
+  };
+
+  /// 已勾选的选项下标：只有 unselect 窗口携带该字段（重开窗口时同步）。
+  List<int> get _initialSelectedIndices => switch (widget.select) {
+    UnselectPrompt(:final initialSelectedIndices) => initialSelectedIndices,
+    _ => const <int>[],
+  };
 
   @override
   void initState() {
@@ -83,62 +160,65 @@ class _CardSelectorState extends State<CardSelector> {
       return widget.isSumSelectionValid?.call(_selectedIndices.toSet()) ??
           _selectedIndices.isNotEmpty;
     }
-    return _selectedIndices.length >= widget.select.min;
+    return _selectedIndices.length >= _min;
   }
 
   /// SUM 窗口当前合计：必选卡与已选卡的参数 1（level）之和。
   /// level2 仅在选项徽章上展示（引擎两种合计模式都探索），
   /// 提示行以参数 1 为准。
   int _sumCurrentTotal() {
-    final select = widget.select;
+    final options = _options;
     var total = 0;
-    for (final option in select.mustOptions) {
+    for (final option in _mustOptions) {
       total += option.level ?? 0;
     }
     for (final index in _selectedIndices) {
-      if (index >= 0 && index < select.options.length) {
-        total += select.options[index].level ?? 0;
+      if (index >= 0 && index < options.length) {
+        total += options[index].level ?? 0;
       }
     }
     return total;
   }
 
-  String _headerText(SelectState select) {
-    if (select.immediateSingleToggle) {
+  String _headerText() {
+    if (_immediateToggle) {
       return '已选择 ${_selectedIndices.length} 张卡'
           '，继续点卡切换，满足条件后完成';
     }
-    if (_isSum) {
-      final total = _sumCurrentTotal();
-      return select.sumExact
-          ? '当前合计 $total / 目标 ${select.sumTarget}'
-          : '当前合计 $total（目标 ${select.sumTarget}）';
+    // SUM 窗口按合计数值选卡而非张数：max==0（精确合计）时没有张数上限，
+    // 展示「min-max 张」会误导。
+    switch (widget.select) {
+      case SumPrompt(:final sumTarget, :final sumExact):
+        final total = _sumCurrentTotal();
+        return sumExact
+            ? '当前合计 $total / 目标 $sumTarget'
+            : '当前合计 $total（目标 $sumTarget）';
+      default:
+        break;
     }
     // 引擎下发的选择提示优先（如「请选择攻击对象」）；多选时附推进度。
-    final hint = select.hint;
-    if (hint != null && hint.isNotEmpty) {
-      return select.max > 1
-          ? '$hint (${_selectedIndices.length}/${select.max})'
-          : hint;
+    final hintText = widget.hint;
+    if (hintText != null && hintText.isNotEmpty) {
+      return _max > 1 ? '$hintText (${_selectedIndices.length}/$_max)' : hintText;
     }
-    if (select.min == select.max) {
-      return select.max == 1
+    if (_min == _max) {
+      return _max == 1
           ? '请选择 1 张卡'
-          : '请选择 ${select.max} 张卡'
-              ' (${_selectedIndices.length}/${select.max})';
+          : '请选择 $_max 张卡'
+              ' (${_selectedIndices.length}/$_max)';
     }
-    return '请选择 ${select.min}-${select.max} 张卡'
-        ' (${_selectedIndices.length}/${select.max})';
+    return '请选择 $_min-$_max 张卡'
+        ' (${_selectedIndices.length}/$_max)';
   }
 
   @override
   Widget build(BuildContext context) {
-    final select = widget.select;
-    final mustOptions = _isSum ? select.mustOptions : const <SelectOption>[];
+    final options = _options;
+    final mustOptions = _isSum ? _mustOptions : const <SelectOption>[];
     return LayoutBuilder(
       builder: (context, constraints) {
         const itemWidth = 108.0;
-        final count = math.max(select.options.length, mustOptions.length);
+        final count = math.max(options.length, mustOptions.length);
         final panelWidth = (itemWidth * count + 32.0)
             .clamp(itemWidth * 3 + 32.0, constraints.maxWidth);
         return Container(
@@ -152,7 +232,7 @@ class _CardSelectorState extends State<CardSelector> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _headerText(select),
+                _headerText(),
                 style: const TextStyle(color: Colors.white),
               ),
               const SizedBox(height: 12),
@@ -167,8 +247,8 @@ class _CardSelectorState extends State<CardSelector> {
                   child: Center(
                     child: Row(
                       children: [
-                        for (var i = 0; i < select.options.length; i++)
-                          _buildCardItem(i, select),
+                        for (var i = 0; i < options.length; i++)
+                          _buildCardItem(i),
                       ],
                     ),
                   ),
@@ -178,7 +258,7 @@ class _CardSelectorState extends State<CardSelector> {
               Wrap(
                 alignment: WrapAlignment.center,
                 children: [
-                  if (select.cancelable)
+                  if (widget.cancelable)
                     TextButton(
                       onPressed: widget.onCancel,
                       child: const Text(
@@ -186,7 +266,7 @@ class _CardSelectorState extends State<CardSelector> {
                         style: TextStyle(color: Colors.red),
                       ),
                     ),
-                  if (!select.immediateSingleToggle) ...[
+                  if (!_immediateToggle) ...[
                     const SizedBox(width: 12),
                     ElevatedButton(
                       onPressed: _canConfirm ? _confirmSelection : null,
@@ -203,7 +283,7 @@ class _CardSelectorState extends State<CardSelector> {
                       child: const Text('确认'),
                     ),
                   ],
-                  if (select.immediateSingleToggle && select.finishable) ...[
+                  if (_immediateToggle && _finishable) ...[
                     const SizedBox(width: 12),
                     ElevatedButton(
                       onPressed: _canConfirm ? _finishImmediateSelection : null,
@@ -313,17 +393,17 @@ class _CardSelectorState extends State<CardSelector> {
     );
   }
 
-  Widget _buildCardItem(int index, SelectState select) {
-    final option = select.options[index];
+  Widget _buildCardItem(int index) {
+    final option = _options[index];
     final selected = _selectedIndices.contains(index);
     return GestureDetector(
       onTap: () {
         widget.onInspectCard(option.code);
-        if (select.immediateSingleToggle) {
+        if (_immediateToggle) {
           widget.onSelect([index]);
           return;
         }
-        _toggleSelection(index, select);
+        _toggleSelection(index);
       },
       child: Container(
         width: 100,
@@ -386,7 +466,7 @@ class _CardSelectorState extends State<CardSelector> {
             ),
             if (option.label != null &&
                 option.label!.isNotEmpty &&
-                select.type == SelectType.option)
+                widget.select is OptionPrompt)
               Positioned(
                 bottom: 4,
                 left: 4,
@@ -466,11 +546,11 @@ class _CardSelectorState extends State<CardSelector> {
     );
   }
 
-  void _toggleSelection(int index, SelectState select) {
+  void _toggleSelection(int index) {
     setState(() {
       if (_selectedIndices.contains(index)) {
         _selectedIndices.remove(index);
-      } else if (_isSum || _selectedIndices.length < select.max) {
+      } else if (_isSum || _selectedIndices.length < _max) {
         // SUM 窗口按合计判定（isSumSelectionValid），不做数量上限约束；
         // 其余类型保留 max 数量上限。
         _selectedIndices.add(index);
@@ -489,7 +569,7 @@ class _CardSelectorState extends State<CardSelector> {
   void _resetSelectionFromWidget() {
     _selectedIndices
       ..clear()
-      ..addAll(widget.select.initialSelectedIndices);
+      ..addAll(_initialSelectedIndices);
   }
 
   /// 里侧表示卡（code == 0，客户端拿不到卡码）的卡背占位：

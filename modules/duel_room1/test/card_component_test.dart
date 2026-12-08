@@ -7,7 +7,7 @@ library;
 
 import 'dart:ui' as ui;
 
-import 'package:biz/duel/models/field_card.dart';
+import 'package:biz/duel/states/field_card.dart';
 import 'package:duel_room1/field/components/card/card_component.dart';
 import 'package:duel_room1/field/components/zone/zone_grid_component.dart';
 import 'package:duel_room1/field/components/hand_bar/hand.dart';

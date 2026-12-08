@@ -1,5 +1,5 @@
-import 'package:biz/duel/field/field_overlay_state.dart';
-import 'package:biz/duel/models/duel_notice.dart';
+import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/states/duel_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

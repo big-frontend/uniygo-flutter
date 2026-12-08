@@ -4,22 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
 import 'package:biz/widgets/card_image.dart';
-import 'package:biz/duel/models/select_state.dart';
+import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// MSG_SELECT_COUNTER 模态弹窗：为每张候选卡分配要移除的指示物数量。
 ///
 /// 约定（与状态层契约一致）：
-/// - [SelectState.options] 为全部候选卡，[SelectOption.level] 为该卡
+/// - [CounterPrompt.options] 为全部候选卡，[SelectOption.level] 为该卡
 ///   当前可用的指示物数（每张卡可分配 0..level 个）；
-/// - [SelectState.counterRequired] 为需要移除的指示物总数；
-/// - 仅当已分配总数恰好等于 [SelectState.counterRequired] 时才允许确认，
+/// - [CounterPrompt.counterRequired] 为需要移除的指示物总数；
+/// - 仅当已分配总数恰好等于 [CounterPrompt.counterRequired] 时才允许确认，
 ///   确认后经 [onSubmit] 回传与 options 等长的分配数组，
 ///   由页面调用 `respondSelectCounter(counts, generation: ...)`。
 @Preview(name: 'CounterAllocatorDialog', size: Size(560, 400), brightness: Brightness.dark)
 Widget previewCounterAllocatorDialog() => CounterAllocatorDialog(
-      select: const SelectState(
-        type: SelectType.counter,
-        player: 0,
+      select: const CounterPrompt(
         options: [
           SelectOption(code: 89631139, level: 3),
           SelectOption(code: 46986414, level: 2),
@@ -31,11 +29,11 @@ Widget previewCounterAllocatorDialog() => CounterAllocatorDialog(
     );
 
 class CounterAllocatorDialog extends StatefulWidget {
-  final SelectState select;
+  final SelectPrompt select;
   final String Function(int code) cardNameBuilder;
   final void Function(int code)? onInspectCard;
 
-  /// 确认时回传每张卡的分配数量（下标与 [SelectState.options] 对齐）。
+  /// 确认时回传每张卡的分配数量（下标与 [CounterPrompt.options] 对齐）。
   final void Function(List<int> counts) onSubmit;
 
   /// 取消回调；为 null 时不显示取消按钮（计数器窗口通常不可取消）。
@@ -57,6 +55,23 @@ class CounterAllocatorDialog extends StatefulWidget {
 class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
   late List<int> _counts;
 
+  // ──────────────────────────────────────────
+  // 指示物窗口字段解构（Phase B：不再读基类过渡 getter，改为对 counter
+  // 变体做模式匹配；非 counter 窗口取该字段缺失时的中性值）。
+  // ──────────────────────────────────────────
+
+  /// 候选卡（[SelectOption.level] 为该卡当前可用指示物数）。
+  List<SelectOption> get _options => switch (widget.select) {
+    CounterPrompt(:final options) => options,
+    _ => const <SelectOption>[],
+  };
+
+  /// 需要移除的指示物总数。
+  int get _counterRequired => switch (widget.select) {
+    CounterPrompt(:final counterRequired) => counterRequired,
+    _ => 0,
+  };
+
   @override
   void initState() {
     super.initState();
@@ -72,11 +87,11 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
   }
 
   void _resetCounts() {
-    _counts = List<int>.filled(widget.select.options.length, 0);
+    _counts = List<int>.filled(_options.length, 0);
   }
 
   int _maxCountFor(int index) {
-    final option = widget.select.options[index];
+    final option = _options[index];
     return math.max(0, option.level ?? 0);
   }
 
@@ -91,9 +106,8 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final select = widget.select;
-    final options = select.options;
-    final required = select.counterRequired;
+    final options = _options;
+    final required = _counterRequired;
     final total = _allocatedTotal;
     final canConfirm = total == required;
 

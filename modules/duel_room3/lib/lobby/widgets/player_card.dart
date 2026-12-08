@@ -1,7 +1,8 @@
 /// 等待室玩家席位卡（设计稿 401:1 / 401:7 / 401:18 / 401:33）。
 library;
 
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

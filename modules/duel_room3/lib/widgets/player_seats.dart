@@ -1,5 +1,5 @@
-import 'package:biz/duel/field/duel_field_state.dart' show teamOfSeat;
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/states/duel_field_state.dart' show teamOfSeat;
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart' show PlayerInfo;
 
 /// 等待阶段左右两侧的玩家席位（与大厅同一套 pos%2 分队规则）。

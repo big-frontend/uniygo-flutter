@@ -8,7 +8,7 @@
 /// - 已提交后整页切到等待形态（卡组快照 + 就绪圈）。
 library;
 
-import 'package:biz/duel/room/duel_room_state.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duel_room3/side_decking/widgets/side_card.dart';
 import 'package:duel_room3/side_decking/widgets/side_deck_editor_view.dart';
 import 'package:duel_room3/side_decking/widgets/side_waiting_view.dart';
