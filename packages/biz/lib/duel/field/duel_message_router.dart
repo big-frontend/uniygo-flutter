@@ -13,7 +13,7 @@ import 'duel_card_info_provider.dart';
 import 'duel_chain_provider.dart';
 import 'duel_effect_provider.dart';
 import 'duel_field_orchestrator.dart';
-import '../states/duel_field_state.dart';
+import '../states/duel_field_helpers.dart';
 import '../states/duel_hud_state.dart';
 import 'duel_hud_provider.dart';
 import 'duel_log_provider.dart';

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../constants.dart';
+import '../../model/idle_cmd_type.dart';
 import '../../protocol/buffer_io.dart';
 
 /// MSG_SELECT_IDLE_CMD (0x0B) — 主阶段可执行操作列表。
@@ -30,7 +31,7 @@ class MsgSelectIdleCmd {
       w.writeUint8(group.options.length);
       for (final option in group.options) {
         w.writeCardInfo(option.cardInfo);
-        if (group.type == MsgIdleCmdType.activate) {
+        if (group.type == IdleCmdType.activate) {
           w.writeUint32(option.effectDescription ?? 0);
         }
       }
@@ -45,13 +46,13 @@ class MsgSelectIdleCmd {
     final r = BufferReader(data);
     final player = r.readUint8();
     final groups = <MsgIdleCmdGroup>[];
-    final types = <MsgIdleCmdType>[
-      MsgIdleCmdType.summon,
-      MsgIdleCmdType.spSummon,
-      MsgIdleCmdType.posChange,
-      MsgIdleCmdType.mset,
-      MsgIdleCmdType.sset,
-      MsgIdleCmdType.activate,
+    final types = <IdleCmdType>[
+      IdleCmdType.summon,
+      IdleCmdType.spSummon,
+      IdleCmdType.posChange,
+      IdleCmdType.mset,
+      IdleCmdType.sset,
+      IdleCmdType.activate,
     ];
 
     for (var groupIndex = 0; groupIndex < types.length; groupIndex++) {
@@ -59,7 +60,7 @@ class MsgSelectIdleCmd {
       final options = <MsgIdleCmdOption>[];
       for (var i = 0; i < count; i++) {
         final cardInfo = r.readCardInfo();
-        final effectDescription = types[groupIndex] == MsgIdleCmdType.activate
+        final effectDescription = types[groupIndex] == IdleCmdType.activate
             ? r.readUint32()
             : null;
         options.add(MsgIdleCmdOption(
@@ -85,10 +86,10 @@ class MsgSelectIdleCmd {
       'MsgSelectIdleCmd(player:$player commandGroups:${commandGroups.length} enableBp:$enableBp enableEp:$enableEp enableShuffle:$enableShuffle)';
 }
 
-enum MsgIdleCmdType { summon, spSummon, posChange, mset, sset, activate }
+
 
 class MsgIdleCmdGroup {
-  final MsgIdleCmdType type;
+  final IdleCmdType type;
   final List<MsgIdleCmdOption> options;
 
   const MsgIdleCmdGroup({required this.type, required this.options});

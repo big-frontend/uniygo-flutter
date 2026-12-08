@@ -7,7 +7,7 @@ import '../../theme/hud_theme.dart';
 
 /// 决斗日志 + 聊天抽屉（右侧滑入）。
 class LogDrawer extends ConsumerStatefulWidget {
-  const LogDrawer({required this.onClose});
+  const LogDrawer({super.key, required this.onClose});
 
   final VoidCallback onClose;
 

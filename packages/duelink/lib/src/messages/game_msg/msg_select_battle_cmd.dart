@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../constants.dart';
+import '../../model/battle_cmd_type.dart';
 import '../../protocol/buffer_io.dart';
 
 /// MSG_SELECT_BATTLE_CMD (0x0A) — 战斗阶段可执行操作列表。
@@ -28,7 +29,7 @@ class MsgSelectBattleCmd {
       w.writeUint8(group.options.length);
       for (final option in group.options) {
         w.writeCardInfo(option.cardInfo);
-        if (group.type == MsgBattleCmdType.activate) {
+        if (group.type == BattleCmdType.activate) {
           w.writeUint32(option.effectDescription ?? 0);
         } else {
           w.writeUint8(option.directAttackable ? 1 : 0);
@@ -68,11 +69,11 @@ class MsgSelectBattleCmd {
       player: player,
       commandGroups: <MsgBattleCmdGroup>[
         MsgBattleCmdGroup(
-          type: MsgBattleCmdType.activate,
+          type: BattleCmdType.activate,
           options: activateOptions,
         ),
         MsgBattleCmdGroup(
-          type: MsgBattleCmdType.attack,
+          type: BattleCmdType.attack,
           options: attackOptions,
         ),
       ],
@@ -86,10 +87,10 @@ class MsgSelectBattleCmd {
       'MsgSelectBattleCmd(player:$player commandGroups:${commandGroups.length} enableM2:$enableM2 enableEp:$enableEp)';
 }
 
-enum MsgBattleCmdType { activate, attack }
+
 
 class MsgBattleCmdGroup {
-  final MsgBattleCmdType type;
+  final BattleCmdType type;
   final List<MsgBattleCmdOption> options;
 
   const MsgBattleCmdGroup({required this.type, required this.options});

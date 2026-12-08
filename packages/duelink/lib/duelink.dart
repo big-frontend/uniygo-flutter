@@ -121,6 +121,8 @@ export 'src/messages/game_msg/msg_update_card.dart';
 export 'src/messages/game_msg/msg_unimplemented.dart';
 export 'src/model/duel_phase.dart';
 export 'src/model/hand_type.dart';
+export 'src/model/idle_cmd_type.dart';
+export 'src/model/battle_cmd_type.dart';
 export 'src/model/card.dart';
 export 'src/model/connection_state.dart';
 import 'dart:typed_data';

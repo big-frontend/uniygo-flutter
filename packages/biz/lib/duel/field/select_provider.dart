@@ -10,7 +10,7 @@ import 'package:resource_data/card_info.dart' as pkg;
 import '../states/duel_board_state.dart';
 import 'duel_board_provider.dart';
 import 'duel_effect_provider.dart';
-import '../states/duel_field_state.dart';
+import '../states/duel_field_helpers.dart';
 import 'duel_hud_provider.dart';
 import '../states/field_card.dart';
 import '../states/field_zone_key.dart';
@@ -119,7 +119,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// 服务端下发的被召唤卡码），待下一个选择题面消费；用于自动选位时
   /// 识别连接怪兽并优先放入额外怪兽区。
   int? _pendingPlaceCardCode;
-
+  var myController = -1;
   @override
   SelectState build() {
     _dataService = ref.watch(dataServiceProvider);
@@ -665,11 +665,10 @@ class SelectNotifier extends _$SelectNotifier {
     if (msg.player != _board.myController) return;
     final actions = <IdleAction>[];
     for (final group in msg.commandGroups) {
-      final type = group.type.index;
       for (final option in group.options) {
         actions.add(
           IdleAction(
-            type: type,
+            type: group.type,
             sequence: option.response,
             code: option.cardInfo.code,
             controller: option.cardInfo.controller,
@@ -716,7 +715,7 @@ class SelectNotifier extends _$SelectNotifier {
     if (msg.player != _board.myController) return;
     final actions = <BattleAction>[];
     for (final group in msg.commandGroups) {
-      final type = group.type.index;
+      final type = group.type;
       for (final option in group.options) {
         actions.add(
           BattleAction(

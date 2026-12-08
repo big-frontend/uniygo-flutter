@@ -249,7 +249,7 @@ class SelectState {
 /// 主阶段可执行动作（MSG_SELECT_IDLECMD 的一项）：
 /// 召唤/特召/改表示/盖放/发动，[type] 为引擎指令序号。
 class IdleAction {
-  final int type;
+  final IdleCmdType type;
   final int sequence;
   final int code;
   final int controller;
@@ -267,7 +267,7 @@ class IdleAction {
     required this.position,
   });
 
-  String label(int myController) => switch (type) {
+  String label(int myController) => switch (type.index) {
     0 => '召唤',
     1 => controller == myController ? '特殊召唤（己方）' : '特殊召唤（对方）',
     2 => '改变表示形式',
@@ -276,7 +276,7 @@ class IdleAction {
     _ => '行动 #$sequence',
   };
 
-  PlaymatResolvedActionKind get kind => switch (type) {
+  PlaymatResolvedActionKind get kind => switch (type.index) {
     0 => PlaymatResolvedActionKind.summon,
     1 => PlaymatResolvedActionKind.specialSummon,
     2 => PlaymatResolvedActionKind.positionChange,
@@ -290,7 +290,7 @@ class IdleAction {
 /// 战斗阶段可执行动作（MSG_SELECT_BATTLE_CMD 的一项）：
 /// 发动效果或（直接）攻击，[type] 为引擎指令序号。
 class BattleAction {
-  final int type;
+  final BattleCmdType type;
   final int sequence;
   final int code;
   final int attackerController;
@@ -324,7 +324,7 @@ class BattleAction {
     _ => '行动 #$sequence',
   };
 
-  PlaymatResolvedActionKind get kind => switch (type) {
+  PlaymatResolvedActionKind get kind => switch (type.index) {
     0 => PlaymatResolvedActionKind.activate,
     1 =>
       directAttack

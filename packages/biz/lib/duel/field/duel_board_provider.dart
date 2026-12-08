@@ -12,11 +12,8 @@ import 'package:resource_data/card_info.dart' as pkg;
 import '../states/duel_board_state.dart';
 import '../states/field_card.dart';
 import '../states/field_zone_key.dart';
-// 注：与 duel_field_state 存在双向 import——座位/队伍映射（teamOfSeat /
-// seatsOfTeam）与提示卡码解析按拆分约定仍留在聚合文件，board 侧按需引用。
-// Dart 允许 import 环，双方都只在方法体内引用。
 import '../room/duel_room_provider.dart' show duelRoomProvider;
-import '../states/duel_field_state.dart';
+import '../states/duel_field_helpers.dart';
 import 'duel_log_provider.dart';
 
 part 'duel_board_provider.g.dart';

@@ -1,0 +1,1 @@
+enum BattleCmdType { activate, attack,unknown }

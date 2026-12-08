@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:biz/duel/field/duel_board_provider.dart';
 // 只为 teamDisplayName / seatsOfTeam 等顶层纯函数。
-import 'package:biz/duel/states/duel_field_state.dart';
+import 'package:biz/duel/states/duel_field_helpers.dart';
 import 'package:biz/duel/field/duel_hud_provider.dart';
 import '../../../duel_room_exit.dart';
 import 'phase_bar.dart';

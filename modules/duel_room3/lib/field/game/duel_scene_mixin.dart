@@ -103,7 +103,7 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
   /// 手牌菜单跟随：扇形重排时锚点跟着卡走。
   void followCardMenu() {
     final request = cardMenu.value;
-    final index = request == null ? null : request.handIndex;
+    final index = request?.handIndex;
     if (index == null) return;
     final projected = handCardScreenCenter(index, Size(size.x, size.y));
     if (projected == null) return;

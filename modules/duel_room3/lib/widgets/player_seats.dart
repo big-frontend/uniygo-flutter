@@ -1,4 +1,4 @@
-import 'package:biz/duel/states/duel_field_state.dart' show teamOfSeat;
+import 'package:biz/duel/states/duel_field_helpers.dart' show teamOfSeat;
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart' show PlayerInfo;
 

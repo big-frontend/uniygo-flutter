@@ -73,6 +73,12 @@ class HandBarComponent extends PositionComponent
   /// 抽卡/发牌动画期间处于隐藏态的手牌下标（飞行落地逐张揭示）。
   final Set<int> _concealed = {};
 
+  /// 隐藏已持续的时长（秒）。超过 [_concealTimeout] 就强制揭示：
+  /// 飞行事件被合并/丢弃时（历史上就踩过「先 remove 再读」的坑）不该让
+  /// 整只手牌永久不可见，这里做兜底。
+  double _concealedAge = 0;
+  static const double _concealTimeout = 3;
+
   /// 手牌栏高度（与原 Flutter 版一致）。
   static const double barHeight = 96;
 
@@ -142,6 +148,14 @@ class HandBarComponent extends PositionComponent
     super.update(dt);
     // 栏被阶段 HUD 隐藏时清掉 hover，避免重新出现时残留上浮。
     if (!barVisible && _hoveredCard != null) _clearHover();
+    // 隐藏超时兜底：正常飞行 300~400ms 就会逐张揭示，3s 还藏着说明
+    // 动画没播起来（事件被丢弃），强制揭示，避免「手牌不显示」。
+    if (_concealed.isEmpty) {
+      _concealedAge = 0;
+    } else {
+      _concealedAge += dt;
+      if (_concealedAge > _concealTimeout) revealAll();
+    }
   }
 
   // ───────────────────────── 快照 ─────────────────────────
@@ -374,6 +388,7 @@ class HandBarComponent extends PositionComponent
   /// 返回被隐藏的下标列表（飞行终点定位用）。
   List<int> concealTrailing(int count) {
     if (count <= 0 || _cards.isEmpty) return const [];
+    _concealedAge = 0;
     final start = math.max(0, _cards.length - count);
     final indices = <int>[];
     for (var i = start; i < _cards.length; i++) {

@@ -89,8 +89,11 @@ mixin DuelFieldEffectMixin on FlameGame {
     if (isSelf ? _drawPlayingSelf : _drawPlayingOpp) return;
     final active = queue.active;
     if (active == null) return;
-    _concealedDrawTargets.remove(active.id);
+    // 注意顺序：先取再删。反过来写会永远读到空列表——飞行目标为空时
+    // playDrawFlight 直接 onDone，逐张 reveal 永远不触发，手牌就永久
+    // 停在「已隐藏」状态（表现为整只手牌不显示，但张数是错的）。
     final indices = _concealedDrawTargets[active.id] ?? const [];
+    _concealedDrawTargets.remove(active.id);
     if (isSelf) {
       _drawPlayingSelf = true;
     } else {
@@ -119,6 +122,9 @@ mixin DuelFieldEffectMixin on FlameGame {
     final isSelf = event.player == snapshot.myController;
     final bar = isSelf ? selfHandBar : oppHandBar;
     if (bar == null || targetIndices.isEmpty) {
+      // 兜底：没有可飞的目标（事件被合并/丢弃）时把隐藏的卡全部揭示，
+      // 否则这一手牌会永久不可见。
+      bar?.revealAll();
       onDone();
       return;
     }

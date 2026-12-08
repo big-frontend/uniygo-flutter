@@ -1,3 +1,4 @@
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +44,7 @@ class DuelFieldOrchestrator {
   DuelEffectNotifier get effect => container.read(duelEffectProvider.notifier);
   DuelChainNotifier get chain => container.read(duelChainProvider.notifier);
   DuelLogNotifier get log => container.read(duelLogProvider.notifier);
+  SelectNotifier get select => container.read(selectProvider.notifier);
 
   // ──────────────────────────────────────────
   // 开局 / 胜负
@@ -56,6 +58,7 @@ class DuelFieldOrchestrator {
   void handleStart(dynamic data) {
     final msg = data as MsgStart;
     board.applyStart(msg);
+    select.myController = msg.isPlayer0 ? 0 : 1;
     hud.applyStart(msg);
     effect.clearForNewDuel();
     chain.clearForNewDuel();
