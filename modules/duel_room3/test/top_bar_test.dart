@@ -5,7 +5,7 @@
 library;
 
 import 'package:duel_room3/field/widgets/menus/hud_action.dart';
-import 'package:duel_room3/field/widgets/menus/hud_top_right_bar.dart';
+import 'package:duel_room3/field/widgets/top_bar/top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,11 +21,11 @@ List<Rect> _boxes(WidgetTester tester) => [
 ];
 
 void main() {
-  group('HudTopRightBar', () {
+  group('TopBar', () {
     testWidgets('尺寸与节距按设计稿：方块 34、间距 8（节距 42）', (tester) async {
       await tester.pumpWidget(
         _wrap(
-          HudTopRightBar(
+          TopBar(
             s: 1,
             actions: [
               for (var i = 0; i < 4; i++)
@@ -55,7 +55,7 @@ void main() {
       const s = 0.42;
       await tester.pumpWidget(
         _wrap(
-          HudTopRightBar(
+          TopBar(
             s: s,
             actions: [
               for (var i = 0; i < 4; i++)
@@ -74,7 +74,7 @@ void main() {
       var taps = 0;
       await tester.pumpWidget(
         _wrap(
-          HudTopRightBar(
+          TopBar(
             s: 1,
             actions: [
               HudAction(
@@ -93,7 +93,7 @@ void main() {
     });
 
     testWidgets('没传动作时四个装饰方块是禁用态（可显示、不可点）', (tester) async {
-      await tester.pumpWidget(_wrap(const HudTopRightBar(s: 1, actions: [])));
+      await tester.pumpWidget(_wrap(const TopBar(s: 1, actions: [])));
 
       final buttons = tester.widgetList<IconButton>(find.byType(IconButton));
       expect(buttons, hasLength(4));
@@ -108,7 +108,7 @@ void main() {
     testWidgets('工具提示走 MD Tooltip', (tester) async {
       await tester.pumpWidget(
         _wrap(
-          HudTopRightBar(
+          TopBar(
             s: 1,
             actions: [HudAction(icon: Icons.menu, tooltip: '菜单', onTap: () {})],
           ),

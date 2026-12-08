@@ -11,6 +11,7 @@ import 'package:resource_data/card_info.dart' as pkg;
 import '../models/battle_presentation.dart';
 import '../models/card_move_event.dart';
 import '../models/chain_link.dart';
+import '../models/deck_top.dart';
 import '../models/draw_animation_event.dart';
 import '../models/field_card.dart';
 import '../models/lp_change_event.dart';
@@ -107,12 +108,15 @@ class DuelFieldState {
     this.selfRemoved = 0,
     this.oppDeck = 0,
     this.oppExtra = 0,
+    this.selfDeckTop,
+    this.oppDeckTop,
     this.oppGrave = 0,
     this.oppRemoved = 0,
     this.selfLp = 8000,
     this.opponentLp = 8000,
     this.startLp = 8000,
     this.currentPlayer = 0,
+    this.waitingForOpponent = false,
     this.phase = DuelPhase.idle,
     this.turnCount = 0,
     this.selfTimeLeft = 0,
@@ -173,6 +177,10 @@ class DuelFieldState {
   final int selfRemoved;
   final int oppDeck;
   final int oppExtra;
+
+  /// 卡组顶（MSG_DECK_TOP）；null = 未知/里侧无可见顶卡。
+  final DeckTopInfo? selfDeckTop;
+  final DeckTopInfo? oppDeckTop;
   final int oppGrave;
   final int oppRemoved;
   final int selfLp;
@@ -182,6 +190,13 @@ class DuelFieldState {
   /// LP 条按 lp/startLp 比例分档，不再硬编码 8000。默认 8000 兜底。
   final int startLp;
   final int currentPlayer;
+
+  /// 服务端下发过 MSG_WAITING：对手正在作答/确认，本机在等他。
+  ///
+  /// 这是「对手持有优先权」的协议信号，和 [currentPlayer] 不同——
+  /// 我的回合里对手响应连锁时 currentPlayer 仍是我，但这段空窗要靠
+  /// 本字段显示等待提示（见 3D 场地页）。自己的选择窗口一开就清掉。
+  final bool waitingForOpponent;
   final DuelPhase phase;
   final int turnCount;
 
@@ -306,12 +321,15 @@ class DuelFieldState {
     int? selfRemoved,
     int? oppDeck,
     int? oppExtra,
+    Object? selfDeckTop = _undefined,
+    Object? oppDeckTop = _undefined,
     int? oppGrave,
     int? oppRemoved,
     int? selfLp,
     int? opponentLp,
     int? startLp,
     int? currentPlayer,
+    bool? waitingForOpponent,
     DuelPhase? phase,
     int? turnCount,
     int? selfTimeLeft,
@@ -372,12 +390,19 @@ class DuelFieldState {
       selfRemoved: selfRemoved ?? this.selfRemoved,
       oppDeck: oppDeck ?? this.oppDeck,
       oppExtra: oppExtra ?? this.oppExtra,
+      selfDeckTop: identical(selfDeckTop, _undefined)
+          ? this.selfDeckTop
+          : selfDeckTop as DeckTopInfo?,
+      oppDeckTop: identical(oppDeckTop, _undefined)
+          ? this.oppDeckTop
+          : oppDeckTop as DeckTopInfo?,
       oppGrave: oppGrave ?? this.oppGrave,
       oppRemoved: oppRemoved ?? this.oppRemoved,
       selfLp: selfLp ?? this.selfLp,
       opponentLp: opponentLp ?? this.opponentLp,
       startLp: startLp ?? this.startLp,
       currentPlayer: currentPlayer ?? this.currentPlayer,
+      waitingForOpponent: waitingForOpponent ?? this.waitingForOpponent,
       phase: phase ?? this.phase,
       turnCount: turnCount ?? this.turnCount,
       selfTimeLeft: selfTimeLeft ?? this.selfTimeLeft,
@@ -703,17 +728,9 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
       final fillDefense = card.defense == null && info.defense >= 0;
       if (!fillAttack && !fillDefense) continue;
       patched ??= Map<String, FieldCard>.from(state.fieldCards);
-      patched[entry.key] = FieldCard(
-        code: card.code,
-        controller: card.controller,
-        zone: card.zone,
-        sequence: card.sequence,
-        position: card.position,
-        overlayCount: card.overlayCount,
-        disabled: card.disabled,
+      patched[entry.key] = card.copyWith(
         attack: card.attack ?? info.attack,
         defense: card.defense ?? info.defense,
-        name: card.name,
       );
     }
     if (patched != null) {
@@ -756,6 +773,7 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
       state = state.copyWith(
         selfHand: [...state.selfHand, ...msg.cards],
         selfDeck: state.selfDeck - msg.count,
+        selfDeckTop: null,
         drawAnimationEvent: drawEvent,
         drawAnimationTick: drawEvent.id,
       );
@@ -763,6 +781,7 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
       state = state.copyWith(
         opponentHand: [...state.opponentHand, ...drawnCodes],
         oppDeck: state.oppDeck - msg.count,
+        oppDeckTop: null,
         drawAnimationEvent: drawEvent,
         drawAnimationTick: drawEvent.id,
       );
@@ -978,6 +997,8 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
       oppExtra: oppExtra,
       oppGrave: oppGrave,
       oppRemoved: oppRemoved,
+      selfDeckTop: null,
+      oppDeckTop: null,
     );
   }
 
@@ -1024,6 +1045,11 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
       msg.from.location,
       msg.from.sequence,
     );
+    if (fromDeck) {
+      next = msg.from.controller == state.myController
+          ? next.copyWith(selfDeckTop: null)
+          : next.copyWith(oppDeckTop: null);
+    }
     next = _addCardToLocation(
       next,
       isOpponentDeckToHand ? 0 : msg.code,
@@ -1100,18 +1126,7 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
         cards = {...cards};
         changed = true;
       }
-      cards[key] = FieldCard(
-        code: current.code,
-        controller: current.controller,
-        zone: current.zone,
-        sequence: current.sequence,
-        position: current.position,
-        overlayCount: current.overlayCount,
-        disabled: action.disabled,
-        attack: current.attack,
-        defense: current.defense,
-        name: current.name,
-      );
+      cards[key] = current.copyWith(disabled: action.disabled);
     }
     if (changed) {
       state = state.copyWith(fieldCards: cards);
@@ -1151,18 +1166,7 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
     );
     final current = cards[key];
     if (current == null) return;
-    cards[key] = FieldCard(
-      code: current.code,
-      controller: current.controller,
-      zone: current.zone,
-      sequence: current.sequence,
-      position: current.position,
-      overlayCount: current.overlayCount,
-      disabled: current.disabled,
-      attack: attack,
-      defense: defense,
-      name: current.name,
-    );
+    cards[key] = current.copyWith(attack: attack, defense: defense);
   }
 
   /// 处理表示形式变化。
@@ -1182,18 +1186,7 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
     state = state.copyWith(
       fieldCards: {
         ...state.fieldCards,
-        key: FieldCard(
-          code: card.code,
-          controller: card.controller,
-          zone: card.zone,
-          sequence: card.sequence,
-          position: msg.curPosition,
-          overlayCount: card.overlayCount,
-          disabled: card.disabled,
-          attack: card.attack,
-          defense: card.defense,
-          name: card.name,
-        ),
+        key: card.copyWith(position: msg.curPosition),
       },
     );
   }
@@ -1308,6 +1301,10 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
             attack: action.attack ?? base?.attack,
             defense: action.defense ?? base?.defense,
             name: base?.name,
+            // counters 有 UPDATE_FLAG_COUNTERS 时是权威快照；否则沿用旧值。
+            counters: action.hasCounters
+                ? action.counters
+                : (base?.counters ?? const {}),
           ),
         },
       );
@@ -1747,6 +1744,9 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
       cardMoveEvent: null,
       phase: DuelPhase.idle,
       currentPlayer: 0,
+      waitingForOpponent: false,
+      selfDeckTop: null,
+      oppDeckTop: null,
     );
     addLog('决斗开始。');
   }
@@ -1756,12 +1756,22 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
     state = state.copyWith(
       currentPlayer: msg.player,
       turnCount: state.turnCount + 1,
+      // 新回合是对方的就是在等他；自己的回合先清掉上一段等待，
+      // 之后真有对手响应会再收到 MSG_WAITING。
+      waitingForOpponent: msg.player != state.myController,
     );
     addLog('的回合。', player: msg.player);
   }
 
   void handleWaiting(MsgWait msg) {
+    state = state.copyWith(waitingForOpponent: true);
     addLog('等待对手操作。');
+  }
+
+  /// 自己的选择窗口打开时调用：本机已有作答权，不再显示等待对手。
+  void clearWaitingForOpponent() {
+    if (!state.waitingForOpponent) return;
+    state = state.copyWith(waitingForOpponent: false);
   }
 
   /// 场上卡显示名：FieldCard.name 未回填（卡信息尚未异步入库）时
@@ -1915,18 +1925,14 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
       state = state.copyWith(
         fieldCards: {
           ...state.fieldCards,
-          key: FieldCard(
-            code: code,
-            controller: controller,
-            zone: _normalizeFieldZone(location),
-            sequence: _normalizeFieldSequence(location, sequence),
-            position: current?.position ?? 0,
-            overlayCount: current?.overlayCount ?? 0,
-            disabled: current?.disabled ?? false,
-            attack: current?.attack,
-            defense: current?.defense,
-            name: current?.name,
-          ),
+          key: current != null
+              ? current.copyWith(code: code)
+              : FieldCard(
+                  code: code,
+                  controller: controller,
+                  zone: _normalizeFieldZone(location),
+                  sequence: _normalizeFieldSequence(location, sequence),
+                ),
         },
       );
     }
@@ -1934,6 +1940,22 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
 
   void handleChained(MsgChained msg) {
     addLog('连锁 ${msg.chainIndex + 1} 已入链。');
+  }
+
+  /// 标记连锁被无效 / 效果被无效；保留链环，CL 序号不错位。
+  ///
+  /// [index] 是 [state.chains] 的 0 起下标；协议里的 chaincount 从 1 起，
+  /// 调用方需要先 -1。
+  void negateChain(int index, {bool disabled = false}) {
+    if (index < 0 || index >= state.chains.length) return;
+    final link = state.chains[index];
+    final next = link.copyWith(
+      negated: disabled ? link.negated : true,
+      disabled: disabled || link.disabled,
+    );
+    final chains = [...state.chains];
+    chains[index] = next;
+    state = state.copyWith(chains: chains);
   }
 
   void handleChainSolving(MsgChainSolving msg) {
@@ -2020,6 +2042,7 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
     _battlePresentationTimer = null;
     final didWin = msg.winPlayer == state.myController;
     state = state.copyWith(
+      waitingForOpponent: false,
       duelResult: <String, Object?>{
         'didWin': didWin,
         'winPlayer': msg.winPlayer,
@@ -2031,6 +2054,29 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
       },
     );
     addLog(didWin ? '决斗胜利。' : '决斗失败。');
+  }
+
+  /// 指示物增量：ADD_COUNTER 用正 delta，REMOVE_COUNTER 用负 delta。
+  /// 只处理场上卡；计数器归零时从 map 移除。
+  void applyCounter(
+    CardShortLocation location,
+    int counterType,
+    int delta,
+  ) {
+    if (!state.isOnFieldLocation(location.location)) return;
+    final key = state.fieldCardKey(
+      location.controller,
+      location.location,
+      location.sequence,
+    );
+    final card = state.fieldCards[key];
+    if (card == null) return;
+    state = state.copyWith(
+      fieldCards: {
+        ...state.fieldCards,
+        key: card.withCounter(counterType, delta),
+      },
+    );
   }
 
   void handleSet(MsgSet msg) {
@@ -2125,7 +2171,53 @@ class DuelFieldNotifier extends _$DuelFieldNotifier {
   void handleShuffleDeck(dynamic data) {
     final msg = data as MsgShuffleDeck;
     addLog('洗切了卡组。', player: msg.player);
-    state = state.withDeckShuffle(msg.player);
+    final isSelf = msg.player == state.myController;
+    state = state
+        .withDeckShuffle(msg.player)
+        .copyWith(
+          selfDeckTop: isSelf ? null : state.selfDeckTop,
+          oppDeckTop: isSelf ? state.oppDeckTop : null,
+        );
+  }
+
+  /// MSG_TAG_SWAP：Tag 模式队友上场，按快照重建该侧手牌/额外/卡组计数。
+  ///
+  /// 本方手牌/额外码是明文；对方手牌只保留张数占位（隐私），
+  /// 额外卡组是公开区，码可以落地。
+  void applyTagSwap(MsgTagSwap msg) {
+    final isSelf = msg.player == state.myController;
+    final handCodes = isSelf
+        ? (msg.handCodes.length == msg.handCount
+              ? msg.handCodes
+              : List<int>.filled(msg.handCount, 0))
+        : List<int>.filled(msg.handCount, 0);
+    final top = msg.topCode > 0
+        ? DeckTopInfo(code: msg.topCode)
+        : null;
+    state = isSelf
+        ? state.copyWith(
+            selfHand: handCodes,
+            selfDeck: msg.mainCount,
+            selfExtra: msg.extraCount,
+            selfExtraCodes: msg.extraCodes,
+            knownSelfExtraDeckCodes: msg.extraCodes,
+            selfDeckTop: top,
+          )
+        : state.copyWith(
+            opponentHand: handCodes,
+            oppDeck: msg.mainCount,
+            oppExtra: msg.extraCount,
+            opponentExtraCodes: msg.extraCodes,
+            oppDeckTop: top,
+          );
+  }
+
+  /// MSG_DECK_TOP：同步卡组顶（公开/翻转时才会下发）。
+  void handleDeckTop(MsgDeckTop msg) {
+    final top = DeckTopInfo(code: msg.code, isReversed: msg.isReversed);
+    state = msg.player == state.myController
+        ? state.copyWith(selfDeckTop: top)
+        : state.copyWith(oppDeckTop: top);
   }
 
   void handleDamageStepStart() {

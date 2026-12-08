@@ -1,4 +1,10 @@
 import 'package:duel_room1/field/duel_field_game.dart';
+import 'package:duel_room1/field/game/duel_field_anchor_mixin.dart';
+import 'package:duel_room1/field/game/duel_field_camera_mixin.dart';
+import 'package:duel_room1/field/game/duel_field_effect_mixin.dart';
+import 'package:duel_room1/field/game/duel_field_query_mixin.dart';
+import 'package:duel_room1/field/game/duel_field_scene_mixin.dart';
+import 'package:duel_room1/field/game/duel_field_snapshot_mixin.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/widgets.dart';
@@ -30,5 +36,24 @@ void main() {
 
     game.setHandBarsVisible(false);
     expect(game.camera.viewfinder.zoom, closeTo(reservedZoom, 1e-6));
+  });
+
+  test('game is composed of the split responsibility mixins', () {
+    final game = DuelFieldGame();
+    expect(game, isA<DuelFieldCameraMixin>());
+    expect(game, isA<DuelFieldSceneMixin>());
+    expect(game, isA<DuelFieldSnapshotMixin>());
+    expect(game, isA<DuelFieldQueryMixin>());
+    expect(game, isA<DuelFieldEffectMixin>());
+    expect(game, isA<DuelFieldAnchorMixin>());
+  });
+
+  test('draw queue lives on the game, not the page', () {
+    final game = DuelFieldGame();
+    // 队列状态归游戏层：页面只负责把事件推入 submitDrawEvent。
+    expect(
+      () => game.submitDrawEvent,
+      returnsNormally,
+    );
   });
 }

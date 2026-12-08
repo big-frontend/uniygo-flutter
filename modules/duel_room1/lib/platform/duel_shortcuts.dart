@@ -76,8 +76,8 @@ class DuelShortcuts extends ConsumerWidget {
     }
 
     // 2. 区域浏览器
-    if (overlay.openZoneBrowserKey != null) {
-      overlayN.closeZoneBrowser();
+    if (overlay.openMultiCardKey != null) {
+      overlayN.closeMultiCardInspector();
       return true;
     }
 

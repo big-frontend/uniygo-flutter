@@ -10,8 +10,8 @@ import '../../../theme/hud_theme.dart';
 /// 为什么做成「抽屉」而不是居中浮动卡片：3D 场景里居中面板会压住半个场地，
 /// 点卡时既看不清场地也看不清卡；贴边停靠后场地仍然可读。面板高度由父级
 /// Positioned(top/bottom) 决定，屏幕变矮时**效果文本内部滚动**，整块不溢出。
-class CardDetailPanel extends StatelessWidget {
-  const CardDetailPanel({
+class CardDetailInspector extends StatelessWidget {
+  const CardDetailInspector({
     super.key,
     required this.code,
     required this.info,
@@ -57,55 +57,64 @@ class CardDetailPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              card?.name ?? ('Card #$c'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: HudTheme.title.copyWith(fontSize: 13),
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: CardWidget(code: c, width: 168, height: 245),
-            ),
-            const SizedBox(height: 8),
-            if (card != null) ...[
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  _Chip(text: card.kindLabel),
-                  if (card.isMonster) _Chip(text: card.attributeText),
-                  if (card.isMonster && !card.isLink) _Chip(text: card.raceText),
-                  if (card.isMonster) _Chip(text: _rankText(card)),
-                  if (card.isPendulum)
-                    _Chip(
-                      text: '${card.lscale}/${card.rscale}',
+            // 整块内容滚动：矮屏（手机横屏只剩 170dp）时卡图 + 攻守 +
+            // 效果文本的总高度一定超过面板，只让效果文本滚动仍会溢出。
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      card?.name ?? ('Card #$c'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: HudTheme.title.copyWith(fontSize: 13),
                     ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              if (card.isMonster) Text(_attackText(card), style: _statStyle),
-              const SizedBox(height: 6),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Text(
-                    card.desc,
-                    style: HudTheme.caption.copyWith(
-                      color: HudTheme.textPrimary,
-                      fontSize: 11,
-                      height: 1.45,
+                    const SizedBox(height: 8),
+                    Center(
+                      child: CardWidget(code: c, width: 168, height: 245),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    if (card != null) ...[
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          _Chip(text: card.kindLabel),
+                          if (card.isMonster) _Chip(text: card.attributeText),
+                          if (card.isMonster && !card.isLink)
+                            _Chip(text: card.raceText),
+                          if (card.isMonster) _Chip(text: _rankText(card)),
+                          if (card.isPendulum)
+                            _Chip(
+                              text: '${card.lscale}/${card.rscale}',
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      if (card.isMonster)
+                        Text(_attackText(card), style: _statStyle),
+                      const SizedBox(height: 6),
+                      Text(
+                        card.desc,
+                        style: HudTheme.caption.copyWith(
+                          color: HudTheme.textPrimary,
+                          fontSize: 11,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(
+                      '#$c',
+                      style: HudTheme.caption.copyWith(
+                        color: HudTheme.textSecondary,
+                        fontSize: 9,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-            const SizedBox(height: 6),
-            Text(
-              '#$c',
-              style: HudTheme.caption.copyWith(
-                color: HudTheme.textSecondary,
-                fontSize: 9,
-                letterSpacing: 1,
               ),
             ),
           ],

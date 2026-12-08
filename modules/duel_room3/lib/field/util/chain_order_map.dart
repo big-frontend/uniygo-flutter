@@ -43,6 +43,23 @@ import 'package:duelink/duelink.dart'
 /// 场地魔法（FZONE）仍按 room1/room3 的既有约定归一化为魔陷区 5 号位：
 /// 3D 布局里场地魔法卡本身就占 `*_8_5` 槽，不归一化的话这条连锁的角标
 /// 永远查不到（桥接层与显示层共用这条归一化）。
+/// 场上卡槽 key → 是否无效（与 [chainOrderByZoneKey] 同 key 空间）。
+Map<String, bool> chainNegatedByZoneKey(List<ChainLink> chains) {
+  final negated = <String, bool>{};
+  for (var i = 0; i < chains.length; i++) {
+    final link = chains[i];
+    var zone = link.zone;
+    var sequence = link.sequence;
+    if ((zone & CARD_ZONE_FZONE) != 0) {
+      zone = CARD_ZONE_SZONE;
+      sequence = 5;
+    }
+    negated[zoneKeyOf(link.controller, zone, sequence)] =
+        link.negated || link.disabled;
+  }
+  return negated;
+}
+
 Map<String, int> chainOrderByZoneKey(List<ChainLink> chains) {
   final orderByKey = <String, int>{};
   for (var i = 0; i < chains.length; i++) {
@@ -90,6 +107,43 @@ Map<int, int> chainOrderByHandSequence(
 /// 作为 key（与 `Field3DLayout` 的槽位 label 同一套命名）。归属只看
 /// controller 是否等于 [myController]，因此镜像座位（myController=1）时
 /// 前缀会自动对调，调用方不需要再写一遍座位翻转。
+/// 手牌下标 → 是否无效（与 [chainOrderByHandSequence] 同 key 空间）。
+Map<int, bool> chainNegatedByHandSequence(
+  List<ChainLink> chains, {
+  required int controller,
+  required int myController,
+}) {
+  final negated = <int, bool>{};
+  for (final link in chains) {
+    if (link.zone != CARD_ZONE_HAND) continue;
+    if (link.controller != controller) continue;
+    negated[link.sequence] = link.negated || link.disabled;
+  }
+  return negated;
+}
+
+/// 区域堆 label → 是否无效（与 [chainOrderByPileLabel] 同 key 空间）。
+Map<String, bool> chainNegatedByPileLabel(
+  List<ChainLink> chains, {
+  required int myController,
+}) {
+  final negated = <String, bool>{};
+  for (final link in chains) {
+    final side = link.controller == myController ? 'self' : 'opp';
+    final String? label = switch (link.zone) {
+      CARD_ZONE_DECK => '${side}_deck',
+      CARD_ZONE_GRAVE => '${side}_grave',
+      CARD_ZONE_REMOVED => '${side}_removed',
+      CARD_ZONE_EXTRA => '${side}_extra',
+      _ => null,
+    };
+    if (label != null) {
+      negated[label] = link.negated || link.disabled;
+    }
+  }
+  return negated;
+}
+
 Map<String, int> chainOrderByPileLabel(
   List<ChainLink> chains, {
   required int myController,

@@ -152,8 +152,12 @@ class HandFanComponent extends Component3D {
   /// 手上发动的卡同样在连锁链上（room1 的 hand.dart 就有 chainOrderByIndex），
   /// 角标画在卡片左上角。这里直接写给 CardComponent，内容不变时其 setter
   /// 会短路，不会重复烘贴图。
-  void setChainOrders(Map<int, int> orders) {
+  void setChainOrders(
+    Map<int, int> orders, {
+    Map<int, bool> negated = const {},
+  }) {
     for (var i = 0; i < _entries.length; i++) {
+      _entries[i].card.chainNegated = negated[i] ?? false;
       _entries[i].card.chainSequence = orders[i];
     }
   }

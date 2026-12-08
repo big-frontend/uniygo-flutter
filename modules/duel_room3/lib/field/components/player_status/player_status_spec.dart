@@ -48,7 +48,7 @@ abstract final class PlayerStatusSpec {
   /// `588:8312` 160×34 @ (1430, 14)：四个 34×34 方块，节距 42。
   ///
   /// 只保留节距这两个常量：右上工具栏本身是 2D Widget
-  /// （`widgets/menus/hud_top_right_bar.dart`），配色与排版都在那边按
+  /// （`widgets/top_bar/top_bar.dart`），配色与排版都在那边按
   /// 设计稿直接写，这里只作为「设计稿规格自洽性」的断言依据
   /// （见 `test/hud_3d_layout_test.dart`）。
   static const double topBarBoxSize = 34;

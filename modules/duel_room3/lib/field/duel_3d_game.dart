@@ -10,15 +10,15 @@ import 'package:flame_3d/graphics.dart';
 import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../theme/cyber_palette.dart';
-import '../components/card/card_badges.dart';
-import 'duel_camera_mixin.dart';
-import 'duel_input_mixin.dart';
-import 'duel_scene_mixin.dart';
-import 'duel_3d_state_playback.dart';
-import '../fx/digit_atlas.dart';
-import '../models/field_layout.dart';
-import '../util/card_texture_cache.dart';
+import '../theme/cyber_palette.dart';
+import 'components/card/card_badges.dart';
+import 'game/duel_camera_mixin.dart';
+import 'game/duel_input_mixin.dart';
+import 'game/duel_scene_mixin.dart';
+import 'game/duel_3d_state_playback.dart';
+import 'fx/digit_atlas.dart';
+import 'models/field_layout.dart';
+import 'util/card_texture_cache.dart';
 
 /// 决斗 3D 场景主 Game（纯 flame_3d 单层渲染）。
 ///

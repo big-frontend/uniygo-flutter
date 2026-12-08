@@ -5,6 +5,7 @@ import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duelink/duelink.dart';
 
+import '../models/duel_notice.dart';
 import 'card_confirm_state.dart';
 import 'duel_field_state.dart';
 import 'field_overlay_state.dart';
@@ -277,7 +278,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         );
         // 新对局开始（首局或 Match 局间）：先清空上一局的作答/展示/浮层，
         // 避免 Match 局间状态串台，再由 handleStart 写入新局初始事实。
-        _selectN.clearSelect();
+        _selectN.resetForNewDuel();
         _confirmN.resetForNewDuel();
         _overlayN.clearLocalUi();
         _boardN.handleStart(innerMsg);
@@ -756,8 +757,211 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         }
         _sound.playDice();
         break;
+
+      // ── 局内猜拳 / 只展示提醒（之前 Unhandled 的 22 条） ──
+      case MSG_ROCK_PAPER_SCISSORS: // 局内猜拳出题
+        _selectN.applyRockPaperScissors(innerMsg as MsgRockPaperScissors);
+        break;
+      case MSG_HAND_RES: // 局内猜拳结果
+        {
+          final res = innerMsg as MsgHandRes;
+          final text =
+              '猜拳结果：' + _handLabel(res.result1) + ' vs ' + _handLabel(res.result2);
+          _boardN.addLog(text + '。');
+          _overlayN.showNotice(
+            text,
+            kind: res.result1 == res.result2
+                ? DuelNoticeKind.warning
+                : DuelNoticeKind.info,
+          );
+        }
+        break;
+      case MSG_MISSED_EFFECT: // 错过时点
+        {
+          final msg = innerMsg as MsgMissedEffect;
+          final name = _boardN.getCardInfo(msg.code)?.name ?? '卡片';
+          _boardN.addLog(name + ' 错过时点。', player: msg.player);
+          _overlayN.showNotice(name + ' 错过时点', kind: DuelNoticeKind.warning);
+        }
+        break;
+      case MSG_CHAIN_NEGATED: // 连锁被无效
+        {
+          final msg = innerMsg as MsgChainNegated;
+          // 引擎的 chaincount 从 1 起（current_chain[chaincount - 1]）。
+          _boardN.negateChain(msg.chainIndex - 1);
+          final text = '连锁 ' + msg.chainIndex.toString() + ' 被无效';
+          _boardN.addLog(text + '。');
+          _overlayN.showNotice(text, kind: DuelNoticeKind.danger);
+        }
+        break;
+      case MSG_CHAIN_DISABLED: // 连锁效果被无效
+        {
+          final msg = innerMsg as MsgChainDisabled;
+          _boardN.negateChain(msg.chainIndex - 1, disabled: true);
+          final text = '连锁 ' + msg.chainIndex.toString() + ' 的效果被无效';
+          _boardN.addLog(text + '。');
+          _overlayN.showNotice(text, kind: DuelNoticeKind.danger);
+        }
+        break;
+      case MSG_ADD_COUNTER: // 放置指示物
+        {
+          final msg = innerMsg as MsgAddCounter;
+          _boardN.applyCounter(msg.location, msg.counterType, msg.count);
+          final name = _cardNameAt(
+            msg.location.controller,
+            msg.location.location,
+            msg.location.sequence,
+          );
+          final text = name + ' 放置了 ' + msg.count.toString() + ' 个指示物';
+          _boardN.addLog(text + '。', player: msg.location.controller);
+          _overlayN.showNotice(text);
+        }
+        break;
+      case MSG_REMOVE_COUNTER: // 移除指示物
+        {
+          final msg = innerMsg as MsgRemoveCounter;
+          _boardN.applyCounter(msg.location, msg.counterType, -msg.count);
+          final name = _cardNameAt(
+            msg.location.controller,
+            msg.location.location,
+            msg.location.sequence,
+          );
+          final text = name + ' 移除了 ' + msg.count.toString() + ' 个指示物';
+          _boardN.addLog(text + '。', player: msg.location.controller);
+          _overlayN.showNotice(text);
+        }
+        break;
+      case MSG_SHOW_HINT: // 引擎提示文本
+        {
+          final msg = innerMsg as MsgShowHint;
+          if (msg.message.isNotEmpty) {
+            _overlayN.showNotice(msg.message);
+          }
+        }
+        break;
+      case MSG_CARD_HINT: // 卡片级 hint：内部描述状态，不弹窗
+        break;
+      case MSG_PLAYER_HINT: // 玩家级 hint：内部描述状态，不弹窗
+        break;
+      case MSG_RANDOM_SELECTED: // 随机选中
+        {
+          final msg = innerMsg as MsgRandomSelected;
+          final text = '随机选中了 ' + msg.count.toString() + ' 张卡';
+          _boardN.addLog(text + '。', player: msg.player);
+          _overlayN.showNotice(text);
+        }
+        break;
+      case MSG_SIBYL_NAME: // 神托/回放昵称
+        {
+          final msg = innerMsg as MsgSibylName;
+          _boardN.addLog('昵称：' + msg.name0 + ' / ' + msg.name1 + '。');
+        }
+        break;
+      case MSG_EQUIP: // 装备关系
+        {
+          final msg = innerMsg as MsgEquip;
+          final name = _cardNameAt(
+            msg.target.controller,
+            msg.target.location,
+            msg.target.sequence,
+          );
+          _boardN.addLog('装备关系更新：' + name + '。', player: msg.target.controller);
+        }
+        break;
+      case MSG_CANCEL_TARGET: // 取消取对象
+        {
+          final msg = innerMsg as MsgCancelTarget;
+          final name = _cardNameAt(
+            msg.target.controller,
+            msg.target.location,
+            msg.target.sequence,
+          );
+          _boardN.addLog('取消取对象：' + name + '。');
+        }
+        break;
+      case MSG_SWAP: // 场上交换（位置变化由后续 MOVE 体现）
+        _boardN.addLog('场上卡片交换位置。');
+        break;
+      case MSG_SWAP_GRAVE_DECK: // 墓地/卡组交换
+        _boardN.addLog('墓地与卡组交换。');
+        break;
+      case MSG_REVERSE_DECK: // 卡组翻转
+        _boardN.addLog('卡组顺序翻转。');
+        break;
+      case MSG_DECK_TOP: // 卡组顶变化
+        {
+          final msg = innerMsg as MsgDeckTop;
+          _boardN.handleDeckTop(msg);
+          final name = _boardN.getCardInfo(msg.code)?.name;
+          if (name != null && name.isNotEmpty) {
+            _boardN.addLog('卡组顶变为 ' + name + '。', player: msg.player);
+            _overlayN.showNotice('卡组顶：' + name);
+          }
+        }
+        break;
+      case MSG_SHUFFLE_SET_CARD: // 盖卡洗切
+        _boardN.addLog('盖放卡片被洗切。');
+        break;
+      case MSG_TAG_SWAP: // Tag 换人
+        {
+          final msg = innerMsg as MsgTagSwap;
+          _boardN.applyTagSwap(msg);
+          _boardN.addLog('Tag 换人。', player: msg.player);
+          _overlayN.showNotice(
+            'Tag 换人：队友上场',
+            kind: DuelNoticeKind.info,
+          );
+        }
+        break;
+      case MSG_MATCH_KILL: // Match Kill
+        _overlayN.showNotice(
+          '比赛结束标记：' + (innerMsg as MsgMatchKill).value.toString(),
+          kind: DuelNoticeKind.warning,
+        );
+        break;
+      case MSG_AI_NAME: // AI 名称
+        _boardN.addLog('AI：' + (innerMsg as MsgAiName).name + '。');
+        break;
+
       default: // 未处理的对局事件
-        console.log('Unhandled  event: ${gameMsg.func}');
+        console.log('Unhandled  event: ' + gameMsg.func.toString());
+    }
+  }
+
+  /// 指示物/装备等消息只带位置，这里按区域反查卡名。
+  String _cardNameAt(int controller, int location, int sequence) {
+    final state = _board;
+    var code = 0;
+    if ((location & CARD_ZONE_HAND) != 0) {
+      final hand = controller == state.myController
+          ? state.selfHand
+          : state.opponentHand;
+      if (sequence >= 0 && sequence < hand.length) {
+        code = hand[sequence];
+      }
+    } else if (state.isOnFieldLocation(location)) {
+      final key = state.fieldCardKey(controller, location, sequence);
+      code = state.fieldCards[key]?.code ?? 0;
+    } else {
+      final list = state.zoneCodeListFor(controller, location);
+      if (list != null && sequence >= 0 && sequence < list.length) {
+        code = list[sequence];
+      }
+    }
+    if (code <= 0) return '卡片';
+    return _boardN.getCardInfo(code)?.name ?? '卡片';
+  }
+
+  String _handLabel(int value) {
+    switch (value) {
+      case 1:
+        return '剪刀';
+      case 2:
+        return '石头';
+      case 3:
+        return '布';
+      default:
+        return '无';
     }
   }
 

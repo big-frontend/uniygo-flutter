@@ -19,7 +19,16 @@ import 'card_state.dart';
 bool sameCardContent(FieldCard a, FieldCard b) =>
     a.code == b.code &&
     a.position == b.position &&
-    a.overlayCount == b.overlayCount;
+    a.overlayCount == b.overlayCount &&
+    _sameCounters(a.counters, b.counters);
+
+bool _sameCounters(Map<int, int> a, Map<int, int> b) {
+  if (a.length != b.length) return false;
+  for (final entry in a.entries) {
+    if (b[entry.key] != entry.value) return false;
+  }
+  return true;
+}
 
 CardDiff diffFieldCards(
   Map<String, FieldCard> prev,

@@ -90,6 +90,9 @@ class DuelEngine {
   // ── 待应答的选择类消息（用于识别 WAITING 属于哪一方）──
   int? _pendingSelectFunc;
   int? _pendingSelectPlayer;
+
+  /// 本地 AI 的局内猜拳随机源（AI 不弹窗，直接出拳）。
+  final Random _rpsRandom = Random();
   Uint8List? _pendingSelectPayload;
   bool _sawRetryInPump = false;
 
@@ -465,6 +468,20 @@ class DuelEngine {
       }
 
       if (status == PROCESSOR_WAITING) {
+        // 局内猜拳是 1 字节必答，但没有可读的选项结构：AI 直接随机出拳。
+        if (_pendingSelectPlayer == _aiPlayer &&
+            _pendingSelectFunc == MSG_ROCK_PAPER_SCISSORS) {
+          final hand = 1 + _rpsRandom.nextInt(3);
+          _core!.setResponseb(_duel!, Uint8List.fromList([hand]));
+          _clearPendingSelect();
+          emptyWaitRetries = 0;
+          if (++autoAnswers > 512) {
+            console.log('DuelEngine: AI auto-answer limit reached, bail');
+            break;
+          }
+          continue;
+        }
+
         if (_pendingSelectPlayer == _aiPlayer && await _tryAutoAnswer()) {
           emptyWaitRetries = 0;
           if (++autoAnswers > 512) {
@@ -659,6 +676,7 @@ class DuelEngine {
     MSG_ANNOUNCE_NUMBER,
     MSG_ANNOUNCE_RACE,
     MSG_ANNOUNCE_CARD,
+    MSG_ROCK_PAPER_SCISSORS,
   };
 
   /// 不需要客户端应答、但会通过 PROCESSOR_WAIT 暂停一拍的展示类消息。

@@ -14,7 +14,7 @@ import 'package:duel_room2/field/widgets/duel_animation_layers.dart';
 import 'package:duel_room2/field/widgets/hud/hand_cards_bar.dart';
 import 'package:duel_room2/field/widgets/inspector/card_detail_drawer.dart';
 import 'package:duel_room2/field/widgets/inspector/duel_log_drawer.dart';
-import 'package:duel_room2/field/widgets/inspector/zone_browser_modal.dart';
+import 'package:duel_room2/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:duel_room2/field/widgets/menus/duel_field_popover_layout.dart';
 import 'package:duel_room2/field/widgets/menus/field_action_popover.dart';
 import 'package:duel_room2/field/widgets/menus/hand_action_popover.dart';
@@ -356,13 +356,13 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
         if (mounted) _overlayN.clearLocalUi();
       });
     }
-    final zoneBrowserKey = _overlay.openZoneBrowserKey;
-    final zoneBrowserEntries = zoneBrowserKey == null
-        ? const <ZoneBrowserCardEntry>[]
-        : ref.watch(zoneBrowserEntriesProvider(zoneBrowserKey));
-    final zoneBrowserActions = zoneBrowserKey == null
+    final multiCardKey = _overlay.openMultiCardKey;
+    final multiCardEntries = multiCardKey == null
+        ? const <MultiCardEntry>[]
+        : ref.watch(multiCardEntriesProvider(multiCardKey));
+    final multiCardActions = multiCardKey == null
         ? const <ActionMenuEntry>[]
-        : ref.watch(zoneBrowserActionsProvider(zoneBrowserKey));
+        : ref.watch(multiCardActionsProvider(multiCardKey));
     final handActionEntries = ref.watch(handActionMenuProvider);
     final phaseActionEntries = ref.watch(phaseActionMenuProvider);
     final fieldActionEntries = ref.watch(fieldActionMenuProvider);
@@ -450,11 +450,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
             _buildCancelButton(),
             _buildHandShuffleButton(),
             _buildHud(isMyTurn),
-            if (zoneBrowserKey != null)
-              _buildZoneBrowser(
-                zoneBrowserKey,
-                zoneBrowserEntries,
-                zoneBrowserActions,
+            if (multiCardKey != null)
+              _buildMultiCardInspector(
+                multiCardKey,
+                multiCardEntries,
+                multiCardActions,
               ),
             if (selectPromptMode != SelectPromptMode.none)
               _buildSelectOverlay(selectPromptMode),
@@ -621,23 +621,23 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
     return DuelFieldHud(
       players: widget.players,
       isMyTurn: isMyTurn,
-      onOpenZoneBrowser: openZoneBrowser,
+      onOpenMultiCardInspector: openMultiCardInspector,
     );
   }
 
-  Widget _buildZoneBrowser(
-    String zoneBrowserKey,
-    List<ZoneBrowserCardEntry> zoneBrowserEntries,
-    List<ActionMenuEntry> zoneBrowserActions,
+  Widget _buildMultiCardInspector(
+    String multiCardKey,
+    List<MultiCardEntry> multiCardEntries,
+    List<ActionMenuEntry> multiCardActions,
   ) {
-    return ZoneBrowserModal(
-      zoneBrowserKey: zoneBrowserKey,
-      cards: zoneBrowserEntries,
-      selectedCardSequence: _overlay.selectedZoneBrowserSequence,
-      onCardTap: inspectZoneBrowserCard,
-      onClose: closeZoneBrowser,
-      selectedActions: zoneBrowserActions,
-      hiddenCount: ref.watch(zoneHiddenCountProvider(zoneBrowserKey)),
+    return MultiCardInspector(
+      multiCardKey: multiCardKey,
+      cards: multiCardEntries,
+      selectedCardSequence: _overlay.selectedMultiCardSequence,
+      onCardTap: inspectMultiCardCard,
+      onClose: closeMultiCardInspector,
+      selectedActions: multiCardActions,
+      hiddenCount: ref.watch(zoneHiddenCountProvider(multiCardKey)),
       cardNameBuilder: (code) =>
           _boardN.getCardInfo(code)?.name ?? 'Card #$code',
     );
@@ -933,7 +933,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
   void _inspectCardMut(
     int? code, {
     bool preserveHandSelection = false,
-    bool preserveZoneBrowser = false,
+    bool preserveMultiCardInspector = false,
   }) {
     if (code == null || code <= 0) return;
     unawaited(_boardN.ensureCardInfo(code));
@@ -941,7 +941,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
       code,
       _boardN.getCardInfo(code),
       preserveHandSelection: preserveHandSelection,
-      preserveZoneBrowser: preserveZoneBrowser,
+      preserveMultiCardInspector: preserveMultiCardInspector,
     );
     console.log(
       'inspectCard: code=$code, info=${_overlay.inspectedCardInfo?.name}',
@@ -1068,23 +1068,23 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
 
   void handleZoneInspect(String zoneKey) {
     if (isBrowsableZone(zoneKey)) {
-      openZoneBrowser(zoneKey);
+      openMultiCardInspector(zoneKey);
     }
   }
 
-  void openZoneBrowser(String zoneKey) {
+  void openMultiCardInspector(String zoneKey) {
     _sound.playZoneOpen();
-    _overlayN.openZoneBrowser(zoneKey);
+    _overlayN.openMultiCardInspector(zoneKey);
   }
 
-  void closeZoneBrowser() {
-    if (!_overlayN.closeZoneBrowser()) return;
+  void closeMultiCardInspector() {
+    if (!_overlayN.closeMultiCardInspector()) return;
     _sound.playZoneClose();
   }
 
-  void inspectZoneBrowserCard(int sequence, int code) {
+  void inspectMultiCardCard(int sequence, int code) {
     unawaited(_boardN.ensureCardInfo(code));
-    _overlayN.applyZoneBrowserCardInspect(
+    _overlayN.applyMultiCardCardInspect(
       sequence,
       code,
       _boardN.getCardInfo(code),

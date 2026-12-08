@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'selector/card_grid_select_dialog.dart';
+import 'selector/duel_rps_dialog.dart';
 import 'selector/select_inline_action_bar.dart';
 import 'selector/select_option_dialog.dart';
 import 'selector/select_position_dialog.dart';
@@ -34,6 +35,28 @@ class DuelSelectOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final select = ref.watch(selectWindowProvider);
+    final selectN = ref.read(selectWindowProvider.notifier);
+    // 局内猜拳是独立必答窗口（不是 SelectState），优先于普通选择窗。
+    if (select.rpsPlayer != null) {
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: PopScope(
+              canPop: false,
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.55),
+                child: Center(
+                  child: DuelRpsDialog(
+                    onPick: selectN.respondRockPaperScissors,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     final current = select.currentSelect;
     if (current == null) return const SizedBox.shrink();
 
@@ -41,11 +64,8 @@ class DuelSelectOverlay extends ConsumerWidget {
     // modal/inline 分流由 biz 的纯函数判定：选项落在墓地/卡组/除外/
     // 对方手牌等不可点击区域时必须出 modal 卡网格，否则软锁。
     final mode = resolveSelectPromptMode(select, board);
-    final selectN = ref.read(selectWindowProvider.notifier);
     // 与场地页同一条 s：提示横幅是常驻浮层，尺寸/字号都按设计 canvas 收。
     final s = hudScaleOf(context);
-    final topRow = hudTopRowOf(ref.watch(duelRoomProvider));
-
     return Stack(
       children: [
         // 顶部提示横幅。
@@ -53,7 +73,7 @@ class DuelSelectOverlay extends ConsumerWidget {
         // 原来写死 top:8，加了 HUD 层之后正好压在对方卡背扇形（12..102）
         // 上面；现在跟等待提示 / 比分共用同一条「顶部行」规则。
         Positioned(
-          top: topRow * s,
+          top: kHudTopRow * s,
           left: 0,
           right: 0,
           child: Center(
@@ -141,7 +161,8 @@ class _ModalForSelect extends ConsumerWidget {
         // 是/否按钮恒显：cancelable 是「可取消窗口」语义（控制返回键），
         // 不是「可拒绝」；否则玩家无法拒绝发动效果（对局级错误）。
         return DuelYesNoDialog(
-          title: select.hint ?? '是否发动效果？',
+          title:
+              select.hint ?? (isEffect ? '是否发动效果？' : '是否执行？'),
           onYes: () => isEffect
               ? notifier.respondSelectEffectYn(true, generation: generation)
               : notifier.respondSelectYesNo(true, generation: generation),

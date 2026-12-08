@@ -26,9 +26,9 @@ String _zoneTitle(String zoneKey) {
   }
 }
 
-class ZoneBrowserModal extends StatelessWidget {
-  final String zoneBrowserKey;
-  final List<ZoneBrowserCardEntry> cards;
+class MultiCardInspector extends StatelessWidget {
+  final String multiCardKey;
+  final List<MultiCardEntry> cards;
   final int? selectedCardSequence;
   final void Function(int sequence, int code) onCardTap;
   final VoidCallback onClose;
@@ -40,9 +40,9 @@ class ZoneBrowserModal extends StatelessWidget {
   /// 空态会提示“里侧不可见”而不是“没有卡片”。
   final int hiddenCount;
 
-  const ZoneBrowserModal({
+  const MultiCardInspector({
     super.key,
-    required this.zoneBrowserKey,
+    required this.multiCardKey,
     required this.cards,
     required this.selectedCardSequence,
     required this.onCardTap,
@@ -107,7 +107,7 @@ class ZoneBrowserModal extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    _zoneTitle(zoneBrowserKey),
+                                    _zoneTitle(multiCardKey),
                                     style: const TextStyle(
                                       color: Color(0xFF00F0FF),
                                       fontSize: 16,
@@ -167,7 +167,7 @@ class ZoneBrowserModal extends StatelessWidget {
                                         final isSelected =
                                             selectedCardSequence ==
                                             entry.sequence;
-                                        return _ZoneBrowserCardTile(
+                                        return _MultiCardTile(
                                           code: code,
                                           name:
                                               cardNameBuilder?.call(code) ??
@@ -238,12 +238,12 @@ class ZoneBrowserModal extends StatelessWidget {
   }
 }
 
-@Preview(name: 'ZoneBrowserModal', size: Size(720, 560), brightness: Brightness.dark)
-Widget previewZoneBrowserModal() => ZoneBrowserModal(
-      zoneBrowserKey: 'self_grave',
+@Preview(name: 'MultiCardInspector', size: Size(720, 560), brightness: Brightness.dark)
+Widget previewMultiCardInspector() => MultiCardInspector(
+      multiCardKey: 'self_grave',
       cards: const [
-        ZoneBrowserCardEntry(sequence: 0, code: 89631139),
-        ZoneBrowserCardEntry(sequence: 1, code: 46986414),
+        MultiCardEntry(sequence: 0, code: 89631139),
+        MultiCardEntry(sequence: 1, code: 46986414),
       ],
       selectedCardSequence: 0,
       onCardTap: (_, _) {},
@@ -251,13 +251,13 @@ Widget previewZoneBrowserModal() => ZoneBrowserModal(
       cardNameBuilder: (code) => 'Card #$code',
     );
 
-class _ZoneBrowserCardTile extends StatelessWidget {
+class _MultiCardTile extends StatelessWidget {
   final int code;
   final String name;
   final bool isSelected;
   final VoidCallback onTap;
 
-  const _ZoneBrowserCardTile({
+  const _MultiCardTile({
     required this.code,
     required this.name,
     required this.isSelected,

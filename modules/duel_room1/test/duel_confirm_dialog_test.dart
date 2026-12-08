@@ -69,13 +69,13 @@ void main() {
     final overlay = container.read(fieldOverlayProvider.notifier);
     final confirm = container.read(cardConfirmProvider.notifier);
 
-    overlay.openZoneBrowser('self_grave');
+    overlay.openMultiCardInspector('self_grave');
     confirm.showConfirmPanel(title: '确认卡', codes: const [1001]);
-    overlay.applyInspect(1001, null, preserveZoneBrowser: true);
+    overlay.applyInspect(1001, null, preserveMultiCardInspector: true);
 
     expect(container.read(fieldOverlayProvider).showInspector, isTrue);
     expect(
-      container.read(fieldOverlayProvider).openZoneBrowserKey,
+      container.read(fieldOverlayProvider).openMultiCardKey,
       'self_grave',
     );
     expect(container.read(cardConfirmProvider).confirmPanel, isNotNull);
@@ -83,7 +83,7 @@ void main() {
     expect(container.read(fieldOverlayProvider).showInspector, isFalse);
     confirm.dismissConfirmPanel();
     expect(
-      container.read(fieldOverlayProvider).openZoneBrowserKey,
+      container.read(fieldOverlayProvider).openMultiCardKey,
       'self_grave',
     );
   });

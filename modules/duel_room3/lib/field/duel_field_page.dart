@@ -11,7 +11,10 @@ import 'package:biz/duel/models/field_zone_key.dart' show parseZoneKey;
 import 'package:biz/duel/models/playmat_resolved_action.dart';
 import 'package:biz/duel/models/select_state.dart';
 import 'package:biz/duel/room/duel_room_state.dart';
-import 'package:duel_room3/field/widgets/inspector/zone_browser.dart';
+import 'package:duel_room3/field/widgets/inspector/multi_card_inspector.dart';
+import 'package:duel_room3/field/widgets/log_drawer.dart';
+import 'package:duel_room3/field/widgets/observer_waiting_chip.dart';
+import 'package:duel_room3/field/widgets/top_bar/top_bar.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter/material.dart';
@@ -19,8 +22,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:duel_room3/field/util/hud.dart';
 import '../util/duel_room_exit.dart';
-import 'widgets/menus/hud_top_right_bar.dart';
-import 'widgets/inspector/card_detail_panel.dart';
+import 'widgets/top_bar/top_bar.dart';
+import 'widgets/inspector/card_detail_inspector.dart';
 import 'widgets/confirm/confirm_cards_dialog.dart';
 import 'widgets/confirm/confirm_floating_card.dart';
 import 'widgets/cyber_overlay.dart';
@@ -28,10 +31,12 @@ import 'widgets/duel_select_overlay.dart';
 import 'models/card_menu_request.dart';
 import 'widgets/menus/card_menu_overlay.dart';
 import '../theme/hud_theme.dart';
+import 'widgets/duel_notice_toast.dart';
+import 'widgets/opponent_waiting_pill.dart';
 import 'widgets/phase_banner.dart';
 import 'widgets/turn_order_hint.dart';
 import 'components/hand_fan/hand_fan_geometry.dart';
-import 'game/duel_3d_game.dart';
+import 'duel_3d_game.dart';
 import '../theme/cyber_skin.dart';
 import 'components/phase_rail/phase_rail_geometry.dart';
 import 'widgets/menus/hud_action.dart';
@@ -245,7 +250,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     // 牌堆区即使有牌（只渲染最上面那张）也走浏览器，方便翻整叠。
     final pileLabel = _pileSlotLabel(zoneKey);
     if (pileLabel != null) {
-      _overlayN.openZoneBrowser(pileLabel);
+      _overlayN.openMultiCardInspector(pileLabel);
       return;
     }
     final fieldCard = _board.fieldCards[zoneKey];
@@ -281,7 +286,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     // （controller_zone_sequence），统一翻译成浏览器要的 label。
     final pileLabel = _pileSlotLabel(slotId);
     if (pileLabel != null) {
-      _overlayN.openZoneBrowser(pileLabel);
+      _overlayN.openMultiCardInspector(pileLabel);
     }
   }
 
@@ -422,39 +427,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     if (_overlay.showInspector) _overlayN.dismissInspector();
   }
 
-  /// 阶段操作菜单（原来挂在右侧药丸导轨底部的闪电按钮上）。
-  ///
-  /// 现在入口是 HUD 右上的「阶段操作」方块，样式沿用原来的底部弹层。
-  void _showPhaseActions(BuildContext context, List<ActionMenuEntry> entries) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => SafeArea(
-        child: Container(
-          margin: const EdgeInsets.all(16),
-          decoration: HudTheme.glowPanel(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: Text('阶段操作', style: HudTheme.title),
-              ),
-              for (final entry in entries)
-                ListTile(
-                  title: Text(entry.label, style: HudTheme.body),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    entry.onTap();
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 顶部浮动确认卡的定位：owner == myController 时视为己方（底部手牌上方），
   /// 否则视为对方（顶部）。room3 无 room1 的 fieldAnchors 锚点，这里用固定
   /// 偏移贴近对应半场（右 150 避开右侧 LP 条 / 阶段轨道）。
@@ -503,9 +475,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     final room = ref.watch(duelRoomProvider);
     // 观战者没有立场：比分不显示，「我方 / 对方」也要换成中性称谓。
     final isDuelist = room.selfType.isDuelist;
-    // 「比分是否显示」和「别的浮层要不要让位」必须同源，见 hud_scale.dart。
-    final showMatchScore = hudShowsMatchScore(room);
-
     final isMyTurn = board.currentPlayer == board.myController;
     // 导轨点击切阶段：只有决斗者本人在自己回合才能点（观战者/对方回合禁点）。
     _game?.canTapPhase = isDuelist && isMyTurn;
@@ -530,7 +499,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     ref.listen<DuelFieldState>(duelFieldProvider, (prev, next) {
       if (prev == null || prev.phase == next.phase) return;
       if (next.phase == DuelPhase.idle) return;
-      _playBanner(_displayPhase(next.phase));
+      _playBanner(next.phase == DuelPhase.idle ? DuelPhase.dp : next.phase);
     });
 
     final hudTimer = formatDuelTimer(
@@ -538,7 +507,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     );
     // 倒计时呈现在场地中央（两块额外怪兽区之间），不在右上工具栏。
     if (_game != null) _game!.setTimer(hudTimer, mine: isMyTurn);
-    // HUD 缩放基准：`s = 屏高 / 900`，与 [PhaseBanner]、[HudTopRightBar] 同一条。
+    // HUD 缩放基准：`s = 屏高 / 900`，与 [PhaseBanner]、[TopBar] 同一条。
     //
     // 页面上所有**常驻浮层**（手牌扇形、区域计数条、连锁徽章、比分、等待
     // 提示、取消按钮、先后攻提示、浮动确认卡的偏移）都乘它，别写死像素——
@@ -546,7 +515,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     // 未缩放的元素就会明显比 HUD 大一圈（实机上柜台计数条曾比名牌大 2.4 倍）。
     //
     // 例外（刻意不缩）：**阅读 / 交互面**——操作条 ActionBar、卡片详情
-    // CardDetailPanel、浮动确认卡本体、区域浏览器、各类弹窗。它们要看清牌面、
+    // CardDetailInspector、浮动确认卡本体、区域浏览器、各类弹窗。它们要看清牌面、
     // 要能点中，收到 0.42 倍直接失效。
     final hudScale = hudScaleOf(context);
 
@@ -661,7 +630,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           // 手牌）已全部迁移到 3D（`HandFanComponent` / `PhaseRailComponent`
           // 以及 `Duel3DGame` 自持的两块名牌，世界锚定，平铺在场地旁
           // 相机）。这里只剩需要 Material 点击响应的按钮组，
-          // 所以直接挂 `HudTopRightBar`，不再经过 `DuelHudLayer`。
+          // 所以直接挂 `TopBar`，不再经过 `DuelHudLayer`。
           //
           // 定位沿用设计稿 `588:8312`：右缘贴画布 x=1590（不是贴屏幕右缘，
           // 宽屏上多出来的部分留在右侧，工具栏不会飘走），top 14。
@@ -670,8 +639,11 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
             top: 14 * hudScale,
             child: ValueListenableBuilder<bool>(
               valueListenable: CyberSkin.enabled,
-              builder: (context, cyberOn, _) => HudTopRightBar(
+              builder: (context, cyberOn, _) => TopBar(
                 s: hudScale,
+                room: room,
+                // 是否显示 BO3 比分：观战者不计分，第 1 局（0:0）也不显示。
+                showMatchScore: room.selfType.isDuelist && room.matchGamesPlayed > 0,
                 actions: [
                   HudAction(
                     icon: cyberOn ? Icons.flash_on : Icons.flash_off,
@@ -712,17 +684,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           // 第 1 局（0:0）画出来只是噪音，还会和回合信息抢视线。
           //
           // 顶边让到对方手牌扇形（3D 的 `handFanOpp`）之下，避免重叠。
-          if (showMatchScore)
-            Positioned(
-              top: kHudTopRow * hudScale,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: Center(
-                  child: _MatchScoreBadge(room: room, scale: hudScale),
-                ),
-              ),
-            ),
 
           // 右侧阶段导轨已由 3D 的 `PhaseRailComponent` 呈现（设计稿
           // 251..695 的梯形面板）。原来那根 38px 药丸柱在竖屏高度只有
@@ -731,7 +692,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 
           // 左上：连锁徽章。
           //
-          // 回合号、阶段、计时已由 [HudTopRightBar] 的
+          // 回合号、阶段、计时已由 [TopBar] 的
           // `TURN 04 / BP / 02:14` 呈现，双方 LP 由 3D 名牌呈现；区域计数条
           // （HAND/DECK/EXTRA/GY/B）按设计稿去掉。这里只保留设计稿没有、
           // 但对局确实需要的连锁徽章。
@@ -763,7 +724,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
             ),
 
           // 右上按钮组（赛博开关 / 阶段操作 / 日志 / 投降）由页面上方的
-          // [HudTopRightBar] 统一画成设计稿那排 34×34 方块——位置、描边、
+          // [TopBar] 统一画成设计稿那排 34×34 方块——位置、描边、
           // 节距都跟 F00 对齐，不再单独摆一排浮动按钮。
 
           // 左侧卡片详情：贴左缘停靠的抽屉（原来居中，压住半个场地）。
@@ -772,7 +733,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
               left: 12,
               top: 96,
               bottom: 132,
-              child: CardDetailPanel(
+              child: CardDetailInspector(
                 code: overlay.inspectedCardCode,
                 info: overlay.inspectedCardInfo,
                 onClose: _overlayN.dismissInspector,
@@ -810,51 +771,53 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
             Positioned(
               right: 24 * hudScale,
               bottom: 170 * hudScale,
-              child: _HudIconButton(
-                icon: Icons.close,
+              child: IconButton(
                 tooltip: '取消',
-                scale: hudScale,
-                onTap: _cancelOperation,
+                onPressed: _cancelOperation,
+                iconSize: 18 * hudScale,
+                padding: EdgeInsets.zero,
+                constraints: BoxConstraints.tight(Size.square(36 * hudScale)),
+                style: IconButton.styleFrom(
+                  foregroundColor: HudTheme.textPrimary,
+                  backgroundColor: HudTheme.panelBg,
+                  shape: const CircleBorder(),
+                  side: const BorderSide(color: HudTheme.panelBorder),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: Size.square(36 * hudScale),
+                ),
+                icon: const Icon(Icons.close),
               ),
             ),
 
-          // 等待提示。同样要躲开对方卡背扇形：扇形占到 102 设计 px，
-          // 比分徽章若也在，就把这行再往下推一格，两者不叠。
-          if (!isMyTurn && !select.isWaitingForInput)
+          // 等待对手提示（MSG_WAITING / 设计稿 688:1）：
+          // - 决斗者：紧凑的「等待对方选择」条；`waitingForOpponent` 让
+          //   自己的回合里对手响应连锁（currentPlayer 仍是我）也显示；
+          // - 观战者：没有「我方/对方」立场，沿用中性的 ENG 座位条。
+          if (!select.ownsCurrentWindow(board.myController) &&
+              !select.hasRpsPrompt &&
+              (board.waitingForOpponent || !isMyTurn))
             Positioned(
-              top: hudTopRowOf(room) * hudScale,
+              top: (isDuelist ? kHudOppWaitTop : kHudTopRow) * hudScale,
               left: 0,
               right: 0,
               child: Center(
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 14 * hudScale,
-                    vertical: 6 * hudScale,
-                  ),
-                  decoration: HudTheme.panel(radius: 16 * hudScale),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 12 * hudScale,
-                        height: 12 * hudScale,
-                        child: CircularProgressIndicator(
-                          strokeWidth: (2 * hudScale).clamp(0.8, 2.0),
-                          color: HudTheme.cyan,
-                        ),
+                child: isDuelist
+                    ? OpponentWaitingPill(scale: hudScale)
+                    : ObserverWaitingChip(
+                        label: oppSeatLabel,
+                        scale: hudScale,
                       ),
-                      SizedBox(width: 8 * hudScale),
-                      // 观战者不是「在等对方」，只是在旁观当前行动方。
-                      Text(
-                        '$oppSeatLabel 行动中…',
-                        style: HudTheme.caption.copyWith(
-                          fontSize: 11 * hudScale,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
+            ),
+
+          // 非阻塞提醒（错过时点 / 连锁无效 / 引擎提示 / 指示物变化）。
+          // 有选择窗口/RPS 时让位，避免盖在必答弹窗上。
+          if (!select.isWaitingForInput)
+            Positioned(
+              top: 170 * hudScale,
+              left: 0,
+              right: 0,
+              child: Center(child: DuelNoticeToast(scale: hudScale)),
             ),
 
           // 顶部浮动确认卡（A2b）：只读渲染 notifier 计时的当前下标，
@@ -938,257 +901,22 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           // 日志/聊天抽屉
           if (_logDrawerOpen)
             Positioned.fill(
-              child: _LogDrawer(
+              child: LogDrawer(
                 onClose: () => setState(() => _logDrawerOpen = false),
               ),
             ),
 
           // 区域浏览器：右侧停靠的**非模态**面板。不铺遮罩，面板左侧的场地
           // 仍然可点（点别的牌堆直接换内容）。上下让开工具栏与操作条。
-          if (overlay.openZoneBrowserKey != null)
+          if (overlay.openMultiCardKey != null)
             Positioned(
               right: 12,
               top: 96,
               bottom: 132,
-              child: ZoneBrowser(zoneKey: overlay.openZoneBrowserKey!),
+              child: MultiCardInspector(zoneKey: overlay.openMultiCardKey!),
             ),
         ],
       ),
     );
   }
 }
-
-/// 场地页顶部的 match 比分徽标：`1 : 0` + 局号。
-///
-/// 刻意做得小且半透明：场地页的信息主体是牌面与 LP，比分只是「这场打到
-/// 第几局、谁领先」的参考。领先方用金色，落后方用次级灰。
-class _MatchScoreBadge extends StatelessWidget {
-  const _MatchScoreBadge({required this.room, required this.scale});
-
-  final DuelRoomState room;
-
-  /// `s = 屏高 / 900`：比分徽章的尺寸/字号全部按设计 px 给，乘它落屏。
-  final double scale;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = scale;
-    final myLead = room.myMatchWins > room.opponentMatchWins;
-    final oppLead = room.opponentMatchWins > room.myMatchWins;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 14 * s, vertical: 5 * s),
-      decoration: HudTheme.panel(radius: 16 * s),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '${room.myMatchWins}',
-            style: TextStyle(
-              color: myLead ? HudTheme.gold : HudTheme.textSecondary,
-              fontSize: 15 * s,
-              fontWeight: FontWeight.w800,
-              fontFamily: 'JetBrains Mono',
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8 * s),
-            child: Text(
-              ':',
-              style: HudTheme.caption.copyWith(
-                fontSize: 11 * s,
-                color: HudTheme.textSecondary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Text(
-            '${room.opponentMatchWins}',
-            style: TextStyle(
-              color: oppLead ? HudTheme.gold : HudTheme.textSecondary,
-              fontSize: 15 * s,
-              fontWeight: FontWeight.w800,
-              fontFamily: 'JetBrains Mono',
-            ),
-          ),
-          SizedBox(width: 10 * s),
-          Container(
-            width: (1 * s).clamp(0.5, 1.0),
-            height: 12 * s,
-            color: HudTheme.panelBorder,
-          ),
-          SizedBox(width: 10 * s),
-          Text(
-            '第 ${room.matchGameNumber} 局',
-            style: HudTheme.caption.copyWith(
-              fontSize: 11 * s,
-              color: HudTheme.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HudIconButton extends StatelessWidget {
-  const _HudIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    required this.scale,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  /// `s = 屏高 / 900`。设计稿没有这颗按钮（取消是功能口），
-  /// 尺寸沿用 HUD 方块的量级：36 设计 px 圆钮。
-  final double scale;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = scale;
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18 * s),
-        child: Container(
-          width: 36 * s,
-          height: 36 * s,
-          alignment: Alignment.center,
-          decoration: HudTheme.panel(radius: 18 * s),
-          child: Icon(icon, color: HudTheme.textPrimary, size: 18 * s),
-        ),
-      ),
-    );
-  }
-}
-
-/// 决斗日志 + 聊天抽屉（右侧滑入）。
-class _LogDrawer extends ConsumerStatefulWidget {
-  const _LogDrawer({required this.onClose});
-
-  final VoidCallback onClose;
-
-  @override
-  ConsumerState<_LogDrawer> createState() => _LogDrawerState();
-}
-
-class _LogDrawerState extends ConsumerState<_LogDrawer> {
-  final _input = TextEditingController();
-
-  @override
-  void dispose() {
-    _input.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final logs = ref.watch(duelFieldProvider).duelLogs;
-    final chat = ref.watch(duelChatProvider).messages;
-    return Row(
-      children: [
-        Expanded(
-          child: GestureDetector(
-            onTap: widget.onClose,
-            child: const ColoredBox(color: Color(0x66000000)),
-          ),
-        ),
-        Container(
-          width: 320,
-          color: HudTheme.bgDeep,
-          padding: const EdgeInsets.all(12),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Text('决斗日志', style: HudTheme.title),
-                    const Spacer(),
-                    InkWell(
-                      onTap: widget.onClose,
-                      child: const Icon(
-                        Icons.close,
-                        color: HudTheme.textSecondary,
-                        size: 18,
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(color: HudTheme.panelBorder),
-                Expanded(
-                  child: ListView(
-                    reverse: true,
-                    children: [
-                      for (final log in logs.reversed)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Text(log, style: HudTheme.caption),
-                        ),
-                      if (chat.isNotEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 6),
-                          child: Text('—— 聊天 ——', style: HudTheme.caption),
-                        ),
-                      for (final msg in chat.reversed)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Text(
-                            '${msg.name}: ${msg.message}',
-                            style: HudTheme.caption.copyWith(
-                              color: HudTheme.cyan,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _input,
-                        style: HudTheme.body,
-                        decoration: const InputDecoration(
-                          hintText: '发送聊天…',
-                          hintStyle: HudTheme.caption,
-                          isDense: true,
-                          enabledBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: HudTheme.panelBorder),
-                          ),
-                        ),
-                        onSubmitted: _send,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.send, size: 18),
-                      color: HudTheme.cyan,
-                      onPressed: () => _send(_input.text),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _send(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
-    ref.read(duelChatProvider.notifier).sendChat(trimmed);
-    _input.clear();
-  }
-}
-
-
-
-/// idle（还没收到 MSG_NEW_PHASE）落在抽卡阶段，避免 HUD 空着。
-DuelPhase _displayPhase(DuelPhase phase) =>
-    phase == DuelPhase.idle ? DuelPhase.dp : phase;

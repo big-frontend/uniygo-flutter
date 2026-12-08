@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:duel_room3/field/util/hud.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;
 
-import '../components/phase_rail/phase_rail_geometry.dart';
 
 /// 设计稿 F03 的「回合阶段提示」横幅（L4a 浮层）。
 ///
@@ -207,7 +206,11 @@ class _PhaseBannerState extends State<PhaseBanner>
 
 // ───────────────────────── 横幅本体 ─────────────────────────
 
-/// 横幅的静态版式（设计稿 F03 逐像素还原）。
+/// 横幅的静态版式：简化版。
+///
+/// 只保留阶段代号 + 阶段英文名两行信息，去掉设计稿 F03 的左侧能量条、
+/// 阶段方块与阶段序列轴；尺寸从固定 602x90 收敛为内容自适应。
+/// 动画与生命周期（滑入 / 停留 / 滑出）保持原实现不变。
 class _BannerBody extends StatelessWidget {
   const _BannerBody({required this.phase, required this.s});
 
@@ -217,154 +220,57 @@ class _BannerBody extends StatelessWidget {
   /// 描边（设计稿实测 (164,199,57)）。
   static const Color _border = Color(0xFFA4C739);
 
-  /// 能量条 / 数值（设计稿实测 (215,255,62)，与场地 EMZ 行同色）。
+  /// 阶段代号（沿用设计稿的亮绿强调色）。
   static const Color _accent = Color(0xFFD7FF3E);
 
   /// 横幅底色（(10,32,48)）。
   static const Color _fill = Color(0xFF0A2030);
 
-  /// 方块填充（(18,42,20)）。
-  static const Color _boxFill = Color(0xFF122A14);
-
   /// 标题（(233,251,255)）。
   static const Color _title = Color(0xFFE9FBFF);
 
-  /// 阶段序列（(159,180,190)）。
-  static const Color _sequence = Color(0xFF9FB4BE);
-
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8 * s),
-      child: ColoredBox(
+    return Container(
+      alignment: Alignment.center,
+      padding: EdgeInsets.symmetric(horizontal: 24 * s, vertical: 14 * s),
+      decoration: BoxDecoration(
         color: _fill,
-        child: Stack(
-          children: [
-            // 左侧能量条：外框描边上再压 5px 亮条（描边本身 2px，
-            // 所以这里取 7 = 2 + 5，亮条才不会被描边吃掉一半）。
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 7 * s,
-              child: const ColoredBox(color: _accent),
+        borderRadius: BorderRadius.circular(8 * s),
+        border: Border.all(color: _border, width: 2 * s),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _phaseCode(phase),
+            style: TextStyle(
+              fontSize: 21 * s,
+              height: 1,
+              color: _accent,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1 * s,
             ),
-
-            // 当前阶段方块。
-            Positioned(
-              left: 8 * s,
-              top: 12 * s,
-              width: 78 * s,
-              height: 66 * s,
-              child: Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _boxFill,
-                  borderRadius: BorderRadius.circular(5 * s),
-                  border: Border.all(color: _accent, width: 1.5 * s),
-                ),
-                child: Text(
-                  _phaseCode(phase),
-                  style: TextStyle(
-                    fontSize: 21 * s,
-                    height: 1,
-                    color: _accent,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1 * s,
-                  ),
-                ),
-              ),
+          ),
+          SizedBox(height: 8 * s),
+          Text(
+            _phaseEnglishLabel(phase),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 15 * s,
+              height: 1,
+              color: _title,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8 * s,
             ),
-
-            // 大标题：`BATTLE PHASE`（`L4a ` 是浮层层级标注，不是文案）。
-            Positioned(
-              left: 106 * s,
-              top: 23 * s,
-              right: 60 * s,
-              child: Text(
-                _phaseEnglishLabel(phase),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15 * s,
-                  height: 1,
-                  color: _title,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8 * s,
-                ),
-              ),
-            ),
-
-            // 阶段序列：6 个阶段的缩略轴，填充标题下方的横向空间。
-            // 设计稿基线 y=436（横幅内 51），字号 10、行高 1 时字形顶
-            // 比容器顶低 1.8，所以容器取 49 而不是字形顶 51。
-            Positioned(
-              left: 106 * s,
-              top: 49 * s,
-              right: 60 * s,
-              child: _PhaseSequence(s: s),
-            ),
-
-            // 描边画在最上层（压在能量条与内容之上，保证边缘锐利）。
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8 * s),
-                  border: Border.all(color: _border, width: 2 * s),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
-
-/// `DP · SP · M1 · BP · M2 · EP`。
-///
-/// 设计稿里 6 个阶段亮度一致，当前阶段靠左侧大号方块表达，这里不做高亮。
-class _PhaseSequence extends StatelessWidget {
-  const _PhaseSequence({required this.s});
-
-  final double s;
-
-  @override
-  Widget build(BuildContext context) {
-    const phases = PhaseRailGeometry.phases;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < phases.length; i++) ...[
-          if (i > 0)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8.8 * s),
-              child: Text(
-                '·',
-                style: TextStyle(
-                  fontSize: 10 * s,
-                  height: 1,
-                  color: _BannerBody._sequence,
-                ),
-              ),
-            ),
-          Text(
-            _phaseCode(phases[i]),
-            style: TextStyle(
-              fontSize: 10 * s,
-              height: 1,
-              color: _BannerBody._sequence,
-              fontFamily: 'monospace',
-              letterSpacing: 1 * s,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
 /// 阶段代号（横幅左侧的 DP/SP/M1…）。
 String _phaseCode(DuelPhase phase) => switch (phase) {
   DuelPhase.sp => 'SP',

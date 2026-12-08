@@ -10,9 +10,9 @@ class ActionMenuEntry {
 }
 
 /// 区域浏览弹窗中的一张卡（区域序号 + 卡号）。
-class ZoneBrowserCardEntry {
+class MultiCardEntry {
   final int sequence;
   final int code;
 
-  const ZoneBrowserCardEntry({required this.sequence, required this.code});
+  const MultiCardEntry({required this.sequence, required this.code});
 }

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import '../../constants.dart';
 import '../../model/card.dart';
+import '../../model/hand_type.dart';
 import '../../protocol/buffer_io.dart';
 
 /// CTOS_RESPONSE (1)
@@ -59,6 +60,9 @@ class CtosGameMsgResponse {
   final List<int>? selectCounterValues;
   final List<int>? sortCardIndices;
 
+  /// 局内猜拳（MSG_ROCK_PAPER_SCISSORS 响应）：1=剪刀 2=石头 3=布。
+  final int? selectRpsHand;
+
   const CtosGameMsgResponse._({
     this.selectIdleCmdCode,
     this.selectPlace,
@@ -70,6 +74,7 @@ class CtosGameMsgResponse {
     this.selectBattleCmdValue,
     this.selectCounterValues,
     this.sortCardIndices,
+    this.selectRpsHand,
   });
 
   /// 选择空闲阶段指令（MSG_SELECT_IDLE_CMD 响应）。
@@ -102,6 +107,10 @@ class CtosGameMsgResponse {
   /// 排卡序（MSG_SORT_CARD 响应）。
   factory CtosGameMsgResponse.sortCard(List<int> indices) =>
       CtosGameMsgResponse._(sortCardIndices: indices);
+
+  /// 局内猜拳（MSG_ROCK_PAPER_SCISSORS 响应，1 字节）。
+  factory CtosGameMsgResponse.selectRps(HandType hand) =>
+      CtosGameMsgResponse._(selectRpsHand: hand.value);
 
   int get protoId => CTOS_RESPONSE;
 
@@ -143,6 +152,8 @@ class CtosGameMsgResponse {
 
   bool get isSortCard => sortCardIndices != null;
 
+  bool get isSelectRps => selectRpsHand != null;
+
   String get variantType {
     if (isSelectIdleCmd) return 'selectIdleCmd';
     if (isSelectPlace) return 'selectPlace';
@@ -154,6 +165,7 @@ class CtosGameMsgResponse {
     if (isSelectBattleCmd) return 'selectBattleCmd';
     if (isSelectCounter) return 'selectCounter';
     if (isSortCard) return 'sortCard';
+    if (isSelectRps) return 'selectRps';
     return 'unknown';
   }
 
@@ -182,6 +194,8 @@ class CtosGameMsgResponse {
       for (final v in selectCounterValues!) w.writeInt16(v);
     } else if (sortCardIndices != null) {
       for (final i in sortCardIndices!) w.writeUint8(i);
+    } else if (selectRpsHand != null) {
+      w.writeUint8(selectRpsHand!);
     }
     return w.toBytes();
   }

@@ -1,9 +1,15 @@
 /// 指示物分配 / 宣言卡名 / LP 条 / 卡片详情面板的 widget 测试。
 library;
 
+import 'package:biz/duel/field/field_overlay_state.dart';
 import 'package:biz/duel/models/select_state.dart';
+import 'package:duel_room3/field/widgets/duel_notice_toast.dart';
+import 'package:duel_room3/field/widgets/opponent_waiting_pill.dart';
+import 'package:duel_room3/field/widgets/selector/duel_rps_dialog.dart';
+import 'package:duelink/duelink.dart' show HandType;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:duel_room3/field/widgets/selector/announce_card_dialog.dart';
-import 'package:duel_room3/field/widgets/inspector/card_detail_panel.dart';
+import 'package:duel_room3/field/widgets/inspector/card_detail_inspector.dart';
 import 'package:duel_room3/field/widgets/selector/counter_allocator_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +20,60 @@ Widget _wrap(Widget child) => MaterialApp(
 );
 
 void main() {
+  group('DuelRpsDialog', () {
+    testWidgets('三个出拳按钮都回传对应 HandType', (tester) async {
+      HandType? picked;
+      await tester.pumpWidget(
+        _wrap(DuelRpsDialog(onPick: (hand) => picked = hand)),
+      );
+      expect(find.text('猜拳'), findsOneWidget);
+      await tester.tap(find.text('石头'));
+      expect(picked, HandType.rock);
+      await tester.tap(find.text('剪刀'));
+      expect(picked, HandType.scissors);
+      await tester.tap(find.text('布'));
+      expect(picked, HandType.paper);
+    });
+  });
+
+  group('DuelNoticeToast', () {
+    testWidgets('显示提醒文本，超时后自动消失', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: _wrap(const DuelNoticeToast(scale: 1)),
+        ),
+      );
+      expect(find.text('错过时点'), findsNothing);
+      container.read(fieldOverlayProvider.notifier).showNotice('错过时点');
+      await tester.pump();
+      expect(find.text('错过时点'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('错过时点'), findsNothing);
+    });
+  });
+
+  group('OpponentWaitingPill', () {
+    testWidgets('设计稿尺寸 132×40 与单行文案', (tester) async {
+      await tester.pumpWidget(_wrap(const OpponentWaitingPill(scale: 1)));
+      expect(find.text('等待对方选择'), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(OpponentWaitingPill)),
+        const Size(132, 40),
+      );
+    });
+
+    testWidgets('随 HUD 缩放系数等比缩放', (tester) async {
+      await tester.pumpWidget(_wrap(const OpponentWaitingPill(scale: 0.5)));
+      expect(
+        tester.getSize(find.byType(OpponentWaitingPill)),
+        const Size(66, 20),
+      );
+    });
+  });
+
   group('CounterAllocatorDialog', () {
     const select = SelectState(
       type: SelectType.counter,
@@ -114,11 +174,11 @@ void main() {
     });
   });
 
-  group('CardDetailPanel 攻守显示', () {
+  group('CardDetailInspector 攻守显示', () {
     testWidgets('魔法卡不显示 ATK/DEF', (tester) async {
       await tester.pumpWidget(
         _wrap(
-          CardDetailPanel(
+          CardDetailInspector(
             code: 55144522,
             info: const CardInfo(code: 55144522, type: 0x2, name: '融合'),
             onClose: () {},
@@ -131,7 +191,7 @@ void main() {
     testWidgets('怪兽显示 ATK/DEF；连接怪不显示 DEF', (tester) async {
       await tester.pumpWidget(
         _wrap(
-          CardDetailPanel(
+          CardDetailInspector(
             code: 89631139,
             info: const CardInfo(
               code: 89631139,
@@ -148,7 +208,7 @@ void main() {
 
       await tester.pumpWidget(
         _wrap(
-          CardDetailPanel(
+          CardDetailInspector(
             code: 1,
             info: const CardInfo(
               code: 1,
@@ -167,7 +227,7 @@ void main() {
     testWidgets('负攻守显示 ?', (tester) async {
       await tester.pumpWidget(
         _wrap(
-          CardDetailPanel(
+          CardDetailInspector(
             code: 2,
             info: const CardInfo(
               code: 2,

@@ -13,19 +13,19 @@ import 'player_status_card.dart';
 /// 顶部 HUD：返回按钮 + 双方 PlayerStatusCard + PhaseBar。
 ///
 /// 玩家名从 [players] 解析，其余字段直连 [duelFieldProvider]；打开区域
-/// 浏览器（墓地/除外/额外）与退出决斗分别经 [onOpenZoneBrowser] /
+/// 浏览器（墓地/除外/额外）与退出决斗分别经 [onOpenMultiCardInspector] /
 /// backHomeDialog 处理。
 class DuelFieldHud extends ConsumerWidget {
   const DuelFieldHud({
     super.key,
     required this.players,
     required this.isMyTurn,
-    required this.onOpenZoneBrowser,
+    required this.onOpenMultiCardInspector,
   });
 
   final List<PlayerInfo> players;
   final bool isMyTurn;
-  final void Function(String zoneKey) onOpenZoneBrowser;
+  final void Function(String zoneKey) onOpenMultiCardInspector;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,9 +91,9 @@ class DuelFieldHud extends ConsumerWidget {
                       extraCount: board.oppExtra,
                       graveCount: board.oppGrave,
                       removedCount: board.oppRemoved,
-                      onExtraTap: () => onOpenZoneBrowser('opp_extra'),
-                      onGraveTap: () => onOpenZoneBrowser('opp_grave'),
-                      onRemovedTap: () => onOpenZoneBrowser('opp_removed'),
+                      onExtraTap: () => onOpenMultiCardInspector('opp_extra'),
+                      onGraveTap: () => onOpenMultiCardInspector('opp_grave'),
+                      onRemovedTap: () => onOpenMultiCardInspector('opp_removed'),
                     ),
                     const SizedBox(width: 16),
                     PhaseBar(
@@ -114,9 +114,9 @@ class DuelFieldHud extends ConsumerWidget {
                       extraCount: board.selfExtra,
                       graveCount: board.selfGrave,
                       removedCount: board.selfRemoved,
-                      onExtraTap: () => onOpenZoneBrowser('self_extra'),
-                      onGraveTap: () => onOpenZoneBrowser('self_grave'),
-                      onRemovedTap: () => onOpenZoneBrowser('self_removed'),
+                      onExtraTap: () => onOpenMultiCardInspector('self_extra'),
+                      onGraveTap: () => onOpenMultiCardInspector('self_grave'),
+                      onRemovedTap: () => onOpenMultiCardInspector('self_removed'),
                     ),
                   ],
                 ),

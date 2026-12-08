@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:biz/duel/models/deck_top.dart';
 import 'package:biz/duel/models/field_card.dart';
 import 'package:biz/duel/models/field_zone_key.dart' show parseZoneKey;
 import 'package:duelink/duelink.dart'
@@ -58,6 +59,9 @@ class ZoneGridComponent extends Component3D {
   final Map<String, ZoneSlot3D> _slotByLabel;
 
   final Map<String, CardMotion> _byKey = {};
+
+  /// 公开的卡组顶卡（MSG_DECK_TOP isReversed=true 时显示），按 deck label 索引。
+  final Map<String, CardComponent> _deckTopCards = {};
   Map<String, FieldCard> _snapshot = {};
 
   /// 场上卡动画补间引擎（所有卡共用一条 tick）。
@@ -203,21 +207,73 @@ class ZoneGridComponent extends Component3D {
     _byKey[zoneKey]?.card.selectable = value;
   }
 
-  /// 左上角连锁序列（null 清除）。
-  void setChainSequence(String zoneKey, int? sequence) {
-    _byKey[zoneKey]?.card.chainSequence = sequence;
+  /// 左上角连锁序列（null 清除）；negated 时画无效样式。
+  void setChainSequence(String zoneKey, int? sequence, {bool negated = false}) {
+    final card = _byKey[zoneKey]?.card;
+    if (card == null) return;
+    card.chainNegated = negated;
+    card.chainSequence = sequence;
   }
 
   /// 按**区域 label**（self_grave / opp_removed / self_extra …）写连锁角标。
   ///
   /// 侧区的卡在 _byKey 里用的是卡槽 key（0_16_0 这种），而连锁映射按区域
   /// 归并（墓地整叠共用一个序号），所以这里按 label 反查。
-  void setChainSequenceByLabel(String label, int? sequence) {
+  void setChainSequenceByLabel(
+    String label,
+    int? sequence, {
+    bool negated = false,
+  }) {
     for (final motion in _byKey.values) {
       if (motion.slot.label != label) continue;
+      motion.card.chainNegated = negated;
       motion.card.chainSequence = sequence;
       return;
     }
+  }
+
+  /// 卡组顶公开卡：top 为 null / 未翻转 / code<=0 时移除。
+  void setDeckTop(
+    String label,
+    DeckTopInfo? top, {
+    required bool faceOpponent,
+  }) {
+    final existing = _deckTopCards[label];
+    if (top == null || !top.isReversed || top.code <= 0) {
+      if (existing != null) {
+        existing.removeFromParent();
+        _deckTopCards.remove(label);
+      }
+      return;
+    }
+    if (existing != null) {
+      existing.setFace(code: top.code, faceDown: false);
+      return;
+    }
+    ZoneSlot3D? slot;
+    for (final candidate in _slotByKey.values) {
+      if (candidate.label == label) {
+        slot = candidate;
+        break;
+      }
+    }
+    if (slot == null) return;
+    final card = CardComponent(code: top.code, faceDown: false);
+    final center = Field3DLayout.cardCenter(slot);
+    card.position.setFrom(Vector3(center.x, center.y + 0.03, center.z));
+    card.rotation.setFrom(
+      Quaternion.euler(
+        Field3DLayout.orientedCardYaw(
+          0,
+          isMonsterZone: false,
+          faceOpponent: faceOpponent,
+        ),
+        0,
+        0,
+      ),
+    );
+    add(card);
+    _deckTopCards[label] = card;
   }
 
   /// 右上角红点提醒。
@@ -284,6 +340,7 @@ class ZoneGridComponent extends Component3D {
         faceDown: Field3DLayout.isFacedown(entry.value.position),
       );
       motion.card.overlayCount = entry.value.overlayCount;
+      motion.card.counters = entry.value.counters;
       // 额外怪兽区的角标是**素材数**：素材变化要立刻反映到右下角。
       if (motion.slot.role == ZoneRole.extraMonster) {
         motion.card.count = entry.value.overlayCount;
@@ -340,7 +397,11 @@ class ZoneGridComponent extends Component3D {
     for (final motion in _byKey.values) {
       motion.card.removeFromParent();
     }
+    for (final card in _deckTopCards.values) {
+      card.removeFromParent();
+    }
     _byKey.clear();
+    _deckTopCards.clear();
     _tweens.clear();
   }
 
@@ -353,6 +414,7 @@ class ZoneGridComponent extends Component3D {
       faceDown: Field3DLayout.isFacedown(card.position),
       overlayCount: card.overlayCount,
     );
+    component.counters = card.counters;
 
     final motion = CardMotion(
       slot: slot,

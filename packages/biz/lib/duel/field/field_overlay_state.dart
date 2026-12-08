@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:resource_data/card_info.dart' as pkg;
 
+import '../models/duel_notice.dart';
 import '../models/field_card.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -20,11 +23,13 @@ class FieldOverlayState {
     this.inspectedCardCode,
     this.inspectedCardInfo,
     this.selectedHandSequence,
-    this.selectedZoneBrowserSequence,
+    this.selectedMultiCardSequence,
     this.selectedFieldCard,
-    this.openZoneBrowserKey,
+    this.openMultiCardKey,
     this.showInspector = false,
     this.showPhaseMenu = false,
+    this.notice,
+    this.noticeTick = 0,
   });
 
   /// 当前检视的卡片（详情抽屉数据源）。
@@ -35,34 +40,42 @@ class FieldOverlayState {
   final int? selectedHandSequence;
 
   /// 区域浏览器中选中的卡片下标（浏览器操作菜单的锚点）。
-  final int? selectedZoneBrowserSequence;
+  final int? selectedMultiCardSequence;
 
   /// 当前选中的场上卡（场上操作菜单的锚点）。
   final FieldCard? selectedFieldCard;
 
   /// 当前打开的区域浏览器 key（`self_grave` / `opp_extra` 等）。
-  final String? openZoneBrowserKey;
+  final String? openMultiCardKey;
 
   final bool showInspector;
   final bool showPhaseMenu;
 
+  /// 当前非阻塞提醒（MSG_MISSED_EFFECT 等）。null = 不显示。
+  final DuelNotice? notice;
+
+  /// 提醒序号：每次 showNotice 自增，页面按它重播进场。
+  final int noticeTick;
+
   /// 是否有任何本地弹层处于打开/选中状态。
   bool get hasAnyOverlayOpen =>
       selectedHandSequence != null ||
-      selectedZoneBrowserSequence != null ||
+      selectedMultiCardSequence != null ||
       selectedFieldCard != null ||
-      openZoneBrowserKey != null ||
+      openMultiCardKey != null ||
       showPhaseMenu;
 
   FieldOverlayState copyWith({
     Object? inspectedCardCode = _undefined,
     Object? inspectedCardInfo = _undefined,
     Object? selectedHandSequence = _undefined,
-    Object? selectedZoneBrowserSequence = _undefined,
+    Object? selectedMultiCardSequence = _undefined,
     Object? selectedFieldCard = _undefined,
-    Object? openZoneBrowserKey = _undefined,
+    Object? openMultiCardKey = _undefined,
     bool? showInspector,
     bool? showPhaseMenu,
+    Object? notice = _undefined,
+    int? noticeTick,
   }) {
     return FieldOverlayState(
       inspectedCardCode: identical(inspectedCardCode, _undefined)
@@ -74,18 +87,22 @@ class FieldOverlayState {
       selectedHandSequence: identical(selectedHandSequence, _undefined)
           ? this.selectedHandSequence
           : selectedHandSequence as int?,
-      selectedZoneBrowserSequence:
-          identical(selectedZoneBrowserSequence, _undefined)
-          ? this.selectedZoneBrowserSequence
-          : selectedZoneBrowserSequence as int?,
+      selectedMultiCardSequence:
+          identical(selectedMultiCardSequence, _undefined)
+          ? this.selectedMultiCardSequence
+          : selectedMultiCardSequence as int?,
       selectedFieldCard: identical(selectedFieldCard, _undefined)
           ? this.selectedFieldCard
           : selectedFieldCard as FieldCard?,
-      openZoneBrowserKey: identical(openZoneBrowserKey, _undefined)
-          ? this.openZoneBrowserKey
-          : openZoneBrowserKey as String?,
+      openMultiCardKey: identical(openMultiCardKey, _undefined)
+          ? this.openMultiCardKey
+          : openMultiCardKey as String?,
       showInspector: showInspector ?? this.showInspector,
       showPhaseMenu: showPhaseMenu ?? this.showPhaseMenu,
+      notice: identical(notice, _undefined)
+          ? this.notice
+          : notice as DuelNotice?,
+      noticeTick: noticeTick ?? this.noticeTick,
     );
   }
 }
@@ -96,8 +113,38 @@ class FieldOverlayState {
 /// override 隔离。
 @Riverpod(keepAlive: true)
 class FieldOverlayNotifier extends _$FieldOverlayNotifier {
+  Timer? _noticeTimer;
+
   @override
-  FieldOverlayState build() => const FieldOverlayState();
+  FieldOverlayState build() {
+    ref.onDispose(() {
+      _noticeTimer?.cancel();
+      _noticeTimer = null;
+    });
+    return const FieldOverlayState();
+  }
+
+  /// 显示一条非阻塞提醒，2.4 秒后自动消失；新提醒会顶掉旧提醒。
+  void showNotice(
+    String text, {
+    DuelNoticeKind kind = DuelNoticeKind.info,
+  }) {
+    if (text.isEmpty) return;
+    _noticeTimer?.cancel();
+    final nextId = (state.notice?.id ?? 0) + 1;
+    state = state.copyWith(
+      notice: DuelNotice(id: nextId, text: text, kind: kind),
+      noticeTick: state.noticeTick + 1,
+    );
+    _noticeTimer = Timer(const Duration(milliseconds: 2400), dismissNotice);
+  }
+
+  void dismissNotice() {
+    _noticeTimer?.cancel();
+    _noticeTimer = null;
+    if (state.notice == null) return;
+    state = state.copyWith(notice: null);
+  }
 
   /// 打开/切换卡片检视。卡信息的异步加载由协调器负责
   /// （卡片缓存收敛在战场状态的 dataService）。
@@ -105,7 +152,7 @@ class FieldOverlayNotifier extends _$FieldOverlayNotifier {
     int code,
     pkg.CardInfo? info, {
     bool preserveHandSelection = false,
-    bool preserveZoneBrowser = false,
+    bool preserveMultiCardInspector = false,
   }) {
     if (code <= 0) return;
     var next = state.copyWith(
@@ -116,10 +163,10 @@ class FieldOverlayNotifier extends _$FieldOverlayNotifier {
     if (!preserveHandSelection) {
       next = next.copyWith(selectedHandSequence: null);
     }
-    if (!preserveZoneBrowser) {
+    if (!preserveMultiCardInspector) {
       next = next.copyWith(
-        openZoneBrowserKey: null,
-        selectedZoneBrowserSequence: null,
+        openMultiCardKey: null,
+        selectedMultiCardSequence: null,
       );
     }
     state = next;
@@ -134,8 +181,8 @@ class FieldOverlayNotifier extends _$FieldOverlayNotifier {
   void applyHandCardTap(int sequence, int code, pkg.CardInfo? info) {
     var next = state.copyWith(
       selectedHandSequence: sequence,
-      openZoneBrowserKey: null,
-      selectedZoneBrowserSequence: null,
+      openMultiCardKey: null,
+      selectedMultiCardSequence: null,
       selectedFieldCard: null,
       showPhaseMenu: false,
     );
@@ -153,8 +200,8 @@ class FieldOverlayNotifier extends _$FieldOverlayNotifier {
   void clearSelectionsForHandDoubleTap() {
     state = state.copyWith(
       selectedHandSequence: null,
-      openZoneBrowserKey: null,
-      selectedZoneBrowserSequence: null,
+      openMultiCardKey: null,
+      selectedMultiCardSequence: null,
       selectedFieldCard: null,
       showPhaseMenu: false,
     );
@@ -165,17 +212,17 @@ class FieldOverlayNotifier extends _$FieldOverlayNotifier {
     state = state.copyWith(
       selectedFieldCard: card,
       selectedHandSequence: null,
-      selectedZoneBrowserSequence: null,
+      selectedMultiCardSequence: null,
       showPhaseMenu: false,
     );
   }
 
   /// 打开区域浏览器（墓地/除外/额外）。
-  void openZoneBrowser(String key) {
+  void openMultiCardInspector(String key) {
     state = state.copyWith(
       selectedHandSequence: null,
-      openZoneBrowserKey: key,
-      selectedZoneBrowserSequence: null,
+      openMultiCardKey: key,
+      selectedMultiCardSequence: null,
       selectedFieldCard: null,
       showPhaseMenu: false,
     );
@@ -183,22 +230,22 @@ class FieldOverlayNotifier extends _$FieldOverlayNotifier {
 
   /// 关闭区域浏览器；原本就未打开时返回 false
   /// （协调器据此决定是否播关闭音效）。
-  bool closeZoneBrowser() {
-    if (state.openZoneBrowserKey == null &&
-        state.selectedZoneBrowserSequence == null) {
+  bool closeMultiCardInspector() {
+    if (state.openMultiCardKey == null &&
+        state.selectedMultiCardSequence == null) {
       return false;
     }
     state = state.copyWith(
-      openZoneBrowserKey: null,
-      selectedZoneBrowserSequence: null,
+      openMultiCardKey: null,
+      selectedMultiCardSequence: null,
     );
     return true;
   }
 
   /// 区域浏览器内点卡：选中并检视（保留浏览器打开状态）。
-  void applyZoneBrowserCardInspect(int sequence, int code, pkg.CardInfo? info) {
+  void applyMultiCardCardInspect(int sequence, int code, pkg.CardInfo? info) {
     var next = state.copyWith(
-      selectedZoneBrowserSequence: sequence,
+      selectedMultiCardSequence: sequence,
       selectedFieldCard: null,
     );
     if (code > 0) {
@@ -229,28 +276,29 @@ class FieldOverlayNotifier extends _$FieldOverlayNotifier {
     state = state.copyWith(selectedHandSequence: null, showPhaseMenu: false);
   }
 
-  /// 指令响应成功后的选中态清理；[closeZoneBrowser] 为 true 时
+  /// 指令响应成功后的选中态清理；[closeMultiCardInspector] 为 true 时
   /// 连同区域浏览器一起关闭（浏览器内发动效果的场景）。
-  void clearAfterResolvedAction({bool closeZoneBrowser = false}) {
+  void clearAfterResolvedAction({bool closeMultiCardInspector = false}) {
     state = state.copyWith(
       selectedHandSequence: null,
       selectedFieldCard: null,
       showPhaseMenu: false,
-      openZoneBrowserKey: closeZoneBrowser ? null : state.openZoneBrowserKey,
-      selectedZoneBrowserSequence: closeZoneBrowser
+      openMultiCardKey: closeMultiCardInspector ? null : state.openMultiCardKey,
+      selectedMultiCardSequence: closeMultiCardInspector
           ? null
-          : state.selectedZoneBrowserSequence,
+          : state.selectedMultiCardSequence,
     );
   }
 
   /// 更高优先级窗口出现时的统一让位：清空全部本地弹层选中态
   /// （保留检视抽屉，与原实现一致）。
   void clearLocalUi() {
+    dismissNotice();
     state = state.copyWith(
       selectedHandSequence: null,
-      selectedZoneBrowserSequence: null,
+      selectedMultiCardSequence: null,
       selectedFieldCard: null,
-      openZoneBrowserKey: null,
+      openMultiCardKey: null,
       showPhaseMenu: false,
     );
   }

@@ -15,13 +15,13 @@ import 'package:biz/duel/models/select_state.dart';
 import 'package:biz/duel/models/lp_change_event.dart';
 import 'package:duel_room3/field/components/card/card_state.dart';
 import 'package:duel_room3/field/util/hud.dart';
-import 'package:duel_room3/field/widgets/menus/hud_top_right_bar.dart';
+import 'package:duel_room3/field/widgets/top_bar/top_bar.dart';
 import 'package:duel_room3/field/widgets/phase_banner.dart';
 import 'package:duel_room3/field/widgets/confirm/confirm_cards_dialog.dart';
 import 'package:duel_room3/field/widgets/confirm/confirm_floating_card.dart';
-import 'package:duel_room3/field/widgets/inspector/card_detail_panel.dart';
+import 'package:duel_room3/field/widgets/inspector/card_detail_inspector.dart';
 import 'package:duel_room3/field/widgets/duel_select_overlay.dart';
-import 'package:duel_room3/field/game/duel_3d_game.dart';
+import 'package:duel_room3/field/duel_3d_game.dart';
 import 'package:duel_room3/field/models/card_menu_request.dart';
 import 'package:duel_room3/field/widgets/menus/card_menu_overlay.dart';
 import 'package:duel_room3/theme/hud_theme.dart';
@@ -90,8 +90,6 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   bool _mockChainOn = false;
 
   /// 可发动提醒（右上角红点）的两个开关：怪兽 / 魔陷。
-  bool _alertMonster = false;
-  bool _alertSpell = false;
 
   /// 当前阶段：换值即重播 F03 阶段横幅（等价 `MSG_NEW_PHASE`）。
   DuelPhase _phase = DuelPhase.bp;
@@ -189,7 +187,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         case 'attack':
           _playAttack();
         case 'damage':
-          _playDamage();
+          _playLpDemo();
         case 'draw':
           _playDraw();
       }
@@ -413,26 +411,72 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     ),
     _DebugAction(label: '召唤特效', shortLabel: '召唤', onTap: _playSummon),
     _DebugAction(label: '攻击+光束', shortLabel: '攻击', onTap: _playAttack),
-    _DebugAction(label: '伤害/回复', shortLabel: '伤害', onTap: _playDamage),
     _DebugAction(
-      label: 'LP 飘字 · ${_lpKindLabel(_lpDemoStep)}',
+      label: 'LP ${_lpKindLabel(_lpDemoStep)}',
       shortLabel: 'LP',
-      onTap: _playLpToast,
+      onTap: _playLpDemo,
     ),
     _DebugAction(label: '连锁 CL', shortLabel: '连锁', onTap: _playChain),
+  ];
+
+  /// 可召唤 / 可发动提醒：覆盖手牌、额外卡组与全部己方区域。
+  bool _remindSummon = false;
+  bool _remindActivate = false;
+
+  bool _showSummonPanel = true;
+
+  /// 可召唤提醒：额外怪兽区（手牌另由手牌扇形高亮承担）。
+  static const summonZoneKeys = <String>['emz_1', 'emz_2'];
+
+  /// 可发动提醒：场地魔法 / 魔陷区 5 格 / 墓地 / 除外 / 额外怪兽区。
+  static const activateZoneKeys = <String>[
+    'self_field',
+    'self_st_0',
+    'self_st_1',
+    'self_st_2',
+    'self_st_3',
+    'self_st_4',
+    'self_grave',
+    'self_banish',
+    'emz_1',
+    'emz_2',
+  ];
+
+  List<_DebugAction> _summonActions() => [
     _DebugAction(
-      label: _alertMonster ? '怪兽召唤提醒 · 开' : '怪兽召唤提醒 · 关',
-      shortLabel: '怪兽',
-      onTap: _toggleMonsterAlert,
-      highlight: _alertMonster,
+      label: _remindSummon ? '可召唤提醒 · 开' : '可召唤提醒 · 关',
+      shortLabel: '可召唤',
+      onTap: _toggleSummonReminder,
+      highlight: _remindSummon,
     ),
     _DebugAction(
-      label: _alertSpell ? '魔陷发动提醒 · 开' : '魔陷发动提醒 · 关',
-      shortLabel: '魔陷',
-      onTap: _toggleSpellAlert,
-      highlight: _alertSpell,
+      label: _remindActivate ? '可发动提醒 · 开' : '可发动提醒 · 关',
+      shortLabel: '可发动',
+      onTap: _toggleActivateReminder,
+      highlight: _remindActivate,
     ),
   ];
+
+  /// 可召唤提醒：手牌扇形整扇抬起 + 额外怪兽区打点。
+  void _toggleSummonReminder() {
+    final next = !_remindSummon;
+    _game.handFanSelf.setSelection(
+      next ? Set<int>.of(List<int>.generate(_handCount, (i) => i)) : <int>{},
+    );
+    for (final key in summonZoneKeys) {
+      _game.zoneGrid.setAlert(key, next);
+    }
+    setState(() => _remindSummon = next);
+  }
+
+  /// 可发动提醒：场地 / 魔陷 / 墓地 / 除外 / 额外怪兽区全部打点。
+  void _toggleActivateReminder() {
+    final next = !_remindActivate;
+    for (final key in activateZoneKeys) {
+      _game.zoneGrid.setAlert(key, next);
+    }
+    setState(() => _remindActivate = next);
+  }
 
   void _playSummon() {
     final rng = math.Random();
@@ -461,15 +505,24 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     if (origin != null) _game.effects.playBeamFx(origin, target);
   }
 
-  /// 双方玩家伤害 / 回复：我方掉血 + 对方回血，再点一次两者互换。
-  ///
-  /// 与对局中的表现一致：数字飘在各自半场上方、名牌红/绿闪一次、轻微震屏。
+  /// 伤害 / 回复 / LP 飘字合并成一个演示入口：
+  /// 一次点击演示「我方掉血 + 对方回血」，再点一次互换，
+  /// 同时把 LP 飘字的 kind（伤害/回复/支付/变值）逐档推进。
+  /// 伤害 / 回复交替开关：一次点击我方掉血、下一次互换。
   bool _demoSwapLp = false;
 
-  void _playDamage() {
+  /// LP 飘字逐档演示下标：伤害 / 回复 / 支付 / 变值循环。
+  int _lpDemoStep = 0;
+
+  String _lpKindLabel(int step) => switch (LpChangeKind.values[step % 4]) {
+    LpChangeKind.damage => '伤害',
+    LpChangeKind.recover => '回复',
+    LpChangeKind.pay => '支付',
+    LpChangeKind.set => '变值',
+  };
+  void _playLpDemo() {
     final swap = _demoSwapLp;
     _demoSwapLp = !_demoSwapLp;
-    // 走与对局一致的 LP 演出：EffectsManager 的 LP 飘字（带 kind 标签 + 合并）。
     _game.effects.showLpChange(
       LpChangeEvent(
         player: 0,
@@ -487,21 +540,8 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     );
     _game.oppPlate.flash(heal: !swap);
     _game.cameraRig.shake(intensity: 0.12, duration: 0.3);
-  }
-
-  /// LP 飘字逐档演示：伤害 / 回复 / 支付 / 变值，左右玩家交替。
-  int _lpDemoStep = 0;
-
-  String _lpKindLabel(int step) => switch (LpChangeKind.values[step % 4]) {
-    LpChangeKind.damage => '伤害',
-    LpChangeKind.recover => '回复',
-    LpChangeKind.pay => '支付',
-    LpChangeKind.set => '变值',
-  };
-
-  void _playLpToast() {
     final kind = LpChangeKind.values[_lpDemoStep % 4];
-    final player = _lpDemoStep % 2;
+    final toastPlayer = _lpDemoStep % 2;
     final delta = switch (kind) {
       LpChangeKind.damage => -2400,
       LpChangeKind.recover => 1800,
@@ -509,14 +549,8 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       LpChangeKind.set => -1200,
     };
     _game.effects.showLpChange(
-      LpChangeEvent(player: player, delta: delta, kind: kind),
+      LpChangeEvent(player: toastPlayer, delta: delta, kind: kind),
     );
-    (player == 0 ? _game.selfPlate : _game.oppPlate).flash(
-      heal: kind == LpChangeKind.recover,
-    );
-    if (kind == LpChangeKind.damage || kind == LpChangeKind.pay) {
-      _game.cameraRig.shake(intensity: 0.10, duration: 0.25);
-    }
     setState(() => _lpDemoStep++);
   }
 
@@ -684,7 +718,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
             Positioned(
               right: (kHudDesignWidth - 1590) * hudScale,
               top: 14 * hudScale,
-              child: HudTopRightBar(
+              child: TopBar(
                 s: hudScale,
                 actions: _previewActions(),
               ),
@@ -717,7 +751,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                   left: 12,
                   top: 96,
                   bottom: 132,
-                  child: CardDetailPanel(
+                  child: CardDetailInspector(
                     code: code,
                     info: overlay.inspectedCardInfo,
                     onClose: ref
@@ -791,6 +825,13 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
               left: 24,
               top: 196,
               child: _buildCameraPanel(),
+            ),
+          // 可召唤 / 可发动提醒：右下角，避开右上角调试面板与左下角 HUD。
+          if (_gpuReady)
+            Positioned(
+              right: 22,
+              bottom: 16,
+              child: _buildSummonPanel(),
             ),
           // 调试 HUD：固定左下角。
           //
@@ -885,8 +926,8 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     );
     entries.add(
       ActionMenuEntry(
-        label: '可发动提醒 ' + (_alertMonster ? '关' : '开'),
-        onTap: _toggleMonsterAlert,
+        label: '可召唤提醒 ' + (_remindSummon ? '关' : '开'),
+        onTap: _toggleSummonReminder,
       ),
     );
     final card = zoneKey == null ? null : _mockCards[zoneKey];
@@ -980,7 +1021,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   /// 与左下角调试面板共用 [_cardTransitionActions]；放在右上角是为了
   /// 手机横屏时不用先展开左下角长面板。
   Widget _buildTransitionPanel() => _buildCompactPanel(
-    title: '转场',
+    title: '卡片转场',
     icon: Icons.animation,
     expanded: _showTransitionPanel,
     onToggle: () =>
@@ -988,6 +1029,16 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     actions: _cardTransitionActions(),
   );
 
+  /// 右下角「可召唤 / 可发动提醒」：可召唤（手牌 + 额外卡组 + EMZ）
+  /// 与可发动（场地 / 魔陷 / 墓地 / 除外 / EMZ）两个独立开关，
+  /// 结构与右上角转场面板一致（标题条折叠展开）。
+  Widget _buildSummonPanel() => _buildCompactPanel(
+    title: '可召唤 / 可发动提醒',
+    icon: Icons.notifications_active_outlined,
+    expanded: _showSummonPanel,
+    onToggle: () => setState(() => _showSummonPanel = !_showSummonPanel),
+    actions: _summonActions(),
+  );
   Widget _buildEffectPanel() => _buildCompactPanel(
     title: '效果',
     icon: Icons.auto_awesome,
@@ -1235,18 +1286,6 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         ),
       ],
     );
-  }
-
-
-  /// 可发动提醒（右上角红点）：怪兽 / 魔陷各一个开关。
-  void _toggleMonsterAlert() {
-    setState(() => _alertMonster = !_alertMonster);
-    _game.zoneGrid.setAlert('0_4_0', _alertMonster);
-  }
-
-  void _toggleSpellAlert() {
-    setState(() => _alertSpell = !_alertSpell);
-    _game.zoneGrid.setAlert('0_8_1', _alertSpell);
   }
 
 }

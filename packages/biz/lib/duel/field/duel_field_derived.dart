@@ -380,7 +380,7 @@ void _dispatchResolvedAction(
   PlaymatResolvedAction action, {
   required SelectWindowNotifier selectN,
   required FieldOverlayNotifier overlayN,
-  bool closeZoneBrowser = false,
+  bool closeMultiCardInspector = false,
 }) {
   if (kDebugMode) {
     console.log('dispatchResolvedAction: ${action.kind} ${action.label}');
@@ -388,7 +388,7 @@ void _dispatchResolvedAction(
   if (!selectN.respondCurrentCommand(action.response)) {
     return;
   }
-  overlayN.clearAfterResolvedAction(closeZoneBrowser: closeZoneBrowser);
+  overlayN.clearAfterResolvedAction(closeMultiCardInspector: closeMultiCardInspector);
 }
 
 // ──────────────────────────────────────────
@@ -432,21 +432,21 @@ final fieldActionMenuProvider = Provider<List<ActionMenuEntry>>(
 );
 
 /// 区域浏览器（墓地/除外/额外）内展示的卡列表。
-final zoneBrowserEntriesProvider =
-    Provider.family<List<ZoneBrowserCardEntry>, String>(
-  (ref, zoneKey) => _zoneBrowserEntries(ref, zoneKey),
+final multiCardEntriesProvider =
+    Provider.family<List<MultiCardEntry>, String>(
+  (ref, zoneKey) => _multiCardEntries(ref, zoneKey),
   dependencies: [duelFieldProvider, selectWindowProvider],
 );
 
 /// 区域浏览器内选中卡的操作菜单条目。
-final zoneBrowserActionsProvider =
+final multiCardActionsProvider =
     Provider.family<List<ActionMenuEntry>, String>(
-  (ref, zoneKey) => _zoneBrowserActions(ref, zoneKey),
+  (ref, zoneKey) => _multiCardActions(ref, zoneKey),
   dependencies: [
     duelFieldProvider,
     selectWindowProvider,
     fieldOverlayProvider,
-    zoneBrowserEntriesProvider,
+    multiCardEntriesProvider,
   ],
 );
 
@@ -460,11 +460,11 @@ final zoneHiddenCountProvider = Provider.family<int, String>(
 /// （墓地/除外/额外），驱动 tile 上的「可发动」标记。
 ///
 /// 生效条件与可发动卡合并进列表的条件一致（idle 窗口 + 己方窗口），
-/// sequence 口径与 [zoneBrowserActionsProvider] 的匹配口径一致——
+/// sequence 口径与 [multiCardActionsProvider] 的匹配口径一致——
 /// 被标记的 tile 点开后一定有可执行动作。
-final zoneBrowserActivatableSequencesProvider =
+final multiCardActivatableSequencesProvider =
     Provider.family<Set<int>, String>(
-  (ref, zoneKey) => _zoneBrowserActivatableSequences(ref, zoneKey),
+  (ref, zoneKey) => _multiCardActivatableSequences(ref, zoneKey),
   dependencies: [duelFieldProvider, selectWindowProvider],
 );
 
@@ -575,7 +575,7 @@ List<ActionMenuEntry> _fieldActionMenu(Ref ref) {
   ];
 }
 
-List<ZoneBrowserCardEntry> _zoneBrowserEntries(Ref ref, String zoneKey) {
+List<MultiCardEntry> _multiCardEntries(Ref ref, String zoneKey) {
   final board = ref.watch(duelFieldProvider);
   final select = ref.watch(selectWindowProvider);
 
@@ -609,11 +609,11 @@ List<ZoneBrowserCardEntry> _zoneBrowserEntries(Ref ref, String zoneKey) {
   final sequences = sequenceToCode.keys.toList()..sort();
   return [
     for (final sequence in sequences)
-      ZoneBrowserCardEntry(sequence: sequence, code: sequenceToCode[sequence]!),
+      MultiCardEntry(sequence: sequence, code: sequenceToCode[sequence]!),
   ];
 }
 
-List<ActionMenuEntry> _zoneBrowserActions(Ref ref, String zoneKey) {
+List<ActionMenuEntry> _multiCardActions(Ref ref, String zoneKey) {
   final board = ref.watch(duelFieldProvider);
   final select = ref.watch(selectWindowProvider);
   final overlay = ref.watch(fieldOverlayProvider);
@@ -621,13 +621,13 @@ List<ActionMenuEntry> _zoneBrowserActions(Ref ref, String zoneKey) {
   final selectN = ref.read(selectWindowProvider.notifier);
   final overlayN = ref.read(fieldOverlayProvider.notifier);
 
-  final entries = ref.watch(zoneBrowserEntriesProvider(zoneKey));
-  final selectedSequence = overlay.selectedZoneBrowserSequence;
+  final entries = ref.watch(multiCardEntriesProvider(zoneKey));
+  final selectedSequence = overlay.selectedMultiCardSequence;
   if (selectedSequence == null) {
     return const [];
   }
 
-  ZoneBrowserCardEntry? selectedEntry;
+  MultiCardEntry? selectedEntry;
   for (final entry in entries) {
     if (entry.sequence == selectedSequence) {
       selectedEntry = entry;
@@ -663,13 +663,13 @@ List<ActionMenuEntry> _zoneBrowserActions(Ref ref, String zoneKey) {
           actions[i],
           selectN: selectN,
           overlayN: overlayN,
-          closeZoneBrowser: true,
+          closeMultiCardInspector: true,
         ),
       ),
   ];
 }
 
-Set<int> _zoneBrowserActivatableSequences(Ref ref, String zoneKey) {
+Set<int> _multiCardActivatableSequences(Ref ref, String zoneKey) {
   final board = ref.watch(duelFieldProvider);
   final select = ref.watch(selectWindowProvider);
   final controller = _controllerForZoneKey(zoneKey, board.myController);

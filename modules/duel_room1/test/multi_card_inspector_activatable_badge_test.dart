@@ -5,7 +5,7 @@
 library;
 
 import 'package:biz/duel/models/duel_menu.dart';
-import 'package:duel_room1/field/widgets/inspector/zone_browser_panel.dart';
+import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,12 +14,12 @@ Widget _panel({Set<int> activatable = const {}}) {
     home: Scaffold(
       body: Stack(
         children: [
-          ZoneBrowserPanel(
-            zoneBrowserKey: 'self_grave',
+          MultiCardInspector(
+            multiCardKey: 'self_grave',
             cards: const [
-              ZoneBrowserCardEntry(sequence: 0, code: 1001),
-              ZoneBrowserCardEntry(sequence: 1, code: 1002),
-              ZoneBrowserCardEntry(sequence: 2, code: 1003),
+              MultiCardEntry(sequence: 0, code: 1001),
+              MultiCardEntry(sequence: 1, code: 1002),
+              MultiCardEntry(sequence: 2, code: 1003),
             ],
             selectedCardSequence: null,
             onCardTap: (_, _) {},

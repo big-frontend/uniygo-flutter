@@ -45,6 +45,16 @@ void main() {
     expect(diff.added, isEmpty);
   });
 
+  test('指示物变化 → updated（触发卡面角标刷新）', () {
+    final prev = {'0_4_0': card('0_4_0', 1000)};
+    final next = {
+      '0_4_0': card('0_4_0', 1000).withCounter(0x10, 2),
+    };
+    final diff = diffFieldCards(prev, next);
+    expect(diff.updated.keys, ['0_4_0']);
+    expect(diff.updated['0_4_0']!.counters, {0x10: 2});
+  });
+
   test('同 key 同内容新实例 → isEmpty（快照短路语义）', () {
     final prev = {'0_4_0': card('0_4_0', 1000, overlay: 2)};
     final next = {'0_4_0': card('0_4_0', 1000, overlay: 2)};

@@ -23,7 +23,7 @@ String _zoneTitle(String zoneKey) => _zoneTitles[zoneKey] ?? '区域详情';
 ///
 /// 停靠几何与 chrome 见 [DockedPanelShell]，不带全屏遮罩：
 /// - 面板外的点击穿透到场地——点卡弹菜单、点其他区域堆即切换浏览内容
-///   （overlay 状态 openZoneBrowser 换 key 天然支持）；
+///   （overlay 状态 openMultiCardInspector 换 key 天然支持）；
 /// - 关闭只走右上角 × 按钮（[onClose]）或动作执行后的状态清理；
 /// - 面板内选中卡片实时联动左侧 inspector。
 /// 可发动标记的统一强调色：琥珀金。
@@ -31,9 +31,9 @@ String _zoneTitle(String zoneKey) => _zoneTitles[zoneKey] ?? '区域详情';
 /// 「可发动」信息才能从一片青里跳出来。
 const activatableGold = Color(0xFFFFC400);
 
-class ZoneBrowserPanel extends StatefulWidget {
-  final String zoneBrowserKey;
-  final List<ZoneBrowserCardEntry> cards;
+class MultiCardInspector extends StatefulWidget {
+  final String multiCardKey;
+  final List<MultiCardEntry> cards;
   final int? selectedCardSequence;
   final void Function(int sequence, int code) onCardTap;
   final VoidCallback onClose;
@@ -46,13 +46,13 @@ class ZoneBrowserPanel extends StatefulWidget {
   final int hiddenCount;
 
   /// 当前窗口下可发动/可召唤的卡位 sequence 集合
-  /// （biz zoneBrowserActivatableSequencesProvider）：命中的 tile
+  /// （biz multiCardActivatableSequencesProvider）：命中的 tile
   /// 左上角显示「可发动」标记。
   final Set<int> activatableSequences;
 
-  const ZoneBrowserPanel({
+  const MultiCardInspector({
     super.key,
-    required this.zoneBrowserKey,
+    required this.multiCardKey,
     required this.cards,
     required this.selectedCardSequence,
     required this.onCardTap,
@@ -64,10 +64,10 @@ class ZoneBrowserPanel extends StatefulWidget {
   });
 
   @override
-  State<ZoneBrowserPanel> createState() => _ZoneBrowserPanelState();
+  State<MultiCardInspector> createState() => _MultiCardInspectorState();
 }
 
-class _ZoneBrowserPanelState extends State<ZoneBrowserPanel>
+class _MultiCardInspectorState extends State<MultiCardInspector>
     with SingleTickerProviderStateMixin {
   /// 可发动卡金色光环的呼吸脉冲。整面板共享一个 controller——
   /// 无论几张卡可发动都只有一个动画控制器；没有可发动卡时
@@ -84,7 +84,7 @@ class _ZoneBrowserPanelState extends State<ZoneBrowserPanel>
   }
 
   @override
-  void didUpdateWidget(covariant ZoneBrowserPanel oldWidget) {
+  void didUpdateWidget(covariant MultiCardInspector oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncGlow();
   }
@@ -109,7 +109,7 @@ class _ZoneBrowserPanelState extends State<ZoneBrowserPanel>
   @override
   Widget build(BuildContext context) {
     return DockedPanelShell(
-      title: _zoneTitle(widget.zoneBrowserKey),
+      title: _zoneTitle(widget.multiCardKey),
       count: widget.cards.length,
       onClose: widget.onClose,
       titleSuffix: widget.activatableSequences.isEmpty
@@ -150,7 +150,7 @@ class _ZoneBrowserPanelState extends State<ZoneBrowserPanel>
 /// 反推 ≈ 0.59，保证卡图按宽度完整展示、不被 BoxFit.cover 裁剪。
 class _CardsGrid extends StatelessWidget {
   static const double _gridAspect = 0.59;
-  final List<ZoneBrowserCardEntry> cards;
+  final List<MultiCardEntry> cards;
   final int hiddenCount;
   final int? selectedCardSequence;
   final void Function(int sequence, int code) onCardTap;
@@ -197,7 +197,7 @@ class _CardsGrid extends StatelessWidget {
       itemCount: cards.length,
       itemBuilder: (context, index) {
         final entry = cards[index];
-        return _ZoneBrowserCardTile(
+        return _MultiCardTile(
           key: ValueKey(entry.sequence),
           code: entry.code,
           name: cardNameBuilder?.call(entry.code) ?? 'Card #${entry.code}',
@@ -258,7 +258,7 @@ class _ActionsSection extends StatelessWidget {
   }
 }
 
-class _ZoneBrowserCardTile extends StatelessWidget {
+class _MultiCardTile extends StatelessWidget {
   final int code;
   final String name;
   final bool isSelected;
@@ -270,7 +270,7 @@ class _ZoneBrowserCardTile extends StatelessWidget {
   final Animation<double> glowPulse;
   final VoidCallback onTap;
 
-  const _ZoneBrowserCardTile({
+  const _MultiCardTile({
     super.key,
     required this.code,
     required this.name,

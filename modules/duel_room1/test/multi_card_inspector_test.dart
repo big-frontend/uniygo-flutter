@@ -1,6 +1,6 @@
 import 'package:biz/duel/models/duel_menu.dart';
 import 'package:duel_room1/field/widgets/inspector/card_detail_drawer.dart';
-import 'package:duel_room1/field/widgets/inspector/zone_browser_panel.dart';
+import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// （场地），不再触发关闭；关闭只走 × 按钮。
 void main() {
   const cards = [
-    ZoneBrowserCardEntry(sequence: 0, code: 1001),
-    ZoneBrowserCardEntry(sequence: 1, code: 1002),
+    MultiCardEntry(sequence: 0, code: 1001),
+    MultiCardEntry(sequence: 1, code: 1002),
   ];
 
   /// 组装：底层放一个全屏手势记录器模拟场地，上面叠面板。
@@ -23,7 +23,7 @@ void main() {
     List<(int, int)> cardTaps,
   })
   buildSubject({
-    List<ZoneBrowserCardEntry> entries = cards,
+    List<MultiCardEntry> entries = cards,
     int hiddenCount = 0,
     List<ActionMenuEntry> actions = const [],
     Set<int> activatableSequences = const {},
@@ -41,8 +41,8 @@ void main() {
                 onTap: () => underlyingTaps.add(1),
               ),
             ),
-            ZoneBrowserPanel(
-              zoneBrowserKey: 'self_grave',
+            MultiCardInspector(
+              multiCardKey: 'self_grave',
               cards: entries,
               selectedCardSequence: null,
               onCardTap: (seq, code) => cardTaps.add((seq, code)),
@@ -154,7 +154,7 @@ void main() {
     final s = buildSubject(
       entries: List.generate(
         6,
-        (index) => ZoneBrowserCardEntry(sequence: index, code: 1000 + index),
+        (index) => MultiCardEntry(sequence: index, code: 1000 + index),
       ),
     );
     await tester.pumpWidget(s.widget);

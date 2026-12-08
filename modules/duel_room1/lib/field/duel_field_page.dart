@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_sound_service.dart';
-import 'package:biz/duel/models/draw_animation_event.dart';
 import 'package:biz/duel/models/playmat_anchor_data.dart';
 import 'package:biz/duel/room/duel_room_state.dart';
 import 'package:biz/duel/field/card_confirm_state.dart';
@@ -28,7 +27,7 @@ import 'package:duel_room1/field/util/chain_order_map.dart';
 import 'package:duel_room1/field/models/flame_field_snapshot.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 import 'package:duel_room1/field/widgets/inspector/card_detail_drawer.dart';
-import 'package:duel_room1/field/widgets/inspector/zone_browser_panel.dart';
+import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:duel_room1/field/widgets/menus/duel_field_popover_layout.dart';
 import 'package:duel_room1/field/widgets/menus/action_menu.dart';
 import 'package:duel_room1/field/widgets/menus/action_popover.dart';
@@ -80,28 +79,6 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
 
   DuelFieldGame? _flameGame;
   PlaymatAnchorData? _fieldAnchors;
-
-  // 抽卡动画：双方各一条 FIFO 队列（biz 纯逻辑）+ Flame 飞行组件。
-  // 双方并行播放：开局发牌是我方/对方两条 MSG_DRAW，同时起飞才符合
-  // 真实发牌手感（ygopro/MD 均为双方同时）；同一方的连续抽卡
-  // （如天使的施舍）仍严格串行——同一手牌栏的隐藏/揭示下标不能交错。
-  final DrawAnimationQueue _drawQueueSelf = DrawAnimationQueue();
-  final DrawAnimationQueue _drawQueueOpp = DrawAnimationQueue();
-
-  /// 各侧是否有抽卡飞行动画正在播放（防止同侧并行播放两段动画）。
-  bool _drawPlayingSelf = false;
-  bool _drawPlayingOpp = false;
-
-  /// 事件 id → 入队时预隐藏的手牌下标（见 game.concealDrawTargets）。
-  ///
-  /// 隐藏必须发生在入队时（含排队事件）：否则连续抽卡（开局双方各
-  /// 抽 5 张是两条 MSG_DRAW）时，排队事件的手牌会先亮出来，
-  /// 等播到它时动画再叠着飞一遍。
-  final Map<int, List<int>> _concealedDrawTargets = {};
-
-  /// 事件归属侧的队列（己方/对方）。
-  DrawAnimationQueue _drawQueueOf(DrawAnimationEvent event) =>
-      event.player == _board.myController ? _drawQueueSelf : _drawQueueOpp;
 
   /// 双方各自的洗牌 tick（单调递增）：handShuffleTick 是全局共享序号，
   /// 直接透传给两侧手牌栏会在"对方洗牌→己方洗牌"时把 0 值变化误判成
@@ -170,55 +147,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
 
   @override
   void dispose() {
-    // 显式清空队列：dispose 后状态监听不再触发，残留事件不应滞留。
-    _drawQueueSelf.clear();
-    _drawQueueOpp.clear();
     _boardSub?.close();
     _selectSub?.close();
     _confirmSub?.close();
     _overlaySub?.close();
     super.dispose();
-  }
-
-  /// 启动 [isSelf] 侧队列当前 active 事件的 Flame 飞行动画。
-  /// 双方队列互不阻塞（并行发牌）；同侧严格串行。
-  /// HUD 不可见时不播放：猜拳结果最短停留期间 MSG_DRAW 已按服务器
-  /// 速度到达，若此时开播动画会在手牌栏隐藏下白白播完（开局发牌
-  /// 玩家完全看不到）；事件留在队列里等 HUD 可见后由 didUpdateWidget 补播。
-  void _playActiveDrawFlight(bool isSelf) {
-    if (!mounted || !widget.isInDuel) return;
-    final queue = isSelf ? _drawQueueSelf : _drawQueueOpp;
-    if (isSelf ? _drawPlayingSelf : _drawPlayingOpp) return;
-    final active = queue.active;
-    if (active == null) return;
-    final game = _flameGame;
-    if (game == null) {
-      // 游戏尚未创建（理论上不会：场地页常驻挂载），丢弃本侧待发动画
-      // 防卡死。必须用 clear 而非 drain：drain 会把下一个排队事件提为
-      // active 却无人播放，后续 submit 全部堵在它后面；对应的藏牌
-      // 记录一并清掉，避免泄漏。
-      _concealedDrawTargets.remove(active.id);
-      queue.clear();
-      return;
-    }
-    if (isSelf) {
-      _drawPlayingSelf = true;
-    } else {
-      _drawPlayingOpp = true;
-    }
-    final indices = _concealedDrawTargets.remove(active.id) ?? const [];
-    game.playDrawFlight(active, indices, () {
-      if (isSelf) {
-        _drawPlayingSelf = false;
-      } else {
-        _drawPlayingOpp = false;
-      }
-      if (!mounted) return;
-      // 当前动画播完：取出本侧队列里的下一个事件继续播放。
-      if (queue.drain() != null) {
-        _playActiveDrawFlight(isSelf);
-      }
-    });
   }
 
   @override
@@ -230,8 +163,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     // HUD 由隐藏转为可见（如猜拳结果最短停留结束进入对局）时，
     // 补播停留期间排队但未能播放的抽卡/发牌动画（双方各自补播）。
     if (widget.isInDuel) {
-      _playActiveDrawFlight(true);
-      _playActiveDrawFlight(false);
+      _flameGame?.resumePendingDrawFlights();
     }
   }
 
@@ -523,38 +455,13 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       prev,
       next,
     ) {
+      final game = _flameGame;
+      if (game == null) return;
       if (next == null) {
-        // 新对局开始（handleStart 清空事件）：丢弃未播完的动画与排队事件，
-        // 避免上一局残留的抽卡动画飞进新局。
-        _drawQueueSelf.clear();
-        _drawQueueOpp.clear();
-        _drawPlayingSelf = false;
-        _drawPlayingOpp = false;
-        _concealedDrawTargets.clear();
-        _flameGame?.cancelDrawFlights();
+        game.clearDrawQueue();
         return;
       }
-      final isSelf = next.player == _board.myController;
-      switch (_drawQueueOf(next).submit(next)) {
-        case DrawQueueSubmitResult.started:
-          // 入队即隐藏目标卡位（含下一条排队分支），再开播。
-          _concealedDrawTargets[next.id] =
-              _flameGame?.concealDrawTargets(next) ?? const [];
-          _playActiveDrawFlight(isSelf);
-        case DrawQueueSubmitResult.enqueued:
-          // 排队中的事件同样立即隐藏：手牌不得先于动画出现。
-          _concealedDrawTargets[next.id] =
-              _flameGame?.concealDrawTargets(next) ?? const [];
-          break;
-        case DrawQueueSubmitResult.patchedActive:
-          // 同 id 更新命中播放中事件（MSG_CONFIRM_CARDS 后的 reveal 等）：
-          // Flame 飞行卡的视觉在起飞时定型，中途不更新（与旧实现差异：
-          // 不再重绘飞行中的卡面，落地后的手牌卡仍按最新快照渲染）。
-          break;
-        case DrawQueueSubmitResult.patchedQueued:
-          // 排队中：等当前动画播完由 onDone 回调依序取出。
-          break;
-      }
+      game.submitDrawEvent(next);
     });
     // 洗手牌事件（MSG_SHUFFLE_HAND）：按 player 拆到每侧独立的单调 tick。
     ref.listen(duelFieldProvider.select((s) => s.handShuffleTick), (
@@ -719,23 +626,23 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
                   Consumer(
                     builder: (context, ref, _) {
                       final key = ref.watch(
-                        fieldOverlayProvider.select((s) => s.openZoneBrowserKey),
+                        fieldOverlayProvider.select((s) => s.openMultiCardKey),
                       );
                       if (key == null) return const SizedBox.shrink();
                       final selectedSeq = ref.watch(
                         fieldOverlayProvider.select(
-                          (s) => s.selectedZoneBrowserSequence,
+                          (s) => s.selectedMultiCardSequence,
                         ),
                       );
-                      return ZoneBrowserPanel(
-                        zoneBrowserKey: key,
-                        cards: ref.watch(zoneBrowserEntriesProvider(key)),
+                      return MultiCardInspector(
+                        multiCardKey: key,
+                        cards: ref.watch(multiCardEntriesProvider(key)),
                         selectedCardSequence: selectedSeq,
-                        onCardTap: inspectZoneBrowserCard,
-                        onClose: closeZoneBrowser,
-                        selectedActions: ref.watch(zoneBrowserActionsProvider(key)),
+                        onCardTap: inspectMultiCardCard,
+                        onClose: closeMultiCardInspector,
+                        selectedActions: ref.watch(multiCardActionsProvider(key)),
                         activatableSequences: ref.watch(
-                          zoneBrowserActivatableSequencesProvider(key),
+                          multiCardActivatableSequencesProvider(key),
                         ),
                         hiddenCount: ref.watch(zoneHiddenCountProvider(key)),
                         cardNameBuilder: (code) =>
@@ -808,7 +715,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   void _inspectCardMut(
     int? code, {
     bool preserveHandSelection = false,
-    bool preserveZoneBrowser = false,
+    bool preserveMultiCardInspector = false,
   }) {
     if (code == null || code <= 0) return;
     unawaited(_boardN.ensureCardInfo(code));
@@ -816,7 +723,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       code,
       _boardN.getCardInfo(code),
       preserveHandSelection: preserveHandSelection,
-      preserveZoneBrowser: preserveZoneBrowser,
+      preserveMultiCardInspector: preserveMultiCardInspector,
     );
   }
 
@@ -829,7 +736,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   void inspectPanelCard(int code) {
     if (code <= 0) return;
     _sound.playDialogOpen();
-    _inspectCardMut(code, preserveZoneBrowser: true);
+    _inspectCardMut(code, preserveMultiCardInspector: true);
   }
 
   /// 就地选择模式下点击手牌：可选中则按当前选择语义处理，
@@ -955,23 +862,23 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
 
   void handleZoneInspect(String zoneKey) {
     if (isBrowsableZone(zoneKey)) {
-      openZoneBrowser(zoneKey);
+      openMultiCardInspector(zoneKey);
     }
   }
 
-  void openZoneBrowser(String zoneKey) {
+  void openMultiCardInspector(String zoneKey) {
     _sound.playZoneOpen();
-    _overlayN.openZoneBrowser(zoneKey);
+    _overlayN.openMultiCardInspector(zoneKey);
   }
 
-  void closeZoneBrowser() {
-    if (!_overlayN.closeZoneBrowser()) return;
+  void closeMultiCardInspector() {
+    if (!_overlayN.closeMultiCardInspector()) return;
     _sound.playZoneClose();
   }
 
-  void inspectZoneBrowserCard(int sequence, int code) {
+  void inspectMultiCardCard(int sequence, int code) {
     unawaited(_boardN.ensureCardInfo(code));
-    _overlayN.applyZoneBrowserCardInspect(
+    _overlayN.applyMultiCardCardInspect(
       sequence,
       code,
       _boardN.getCardInfo(code),

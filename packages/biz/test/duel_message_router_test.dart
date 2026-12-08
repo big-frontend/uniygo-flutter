@@ -12,6 +12,9 @@ import 'dart:typed_data';
 
 import 'package:biz/duel/field/duel_field_state.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
+import 'package:biz/duel/field/field_overlay_state.dart';
+import 'package:biz/duel/field/select_window_state.dart';
+import 'package:biz/duel/models/select_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -61,6 +64,9 @@ class _StubBanlistService extends IBanlistService {
 class _FakeDuelService implements IDuelService {
   final _msgController = StreamController<YgoStocMsg>.broadcast(sync: true);
 
+  /// 最近一次回包（RPS/RETRY 测试用）。
+  CtosGameMsgResponse? lastResponse;
+
   void emit(YgoStocMsg msg) => _msgController.add(msg);
 
   @override
@@ -101,7 +107,9 @@ class _FakeDuelService implements IDuelService {
   @override
   void chooseTurnOrder(bool goFirst) {}
   @override
-  void playGameResponse(CtosGameMsgResponse response) {}
+  void playGameResponse(CtosGameMsgResponse response) {
+    lastResponse = response;
+  }
   @override
   void surrender() {}
   @override
@@ -182,6 +190,31 @@ YgoStocMsg _winMsg() => YgoStocMsg.gameMsg(
       const StocGameMessage(
         func: MSG_WIN,
         innerMsg: MsgWin(winPlayer: 0, reason: 1),
+      ),
+    );
+
+YgoStocMsg _waitMsg() => YgoStocMsg.gameMsg(
+      const StocGameMessage(func: MSG_WAITING, innerMsg: MsgWait()),
+    );
+
+YgoStocMsg _rpsMsg(int player) => YgoStocMsg.gameMsg(
+      StocGameMessage(
+        func: MSG_ROCK_PAPER_SCISSORS,
+        innerMsg: MsgRockPaperScissors(player: player),
+      ),
+    );
+
+YgoStocMsg _chainNegatedMsg(int chainIndex) => YgoStocMsg.gameMsg(
+      StocGameMessage(
+        func: MSG_CHAIN_NEGATED,
+        innerMsg: MsgChainNegated(chainIndex: chainIndex),
+      ),
+    );
+
+YgoStocMsg _missedMsg() => YgoStocMsg.gameMsg(
+      const StocGameMessage(
+        func: MSG_MISSED_EFFECT,
+        innerMsg: MsgMissedEffect(player: 0, code: 89631139),
       ),
     );
 
@@ -486,6 +519,170 @@ void main() {
         async.elapse(const Duration(seconds: 5));
         expect(field().startLp, 8000);
         expect(field().phase, DuelPhase.dp);
+      });
+    });
+  });
+
+  group('场地状态同步', () {
+    test('TAG_SWAP / DECK_TOP / 连锁无效', () {
+      container = makeContainer();
+      final n = container.read(duelFieldProvider.notifier);
+      n.handleStart(
+        const MsgStart(
+          playerType: 0,
+          life1: 8000,
+          life2: 8000,
+          deckSize1: 40,
+          extraSize1: 15,
+          deckSize2: 40,
+          extraSize2: 15,
+        ),
+      );
+
+      n.applyTagSwap(
+        const MsgTagSwap(
+          player: 0,
+          mainCount: 35,
+          extraCount: 10,
+          extraFaceUpPendulumCount: 0,
+          handCount: 2,
+          topCode: 123,
+          handCodes: [111, 222],
+          extraCodes: [333],
+        ),
+      );
+      expect(field().selfHand, [111, 222]);
+      expect(field().selfDeck, 35);
+      expect(field().selfDeckTop?.code, 123);
+
+      n.handleDeckTop(
+        const MsgDeckTop(
+          player: 0,
+          sequence: 0,
+          code: 444,
+          isReversed: true,
+        ),
+      );
+      expect(field().selfDeckTop?.code, 444);
+      expect(field().selfDeckTop?.isReversed, isTrue);
+
+      n.handleChaining(
+        const MsgChaining(
+          code: 1,
+          location: CardLocation(
+            controller: 0,
+            location: 0x04,
+            sequence: 0,
+          ),
+        ),
+      );
+      n.negateChain(0);
+      expect(field().chains.single.negated, isTrue);
+
+      // 协议 chaincount 从 1 起：MSG 的 1 对应 chains[0]。
+      container.dispose();
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+        container.read(duelFieldProvider.notifier).handleChaining(
+          const MsgChaining(
+            code: 1,
+            location: CardLocation(
+              controller: 0,
+              location: 0x04,
+              sequence: 0,
+            ),
+          ),
+        );
+        service.emit(_chainNegatedMsg(1));
+        expect(field().chains.single.negated, isTrue);
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+  });
+
+  group('等待对手标记', () {
+    test('MSG_ROCK_PAPER_SCISSORS：本机出题并回一字节；对手请求忽略', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        service.emit(_rpsMsg(0));
+        expect(container.read(selectWindowProvider).rpsPlayer, 0);
+
+        container
+            .read(selectWindowProvider.notifier)
+            .respondRockPaperScissors(HandType.scissors);
+        expect(service.lastResponse?.selectRpsHand, 1);
+        expect(container.read(selectWindowProvider).rpsPlayer, isNull);
+
+        // 被服务端拒绝（MSG_RETRY）时重新出题。
+        container.read(selectWindowProvider.notifier).handleRetry();
+        expect(container.read(selectWindowProvider).rpsPlayer, 0);
+        container
+            .read(selectWindowProvider.notifier)
+            .respondRockPaperScissors(HandType.rock);
+
+        service.emit(_rpsMsg(1));
+        expect(container.read(selectWindowProvider).rpsPlayer, isNull);
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+
+    test('MSG_RETRY 重开刚刚被拒的通用窗口', () {
+      container = makeContainer();
+      final selectN = container.read(selectWindowProvider.notifier);
+      selectN.setSelect(
+        const SelectState(type: SelectType.card, player: 0),
+      );
+      selectN.respondSelectCard(const [0]);
+      expect(container.read(selectWindowProvider).currentSelect, isNull);
+
+      selectN.handleRetry();
+      expect(
+        container.read(selectWindowProvider).currentSelect?.type,
+        SelectType.card,
+      );
+    });
+
+    test('对手的选择窗口不弹给本机（AI 房防闪窗）', () {
+      container = makeContainer();
+      container.read(selectWindowProvider.notifier).setSelect(
+        const SelectState(type: SelectType.card, player: 1),
+      );
+      expect(container.read(selectWindowProvider).currentSelect, isNull);
+    });
+
+    test('MSG_MISSED_EFFECT 进入场地提醒并自动消失', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+        service.emit(_missedMsg());
+        expect(
+          container.read(fieldOverlayProvider).notice?.text,
+          contains('错过时点'),
+        );
+        async.elapse(const Duration(seconds: 3));
+        expect(container.read(fieldOverlayProvider).notice, isNull);
+      });
+    });
+
+    test('MSG_WAITING 置位；自己的选择窗口打开后清除', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        service.emit(_waitMsg());
+        expect(field().waitingForOpponent, isTrue);
+
+        container.read(selectWindowProvider.notifier).setSelect(
+          const SelectState(type: SelectType.card, player: 0),
+        );
+        expect(field().waitingForOpponent, isFalse);
       });
     });
   });

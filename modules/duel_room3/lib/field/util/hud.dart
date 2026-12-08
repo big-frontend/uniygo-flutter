@@ -31,22 +31,15 @@ const double kHudDesignHeight = 900;
 double hudScaleOf(BuildContext context) =>
     MediaQuery.sizeOf(context).height / kHudDesignHeight;
 
-/// 顶部居中浮层的第一行（设计 px）。
+/// 顶部居中浮层（等待提示 / 先后攻提示 / 选择窗口提示）的纵向位置。
 ///
-/// 对方卡背扇形从 12 占到 102，居中元素必须让到它下面；等待提示、先后攻
-/// 提示、选择窗口提示都排这一行（三者互斥，同一时刻只会有一个）。
+/// 比分徽章已并入右上 [TopBar]，不再占用居中行，因此这里只保留一行。
 const double kHudTopRow = 110;
 
-/// 顶部居中浮层的第二行：BO3 比分徽章占着第一行时，其余元素整体降一格。
-const double kHudTopRowWithScore = 140;
-
-/// 是否显示 BO3 比分：观战者不计分，第 1 局（0:0）也不显示。
-bool hudShowsMatchScore(DuelRoomState room) =>
-    room.selfType.isDuelist && room.matchGamesPlayed > 0;
-
-/// 顶部居中浮层当前该落在哪一行。
-double hudTopRowOf(DuelRoomState room) =>
-    hudShowsMatchScore(room) ? kHudTopRowWithScore : kHudTopRow;
+/// 对手等待条（MSG_WAITING）的顶部位置：设计稿 688:1 为 y=118。
+///
+/// 比常规顶部行低 8 设计 px，刚好落在对方手牌扇形下沿之外。
+const double kHudOppWaitTop = 118;
 
 // ───────────────────────── 计时格式化 ─────────────────────────
 

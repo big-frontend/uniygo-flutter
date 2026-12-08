@@ -113,6 +113,7 @@ class SelectWindowState {
     this.enableM2 = false,
     this.enableEp = false,
     this.currentSelect,
+    this.rpsPlayer,
     this.inlineSelectedOptionIndices = const {},
     this.announceCardDeclarableCodes,
   });
@@ -123,6 +124,12 @@ class SelectWindowState {
   final bool enableM2;
   final bool enableEp;
   final SelectState? currentSelect;
+
+  /// 局内猜拳请求的玩家编号；非 null 表示正在等本机出剪刀/石头/布。
+  ///
+  /// 这是 MSG_ROCK_PAPER_SCISSORS 的必答窗口，和 [currentSelect] 互斥：
+  /// 出拳后清空。对手的猜拳请求（本地 AI 房）不会写进这个字段。
+  final int? rpsPlayer;
 
   /// 就地选择（高亮手牌/场上卡代替 CardSelector 弹窗）时已勾选的选项下标。
   final Set<int> inlineSelectedOptionIndices;
@@ -137,6 +144,7 @@ class SelectWindowState {
     bool? enableM2,
     bool? enableEp,
     Object? currentSelect = _undefined,
+    Object? rpsPlayer = _undefined,
     Set<int>? inlineSelectedOptionIndices,
     Object? announceCardDeclarableCodes = _undefined,
   }) {
@@ -150,6 +158,9 @@ class SelectWindowState {
       currentSelect: identical(currentSelect, _undefined)
           ? this.currentSelect
           : currentSelect as SelectState?,
+      rpsPlayer: identical(rpsPlayer, _undefined)
+          ? this.rpsPlayer
+          : rpsPlayer as int?,
       inlineSelectedOptionIndices:
           inlineSelectedOptionIndices ?? this.inlineSelectedOptionIndices,
       announceCardDeclarableCodes:
@@ -163,7 +174,10 @@ class SelectWindowState {
   // 纯派生读取（不依赖战场状态）
   // ──────────────────────────────────────────
 
-  bool get isWaitingForInput => currentSelect != null;
+  bool get isWaitingForInput => currentSelect != null || rpsPlayer != null;
+
+  /// 是否有待作答的局内猜拳。
+  bool get hasRpsPrompt => rpsPlayer != null;
   bool get hasIdleCommandWindow => currentSelect?.type == SelectType.idleCmd;
   bool get hasBattleCommandWindow =>
       currentSelect?.type == SelectType.battleCmd;
@@ -264,6 +278,12 @@ class SelectWindowNotifier extends _$SelectWindowNotifier {
   /// 最近一次 MSG_ANNOUNCE_CARD 的原始消息：MSG_RETRY 时据此重开窗口。
   MsgAnnounceCard? _lastAnnounceCard;
 
+  /// 最近一次已回包的选择窗口；MSG_RETRY 表示服务端要求重答时用它重开。
+  SelectState? _lastRespondedWindow;
+
+  /// 最近一次已回包的局内猜拳玩家；MSG_RETRY 时重新出题。
+  int? _lastRespondedRpsPlayer;
+
   /// 最近一次 MSG_HINT selectMessage 的选择提示文案，待下一个选择窗口消费。
   String? _pendingSelectHint;
 
@@ -314,12 +334,28 @@ class SelectWindowNotifier extends _$SelectWindowNotifier {
   /// 开窗前先过 [_tryAutoAnswer]：若该窗口是「恰好一个必选项且不可取消」
   /// 的无脑选择，直接代为应答、不弹窗，减少无意义点击。
   void _openWindow(SelectState select) {
+    // 正常网络对局只下发本机的题面；本地 AI 房会把 AI 的窗口也发下来，
+    // 这里统一丢弃对手的窗口，避免弹出不该由本机作答的弹窗。
+    if (select.player != _board.myController) {
+      // 对手窗口的提示也一并丢掉，避免泄漏给本机下一个窗口。
+      _pendingSelectHint = null;
+      _pendingPlaceCardCode = null;
+      return;
+    }
+    // 新题面出现 = 上一条应答已被接受，清掉重试缓存。
+    _lastRespondedWindow = null;
+    _lastRespondedRpsPlayer = null;
     final pending = _pendingSelectHint;
     _pendingSelectHint = null;
     // 待放置卡码与提示文案同为「下一个窗口消费」语义；非放置窗口消费不到，
     // 在此统一清掉，避免陈旧卡码污染后续（可能跨回合的）放置窗口。
     _pendingPlaceCardCode = null;
     final withHint = pending == null ? select : select.copyWith(hint: pending);
+    // 自己的作答窗口一开，本机就重新持有优先权：清掉「等待对手」提示。
+    // 对手窗口（本地 AI 模式）不改本机状态。
+    if (select.player == _board.myController) {
+      ref.read(duelFieldProvider.notifier).clearWaitingForOpponent();
+    }
     if (_tryAutoAnswer(withHint)) {
       // 已自动应答：清掉可能残留的窗口，不占用 generation。
       state = state.copyWith(
@@ -331,6 +367,7 @@ class SelectWindowNotifier extends _$SelectWindowNotifier {
     final window = _nextWindow(withHint);
     state = state.copyWith(
       currentSelect: window,
+      rpsPlayer: null,
       inlineSelectedOptionIndices: const {},
     );
     _preloadSelectImages(window);
@@ -368,25 +405,79 @@ class SelectWindowNotifier extends _$SelectWindowNotifier {
   void clearSelect() {
     state = state.copyWith(
       currentSelect: null,
+      rpsPlayer: null,
       inlineSelectedOptionIndices: const {},
       announceCardDeclarableCodes: null,
     );
   }
 
-  /// 处理服务端 MSG_RETRY：重新打开刚被拒绝的宣言卡名窗口，让玩家重选。
+  /// 新对局（MSG_START）重置：清窗口与重试缓存，避免上一局的题面复活。
+  void resetForNewDuel() {
+    _lastRespondedWindow = null;
+    _lastRespondedRpsPlayer = null;
+    _lastAnnounceCard = null;
+    clearSelect();
+  }
+
+  /// MSG_ROCK_PAPER_SCISSORS：局内猜拳。
   ///
-  /// 宣言卡名的合法性由服务端 is_declarable 校验，客户端无法完全预判；
-  /// respondAnnounceCard 回包后已 clearSelect，若服务端回 MSG_RETRY 而不重开
-  /// 窗口，玩家将无从重试、对局卡死。其它窗口暂不重建（就地选择等都有
-  /// 本地校验，触发 RETRY 罕见）。
+  /// 只保留本机的请求；对手的请求（本地 AI 房）由引擎自动应答，
+  /// 客户端不弹窗、不回包。
+  void applyRockPaperScissors(MsgRockPaperScissors msg) {
+    if (msg.player != _board.myController) return;
+    _lastRespondedWindow = null;
+    _lastRespondedRpsPlayer = null;
+    state = state.copyWith(
+      currentSelect: null,
+      rpsPlayer: msg.player,
+      inlineSelectedOptionIndices: const {},
+    );
+  }
+
+  /// 局内猜拳出拳：回一字节 CTOS_RESPONSE。
+  void respondRockPaperScissors(HandType hand) {
+    final player = state.rpsPlayer;
+    if (player == null || hand == HandType.unknown) return;
+    _lastRespondedRpsPlayer = player;
+    _sendResponse(CtosGameMsgResponse.selectRps(hand));
+    state = state.copyWith(rpsPlayer: null);
+  }
+
+  /// 处理服务端 MSG_RETRY：重开刚刚被拒绝的作答窗口，让玩家重选。
+  ///
+  /// 优先使用 `_lastRespondedWindow`（任意窗口）；宣言卡名窗口另留
+  /// `_lastAnnounceCard` 兜底。不重开的话，客户端已 clearSelect，
+  /// 服务端仍在等待重答，对局会卡死。
   void handleRetry() {
+    if (state.currentSelect != null || state.rpsPlayer != null) return;
+    // 猜拳被拒时重新出题。
+    final lastRps = _lastRespondedRpsPlayer;
+    if (lastRps != null) {
+      _lastRespondedRpsPlayer = null;
+      state = state.copyWith(
+        currentSelect: null,
+        rpsPlayer: lastRps,
+        inlineSelectedOptionIndices: const {},
+      );
+      return;
+    }
+    // 优先重开刚刚被拒的通用窗口；宣言卡名窗口保留原有兜底路径。
+    final lastWindow = _lastRespondedWindow;
+    if (lastWindow != null) {
+      _lastRespondedWindow = null;
+      _openWindow(lastWindow);
+      return;
+    }
     final last = _lastAnnounceCard;
-    if (last != null && state.currentSelect == null) {
+    if (last != null) {
       applyAnnounceCard(last);
     }
   }
 
   void _sendResponse(CtosGameMsgResponse response) {
+    // 回包前留一份题面：服务端回 MSG_RETRY 时重新打开相同窗口，
+    // 而不是让对局停在「无窗可答」。
+    _lastRespondedWindow = state.currentSelect;
     _duelService?.playGameResponse(response);
   }
 
@@ -1348,6 +1439,7 @@ class SelectWindowNotifier extends _$SelectWindowNotifier {
         min: msg.count,
         max: msg.count,
         cancelable: false,
+        hint: '请选择无效区域',
       ),
     );
   }

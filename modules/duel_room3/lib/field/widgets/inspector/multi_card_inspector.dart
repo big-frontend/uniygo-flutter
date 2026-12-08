@@ -27,8 +27,8 @@ const _activatableGold = Color(0xFFFFC400);
 /// - 选中卡用青色描边、可发动卡用金色脉冲环 + 角标，两种状态互不混淆；
 /// - 列表为空但该区域有里侧卡（对手额外卡组）时，提示「里侧不可见」，
 ///   而不是笼统的「（空）」。
-class ZoneBrowser extends ConsumerStatefulWidget {
-  const ZoneBrowser({super.key, required this.zoneKey});
+class MultiCardInspector extends ConsumerStatefulWidget {
+  const MultiCardInspector({super.key, required this.zoneKey});
 
   final String zoneKey;
 
@@ -36,10 +36,10 @@ class ZoneBrowser extends ConsumerStatefulWidget {
   static const double panelWidth = 340;
 
   @override
-  ConsumerState<ZoneBrowser> createState() => _ZoneBrowserState();
+  ConsumerState<MultiCardInspector> createState() => _MultiCardInspectorState();
 }
 
-class _ZoneBrowserState extends ConsumerState<ZoneBrowser>
+class _MultiCardInspectorState extends ConsumerState<MultiCardInspector>
     with SingleTickerProviderStateMixin {
   /// 可发动卡的金色呼吸环：整个面板共用一个 controller，
   /// 没有可发动卡时停表归零（避免每帧重建所有 tile）。
@@ -66,11 +66,11 @@ class _ZoneBrowserState extends ConsumerState<ZoneBrowser>
   @override
   Widget build(BuildContext context) {
     final zoneKey = widget.zoneKey;
-    final entries = ref.watch(zoneBrowserEntriesProvider(zoneKey));
+    final entries = ref.watch(multiCardEntriesProvider(zoneKey));
     final overlay = ref.watch(fieldOverlayProvider);
-    final actions = ref.watch(zoneBrowserActionsProvider(zoneKey));
+    final actions = ref.watch(multiCardActionsProvider(zoneKey));
     final activatable = ref.watch(
-      zoneBrowserActivatableSequencesProvider(zoneKey),
+      multiCardActivatableSequencesProvider(zoneKey),
     );
     final overlayN = ref.read(fieldOverlayProvider.notifier);
     final boardN = ref.read(duelFieldProvider.notifier);
@@ -86,7 +86,7 @@ class _ZoneBrowserState extends ConsumerState<ZoneBrowser>
     final hidden = recorded > entries.length ? recorded - entries.length : 0;
 
     return SizedBox(
-      width: ZoneBrowser.panelWidth,
+      width: MultiCardInspector.panelWidth,
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: HudTheme.glowPanel(radius: 14),
@@ -98,7 +98,7 @@ class _ZoneBrowserState extends ConsumerState<ZoneBrowser>
               count: entries.length,
               activatableCount: activatable.length,
               glow: _glow,
-              onClose: overlayN.closeZoneBrowser,
+              onClose: overlayN.closeMultiCardInspector,
             ),
             const Divider(color: HudTheme.panelBorder, height: 12),
             Expanded(
@@ -125,7 +125,7 @@ class _ZoneBrowserState extends ConsumerState<ZoneBrowser>
                         return _CardTile(
                           entry: entry,
                           selected:
-                              overlay.selectedZoneBrowserSequence ==
+                              overlay.selectedMultiCardSequence ==
                               entry.sequence,
                           activatable: activatable.contains(entry.sequence),
                           glow: _glow,
@@ -134,7 +134,7 @@ class _ZoneBrowserState extends ConsumerState<ZoneBrowser>
                             unawaited(boardN.ensureCardInfo(code));
                             // 点卡 = 选中（驱动动作菜单）+ 检视；动作经下方
                             // 动作条回包应答（biz 已译成选择窗口应答）。
-                            overlayN.applyZoneBrowserCardInspect(
+                            overlayN.applyMultiCardCardInspect(
                               entry.sequence,
                               code,
                               boardN.getCardInfo(code),
@@ -146,7 +146,7 @@ class _ZoneBrowserState extends ConsumerState<ZoneBrowser>
             ),
             if (actions.isNotEmpty) ...[
               const Divider(color: HudTheme.panelBorder, height: 12),
-              _ActionRow(actions: actions, onDone: overlayN.closeZoneBrowser),
+              _ActionRow(actions: actions, onDone: overlayN.closeMultiCardInspector),
             ],
           ],
         ),
@@ -250,7 +250,7 @@ class _CardTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final ZoneBrowserCardEntry entry;
+  final MultiCardEntry entry;
   final bool selected;
   final bool activatable;
   final Animation<double> glow;

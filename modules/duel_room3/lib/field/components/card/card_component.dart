@@ -72,6 +72,7 @@ class CardComponent extends Component3D {
 
   bool _selectable = false;
   int? _chainSequence;
+  bool _chainNegated = false;
   bool _alert = false;
 
   /// 卡面材质（表侧卡图 / 里侧卡背）。
@@ -113,6 +114,16 @@ class CardComponent extends Component3D {
     ),
   );
 
+  /// 左下角指示物总数（金色）。
+  final TexturePlaneComponent _counterBadge = TexturePlaneComponent(
+    size: Vector2(CardBadges.counterW, CardBadges.counterH),
+    position: Vector3(
+      -Field3DLayout.cardW / 2 + CardBadges.counterW / 2 + 0.02,
+      0.004,
+      Field3DLayout.cardH / 2 - CardBadges.counterH / 2 - 0.02,
+    ),
+  );
+
   final List<MeshComponent> _overlaySlabs = [];
   final List<UnlitMaterial> _overlayMaterials = [];
 
@@ -125,6 +136,9 @@ class CardComponent extends Component3D {
 
   /// 右下角数量（牌堆剩余张数 / 超量素材数）；null = 不显示。
   int? _count;
+
+  /// 当前卡上的指示物（counterType -> count）；空 = 不显示徽章。
+  Map<int, int> _counters = const {};
   final List<MeshComponent> _stackSlabs = [];
 
   /// 超量素材薄片材质（与牌堆叠放共用卡背贴图）。
@@ -193,6 +207,7 @@ class CardComponent extends Component3D {
     _chainBadge.opacity = _opacity;
     _alertBadge.opacity = _opacity;
     _countBadge.opacity = _opacity;
+    _counterBadge.opacity = _opacity;
     for (final material in _overlayMaterials) {
       material.albedoColor = const ui.Color(
         0xFFB7C6DA,
@@ -234,15 +249,50 @@ class CardComponent extends Component3D {
 
   int? get count => _count;
 
-  /// 左上角连锁序列（null 隐藏）。
+  /// 左上角连锁序列（null 隐藏）；negated 时画红框 + 斜杠。
   set chainSequence(int? value) {
     if (value == _chainSequence) return;
     _chainSequence = value;
-    if (value == null) {
+    _applyChainBadge();
+  }
+
+  set chainNegated(bool value) {
+    if (value == _chainNegated) return;
+    _chainNegated = value;
+    _applyChainBadge();
+  }
+
+  void _applyChainBadge() {
+    final sequence = _chainSequence;
+    if (sequence == null) {
       _chainBadge.hide();
     } else {
-      _chainBadge.show(() => CardBadges.chain(value));
+      _chainBadge.show(
+        () => CardBadges.chain(sequence, negated: _chainNegated),
+      );
     }
+  }
+
+  /// 指示物总数（counterType 明细由检视面板展示；卡面只显示总量）。
+  set counters(Map<int, int> value) {
+    if (_sameCounterMap(_counters, value)) return;
+    _counters = Map.unmodifiable(value);
+    final total = _counters.values.fold<int>(0, (sum, n) => sum + n);
+    if (total <= 0) {
+      _counterBadge.hide();
+    } else {
+      _counterBadge.show(() => CardBadges.counter(total));
+    }
+  }
+
+  Map<int, int> get counters => _counters;
+
+  static bool _sameCounterMap(Map<int, int> a, Map<int, int> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
   }
 
   /// 右上角红色圆圈提醒。
@@ -292,8 +342,10 @@ class CardComponent extends Component3D {
       _chainBadge,
       _alertBadge,
       _countBadge,
+      _counterBadge,
     ]);
     await add(_body);
+    if (_counters.isEmpty) _counterBadge.hide();
     _applySize();
     _loadFace();
     _syncOverlays();

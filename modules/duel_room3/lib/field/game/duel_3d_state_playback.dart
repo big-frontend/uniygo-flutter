@@ -165,17 +165,21 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     final selfTurn = _isSelfTurn(state);
     phaseRail..setPhase(phase);
 
+    // 名字取房间玩家列表：tag 模式下 playerNameOf 会按 turnCount 推导
+    // 当前上场队友，正好用于「队友名牌」；房间信息缺失时退回固定文案。
+    final hasPlayers = state.players.isNotEmpty;
+    final selfName = hasPlayers
+        ? state.playerNameOf(state.myController)
+        : 'DUELIST';
+    final oppName = hasPlayers
+        ? state.playerNameOf(1 - state.myController)
+        : 'NEON_RIVAL';
     this
-      ..selfLabel = '$_selfName  ·  LP ${state.selfLp}'
-      ..oppLabel = '$_oppName  ·  LP ${state.opponentLp}';
+      ..selfLabel =
+          '${selfName.isEmpty ? 'DUELIST' : selfName}  ·  LP ${state.selfLp}'
+      ..oppLabel =
+          '${oppName.isEmpty ? 'NEON_RIVAL' : oppName}  ·  LP ${state.opponentLp}';
   }
-
-  /// 我方名牌上的名字。协议不下发用户名，先用固定文案；
-  /// 想接真实昵称时改这里一处即可（页面已有 `board.playerNameOf()`）。
-  static const String _selfName = 'DUELIST';
-
-  /// 对方名牌上的名字。
-  static const String _oppName = 'NEON_RIVAL';
 
   /// 当前是否己方行动：`turnCount` 为奇数时先手方行动，先手方由
   /// `myController` 判定（先手 = controller 0 那一侧）。
@@ -615,8 +619,23 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       field.chains,
       myController: field.myController,
     );
-    handFanSelf.setChainOrders(chainSelfHand);
-    handFanOpp.setChainOrders(chainOppHand);
+    final negatedByZone = chainNegatedByZoneKey(field.chains);
+    final negatedByPile = chainNegatedByPileLabel(
+      field.chains,
+      myController: field.myController,
+    );
+    final negatedSelfHand = chainNegatedByHandSequence(
+      field.chains,
+      controller: field.myController,
+      myController: field.myController,
+    );
+    final negatedOppHand = chainNegatedByHandSequence(
+      field.chains,
+      controller: 1 - field.myController,
+      myController: field.myController,
+    );
+    handFanSelf.setChainOrders(chainSelfHand, negated: negatedSelfHand);
+    handFanOpp.setChainOrders(chainOppHand, negated: negatedOppHand);
     // 区域堆：先全清再按映射写（否则上一次连锁的角标会留在墓地上）。
     for (final label in const [
       'self_grave',
@@ -628,8 +647,23 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       'self_deck',
       'opp_deck',
     ]) {
-      zoneGrid.setChainSequenceByLabel(label, chainByPile[label]);
+      zoneGrid.setChainSequenceByLabel(
+        label,
+        chainByPile[label],
+        negated: negatedByPile[label] ?? false,
+      );
     }
+    // 公开的卡组顶（MSG_DECK_TOP + REVERSE_DECK 语义）：只有 isReversed 才画。
+    zoneGrid.setDeckTop(
+      'self_deck',
+      field.selfDeckTop,
+      faceOpponent: false,
+    );
+    zoneGrid.setDeckTop(
+      'opp_deck',
+      field.oppDeckTop,
+      faceOpponent: true,
+    );
     final activatable = <String>{
       for (final action in select.selectedIdleActions)
         if (action.type == 5 &&
@@ -649,7 +683,11 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
           selectable.contains(entry.key);
       zoneGrid
         ..setSelectable(entry.key, highlighted)
-        ..setChainSequence(entry.key, chainByZone[entry.key])
+        ..setChainSequence(
+          entry.key,
+          chainByZone[entry.key],
+          negated: negatedByZone[entry.key] ?? false,
+        )
         ..setAlert(entry.key, activatable.contains(entry.key));
     }
   }

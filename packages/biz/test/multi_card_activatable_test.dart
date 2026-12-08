@@ -1,7 +1,7 @@
 /// 区域浏览器「可发动」标记的派生 provider 测试。
 ///
-/// zoneBrowserActivatableSequencesProvider 的口径与
-/// zoneBrowserEntriesProvider 的可发动卡合并、zoneBrowserActionsProvider
+/// multiCardActivatableSequencesProvider 的口径与
+/// multiCardEntriesProvider 的可发动卡合并、multiCardActionsProvider
 /// 的动作匹配一致：idle 指令窗口 + 己方窗口时，按 controller+location
 /// 收集 selectedIdleActions 的 locationSequence。
 library;
@@ -78,7 +78,7 @@ void main() {
       container.read(selectWindowProvider.notifier).state = s;
 
   Set<int> read(String zoneKey) =>
-      container.read(zoneBrowserActivatableSequencesProvider(zoneKey));
+      container.read(multiCardActivatableSequencesProvider(zoneKey));
 
   const idleWindow = SelectState(type: SelectType.idleCmd, player: 0);
 
