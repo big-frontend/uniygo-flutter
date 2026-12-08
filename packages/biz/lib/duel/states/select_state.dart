@@ -12,7 +12,7 @@ const Object _undefined = Object();
 /// 选择提示的统一呈现方式：由业务侧（store）判定，
 /// 页面只消费该结果插入对应 UI，不再各自判断互斥关系。
 enum SelectPromptMode {
-  /// 无选择窗口，或阶段指令窗口（由阶段菜单处理）。
+  /// 无选择题面，或阶段指令题面（由阶段菜单处理）。
   none,
 
   /// 放置选择：可放置槽位已在场地组件上高亮，仅显示提示横幅。
@@ -25,10 +25,10 @@ enum SelectPromptMode {
   modal,
 }
 
-/// 选择窗口状态：服务端下发、等待玩家作答、必须回包的选择题，不可变快照。
+/// 作答槽位状态：服务端下发、等待玩家作答、必须回包的选择题，不可变快照。
 ///
 /// 「必须回包」是与确认展示（CardConfirmState，只展示不回包）的
-/// 本质区别：这里每个窗口都阻塞对局，直到玩家作答或取消。
+/// 本质区别：这里每个题面都阻塞对局，直到玩家作答或取消。
 ///
 /// 字段全部只读，变更通过 [copyWith] 生成新快照；
 /// MSG_SELECT_* 消息应用与 respond* 编码逻辑收敛在 [SelectNotifier]。
@@ -72,7 +72,7 @@ class SelectState {
 
   /// 局内猜拳请求的玩家编号；非 null 表示正在等本机出剪刀/石头/布。
   ///
-  /// 这是 MSG_ROCK_PAPER_SCISSORS 的必答窗口，和 [currentSelect] 互斥：
+  /// 这是 MSG_ROCK_PAPER_SCISSORS 的必答题面，和 [currentSelect] 互斥：
   /// 出拳后清空。对手的猜拳请求（本地 AI 房）不会写进这个字段。
   final int? rpsPlayer;
 
@@ -146,7 +146,7 @@ class SelectState {
     final select = currentSelect;
     if (select == null) return false;
     if (select is SumPrompt) {
-      // SUM 窗口的可确认性由引擎校验决定（数量/合计两重约束），
+      // SumPrompt 的可确认性由引擎校验决定（数量/合计两重约束），
       // 不是简单的 count >= min。
       return sumSelectionIsValid(
         mustOptions: select.mustOptions,
@@ -204,7 +204,7 @@ class SelectState {
       };
       return max > 1 ? '$hintText ($count/$max)' : hintText;
     }
-    // 直接对窗口变体做模式匹配：文案所需的字段由各变体自己持有。
+    // 直接对题面变体做模式匹配：文案所需的字段由各变体自己持有。
     switch (select) {
       case ChainPrompt():
         return '选择要发动连锁的卡';
@@ -212,7 +212,7 @@ class SelectState {
         // 放置选择（MSG_SELECT_PLACE/DISFIELD）：可选槽位已高亮在场地。
         // 注意：duel_room1/2 的 SelectPromptLayer 对 place 模式自带文案，
         // 此分支主要服务 duel_room3 的通用横幅（DuelSelectOverlay 对所有
-        // 窗口类型都展示 inlineSelectHint）。
+        // 题面类型都展示 inlineSelectHint）。
         return options.length <= 1
             ? '请选择放置区域'
             : '请选择放置区域（可选 ${options.length} 处）';
@@ -239,7 +239,7 @@ class SelectState {
 }
 
 // ──────────────────────────────────────────
-// 阶段指令窗口的可执行动作
+// 阶段指令题面的可执行动作
 //
 // 这两类是 SelectState.selectedIdleActions / selectedBattleActions 的元素类型，
 // 语义上属于 SelectState，故与状态同文件（而不在 select_prompt.dart）。

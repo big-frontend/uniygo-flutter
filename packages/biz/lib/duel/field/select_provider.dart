@@ -26,6 +26,16 @@ part 'select_provider.g.dart';
 const int _opcodeIsCode = 0x40000100;
 const int _opcodeOr = 0x40000005;
 
+/// 已回包题面的快照：题面 + 作答槽位元数据。
+///
+/// 三者同为「一次作答」的最小重放信息，MSG_RETRY 重开时缺一不可
+/// （只留题面会丢掉引擎提示与可取消性）。
+typedef _RespondedPrompt = ({
+  SelectPrompt prompt,
+  String? hint,
+  bool cancelable,
+});
+
 /// 解析 MSG_ANNOUNCE_CARD 的 RPN 条件表达式，提取「只能宣言这些卡码」集合。
 ///
 /// 返回 null 表示自由宣言（任意卡名）；否则为可宣言卡码集合。
@@ -67,7 +77,7 @@ Set<int>? _parseAnnounceDeclarableCodes(List<int> codes) {
   return declarable;
 }
 
-/// 支持就地选择的窗口变体（排序/计数器/效果选项等交互复杂或没有
+/// 支持就地选择的题面变体（排序/计数器/效果选项等交互复杂或没有
 /// 场上位置，仍走 CardSelector 弹窗）。
 bool _isInlineSelectType(SelectPrompt select) => switch (select) {
   ChainPrompt() ||
@@ -78,7 +88,7 @@ bool _isInlineSelectType(SelectPrompt select) => switch (select) {
   _ => false,
 };
 
-/// 选择窗口的 Notifier：持有全部 MSG_SELECT_* / MSG_SORT_CARD /
+/// 选择题面的 Notifier：持有全部 MSG_SELECT_* / MSG_SORT_CARD /
 /// MSG_ANNOUNCE_CARD 的消息应用逻辑，以及 respond* 回包编码。
 ///
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
@@ -97,17 +107,16 @@ class SelectNotifier extends _$SelectNotifier {
 
   /// 最近一次已回包的题面快照（题面 + 作答槽位元数据）；
   /// MSG_RETRY 表示服务端要求重答时用它重开。
-  ({SelectPrompt prompt, String? hint, bool cancelable})?
-  _lastRespondedPrompt;
+  _RespondedPrompt? _lastRespondedPrompt;
 
   /// 最近一次已回包的局内猜拳玩家；MSG_RETRY 时重新出题。
   int? _lastRespondedRpsPlayer;
 
-  /// 最近一次 MSG_HINT selectMessage 的选择提示文案，待下一个选择窗口消费。
+  /// 最近一次 MSG_HINT selectMessage 的选择提示文案，待下一个选择题面消费。
   String? _pendingSelectHint;
 
   /// 最近一次 MSG_HINT selectMessage 解析出的待放置卡码（如连接召唤前
-  /// 服务端下发的被召唤卡码），待下一个选择窗口消费；用于自动选位时
+  /// 服务端下发的被召唤卡码），待下一个选择题面消费；用于自动选位时
   /// 识别连接怪兽并优先放入额外怪兽区。
   int? _pendingPlaceCardCode;
 
@@ -243,7 +252,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// 选卡弹窗卡片约 92px 宽，按 256 目标宽度降采样解码，避免全尺寸
   /// 400px 图占内存。
   void _preloadSelectImages(SelectPrompt select) {
-    // SUM 窗口的必选段同样会展示，需一并预热卡图。
+    // SumPrompt 的必选段同样会展示，需一并预热卡图。
     final codes = switch (select) {
       SumPrompt(:final mustOptions, :final options) => [
         for (final option in [...mustOptions, ...options]) option.code,
@@ -492,14 +501,14 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   /// MSG_SELECT_COUNTER 回包（playerop.cpp:624-637）：
-  /// 每卡一个 int16（窗口顺序），各值 ≤ 该卡指示物数，
+  /// 每卡一个 int16（题面顺序），各值 ≤ 该卡指示物数，
   /// 且总和必须恰好等于需移除总数，否则服务端回 MSG_RETRY。
   /// 本地先行校验，违规直接拒绝并记录日志，避免无谓的往返重试。
   void respondSelectCounter(List<int> counts, {int? generation}) {
     if (!_acceptGeneration(generation, 'respondSelectCounter')) return;
     final select = state.currentSelect;
     if (select is! CounterPrompt) {
-      console.log('respondSelectCounter: no active COUNTER window, ignored');
+      console.log('respondSelectCounter: no active CounterPrompt, ignored');
       return;
     }
     if (counts.length != select.options.length) {
@@ -541,7 +550,7 @@ class SelectNotifier extends _$SelectNotifier {
     if (!_acceptGeneration(generation, 'respondSelectSum')) return;
     final select = state.currentSelect;
     if (select is! SumPrompt) {
-      console.log('respondSelectSum: no active SUM window, ignored');
+      console.log('respondSelectSum: no active SumPrompt, ignored');
       return;
     }
     final seen = <int>{};
@@ -649,7 +658,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// 把手牌/场上可执行行动整理成 idle command 菜单。
   void applyIdleCmd(MsgSelectIdleCmd msg) {
     // 进入新的选择阶段时清除残留的动效（如攻击动画被反射镜力中断，怪兽破坏后无 MSG_BATTLE 结算）。
-    // 对手的指令窗口同样意味着阶段已推进，故这步表现清理在归属判断之前。
+    // 对手的指令题面同样意味着阶段已推进，故这步表现清理在归属判断之前。
     ref.read(duelEffectProvider.notifier).scheduleBattlePresentationClear();
     // 对手（本地 AI 房）的题面只做上面的表现清理，不入本机题面：
     // 与 [_openPrompt] 的丢弃规则一致，保证 currentSelect 恒为本机题面。
@@ -785,9 +794,9 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   void applySelectChain(MsgSelectChain msg) {
-    // AI 对手（player != 本机）的连锁选择窗口由引擎自动应答
+    // AI 对手（player != 本机）的连锁选择题面由引擎自动应答
     // （ML agent → 规则 AI 兜底），本机不回包也不弹窗；否则会在对方
-    // 窗口与本机窗口之间一闪而过地弹出连锁选择条（且本机回包会被
+    // 题面与本机题面之间一闪而过地弹出连锁选择条（且本机回包会被
     // 引擎 onResponse 因 _pendingSelectPlayer != 0 而忽略）。
     if (msg.player != _board.myController) {
       console.log('applySelectChain: 对手正在决定是否连锁（本机忽略）');
@@ -871,7 +880,7 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   /// 自动选择放置位置：仅当全局设置（自动选择怪兽/魔陷位置）开启、
-  /// 且是「己方」的选位窗口时，替玩家选第一个可用空位。
+  /// 且是「己方」的选位题面时，替玩家选第一个可用空位。
   /// count==1 才自动回包；多位放置（如灵摆刻度）保持手动，
   /// 避免单格回包被服务端 MSG_RETRY。
   ///
@@ -888,7 +897,7 @@ class SelectNotifier extends _$SelectNotifier {
     int? placeCardCode,
   }) {
     if (count != 1 || options.isEmpty) return;
-    // 非本机玩家的题面在开窗时已被丢弃：有窗口即本机窗口。
+    // 非本机玩家的题面在进入作答时已被丢弃：有题面即本机题面。
     if (state.currentSelect == null) return;
     final settings = ref.read(ygoSettingsProvider);
     final first = options.first;
@@ -1459,7 +1468,7 @@ class SelectNotifier extends _$SelectNotifier {
     if (select is! PlacePrompt) return;
     if (select.max > 1) {
       console.log(
-        'respondSelectPlaceKey: place window expects ${select.max} slots, '
+        'respondSelectPlaceKey: PlacePrompt expects ${select.max} slots, '
         'single-slot tap may be retried by server',
       );
     }
@@ -1508,10 +1517,10 @@ class SelectNotifier extends _$SelectNotifier {
     return null;
   }
 
-  /// 当前 SUM 窗口下已勾选集合是否通过引擎校验
-  /// （数量约束 + select_sum_check1 / 精确合计窗口判定，
+  /// 当前 SumPrompt 下已勾选集合是否通过引擎校验
+  /// （数量约束 + select_sum_check1 / 精确合计题面判定，
   /// 移植见 states/select_state.dart）。[selectedIndices] 相对可选段
-  /// （state.options）。非 SUM 窗口返回 false。
+  /// （state.options）。非 SumPrompt 返回 false。
   bool isSumSelectionValid(Set<int> selectedIndices) {
     final select = state.currentSelect;
     if (select is! SumPrompt) return false;
@@ -1526,8 +1535,8 @@ class SelectNotifier extends _$SelectNotifier {
     );
   }
 
-  /// 是否还能再加选一项：SUM 精确合计窗口没有数量上限（合法性由
-  /// [isSumSelectionValid] 判定），其余窗口按变体自身的 max 限制
+  /// 是否还能再加选一项：SumPrompt 精确合计题面没有数量上限（合法性由
+  /// [isSumSelectionValid] 判定），其余题面按变体自身的 max 限制
   /// （无数量字段的变体为 1）。
   bool _canAddInlineOption(SelectPrompt select, int selectedCount) {
     final (limited, max) = switch (select) {
@@ -1543,7 +1552,7 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   /// 多选模式下切换某选项的勾选状态。
-  /// 数量上限仅对非精确合计窗口生效（limit = max，
+  /// 数量上限仅对非精确合计题面生效（limit = max，
   /// 引擎对可选段的数量约束即 max；必选段另计）；
   /// 精确合计（sumExact）模式无数量上限，合法性由
   /// [isSumSelectionValid] 判定。
@@ -1560,7 +1569,7 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   /// 多选确认：按选项下标升序提交已勾选的卡。
-  /// SUM 窗口先过引擎合计校验，非法组合不提交（避免 MSG_RETRY）。
+  /// SumPrompt 先过引擎合计校验，非法组合不提交（避免 MSG_RETRY）。
   void confirmInlineSelect() {
     final select = state.currentSelect;
     if (select == null) return;
@@ -1589,8 +1598,8 @@ class SelectNotifier extends _$SelectNotifier {
     respondSelectUnselectCard(null);
   }
 
-  /// 清空就地选择的勾选（不改动窗口本身，等价于「取消本次点选」，
-  /// 而不是放弃整个选择窗口）。
+  /// 清空就地选择的勾选（不改动题面本身，等价于「取消本次点选」，
+  /// 而不是放弃整个选择题面）。
   void clearInlineSelection() {
     if (state.inlineSelectedOptionIndices.isEmpty) return;
     state = state.copyWith(inlineSelectedOptionIndices: const {});
@@ -1636,7 +1645,7 @@ class SelectNotifier extends _$SelectNotifier {
     }
   }
 
-  /// 按当前窗口类型把多选下标编码为对应的响应消息。
+  /// 按当前题面类型把多选下标编码为对应的响应消息。
   void respondInlineMulti(List<int> indices) {
     switch (state.currentSelect) {
       case TributePrompt():
@@ -1736,7 +1745,7 @@ bool resolveInlineSelectActive(SelectPrompt? select, DuelBoardState board) {
   return options.every((option) => _isInlineVisibleOptionIn(option, board));
 }
 
-/// 选择窗口的候选项（Phase B：过渡 getter 删除后改由模式匹配取变体字段；
+/// 选择题面的候选项（Phase B：过渡 getter 删除后改由模式匹配取变体字段；
 /// 不带候选项的变体为空表，与原基类中性默认值一致）。
 List<SelectOption> _optionsOf(SelectPrompt? select) => switch (select) {
   CardPrompt(:final options) ||
