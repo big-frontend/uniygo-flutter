@@ -248,7 +248,7 @@ class BattleAction {
     this.targetPosition = 0,
   });
 
-  String get label => switch (type) {
+  String get label => switch (type.index) {
     0 => '发动效果',
     1 => directAttack ? '直接攻击' : '攻击',
     _ => '行动 #$sequence',

@@ -267,7 +267,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     }
     final fieldCard = _board.fieldCards[zoneKey];
     if (fieldCard != null && ref.read(inlineSelectActiveProvider)) {
-      final index = _selectN.inlineOptionIndexForField(fieldCard);
+      final index = ref.read(inlineOptionIndexForFieldProvider(fieldCard.zoneKey));
       if (index == null) {
         _inspectCardMut(fieldCard.code);
         return;
@@ -331,7 +331,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 
   void _handleHandCardTap(int sequence, int code) {
     if (ref.read(inlineSelectActiveProvider)) {
-      final index = _selectN.inlineOptionIndexForHand(sequence);
+      final index = ref.read(inlineOptionIndexForHandProvider(sequence));
       if (index != null) {
         _applyInlineOptionTap(index, code);
         return;

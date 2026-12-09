@@ -995,7 +995,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
   /// 就地选择模式下点击手牌：可选中则按当前选择语义处理，
   /// 否则仅检视卡片详情。
   void handleInlineHandCardTap(int sequence, int code) {
-    final index = _selectN.inlineOptionIndexForHand(sequence);
+    final index = ref.read(inlineOptionIndexForHandProvider(sequence));
     if (index == null) {
       _inspectCardMut(code, preserveHandSelection: true);
       return;
@@ -1006,7 +1006,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
   /// 就地选择模式下点击场上卡：可选中则按当前选择语义处理，
   /// 否则仅检视卡片详情。
   void handleInlineFieldCardTap(FieldCard card) {
-    final index = _selectN.inlineOptionIndexForField(card);
+    final index = ref.read(inlineOptionIndexForFieldProvider(card.zoneKey));
     if (index == null) {
       _inspectCardMut(card.code);
       return;

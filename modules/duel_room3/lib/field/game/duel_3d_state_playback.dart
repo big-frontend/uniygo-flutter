@@ -25,16 +25,7 @@ import '../components/card/card_state.dart';
 import '../util/chain_order_map.dart';
 
 import 'package:duelink/duelink.dart'
-    show
-        CARD_ZONE_HAND,
-        CARD_ZONE_REMOVED,
-        DuelPhase,
-        CARD_ZONE_DECK,
-        CARD_ZONE_EXTRA,
-        CARD_ZONE_FZONE,
-        CARD_ZONE_GRAVE,
-        CARD_ZONE_MZONE,
-        CARD_ZONE_SZONE;
+    show CARD_ZONE_HAND, CARD_ZONE_REMOVED, DuelPhase, CARD_ZONE_DECK, CARD_ZONE_EXTRA, CARD_ZONE_FZONE, CARD_ZONE_GRAVE, CARD_ZONE_MZONE, CARD_ZONE_SZONE, IdleCmdType;
 import 'package:biz/duel/states/select_state.dart';
 
 /// 场景就绪闸（纯 Dart，可单测）：onLoad 完成前快照类指令缓存
@@ -704,7 +695,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     );
     final activatable = <String>{
       for (final action in select.selectedIdleActions)
-        if (action.type == 5 &&
+        if (action.type == IdleCmdType.activate &&
             (action.location == CARD_ZONE_MZONE ||
                 action.location == CARD_ZONE_SZONE))
           zoneKeyOf(

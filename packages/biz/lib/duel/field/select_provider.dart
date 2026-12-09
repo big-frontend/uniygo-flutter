@@ -697,6 +697,28 @@ class SelectNotifier extends _$SelectNotifier {
     );
   }
 
+  /// 选卡选项卡密回查：服务端 MSG_SELECT_CARD 载荷对候选卡可能下发 code=0，
+  /// 客户端需按位置回查本地已同步的公开区域卡密（墓地/除外/额外）。
+  ///
+  /// - code>0 直接返回原值；
+  /// - 卡组/手牌（[DuelBoardState.zoneCodeListFor] 返回 null）保持 0：卡背占位；
+  /// - 场上卡不在此回查（由内联点选承载）。
+  int resolveSelectOptionCode(
+      int code,
+      int controller,
+      int zone,
+      int sequence,
+      DuelBoardState board,
+      ) {
+    if (code > 0) return code;
+    final list = board.zoneCodeListFor(controller, zone);
+    if (list == null || sequence < 0 || sequence >= list.length) return code;
+    final resolved = list[sequence];
+    return resolved > 0 ? resolved : code;
+  }
+
+
+
   void applySelectCard(MsgSelectCard msg) {
     final options = <SelectOption>[];
     for (int i = 0; i < msg.count; i++) {
@@ -1405,33 +1427,6 @@ class SelectNotifier extends _$SelectNotifier {
     }
   }
 
-  /// 手牌下标对应的就地选择选项下标；不可选时返回 null。
-  int? inlineOptionIndexForHand(int sequence) {
-    final options = optionsOf(state.currentSelect);
-    for (var i = 0; i < options.length; i++) {
-      final option = options[i];
-      if (option.zone == CARD_ZONE_HAND &&
-          option.controller == _board.myController &&
-          option.sequence == sequence) {
-        return i;
-      }
-    }
-    return null;
-  }
-
-  /// 场上卡对应的就地选择选项下标；不可选时返回 null。
-  int? inlineOptionIndexForField(FieldCard card) {
-    final options = optionsOf(state.currentSelect);
-    for (var i = 0; i < options.length; i++) {
-      final option = options[i];
-      if (option.controller == card.controller &&
-          option.zone == card.zone &&
-          option.sequence == card.sequence) {
-        return i;
-      }
-    }
-    return null;
-  }
 
   /// 当前 SumPrompt 下已勾选集合是否通过引擎校验
   /// （数量约束 + select_sum_check1 / 精确合计题面判定，
@@ -1775,3 +1770,95 @@ Set<String> _inlineSelectedFieldKeys(Ref ref) {
           zoneKeyOf(option.controller, option.zone, option.sequence),
   };
 }
+
+/// 手牌下标 → 就地选择选项下标；不可选时返回 null。
+///
+/// 供手势命中测试一次性读取（不订阅）。与 [inlineSelectableHandSequencesProvider]
+/// 同层、同为派生查询，故不放在 Notifier 上。
+final inlineOptionIndexForHandProvider = Provider.family<int?, int>(
+      (ref, sequence) => _inlineOptionIndexForHand(ref, sequence),
+  dependencies: [selectProvider, duelBoardProvider],
+);
+
+/// 场上卡槽 key → 就地选择选项下标；不可选时返回 null。
+///
+/// family 参数用 zoneKey 而不是 FieldCard：FieldCard 没有值相等语义，
+/// 用它做 key 会随每次场地快照重建产生大量缓存项。
+final inlineOptionIndexForFieldProvider = Provider.family<int?, String>(
+      (ref, zoneKey) => _inlineOptionIndexForFieldKey(ref, zoneKey),
+  dependencies: [selectProvider],
+);
+
+int? _inlineOptionIndexForHand(Ref ref, int sequence) {
+  final myController = ref.watch(duelBoardProvider).myController;
+  final options = optionsOf(ref.watch(selectProvider).currentSelect);
+  for (var i = 0; i < options.length; i++) {
+    final option = options[i];
+    if (option.zone == CARD_ZONE_HAND &&
+        option.controller == myController &&
+        option.sequence == sequence) {
+      return i;
+    }
+  }
+  return null;
+}
+
+int? _inlineOptionIndexForFieldKey(Ref ref, String zoneKey) {
+  final options = optionsOf(ref.watch(selectProvider).currentSelect);
+  for (var i = 0; i < options.length; i++) {
+    final option = options[i];
+    if (zoneKeyOf(option.controller, option.zone, option.sequence) == zoneKey) {
+      return i;
+    }
+  }
+  return null;
+}
+
+// ──────────────────────────────────────────
+// 就地选择可行性 / 题面候选项 / 选卡卡密回查
+//
+// 从 select_provider.dart 文件尾部迁入：这四项都不依赖 Notifier，只读传入的
+// 题面与战场快照，故与其它场地解析纯函数同层（select_provider 改为 import
+// 本文件使用，单测可直接调用）。
+// ──────────────────────────────────────────
+
+/// 就地选择可用性（纯函数版）：选项全部落在可直接点击的区域
+/// （己方手牌 / 双方场上实际存在的卡）。
+bool resolveInlineSelectActive(SelectPrompt? select, DuelBoardState board) {
+  if (select == null || !select.supportsInlineSelect) return false;
+  final options = optionsOf(select);
+  if (options.isEmpty) return false;
+  return options.every((option) => _isInlineVisibleOptionIn(option, board));
+}
+
+bool _isInlineVisibleOptionIn(SelectOption option, DuelBoardState board) {
+  if (option.zone == CARD_ZONE_HAND) {
+    return option.controller == board.myController;
+  }
+  if (option.zone == CARD_ZONE_MZONE || option.zone == CARD_ZONE_SZONE) {
+    return board.fieldCards.containsKey(
+      zoneKeyOf(option.controller, option.zone, option.sequence),
+    );
+  }
+  // 卡组、墓地、额外、除外等区域不可直接点击，应通过弹窗选择
+  return false;
+}
+/// 选择题面的候选项（Phase B：过渡 getter 删除后改由模式匹配取变体字段；
+/// 不带候选项的变体为空表，与原基类中性默认值一致）。
+List<SelectOption> optionsOf(SelectPrompt? select) => switch (select) {
+  CardPrompt(:final options) ||
+  ChainPrompt(:final options) ||
+  OptionPrompt(:final options) ||
+  AnnounceNumberPrompt(:final options) ||
+  AnnounceAttribPrompt(:final options) ||
+  AnnounceRacePrompt(:final options) ||
+  PositionPrompt(:final options) ||
+  EffectYnPrompt(:final options) ||
+  PlacePrompt(:final options) ||
+  TributePrompt(:final options) ||
+  UnselectPrompt(:final options) ||
+  SumPrompt(:final options) ||
+  CounterPrompt(:final options) ||
+  SortPrompt(:final options) => options,
+  _ => const <SelectOption>[],
+};
