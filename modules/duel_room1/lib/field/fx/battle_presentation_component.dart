@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:biz/duel/states/field_zone_key.dart';
+import 'package:duel_room1/field/fx/beam_energy_shader.dart';
 import 'package:duel_room1/field/models/flame_field_snapshot.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 
@@ -60,6 +61,17 @@ class BattlePresentationComponent extends Component
   double _beamStartY = double.nan;
   double _beamEndX = double.nan;
   double _beamEndY = double.nan;
+
+  // ── 片元着色器光束缓存 ──
+  // 光束三点（二次贝塞尔）与覆盖光晕的包围矩形，随攻守位置一起缓存，
+  // 只作为 uniform 的入参来源，不在热路径重建。
+  Offset _beamFrom = Offset.zero;
+  Offset _beamControl = Offset.zero;
+  Offset _beamTo = Offset.zero;
+  Rect? _beamEnergyRect;
+
+  /// 着色器光束的画笔：一次 drawRect 铺满包围盒，uniform 每帧更新。
+  final Paint _beamEnergyPaint = Paint();
 
   // 动态 pulse 线宽留在热路径：复用 Paint，每帧只改 strokeWidth/shader。
   final Paint _beamGlowPaint = Paint()
@@ -194,7 +206,8 @@ class BattlePresentationComponent extends Component
     return Vector2(board.x, targetY);
   }
 
-  /// 攻守位置不变时复用缓存的 beam path（同时刷新渐变 shader 与 PathMetric）。
+  /// 攻守位置不变时复用缓存的 beam path（同时刷新渐变 shader、PathMetric、
+  /// 着色器 uniform 入参与包围矩形）。
   Path _beamPathFor(Offset start, Offset end) {
     var path = _beamPath;
     if (path == null ||
@@ -213,9 +226,18 @@ class BattlePresentationComponent extends Component
       _beamPath = path;
       _beamShader = _beamGradient.createShader(path.getBounds().inflate(24));
       _beamMetric = path.computeMetrics().firstOrNull;
+
+      // 着色器光束：缓存三点 + 覆盖整条弧线与光晕余量的包围矩形。
+      _beamFrom = start;
+      _beamControl = control;
+      _beamTo = end;
+      _beamEnergyRect = path.getBounds().inflate(_beamEnergyMargin);
     }
     return path;
   }
+
+  /// 着色器包围盒相对光斑的外扩余量：覆盖辉光半径（6*pulse + 14）+ 抗锯齿。
+  static const double _beamEnergyMargin = 32;
 
   bool _slotBelongsToSelf(String slotId) {
     return parseZoneKey(slotId)?.controller == _snapshot.myController;
@@ -228,9 +250,26 @@ class BattlePresentationComponent extends Component
     return Offset(midX, midY + (travelUp ? -26 : 26));
   }
 
+  /// 光束绘制入口：着色器就绪时走「矩形 + FragmentShader」，否则保持原渐变描边。
+  ///
+  /// 两条路径的配色与 pulse 线宽变化一致，只是着色器版本额外提供沿光束流动的
+  /// 能量条纹、脉冲波前与解析辉光。
   void _drawBeam(Canvas canvas, Path path) {
     final pulse = 0.82 + (math.sin(_elapsed * 8) * 0.18);
 
+    // 首次调用触发异步加载；未就绪/加载失败时 isReady 为 false，直接回退。
+    final BeamEnergyShader energy = BeamEnergyShader.instance;
+    energy.ensureLoaded();
+    final rect = _beamEnergyRect;
+    if (energy.isReady && rect != null) {
+      _drawBeamByShader(canvas, energy, rect, pulse);
+      return;
+    }
+    _drawBeamByGradient(canvas, path, pulse);
+  }
+
+  /// 回退路径：与原实现逐字一致（渐变描边 + 14 模糊外层 + 白色内核）。
+  void _drawBeamByGradient(Canvas canvas, Path path, double pulse) {
     canvas.drawPath(
       path,
       _beamGlowPaint
@@ -239,6 +278,44 @@ class BattlePresentationComponent extends Component
     );
 
     canvas.drawPath(path, _beamCorePaint);
+  }
+
+  /// 着色器路径：一次 [Canvas.drawRect] 铺满整条光束的包围盒。
+  ///
+  /// 描边的几何不携带沿路径的参数化，片元里拿不到光束进度，所以改由着色器
+  /// 自己根据 start/control/end 求最近点与进度 t；Dart 侧每帧只更新 uniform。
+  void _drawBeamByShader(
+    Canvas canvas,
+    BeamEnergyShader energy,
+    Rect rect,
+    double pulse,
+  ) {
+    final halfWidth = 6 * pulse;
+    energy.update(
+      rect: rect,
+      start: _beamFrom,
+      control: _beamControl,
+      end: _beamTo,
+      time: _elapsed,
+      halfWidth: halfWidth,
+      // 与原 MaskFilter.blur(14) + 12*pulse 描边的视觉范围对齐。
+      glowRadius: halfWidth + 14,
+      intensity: _snapshot.inDamageStep ? 1 : 0.94,
+    );
+    // 核心白热、辉光、流动条纹全部由着色器产出，这里只铺这一次矩形。
+    canvas.drawRect(rect, _beamEnergyPaint..shader = energy.shader);
+  }
+
+  @override
+  void onHotReload() {
+    super.onHotReload();
+    // 热重载后 FragmentProgram 可能失效：丢弃 shader 缓存与渐变 shader，
+    // 下一帧按需重新加载 / 重建（失败则继续走渐变回退）。
+    BeamEnergyShader.instance.invalidate();
+    _beamPath = null;
+    _beamShader = null;
+    _beamMetric = null;
+    _beamEnergyRect = null;
   }
 
   void _drawProjectile(Canvas canvas, Path path) {
