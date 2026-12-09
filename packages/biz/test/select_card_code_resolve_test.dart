@@ -12,7 +12,7 @@ library;
 /// 纯函数签名因此收窄为 DuelBoardState。
 
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/field/action_resolve.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter_test/flutter_test.dart';
 

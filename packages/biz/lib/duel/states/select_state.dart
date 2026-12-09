@@ -239,6 +239,24 @@ class SelectState {
 }
 
 // ──────────────────────────────────────────
+// 题面变体语义：是否可就地作答
+// ──────────────────────────────────────────
+
+/// 该题面变体是否支持就地选择（高亮手牌/场上卡代替 CardSelector 弹窗）。
+///
+/// 只判「变体是否参与就地交互」，选项是否落在可点击位置另由战场事实判定
+/// （field/action_resolve.dart 的 resolveInlineSelectActive）。
+/// 排序/计数器/效果选项等交互复杂或没有场上位置的题面仍走弹窗。
+bool isInlineSelectPrompt(SelectPrompt select) => switch (select) {
+  ChainPrompt() ||
+  CardPrompt() ||
+  TributePrompt() ||
+  UnselectPrompt() ||
+  SumPrompt() => true,
+  _ => false,
+};
+
+// ──────────────────────────────────────────
 // 阶段指令题面的可执行动作
 //
 // 这两类是 SelectState.selectedIdleActions / selectedBattleActions 的元素类型，

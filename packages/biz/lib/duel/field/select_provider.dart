@@ -7,6 +7,7 @@ import 'package:biz/ygo_data_service.dart';
 import 'package:duelink/duelink.dart';
 import 'package:resource_data/card_info.dart' as pkg;
 
+import 'action_resolve.dart';
 import '../states/duel_board_state.dart';
 import 'duel_board_provider.dart';
 import 'duel_effect_provider.dart';
@@ -76,17 +77,6 @@ Set<int>? _parseAnnounceDeclarableCodes(List<int> codes) {
   if (!supported || declarable.isEmpty) return null;
   return declarable;
 }
-
-/// 支持就地选择的题面变体（排序/计数器/效果选项等交互复杂或没有
-/// 场上位置，仍走 CardSelector 弹窗）。
-bool _isInlineSelectType(SelectPrompt select) => switch (select) {
-  ChainPrompt() ||
-  CardPrompt() ||
-  TributePrompt() ||
-  UnselectPrompt() ||
-  SumPrompt() => true,
-  _ => false,
-};
 
 /// 选择题面的 Notifier：持有全部 MSG_SELECT_* / MSG_SORT_CARD /
 /// MSG_ANNOUNCE_CARD 的消息应用逻辑，以及 respond* 回包编码。
@@ -252,26 +242,14 @@ class SelectNotifier extends _$SelectNotifier {
   /// 选卡弹窗卡片约 92px 宽，按 256 目标宽度降采样解码，避免全尺寸
   /// 400px 图占内存。
   void _preloadSelectImages(SelectPrompt select) {
-    // SumPrompt 的必选段同样会展示，需一并预热卡图。
-    final codes = switch (select) {
-      SumPrompt(:final mustOptions, :final options) => [
-        for (final option in [...mustOptions, ...options]) option.code,
-      ],
-      CardPrompt(:final options) ||
-      ChainPrompt(:final options) ||
-      OptionPrompt(:final options) ||
-      AnnounceNumberPrompt(:final options) ||
-      AnnounceAttribPrompt(:final options) ||
-      AnnounceRacePrompt(:final options) ||
-      PositionPrompt(:final options) ||
-      EffectYnPrompt(:final options) ||
-      PlacePrompt(:final options) ||
-      TributePrompt(:final options) ||
-      UnselectPrompt(:final options) ||
-      CounterPrompt(:final options) ||
-      SortPrompt(:final options) => [for (final option in options) option.code],
-      _ => const <int>[],
-    };
+    // SumPrompt 的必选段同样会展示，需一并预热卡图；其余变体统一按
+    // [optionsOf] 的候选项预热（无候选项的变体解析为空表，不加载）。
+    final mustOptions = select is SumPrompt
+        ? select.mustOptions
+        : const <SelectOption>[];
+    final codes = [
+      for (final option in [...mustOptions, ...optionsOf(select)]) option.code,
+    ];
     for (final code in codes) {
       if (code > 0) CardImageLoader.I.load(code, targetWidth: 256);
     }
@@ -387,17 +365,31 @@ class SelectNotifier extends _$SelectNotifier {
     return true;
   }
 
-  void respondIdleCmd(int sequence, {int? generation}) {
-    if (!_acceptGeneration(generation, 'respondIdleCmd')) return;
-    _sendResponse(CtosGameMsgResponse.selectIdleCmd(sequence));
+  /// respond* 公共模板：generation 门卫 → 回包 → 清场。
+  ///
+  /// [method] 只作为陈旧 generation 的日志前缀，取值与调用方 respond* 的
+  /// 方法名一致（日志文案因此与模板化前逐字相同）。
+  void _respond(
+    String method,
+    CtosGameMsgResponse response, {
+    int? generation,
+  }) {
+    if (!_acceptGeneration(generation, method)) return;
+    _sendResponse(response);
     clearSelect();
   }
 
-  void respondBattleCmd(int sequence, {int? generation}) {
-    if (!_acceptGeneration(generation, 'respondBattleCmd')) return;
-    _sendResponse(CtosGameMsgResponse.selectBattleCmd(sequence));
-    clearSelect();
-  }
+  void respondIdleCmd(int sequence, {int? generation}) => _respond(
+    'respondIdleCmd',
+    CtosGameMsgResponse.selectIdleCmd(sequence),
+    generation: generation,
+  );
+
+  void respondBattleCmd(int sequence, {int? generation}) => _respond(
+    'respondBattleCmd',
+    CtosGameMsgResponse.selectBattleCmd(sequence),
+    generation: generation,
+  );
 
   bool respondCurrentCommand(int sequence, {int? generation}) {
     if (state.hasIdleCommand) {
@@ -414,10 +406,11 @@ class SelectNotifier extends _$SelectNotifier {
   void respondSelectCard(List<int> sequences, {int? generation}) {
     if (!_acceptGeneration(generation, 'respondSelectCard')) return;
     final select = state.currentSelect;
-    final cardOptions = switch (select) {
-      CardPrompt(:final options) || TributePrompt(:final options) => options,
-      _ => null,
-    };
+    // 只有 card / tribute 变体带「按位置选卡」的候选项；其余变体为 null，
+    // 表示不打印选项明细（与 optionsOf 的空表语义不同）。
+    final cardOptions = select is CardPrompt || select is TributePrompt
+        ? optionsOf(select)
+        : null;
     if (cardOptions != null) {
       final summary = sequences
           .map((index) {
@@ -434,56 +427,54 @@ class SelectNotifier extends _$SelectNotifier {
     clearSelect();
   }
 
-  void respondSelectChain(int sequence, {int? generation}) {
-    if (!_acceptGeneration(generation, 'respondSelectChain')) return;
-    _sendResponse(CtosGameMsgResponse.selectSingle(sequence));
-    clearSelect();
-  }
+  void respondSelectChain(int sequence, {int? generation}) => _respond(
+    'respondSelectChain',
+    CtosGameMsgResponse.selectSingle(sequence),
+    generation: generation,
+  );
 
-  void respondSelectEffectYn(bool yes, {int? generation}) {
-    if (!_acceptGeneration(generation, 'respondSelectEffectYn')) return;
-    _sendResponse(CtosGameMsgResponse.selectEffectYn(yes ? 1 : 0));
-    clearSelect();
-  }
+  void respondSelectEffectYn(bool yes, {int? generation}) => _respond(
+    'respondSelectEffectYn',
+    CtosGameMsgResponse.selectEffectYn(yes ? 1 : 0),
+    generation: generation,
+  );
 
-  void respondSelectYesNo(bool yes, {int? generation}) {
-    if (!_acceptGeneration(generation, 'respondSelectYesNo')) return;
-    _sendResponse(CtosGameMsgResponse.selectEffectYn(yes ? 1 : 0));
-    clearSelect();
-  }
+  void respondSelectYesNo(bool yes, {int? generation}) => _respond(
+    'respondSelectYesNo',
+    CtosGameMsgResponse.selectEffectYn(yes ? 1 : 0),
+    generation: generation,
+  );
 
-  void respondSelectPosition(int position, {int? generation}) {
-    if (!_acceptGeneration(generation, 'respondSelectPosition')) return;
-    _sendResponse(CtosGameMsgResponse.selectPosition(position));
-    clearSelect();
-  }
+  void respondSelectPosition(int position, {int? generation}) => _respond(
+    'respondSelectPosition',
+    CtosGameMsgResponse.selectPosition(position),
+    generation: generation,
+  );
 
-  void respondSelectOption(int sequence, {int? generation}) {
-    if (!_acceptGeneration(generation, 'respondSelectOption')) return;
-    _sendResponse(CtosGameMsgResponse.selectOption(sequence));
-    clearSelect();
-  }
+  void respondSelectOption(int sequence, {int? generation}) => _respond(
+    'respondSelectOption',
+    CtosGameMsgResponse.selectOption(sequence),
+    generation: generation,
+  );
 
   void respondSelectPlace(
     int player,
     int zone,
     int sequence, {
     int? generation,
-  }) {
-    if (!_acceptGeneration(generation, 'respondSelectPlace')) return;
-    _sendResponse(
-      CtosGameMsgResponse.selectPlace(
-        CtosSelectPlace(player: player, zone: zone, sequence: sequence),
-      ),
-    );
-    clearSelect();
-  }
+  }) => _respond(
+    'respondSelectPlace',
+    CtosGameMsgResponse.selectPlace(
+      CtosSelectPlace(player: player, zone: zone, sequence: sequence),
+    ),
+    generation: generation,
+  );
 
-  void respondSelectTribute(List<int> sequences, {int? generation}) {
-    if (!_acceptGeneration(generation, 'respondSelectTribute')) return;
-    _sendResponse(CtosGameMsgResponse.selectMulti(sequences));
-    clearSelect();
-  }
+  void respondSelectTribute(List<int> sequences, {int? generation}) => _respond(
+    'respondSelectTribute',
+    CtosGameMsgResponse.selectMulti(sequences),
+    generation: generation,
+  );
 
   void respondSelectUnselectCard(int? sequence, {int? generation}) {
     if (!_acceptGeneration(generation, 'respondSelectUnselectCard')) return;
@@ -578,11 +569,11 @@ class SelectNotifier extends _$SelectNotifier {
     clearSelect();
   }
 
-  void respondSortCard(List<int> indices, {int? generation}) {
-    if (!_acceptGeneration(generation, 'respondSortCard')) return;
-    _sendResponse(CtosGameMsgResponse.sortCard(indices));
-    clearSelect();
-  }
+  void respondSortCard(List<int> indices, {int? generation}) => _respond(
+    'respondSortCard',
+    CtosGameMsgResponse.sortCard(indices),
+    generation: generation,
+  );
 
   void respondAnnounceCard(int code, {int? generation}) {
     if (!_acceptGeneration(generation, 'respondAnnounceCard')) return;
@@ -1415,7 +1406,7 @@ class SelectNotifier extends _$SelectNotifier {
   Set<int> get inlineSelectableHandSequences {
     if (!inlineSelectActive) return const {};
     return {
-      for (final option in _optionsOf(state.currentSelect))
+      for (final option in optionsOf(state.currentSelect))
         if (option.zone == CARD_ZONE_HAND &&
             option.controller == _board.myController)
           option.sequence,
@@ -1426,7 +1417,7 @@ class SelectNotifier extends _$SelectNotifier {
   Set<String> get inlineSelectableFieldKeys {
     if (!inlineSelectActive) return const {};
     return {
-      for (final option in _optionsOf(state.currentSelect))
+      for (final option in optionsOf(state.currentSelect))
         if (option.zone == CARD_ZONE_MZONE || option.zone == CARD_ZONE_SZONE)
           zoneKeyOf(option.controller, option.zone, option.sequence),
     };
@@ -1434,7 +1425,7 @@ class SelectNotifier extends _$SelectNotifier {
 
   /// 就地选择中已勾选的手牌下标 / 场上卡 key（用于高亮样式）。
   Set<int> get inlineSelectedHandSequences {
-    final options = _optionsOf(state.currentSelect);
+    final options = optionsOf(state.currentSelect);
     return {
       for (final index in state.inlineSelectedOptionIndices)
         if (index < options.length)
@@ -1446,7 +1437,7 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   Set<String> get inlineSelectedFieldKeys {
-    final options = _optionsOf(state.currentSelect);
+    final options = optionsOf(state.currentSelect);
     return {
       for (final index in state.inlineSelectedOptionIndices)
         if (index < options.length)
@@ -1490,7 +1481,7 @@ class SelectNotifier extends _$SelectNotifier {
 
   /// 手牌下标对应的就地选择选项下标；不可选时返回 null。
   int? inlineOptionIndexForHand(int sequence) {
-    final options = _optionsOf(state.currentSelect);
+    final options = optionsOf(state.currentSelect);
     for (var i = 0; i < options.length; i++) {
       final option = options[i];
       if (option.zone == CARD_ZONE_HAND &&
@@ -1504,7 +1495,7 @@ class SelectNotifier extends _$SelectNotifier {
 
   /// 场上卡对应的就地选择选项下标；不可选时返回 null。
   int? inlineOptionIndexForField(FieldCard card) {
-    final options = _optionsOf(state.currentSelect);
+    final options = optionsOf(state.currentSelect);
     for (var i = 0; i < options.length; i++) {
       final option = options[i];
       if (option.controller == card.controller &&
@@ -1733,66 +1724,4 @@ SelectPromptMode _resolveSelectPromptMode(
     return SelectPromptMode.inline;
   }
   return SelectPromptMode.modal;
-}
-
-/// 就地选择可用性（纯函数版）：选项全部落在可直接点击的区域
-/// （己方手牌 / 双方场上实际存在的卡）。
-bool resolveInlineSelectActive(SelectPrompt? select, DuelBoardState board) {
-  if (select == null || !_isInlineSelectType(select)) return false;
-  final options = _optionsOf(select);
-  if (options.isEmpty) return false;
-  return options.every((option) => _isInlineVisibleOptionIn(option, board));
-}
-
-/// 选择题面的候选项（Phase B：过渡 getter 删除后改由模式匹配取变体字段；
-/// 不带候选项的变体为空表，与原基类中性默认值一致）。
-List<SelectOption> _optionsOf(SelectPrompt? select) => switch (select) {
-  CardPrompt(:final options) ||
-  ChainPrompt(:final options) ||
-  OptionPrompt(:final options) ||
-  AnnounceNumberPrompt(:final options) ||
-  AnnounceAttribPrompt(:final options) ||
-  AnnounceRacePrompt(:final options) ||
-  PositionPrompt(:final options) ||
-  EffectYnPrompt(:final options) ||
-  PlacePrompt(:final options) ||
-  TributePrompt(:final options) ||
-  UnselectPrompt(:final options) ||
-  SumPrompt(:final options) ||
-  CounterPrompt(:final options) ||
-  SortPrompt(:final options) => options,
-  _ => const <SelectOption>[],
-};
-
-/// 选卡选项卡密回查：服务端 MSG_SELECT_CARD 载荷对候选卡可能下发 code=0，
-/// 客户端需按位置回查本地已同步的公开区域卡密（墓地/除外/额外）。
-///
-/// - code>0 直接返回原值；
-/// - 卡组/手牌（[DuelBoardState.zoneCodeListFor] 返回 null）保持 0：卡背占位；
-/// - 场上卡不在此回查（由内联点选承载）。
-int resolveSelectOptionCode(
-  int code,
-  int controller,
-  int zone,
-  int sequence,
-  DuelBoardState board,
-) {
-  if (code > 0) return code;
-  final list = board.zoneCodeListFor(controller, zone);
-  if (list == null || sequence < 0 || sequence >= list.length) return code;
-  final resolved = list[sequence];
-  return resolved > 0 ? resolved : code;
-}
-
-bool _isInlineVisibleOptionIn(SelectOption option, DuelBoardState board) {
-  if (option.zone == CARD_ZONE_HAND) {
-    return option.controller == board.myController;
-  }
-  if (option.zone == CARD_ZONE_MZONE || option.zone == CARD_ZONE_SZONE) {
-    return board.fieldCards.containsKey(
-      zoneKeyOf(option.controller, option.zone, option.sequence),
-    );
-  }
-  // 卡组、墓地、额外、除外等区域不可直接点击，应通过弹窗选择
-  return false;
 }
