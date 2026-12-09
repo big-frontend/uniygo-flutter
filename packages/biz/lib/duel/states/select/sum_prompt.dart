@@ -122,6 +122,7 @@ final class SumPrompt extends SelectPrompt {
     this.sumExact = false,
   });
 
+  @override
   final List<SelectOption> options;
 
   final List<SelectOption> mustOptions;

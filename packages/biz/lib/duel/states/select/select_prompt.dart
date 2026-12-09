@@ -71,6 +71,12 @@ sealed class SelectPrompt {
   /// 变体自己的兜底提示文案（服务端没给 MSG_HINT 时使用）。
   String defaultHintText(int selectedCount);
 
+  /// 这道题的候选项；不携带候选项的变体为空表。
+  ///
+  /// 自带 options 字段的变体由字段隐式实现，其余继承空表——
+  /// 因此调用方一律用 [optionsOf] 或本 getter，不再对变体做 switch。
+  List<SelectOption> get options => const [];
+
   /// 放置选择的可放置槽位 key 集合（`controller_zone_sequence`）；
   /// 只有 [PlacePrompt] 非空，其余变体默认空集。
   Set<String> get placeTargetKeys => const {};
