@@ -39,7 +39,7 @@ import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
 import 'package:biz/duel/states/duel_effect_state.dart';
-import 'package:biz/duel/field/action_resolve.dart';
+import 'package:biz/util/action_resolve.dart';
 import 'package:biz/duel/field/duel_action_menu_provider.dart';
 import 'package:biz/duel/field/multi_card_provider.dart';
 import 'package:biz/duel/field/zone_highlight_provider.dart';
@@ -51,7 +51,7 @@ import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/states/field_overlay_state.dart';
 import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/duel/states/field_card.dart';
-import 'package:biz/duel/states/field_zone_key.dart';
+import 'package:biz/util/field_zone_key.dart';
 import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
@@ -398,7 +398,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
     final fieldActionEntries = ref.watch(fieldActionMenuProvider);
     // 选择提示统一由 SelectPromptLayer 收口：呈现方式（放置横幅/就地操作栏/
     // 模态弹窗）由 store 判定，页面只区分 none 与 modal（modal 期间隐藏连锁叠层）。
-    final selectPromptMode = _selectN.selectPromptMode;
+    final selectPromptMode = ref.read(selectPromptModeProvider);
     final topInset = MediaQuery.of(context).padding.top;
     final opponentHandTop = topInset + _topHudBodyHeight + _opponentHandGap;
     // viewport 仅用于 anchors 缺失时的 fallback 比例估算；
@@ -441,9 +441,9 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
               selectedSlotId: _overlay.selectedFieldCard == null
                   ? null
                   : fieldSlotId(_overlay.selectedFieldCard!),
-              selectableSlotIds: _selectN.inlineSelectableFieldKeys,
-              checkedSlotIds: _selectN.inlineSelectedFieldKeys,
-              placeTargetSlotIds: _select.placeTargetFieldKeys,
+              selectableSlotIds: ref.read(inlineSelectableFieldKeysProvider),
+              checkedSlotIds: ref.read(inlineSelectedFieldKeysProvider),
+              placeTargetSlotIds: ref.read(placeTargetFieldKeysProvider),
               confirmedSlotIds: _confirm.confirmedFieldSlotKeys,
               activatableZoneKeys: ref.watch(activatableZoneKeysProvider),
               deckShuffleTick: _effect.deckShuffleTick,
@@ -608,10 +608,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
                 _confirm.confirmedHandSequences.isNotEmpty
             ? _confirm.confirmedHandSequences
             : selectPromptMode == SelectPromptMode.inline
-            ? _selectN.inlineSelectableHandSequences
+            ? ref.read(inlineSelectableHandSequencesProvider)
             : const {},
         checkedSequences: selectPromptMode == SelectPromptMode.inline
-            ? _selectN.inlineSelectedHandSequences
+            ? ref.read(inlineSelectedHandSequencesProvider)
             : const {},
       ),
     );
@@ -1053,7 +1053,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
 
   void handleHandCardTap(int sequence, int code) {
     // 就地选择窗口优先：高亮卡点击即选择/连锁，其余卡仅检视。
-    if (_selectN.inlineSelectActive) {
+    if (ref.read(inlineSelectActiveProvider)) {
       handleInlineHandCardTap(sequence, code);
       return;
     }
@@ -1063,7 +1063,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
 
   void handleFieldCardTap(FieldCard? fieldCard, int? code) {
     // 就地选择窗口优先：高亮卡点击即选择/连锁，其余卡仅检视。
-    if (fieldCard != null && _selectN.inlineSelectActive) {
+    if (fieldCard != null && ref.read(inlineSelectActiveProvider)) {
       handleInlineFieldCardTap(fieldCard);
       return;
     }

@@ -14,6 +14,20 @@ final class CardPrompt extends SelectPrompt {
 
   final int max;
 
+  /// 选择卡片可就地选择（高亮手牌/场上卡）。
+  @override
+  bool get supportsInlineSelect => true;
+
+  @override
+  int get selectionMin => min;
+
+  @override
+  int get selectionMax => max;
+
+  @override
+  String defaultHintText(int selectedCount) =>
+      max == 1 ? '请选择 1 张卡' : '选择 $min-$max 张卡 ($selectedCount/$max)';
+
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。
   CardPrompt copyWith({
     List<SelectOption>? options,

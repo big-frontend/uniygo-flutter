@@ -134,6 +134,34 @@ final class SumPrompt extends SelectPrompt {
 
   final bool sumExact;
 
+  /// 合计题可就地选择（高亮手牌/场上卡）。
+  @override
+  bool get supportsInlineSelect => true;
+
+  @override
+  int get selectionMin => min;
+
+  @override
+  int get selectionMax => max;
+
+  /// 可确认性由引擎合计校验决定（数量约束 + select_sum_check1），
+  /// 不是简单的 count >= min。
+  @override
+  bool canConfirmSelection(Set<int> selectedIndices) => sumSelectionIsValid(
+        mustOptions: mustOptions,
+        options: options,
+        sumTarget: sumTarget,
+        sumExact: sumExact,
+        min: min,
+        max: max,
+        selectedIndices: selectedIndices,
+      );
+
+  @override
+  String defaultHintText(int selectedCount) => sumExact
+      ? '选择卡使合计等于 $sumTarget'
+      : '按等级合计选择卡 ($selectedCount/$max)';
+
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。
   SumPrompt copyWith({
     List<SelectOption>? options,

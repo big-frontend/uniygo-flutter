@@ -11,7 +11,7 @@ import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/states/field_overlay_state.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/duel_menu.dart';
-import 'package:biz/duel/states/field_zone_key.dart' show parseZoneKey;
+import 'package:biz/util/field_zone_key.dart' show parseZoneKey;
 import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:duel_room3/field/widgets/inspector/multi_card_inspector.dart';
@@ -266,7 +266,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
       return;
     }
     final fieldCard = _board.fieldCards[zoneKey];
-    if (fieldCard != null && _selectN.inlineSelectActive) {
+    if (fieldCard != null && ref.read(inlineSelectActiveProvider)) {
       final index = _selectN.inlineOptionIndexForField(fieldCard);
       if (index == null) {
         _inspectCardMut(fieldCard.code);
@@ -290,7 +290,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   /// 地砖点击 → 放置选择 / 区域检视。
   void _handleSlotTap(String slotId) {
     // 放置选择窗口：点击可放置槽位直接回包
-    if (_select.placeTargetFieldKeys.contains(slotId)) {
+    if (ref.read(placeTargetFieldKeysProvider).contains(slotId)) {
       _selectN.respondSelectPlaceKey(slotId);
       return;
     }
@@ -330,7 +330,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   };
 
   void _handleHandCardTap(int sequence, int code) {
-    if (_selectN.inlineSelectActive) {
+    if (ref.read(inlineSelectActiveProvider)) {
       final index = _selectN.inlineOptionIndexForHand(sequence);
       if (index != null) {
         _applyInlineOptionTap(index, code);

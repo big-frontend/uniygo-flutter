@@ -1,6 +1,5 @@
 import 'package:duelink/duelink.dart';
 
-import 'field_zone_key.dart';
 import 'playmat_resolved_action.dart';
 import 'select/select_prompt.dart';
 
@@ -142,119 +141,32 @@ class SelectState {
 
   int get inlineSelectedCount => inlineSelectedOptionIndices.length;
 
-  bool get inlineSelectCanConfirm {
-    final select = currentSelect;
-    if (select == null) return false;
-    if (select is SumPrompt) {
-      // SumPrompt 的可确认性由引擎校验决定（数量/合计两重约束），
-      // 不是简单的 count >= min。
-      return sumSelectionIsValid(
-        mustOptions: select.mustOptions,
-        options: select.options,
-        sumTarget: select.sumTarget,
-        sumExact: select.sumExact,
-        min: select.min,
-        max: select.max,
-        selectedIndices: inlineSelectedOptionIndices,
-      );
-    }
-    // 非 SUM：勾选数达到张数下限即可确认（无数量字段的变体为 1）。
-    final min = switch (select) {
-      CardPrompt(:final min) ||
-      ChainPrompt(:final min) ||
-      PlacePrompt(:final min) ||
-      TributePrompt(:final min) ||
-      UnselectPrompt(:final min) ||
-      SortPrompt(:final min) => min,
-      _ => 1,
-    };
-    return inlineSelectedOptionIndices.length >= min;
-  }
+  /// 当前勾选是否满足「可确认」条件。
+  ///
+  /// 判定下沉到题面变体自身（[SelectPrompt.canConfirmSelection]）：默认按
+  /// 数量下限，SUM 变体覆盖为引擎合计校验；这里只做空状态兜底。
+  bool get inlineSelectCanConfirm =>
+      currentSelect?.canConfirmSelection(inlineSelectedOptionIndices) ?? false;
 
   /// 当前为放置选择（MSG_SELECT_PLACE）时的可放置槽位 key 集合，
   /// 供场地组件直接高亮对应槽位。
-  Set<String> get placeTargetFieldKeys {
-    final select = currentSelect;
-    if (select is! PlacePrompt) return const {};
-    return {
-      for (final option in select.options)
-        if (option.zone == CARD_ZONE_MZONE || option.zone == CARD_ZONE_SZONE)
-          zoneKeyOf(option.controller, option.zone, option.sequence),
-    };
-  }
+  ///
+  /// 槽位推导下沉到 [PlacePrompt.placeTargetKeys]（其余变体为空集）。
+  Set<String> get placeTargetFieldKeys =>
+      currentSelect?.placeTargetKeys ?? const {};
 
   /// 就地选择的提示文案。无当前题面时返回空串
   /// （selector 会在 clearSelect 后的空状态下重新求值，不能在这里崩）。
-  String get inlineSelectHint {
-    final select = currentSelect;
-    if (select == null) return '';
-    final count = inlineSelectedOptionIndices.length;
-    // 引擎下发的选择提示优先（如「请选择攻击对象」）；多选时附推进度。
-    final hintText = hint;
-    if (hintText != null && hintText.isNotEmpty) {
-      // 张数上限：只有携带数量约束的变体有该字段（其余为 1）。
-      final max = switch (select) {
-        CardPrompt(:final max) ||
-        PlacePrompt(:final max) ||
-        TributePrompt(:final max) ||
-        UnselectPrompt(:final max) ||
-        SumPrompt(:final max) ||
-        SortPrompt(:final max) => max,
-        _ => 1,
-      };
-      return max > 1 ? '$hintText ($count/$max)' : hintText;
-    }
-    // 直接对题面变体做模式匹配：文案所需的字段由各变体自己持有。
-    switch (select) {
-      case ChainPrompt():
-        return '选择要发动连锁的卡';
-      case PlacePrompt(:final options):
-        // 放置选择（MSG_SELECT_PLACE/DISFIELD）：可选槽位已高亮在场地。
-        // 注意：duel_room1/2 的 SelectPromptLayer 对 place 模式自带文案，
-        // 此分支主要服务 duel_room3 的通用横幅（DuelSelectOverlay 对所有
-        // 题面类型都展示 inlineSelectHint）。
-        return options.length <= 1
-            ? '请选择放置区域'
-            : '请选择放置区域（可选 ${options.length} 处）';
-      case TributePrompt(:final max):
-        return max == 1 ? '请选择解放的怪兽' : '选择解放的怪兽 ($count/$max)';
-      case UnselectPrompt():
-        return '已选择 $count 张卡，点卡切换，满足条件后完成';
-      case SumPrompt(:final sumExact, :final sumTarget, :final max):
-        return sumExact
-            ? '选择卡使合计等于 $sumTarget'
-            : '按等级合计选择卡 ($count/$max)';
-      case CounterPrompt(:final counterRequired):
-        return '选择要移除的指示物（共 $counterRequired 个）';
-      case CardPrompt(:final min, :final max):
-      case SortPrompt(:final min, :final max):
-        return max == 1
-            ? '请选择 1 张卡'
-            : '选择 $min-$max 张卡 ($count/$max)';
-      default:
-        // 其余变体没有数量字段（min==max==1）。
-        return '请选择 1 张卡';
-    }
-  }
+  ///
+  /// 「服务端文案优先 + 多选追加进度」的统一模板与各变体的兜底文案
+  /// 下沉到 [SelectPrompt.hintText] / [SelectPrompt.defaultHintText]。
+  String get inlineSelectHint =>
+      currentSelect?.hintText(
+        selectedCount: inlineSelectedOptionIndices.length,
+        serverHint: hint,
+      ) ??
+      '';
 }
-
-// ──────────────────────────────────────────
-// 题面变体语义：是否可就地作答
-// ──────────────────────────────────────────
-
-/// 该题面变体是否支持就地选择（高亮手牌/场上卡代替 CardSelector 弹窗）。
-///
-/// 只判「变体是否参与就地交互」，选项是否落在可点击位置另由战场事实判定
-/// （field/action_resolve.dart 的 resolveInlineSelectActive）。
-/// 排序/计数器/效果选项等交互复杂或没有场上位置的题面仍走弹窗。
-bool isInlineSelectPrompt(SelectPrompt select) => switch (select) {
-  ChainPrompt() ||
-  CardPrompt() ||
-  TributePrompt() ||
-  UnselectPrompt() ||
-  SumPrompt() => true,
-  _ => false,
-};
 
 // ──────────────────────────────────────────
 // 阶段指令题面的可执行动作

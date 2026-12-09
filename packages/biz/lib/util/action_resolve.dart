@@ -19,12 +19,12 @@ import 'package:duelink/duelink.dart';
 import 'package:flutter/foundation.dart';
 import 'package:resource_data/card_info.dart' as pkg;
 
-import '../states/duel_board_state.dart';
-import '../states/field_card.dart';
-import '../states/field_zone_key.dart';
-import '../states/playmat_resolved_action.dart';
-import '../states/select/select_prompt.dart';
-import '../states/select_state.dart';
+import '../duel/states/duel_board_state.dart';
+import '../duel/states/field_card.dart';
+import 'field_zone_key.dart';
+import '../duel/states/playmat_resolved_action.dart';
+import '../duel/states/select/select_prompt.dart';
+import '../duel/states/select_state.dart';
 
 // ──────────────────────────────────────────
 // 纯函数（不依赖外部服务，只读传入状态）
@@ -365,7 +365,7 @@ List<PlaymatResolvedAction> resolveFieldActions(
 /// 就地选择可用性（纯函数版）：选项全部落在可直接点击的区域
 /// （己方手牌 / 双方场上实际存在的卡）。
 bool resolveInlineSelectActive(SelectPrompt? select, DuelBoardState board) {
-  if (select == null || !isInlineSelectPrompt(select)) return false;
+  if (select == null || !select.supportsInlineSelect) return false;
   final options = optionsOf(select);
   if (options.isEmpty) return false;
   return options.every((option) => _isInlineVisibleOptionIn(option, board));

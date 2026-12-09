@@ -14,7 +14,7 @@ import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
 import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
-import 'package:biz/widgets/duel_log_drawer.dart';
+import 'package:duel_room1/field/widgets/duel_log_drawer.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,7 +34,6 @@ import 'package:duel_room1/side_decking/side_decking_page.dart';
 import 'package:duel_room1/tab.dart';
 import 'package:duel_room1/turn/turn_page.dart';
 import 'duel_room_exit.dart';
-import 'package:biz/duel/states/select_state.dart';
 
 class DuelResultDismissal {
   Object? _dismissedResult;
@@ -489,9 +488,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
             if (showResult) return;
             // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
             // 这里不再叠加房间退出确认。
-            final modalActive =
-                ref.read(selectProvider.notifier).selectPromptMode ==
-                SelectPromptMode.modal;
+            final modalActive = ref.read(modalSelectActiveProvider);
             if (modalActive) return;
             backHomeDialog(
               context: context,

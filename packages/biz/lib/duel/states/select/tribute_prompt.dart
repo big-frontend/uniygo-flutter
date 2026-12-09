@@ -14,6 +14,21 @@ final class TributePrompt extends SelectPrompt {
 
   final int max;
 
+  /// 解放选择可就地选择（高亮场上怪兽）。
+  @override
+  bool get supportsInlineSelect => true;
+
+  @override
+  int get selectionMin => min;
+
+  @override
+  int get selectionMax => max;
+
+  @override
+  String defaultHintText(int selectedCount) => max == 1
+      ? '请选择解放的怪兽'
+      : '选择解放的怪兽 ($selectedCount/$max)';
+
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。
   TributePrompt copyWith({
     List<SelectOption>? options,

@@ -12,6 +12,14 @@ final class CounterPrompt extends SelectPrompt {
 
   final int counterRequired;
 
+  /// 指示物分配由专用弹窗承载，不参与就地选择。
+  @override
+  bool get supportsInlineSelect => false;
+
+  @override
+  String defaultHintText(int selectedCount) =>
+      '选择要移除的指示物（共 $counterRequired 个）';
+
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。
   CounterPrompt copyWith({
     List<SelectOption>? options,

@@ -16,7 +16,7 @@
 //   用 select 收窄。
 
 import '../states/duel_menu.dart';
-import 'action_resolve.dart';
+import '../../util/action_resolve.dart';
 import 'duel_action_menu_provider.dart';
 import 'duel_board_provider.dart';
 import 'duel_card_info_provider.dart';

@@ -47,9 +47,9 @@ class DuelSelectPrompt extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // modal/inline 分流由 biz 的纯函数判定：选项落在墓地/卡组/除外/
-    // 对方手牌等不可点击区域时必须出 modal 卡网格，否则软锁。
-    final mode = ref.read(selectProvider.notifier).selectPromptMode;
+    // modal/inline 分流由 biz 的 selectPromptModeProvider 判定：选项落在
+    // 墓地/卡组/除外/对方手牌等不可点击区域时必须出 modal 卡网格，否则软锁。
+    final mode = ref.watch(selectPromptModeProvider);
     // 同模式内的窗口推进（选项/提示语变化）也要驱动重建。
     ref.watch(
       selectProvider.select(
@@ -83,7 +83,10 @@ class DuelSelectPrompt extends ConsumerWidget {
       case SelectPromptMode.none:
         return const SizedBox.shrink();
       case SelectPromptMode.place:
-        return _buildPlaceHint(context, state.placeTargetFieldKeys.length);
+        return _buildPlaceHint(
+          context,
+          ref.read(placeTargetFieldKeysProvider).length,
+        );
       case SelectPromptMode.inline:
         return _buildInlineBar(context, state, selectN);
       case SelectPromptMode.modal:

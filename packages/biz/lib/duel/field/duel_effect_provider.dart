@@ -5,7 +5,7 @@ import 'package:applog/console.dart' as console;
 import 'package:duelink/duelink.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../states/field_zone_key.dart';
+import '../../util/field_zone_key.dart';
 import 'duel_board_provider.dart';
 import 'duel_card_info_provider.dart';
 import 'duel_log_provider.dart';

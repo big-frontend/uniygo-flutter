@@ -1,3 +1,5 @@
+import 'package:resource_data/card_info.dart';
+
 /// Pure Dart model representing a Yu-Gi-Oh! card, combining fields from
 /// the `datas` and `texts` tables of a ygopro cards.cdb.
 ///
@@ -145,16 +147,7 @@ class CardInfo {
   int get hashCode => code.hashCode;
 
   String get raceText {
-    const races = {
-      0x1: '战士', 0x2: '魔法师', 0x4: '天使', 0x8: '恶魔',
-      0x10: '不死', 0x20: '机械', 0x40: '水族', 0x80: '炎族',
-      0x100: '岩石', 0x200: '鸟兽', 0x400: '植物', 0x800: '昆虫',
-      0x1000: '雷族', 0x2000: '龙', 0x4000: '兽', 0x8000: '兽战士',
-      0x10000: '恐龙', 0x20000: '鱼', 0x40000: '海龙', 0x80000: '爬虫类',
-      0x100000: '念动力', 0x200000: '幻神', 0x400000: '创造神',
-      0x800000: '幻龙', 0x1000000: '电子界', 0x2000000: '幻兽神',
-    };
-    return races[race] ?? '未知';
+    return CARD_INFO_RACES[race] ?? '未知';
   }
 
   String get typeText {
@@ -174,16 +167,7 @@ class CardInfo {
   }
 
   String get attributeText {
-    switch (attribute) {
-      case 0x01: return '地';
-      case 0x02: return '水';
-      case 0x04: return '炎';
-      case 0x08: return '风';
-      case 0x10: return '光';
-      case 0x20: return '暗';
-      case 0x40: return '神';
-      default: return '无';
-    }
+    return CARD_INFO_ATTRS[attribute] ?? '无';
   }
 
   // String get attributeText {

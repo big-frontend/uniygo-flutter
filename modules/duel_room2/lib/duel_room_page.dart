@@ -22,7 +22,6 @@ import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
 import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
-import 'package:biz/duel/states/select_state.dart';
 
 // 条件导出分发器：Web 上解析到 ocgcore_web_debug_web.dart（真实探测），
 // 其他平台解析到 stub。此前直接 import stub，Web 上永远显示 'n/a'。
@@ -221,9 +220,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
         if (didPop) return;
         // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
         // 这里不再叠加房间退出确认。
-        final modalActive =
-            ref.read(selectProvider.notifier).selectPromptMode ==
-            SelectPromptMode.modal;
+        final modalActive = ref.read(modalSelectActiveProvider);
         if (modalActive) return;
         backHomeDialog(
           context: context,

@@ -17,6 +17,20 @@ final class SortPrompt extends SelectPrompt {
 
   final int max;
 
+  /// 排序题由弹窗承载，不参与就地选择。
+  @override
+  bool get supportsInlineSelect => false;
+
+  @override
+  int get selectionMin => min;
+
+  @override
+  int get selectionMax => max;
+
+  @override
+  String defaultHintText(int selectedCount) =>
+      max == 1 ? '请选择 1 张卡' : '选择 $min-$max 张卡 ($selectedCount/$max)';
+
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。
   SortPrompt copyWith({
     List<SelectOption>? options,

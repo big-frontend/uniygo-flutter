@@ -17,6 +17,9 @@ class DuelInlineActionBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = select.currentSelect!;
     final selectN = ref.read(selectProvider.notifier);
+    // 确认可用性（张数下限 / SUM 合计校验）与就地选择提示由 biz 的派生
+    // provider 收口，与 SelectState getter 同源。
+    final canConfirm = ref.watch(inlineSelectCanConfirmProvider);
     // 可取消性读作答槽位（SelectState.cancelable），不是题面字段。
     final cancelLabel = inlineCancelLabel(current, select.cancelable);
     final action = inlineSelectAction(current);
@@ -50,9 +53,7 @@ class DuelInlineActionBar extends ConsumerWidget {
               label: Text('确认 (${select.inlineSelectedCount})'),
               // confirmInlineSelect 内部按类型分发（tribute/sum/card）并
               // 先做 SUM 引擎校验，非法组合不发包（避免 MSG_RETRY）。
-              onPressed: select.inlineSelectCanConfirm
-                  ? selectN.confirmInlineSelect
-                  : null,
+              onPressed: canConfirm ? selectN.confirmInlineSelect : null,
             ),
           if (action == InlineSelectAction.finish)
             FilledButton.icon(
@@ -64,9 +65,7 @@ class DuelInlineActionBar extends ConsumerWidget {
               label: const Text('完成'),
               // unselect 的「完成」必须回 -1（finishInlineUnselect），
               // 不能走 respondInlineMulti（它只特判 tribute/sum）。
-              onPressed: select.inlineSelectCanConfirm
-                  ? selectN.finishInlineUnselect
-                  : null,
+              onPressed: canConfirm ? selectN.finishInlineUnselect : null,
             ),
         ],
       ),

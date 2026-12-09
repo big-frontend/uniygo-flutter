@@ -18,6 +18,30 @@ final class PlacePrompt extends SelectPrompt {
 
   final int max;
 
+  /// 放置选择不走「点手牌/场上卡」的就地选择，而是高亮可放置槽位后点槽位。
+  @override
+  bool get supportsInlineSelect => false;
+
+  @override
+  int get selectionMin => min;
+
+  @override
+  int get selectionMax => max;
+
+  @override
+  String defaultHintText(int selectedCount) => options.length <= 1
+      ? '请选择放置区域'
+      : '请选择放置区域（可选 ${options.length} 处）';
+
+  /// 可放置槽位 key 集合：选项里的怪兽区/魔陷区（含额外怪兽区）映射成
+  /// 场地槽位 key（`controller_zone_sequence`）。
+  @override
+  Set<String> get placeTargetKeys => {
+        for (final option in options)
+          if (option.zone == CARD_ZONE_MZONE || option.zone == CARD_ZONE_SZONE)
+            zoneKeyOf(option.controller, option.zone, option.sequence),
+      };
+
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。
   PlacePrompt copyWith({
     List<SelectOption>? options,

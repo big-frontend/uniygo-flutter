@@ -15,6 +15,16 @@ final class ChainPrompt extends SelectPrompt {
 
   final int min;
 
+  /// 连锁题可就地选择（高亮手牌/场上卡，点卡即发动）。
+  @override
+  bool get supportsInlineSelect => true;
+
+  @override
+  int get selectionMin => min;
+
+  @override
+  String defaultHintText(int selectedCount) => '选择要发动连锁的卡';
+
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。
   ChainPrompt copyWith({
     List<SelectOption>? options,

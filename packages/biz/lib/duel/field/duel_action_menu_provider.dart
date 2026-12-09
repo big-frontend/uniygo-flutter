@@ -30,7 +30,7 @@ import 'package:resource_data/card_info.dart' as pkg;
 import '../states/duel_board_state.dart';
 import '../states/duel_menu.dart';
 import '../states/playmat_resolved_action.dart';
-import 'action_resolve.dart';
+import '../../util/action_resolve.dart';
 import 'duel_board_provider.dart';
 import 'duel_card_info_provider.dart';
 import 'field_overlay_provider.dart';

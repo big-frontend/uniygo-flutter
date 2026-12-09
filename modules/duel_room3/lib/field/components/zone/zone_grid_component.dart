@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/states/field_card.dart';
-import 'package:biz/duel/states/field_zone_key.dart' show parseZoneKey;
+import 'package:biz/util/field_zone_key.dart' show parseZoneKey;
 import 'package:duelink/duelink.dart'
     show CARD_ZONE_DECK, CARD_ZONE_EXTRA, CARD_ZONE_GRAVE, CARD_ZONE_REMOVED;
 import 'package:flame_3d/components.dart';

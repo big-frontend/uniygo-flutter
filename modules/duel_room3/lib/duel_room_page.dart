@@ -31,7 +31,6 @@ import 'lobby/lobby_page.dart';
 import 'side_decking/side_decking_page.dart';
 import 'hand/hand_page.dart';
 import 'turn/turn_page.dart';
-import 'package:biz/duel/states/select_state.dart';
 
 /// duel_room3 决斗房间入口：纯 flame_3d 3D 场地 + MDPro3 风格 HUD。
 ///
@@ -487,9 +486,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
         if (didPop) return;
         // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
         // 这里不再叠加房间退出确认（对齐 room2）。
-        final modalActive =
-            ref.read(selectProvider.notifier).selectPromptMode ==
-            SelectPromptMode.modal;
+        final modalActive = ref.read(modalSelectActiveProvider);
         if (modalActive) return;
         backHomeDialog(
           context: context,

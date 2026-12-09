@@ -6,8 +6,7 @@ import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:biz/duel/states/duel_hud_state.dart';
-import 'package:biz/duel/field/select_provider.dart';
-import 'package:biz/duel/states/field_zone_key.dart';
+import 'package:biz/util/field_zone_key.dart';
 import 'package:biz/duel/states/duel_hud_state.dart' show LpChangeKind;
 import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/game.dart';
@@ -132,7 +131,11 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   void onSceneReady({
     required FieldSnapshot field,
     required SelectState select,
-    required SelectNotifier selectN,
+    required Set<String> placeTargetFieldKeys,
+    required Set<String> selectableFieldKeys,
+    required Set<String> selectedFieldKeys,
+    required Set<int> selectableHandSequences,
+    required Set<int> selectedHandSequences,
     required CardConfirmState confirm,
   }) {
     if (_gate.isReady) return;
@@ -145,7 +148,11 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     syncHighlights(
       field: field,
       select: select,
-      selectN: selectN,
+      placeTargetFieldKeys: placeTargetFieldKeys,
+      selectableFieldKeys: selectableFieldKeys,
+      selectedFieldKeys: selectedFieldKeys,
+      selectableHandSequences: selectableHandSequences,
+      selectedHandSequences: selectedHandSequences,
       confirm: confirm,
     );
     // 就绪前丢弃的抽牌补播（见 onFieldChanged 的闸注释）。
@@ -588,7 +595,11 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   void syncHighlights({
     required FieldSnapshot field,
     required SelectState select,
-    required SelectNotifier selectN,
+    required Set<String> placeTargetFieldKeys,
+    required Set<String> selectableFieldKeys,
+    required Set<String> selectedFieldKeys,
+    required Set<int> selectableHandSequences,
+    required Set<int> selectedHandSequences,
     required CardConfirmState confirm,
   }) {
     // B1 闸：zoneGrid 未装配时丢弃高亮同步
@@ -597,9 +608,9 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
 
     zoneGrid.clearHighlights();
 
-    final selectable = selectN.inlineSelectableFieldKeys;
-    final checked = selectN.inlineSelectedFieldKeys;
-    final placeTargets = select.placeTargetFieldKeys;
+    final selectable = selectableFieldKeys;
+    final checked = selectedFieldKeys;
+    final placeTargets = placeTargetFieldKeys;
     final confirmed = confirm.confirmedFieldSlotKeys;
 
     for (final key in placeTargets) {
@@ -618,8 +629,8 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // 手牌上扬：可选中 / 已勾选 / 单选高亮三种态都让卡微微抬起
     // （设计稿《03 动效时间轴》第 09 行，与地砖/立牌高亮同一时机）。
     handFanSelf.setSelection({
-      ...selectN.inlineSelectableHandSequences,
-      ...selectN.inlineSelectedHandSequences,
+      ...selectableHandSequences,
+      ...selectedHandSequences,
     });
 
     // 场上卡描边 / 连锁角标 / 红点提醒

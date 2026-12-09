@@ -1,4 +1,4 @@
-import 'package:biz/duel/states/field_zone_key.dart';
+import 'package:biz/util/field_zone_key.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:duelink/duelink.dart'
     show CARD_ZONE_HAND, CARD_ZONE_MZONE, CARD_ZONE_SZONE;

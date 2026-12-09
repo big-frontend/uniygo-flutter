@@ -130,10 +130,18 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
   }
 
   void _syncHighlights() {
+    // 高亮集合由 biz 的派生 provider 逐个取（与题面/场地同源），
+    // 不在这里把几个派生值再合成一份聚合快照。
     syncHighlights(
       field: _readField(),
       select: ref.read(selectProvider),
-      selectN: ref.read(selectProvider.notifier),
+      placeTargetFieldKeys: ref.read(placeTargetFieldKeysProvider),
+      selectableFieldKeys: ref.read(inlineSelectableFieldKeysProvider),
+      selectedFieldKeys: ref.read(inlineSelectedFieldKeysProvider),
+      selectableHandSequences: ref.read(
+        inlineSelectableHandSequencesProvider,
+      ),
+      selectedHandSequences: ref.read(inlineSelectedHandSequencesProvider),
       confirm: ref.read(cardConfirmProvider),
     );
   }
@@ -142,7 +150,13 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     onSceneReady(
       field: _readField(),
       select: ref.read(selectProvider),
-      selectN: ref.read(selectProvider.notifier),
+      placeTargetFieldKeys: ref.read(placeTargetFieldKeysProvider),
+      selectableFieldKeys: ref.read(inlineSelectableFieldKeysProvider),
+      selectedFieldKeys: ref.read(inlineSelectedFieldKeysProvider),
+      selectableHandSequences: ref.read(
+        inlineSelectableHandSequencesProvider,
+      ),
+      selectedHandSequences: ref.read(inlineSelectedHandSequencesProvider),
       confirm: ref.read(cardConfirmProvider),
     );
   }

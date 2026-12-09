@@ -58,7 +58,6 @@ class DuelFieldOrchestrator {
   void handleStart(dynamic data) {
     final msg = data as MsgStart;
     board.applyStart(msg);
-    select.myController = msg.isPlayer0 ? 0 : 1;
     hud.applyStart(msg);
     effect.clearForNewDuel();
     chain.clearForNewDuel();

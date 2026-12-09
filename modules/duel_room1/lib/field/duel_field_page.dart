@@ -13,7 +13,7 @@ import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
 import 'package:biz/duel/states/duel_effect_state.dart';
-import 'package:biz/duel/field/action_resolve.dart';
+import 'package:biz/util/action_resolve.dart';
 import 'package:biz/duel/field/duel_action_menu_provider.dart';
 import 'package:biz/duel/field/multi_card_provider.dart';
 import 'package:biz/duel/field/zone_highlight_provider.dart';
@@ -26,7 +26,7 @@ import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/states/field_overlay_state.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/field_card.dart';
-import 'package:biz/duel/states/field_zone_key.dart';
+import 'package:biz/util/field_zone_key.dart';
 import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:duel_room1/field/widgets/confirm/duel_confirm_dialog.dart';
 import 'package:duel_room1/field/widgets/selector/duel_select_prompt.dart';
@@ -342,9 +342,9 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
         ])
           key: board.getZoneCodes(key),
       },
-      inlineSelectedFieldKeys: _selectN.inlineSelectedFieldKeys,
-      inlineSelectableFieldKeys: _selectN.inlineSelectableFieldKeys,
-      placeTargetFieldKeys: _select.placeTargetFieldKeys,
+      inlineSelectedFieldKeys: ref.read(inlineSelectedFieldKeysProvider),
+      inlineSelectableFieldKeys: ref.read(inlineSelectableFieldKeysProvider),
+      placeTargetFieldKeys: ref.read(placeTargetFieldKeysProvider),
       activatableZoneKeys: ref.read(activatableZoneKeysProvider),
       chainOrderBySlotKey: buildChainOrderMaps(
         chain.chains,
@@ -397,7 +397,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   HandSnapshot _buildSelfHandSnapshot() {
     final confirm = _confirm;
     final isDuelist = ref.read(duelRoomProvider).selfType.isDuelist;
-    final inlineActive = _selectN.selectPromptMode == SelectPromptMode.inline;
+    final inlineActive = ref.read(inlineSelectActiveProvider);
     final confirmedOnSelf =
         confirm.confirmedHandOwner == _board.myController &&
         confirm.confirmedHandSequences.isNotEmpty;
@@ -409,10 +409,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       highlightedIndices: confirmedOnSelf
           ? confirm.confirmedHandSequences
           : inlineActive
-          ? _selectN.inlineSelectableHandSequences
+          ? ref.read(inlineSelectableHandSequencesProvider)
           : const {},
       checkedIndices: inlineActive
-          ? _selectN.inlineSelectedHandSequences
+          ? ref.read(inlineSelectedHandSequencesProvider)
           : const {},
       chainOrderByIndex: buildChainOrderMaps(
         _chain.chains,
@@ -860,7 +860,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     // 随渲染关闭，隐形卡仍可被点中。
     if (!widget.isInDuel) return;
     // 就地选择窗口优先：高亮卡点击即选择/连锁，其余卡仅检视。
-    if (_selectN.inlineSelectActive) {
+    if (ref.read(inlineSelectActiveProvider)) {
       handleInlineHandCardTap(sequence, code);
       return;
     }
@@ -884,7 +884,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     // 与 handleHandCardTap 同理：HUD 隐藏阶段不响应场上点击。
     if (!widget.isInDuel) return;
     // 就地选择窗口优先：高亮卡点击即选择/连锁，其余卡仅检视。
-    if (fieldCard != null && _selectN.inlineSelectActive) {
+    if (fieldCard != null && ref.read(inlineSelectActiveProvider)) {
       handleInlineFieldCardTap(fieldCard);
       return;
     }

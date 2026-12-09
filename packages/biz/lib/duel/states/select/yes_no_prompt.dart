@@ -6,4 +6,11 @@ part of 'select_prompt.dart';
 /// [SelectState] 上。
 final class YesNoPrompt extends SelectPrompt {
   const YesNoPrompt();
+
+  /// 交互不在手牌/场上（由弹窗或阶段菜单承载），不参与就地选择。
+  @override
+  bool get supportsInlineSelect => false;
+
+  @override
+  String defaultHintText(int selectedCount) => '请选择 1 张卡';
 }

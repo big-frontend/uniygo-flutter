@@ -1,4 +1,4 @@
-import 'field_zone_key.dart';
+import '../../util/field_zone_key.dart';
 
 /// 场上的一张卡（含身份、位置、表示形式与数值；
 /// 卡槽定位见 [zoneKeyOf]）。

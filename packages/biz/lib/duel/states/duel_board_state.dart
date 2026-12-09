@@ -2,7 +2,7 @@ import 'package:duelink/duelink.dart';
 import 'package:flutter/foundation.dart';
 
 import 'field_card.dart';
-import 'field_zone_key.dart';
+import '../../util/field_zone_key.dart';
 // 注：与 duel_field_state 存在双向 import——座位/队伍映射（teamOfSeat /
 // seatsOfTeam）与提示卡码解析按拆分约定仍留在聚合文件，board 侧按需引用。
 // Dart 允许 import 环，双方都只在方法体内引用。

@@ -6,7 +6,7 @@ import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
 
 import 'package:biz/duel/states/duel_effect_state.dart';
-import 'package:biz/duel/states/field_zone_key.dart';
+import 'package:biz/util/field_zone_key.dart';
 import 'package:duel_room1/field/fx/beam_energy_shader.dart';
 import 'package:duel_room1/field/models/flame_field_snapshot.dart';
 import 'package:duel_room1/field/duel_field_game.dart';

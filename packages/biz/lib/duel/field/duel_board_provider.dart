@@ -11,7 +11,7 @@ import 'package:resource_data/card_info.dart' as pkg;
 
 import '../states/duel_board_state.dart';
 import '../states/field_card.dart';
-import '../states/field_zone_key.dart';
+import '../../util/field_zone_key.dart';
 import '../room/duel_room_provider.dart' show duelRoomProvider;
 import '../states/duel_field_helpers.dart';
 import 'duel_log_provider.dart';

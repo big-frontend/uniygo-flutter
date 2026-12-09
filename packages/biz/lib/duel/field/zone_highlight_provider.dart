@@ -7,7 +7,7 @@
 // 房间级 provider），否则会解析到根容器而不是房间 scope，详见
 // duel_action_menu_provider.dart 文件头的维护约定。
 
-import 'action_resolve.dart';
+import '../../util/action_resolve.dart';
 import 'duel_board_provider.dart';
 import 'select_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

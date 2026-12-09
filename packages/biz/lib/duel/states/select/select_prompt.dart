@@ -1,5 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:duelink/duelink.dart' show CARD_ZONE_MZONE, CARD_ZONE_SZONE;
+
+import '../../../util/field_zone_key.dart';
+
 part 'idle_cmd_prompt.dart';
 part 'battle_cmd_prompt.dart';
 part 'card_prompt.dart';
@@ -31,6 +35,45 @@ part 'sort_prompt.dart';
 /// 题型判定一律经模式匹配（不再有 SelectType 判别值 / type getter）。
 sealed class SelectPrompt {
   const SelectPrompt();
+
+  /// 这类题面是否支持「点手牌/场上卡」就地选择（高亮可点的卡代替 CardSelector
+  /// 弹窗）。选项是否真的落在可点击位置另由战场事实判定
+  /// （见 util/action_resolve.dart 的 resolveInlineSelectActive）。
+  ///
+  /// 抽象成员：新增变体必须显式声明，不能靠基类默认 false 静默降级。
+  bool get supportsInlineSelect;
+
+  /// 就地选择时可勾选数量的下限；无数量约束的变体为 1。
+  int get selectionMin => 1;
+
+  /// 就地选择时可勾选数量的上限；无数量约束的变体为 1。
+  int get selectionMax => 1;
+
+  /// 当前勾选是否满足「可确认」条件。默认按数量下限判定；
+  /// 合计类题面（SUM）覆盖为引擎校验。
+  bool canConfirmSelection(Set<int> selectedIndices) =>
+      selectedIndices.length >= selectionMin;
+
+  /// 就地选择操作栏的提示文案。
+  ///
+  /// 统一模板放在基类：引擎下发的 MSG_HINT 文案优先（多选时追加进度），
+  /// 没有服务端文案时回退到变体自己的 [defaultHintText]。
+  String hintText({required int selectedCount, String? serverHint}) {
+    final server = serverHint;
+    if (server != null && server.isNotEmpty) {
+      return selectionMax > 1
+          ? '$server ($selectedCount/$selectionMax)'
+          : server;
+    }
+    return defaultHintText(selectedCount);
+  }
+
+  /// 变体自己的兜底提示文案（服务端没给 MSG_HINT 时使用）。
+  String defaultHintText(int selectedCount);
+
+  /// 放置选择的可放置槽位 key 集合（`controller_zone_sequence`）；
+  /// 只有 [PlacePrompt] 非空，其余变体默认空集。
+  Set<String> get placeTargetKeys => const {};
 }
 
 /// 选择题面中的一个可选项（卡 + 位置；SUM/COUNTER 语义见字段注释）。

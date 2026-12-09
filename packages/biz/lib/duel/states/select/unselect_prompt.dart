@@ -24,6 +24,20 @@ final class UnselectPrompt extends SelectPrompt {
 
   final List<int> initialSelectedIndices;
 
+  /// 解除选择可就地选择（点卡即向服务端切换勾选）。
+  @override
+  bool get supportsInlineSelect => true;
+
+  @override
+  int get selectionMin => min;
+
+  @override
+  int get selectionMax => max;
+
+  @override
+  String defaultHintText(int selectedCount) =>
+      '已选择 $selectedCount 张卡，点卡切换，满足条件后完成';
+
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。
   UnselectPrompt copyWith({
     List<SelectOption>? options,
