@@ -12,6 +12,7 @@ import 'package:duel_room1/field/widgets/selector/yes_no_dialog.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
+import 'package:biz/widgets/hint_bar.dart';
 
 /// 选择提示弹层：订阅 select 子状态、决定呈现方式（放置提示横幅 /
 /// 就地选择操作栏 / 模态弹窗，三者互斥）并组装具体选择组件。
@@ -32,46 +33,28 @@ class DuelSelectPrompt extends ConsumerWidget {
   /// 检视卡片回调（页面注入：播音效 + 打开详情抽屉）。
   final void Function(int code) onInspectCard;
 
-  static final _panelDecoration = BoxDecoration(
-    color: const Color(0xE6111722),
-    borderRadius: BorderRadius.circular(14),
-    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-    boxShadow: const [
-      BoxShadow(
-        color: Color(0x66000000),
-        blurRadius: 20,
-        offset: Offset(0, 10),
-      ),
-    ],
-  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return Positioned.fill(child: _buildLayer(context, ref));
+  }
+
+  Widget _buildLayer(BuildContext context, WidgetRef ref,) {
     // modal/inline 分流由 biz 的 selectPromptModeProvider 判定：选项落在
     // 墓地/卡组/除外/对方手牌等不可点击区域时必须出 modal 卡网格，否则软锁。
     final mode = ref.watch(selectPromptModeProvider);
     // 同模式内的窗口推进（选项/提示语变化）也要驱动重建。
     ref.watch(
       selectProvider.select(
-        (s) => (
-          s.currentSelect,
-          s.inlineSelectHint,
-          s.inlineSelectCanConfirm,
-          s.placeTargetFieldKeys.length,
+            (s) => (
+        s.currentSelect,
+        s.inlineSelectHint,
+        s.inlineSelectCanConfirm,
+        s.placeTargetFieldKeys.length,
         ),
       ),
     );
-    if (mode == SelectPromptMode.none) {
-      return const SizedBox.shrink();
-    }
-    return Positioned.fill(child: _buildLayer(context, ref, mode));
-  }
 
-  Widget _buildLayer(
-    BuildContext context,
-    WidgetRef ref,
-    SelectPromptMode mode,
-  ) {
     final state = ref.read(selectProvider);
     if (mode == SelectPromptMode.modal && state.currentSelect == null) {
       return const IgnorePointer(child: SizedBox.expand());
@@ -83,10 +66,7 @@ class DuelSelectPrompt extends ConsumerWidget {
       case SelectPromptMode.none:
         return const SizedBox.shrink();
       case SelectPromptMode.place:
-        return _buildPlaceHint(
-          context,
-          ref.read(placeTargetFieldKeysProvider).length,
-        );
+        return _buildPlaceHint(context, ref.read(placeTargetFieldKeysProvider).length,);
       case SelectPromptMode.inline:
         return _buildInlineBar(context, state, selectN);
       case SelectPromptMode.modal:
@@ -119,26 +99,12 @@ class DuelSelectPrompt extends ConsumerWidget {
           top: spec.safeRect.top + spec.topHudHeight + spec.panelGap,
           left: spec.safeRect.left + spec.panelGap,
           right: spec.viewport.width - spec.safeRect.right + spec.panelGap,
-          child: IgnorePointer(
-            child: Center(
-              child: Container(
-                key: const ValueKey('select-place-hint'),
-                constraints: const BoxConstraints(maxWidth: 420),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: _panelDecoration,
-                child: Text(
-                  '请选择放置区域${placeTargetCount == 1 ? '' : '（可选 $placeTargetCount 处）'}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+          child: Center(
+            child: HintBar(
+              key: const ValueKey('select-place-hint'),
+              hint: placeTargetCount == 1
+                  ? '请选择放置区域'
+                  : '请选择放置区域（可选 $placeTargetCount 处）',
             ),
           ),
         ),
@@ -154,31 +120,9 @@ class DuelSelectPrompt extends ConsumerWidget {
   ) {
     final spec = DuelRoomLayout.of(context);
     final select = state.currentSelect;
-    // 张数约束（min, max）：只有卡选类变体持有该字段，其余变体无数量约束。
-    final (min, max) = switch (select) {
-      CardPrompt(:final min, :final max) ||
-      PlacePrompt(:final min, :final max) ||
-      TributePrompt(:final min, :final max) ||
-      UnselectPrompt(:final min, :final max) ||
-      SumPrompt(:final min, :final max) ||
-      SortPrompt(:final min, :final max) => (min, max),
-      ChainPrompt(:final min) => (min, 1),
-      _ => (1, 1),
-    };
-    // 多选（非单张、非连锁、非解除选择）才需要本地确认按钮。
-    final showConfirm =
-        select != null &&
-        select is! ChainPrompt &&
-        select is! UnselectPrompt &&
-        !(min == 1 && max == 1);
-    final cancelLabel = state.cancelable
-        ? (select is ChainPrompt ? '不连锁' : '取消')
-        : null;
-    // 解除选择窗口才需要「完成」按钮（finishable 由服务端下发）。
-    final showFinish = switch (select) {
-      UnselectPrompt(:final finishable) => finishable,
-      _ => false,
-    };
+    // 显示条件来自题面变体自身（多选才要确认、解除选择才要完成）。
+    final showFinish = select?.needsFinishAction ?? false;
+    final showConfirm = select?.needsConfirmAction ?? false;
     return Stack(
       children: [
         Positioned(
@@ -188,60 +132,20 @@ class DuelSelectPrompt extends ConsumerWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: spec.dialogMaxSize.width),
-              child: Container(
+              child: HintBar(
                 key: const ValueKey('select-inline-bar'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: _panelDecoration,
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: 420,
-                      ),
-                      child: Text(
-                        state.inlineSelectHint,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (cancelLabel != null) ...[
-                      const SizedBox(width: 4),
-                      TextButton(
-                        onPressed: selectN.cancelInlineSelect,
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.redAccent,
-                          minimumSize: const Size(44, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        child: Text(cancelLabel),
-                      ),
-                    ],
-                    if (showFinish) ...[
-                      const SizedBox(width: 4),
-                      _actionButton(
-                        label: '完成',
-                        enabled: state.inlineSelectCanConfirm,
-                        onPressed: selectN.finishInlineUnselect,
-                      ),
-                    ] else if (showConfirm) ...[
-                      const SizedBox(width: 4),
-                      _actionButton(
-                        label: '确认',
-                        enabled: state.inlineSelectCanConfirm,
-                        onPressed: selectN.confirmInlineSelect,
-                      ),
-                    ],
-                  ],
-                ),
+                hint: state.inlineSelectHint,
+                cancelLabel: select?.cancelLabel(cancelable: state.cancelable),
+                onCancel: selectN.cancelSelect,
+                primaryLabel: showFinish
+                    ? '完成'
+                    : showConfirm
+                        ? '确认'
+                        : null,
+                onPrimary: showFinish
+                    ? selectN.finishUnselect
+                    : selectN.confirmSelect,
+                canPrimary: state.inlineSelectCanConfirm,
               ),
             ),
           ),
@@ -294,7 +198,7 @@ class DuelSelectPrompt extends ConsumerWidget {
           // 取消必须走引擎语义：min>=1 的可取消窗口回 selectSingle(-1)，
           // 空 selectMulti 会被引擎当成「选 0 张」回 MSG_RETRY，而
           // handleRetry 不重开此类窗口，对局将卡死。
-          onCancel: selectN.cancelInlineSelect,
+          onCancel: selectN.cancelSelect,
           onInspectCard: onInspectCard,
         );
       case UnselectPrompt():

@@ -1,6 +1,7 @@
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_card_info_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/states/select_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -61,8 +62,7 @@ class DuelSelectOverlay extends ConsumerWidget {
     if (current == null) return const SizedBox.shrink();
     // modal/inline 分流由 biz 的派生 provider 判定：选项落在墓地/卡组/
     // 除外/对方手牌等不可点击区域时必须出 modal 卡网格，否则软锁。
-    final modalActive = ref.watch(modalSelectActiveProvider);
-    final inlineActive = ref.watch(inlineSelectActiveProvider);
+    final mode = ref.watch(selectPromptModeProvider);
     // 与场地页同一条 s：提示横幅是常驻浮层，尺寸/字号都按设计 canvas 收。
     final s = hudScaleOf(context);
     return Stack(
@@ -93,7 +93,7 @@ class DuelSelectOverlay extends ConsumerWidget {
           ),
         ),
         // 模态对话框（含遮罩与返回键拦截）
-        if (modalActive)
+        if (mode == SelectPromptMode.modal)
           Positioned.fill(
             // 作答槽位元数据（generation / hint / cancelable）从 state 取出后传参：
             // 题面本身只描述「这道题的内容」。
@@ -109,7 +109,7 @@ class DuelSelectOverlay extends ConsumerWidget {
         //
         // 位置乘 s（贴着收窄后的手牌扇形上沿），但**栏内按钮不缩**：
         // 「确认」要能点中，0.42 倍后只剩 7dp 高。
-        if (inlineActive)
+        if (mode == SelectPromptMode.inline)
           Positioned(
             bottom: 155 * s,
             left: 0,
@@ -151,7 +151,7 @@ class _ModalScaffold extends StatelessWidget {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (cancelable) selectN.cancelInlineSelect();
+        if (cancelable) selectN.cancelSelect();
       },
       child: Container(
         color: Colors.black.withValues(alpha: 0.65),

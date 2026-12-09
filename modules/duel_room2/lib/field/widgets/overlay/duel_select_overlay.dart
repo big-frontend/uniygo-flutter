@@ -50,40 +50,19 @@ class DuelSelectOverlay extends ConsumerWidget {
           placeTargetCount: state.placeTargetFieldKeys.length,
         );
       case SelectPromptMode.inline:
-        // 张数约束（min, max）：只有卡选类变体持有该字段，其余变体无约束。
-        final (min, max) = switch (select) {
-          CardPrompt(:final min, :final max) ||
-          PlacePrompt(:final min, :final max) ||
-          TributePrompt(:final min, :final max) ||
-          UnselectPrompt(:final min, :final max) ||
-          SumPrompt(:final min, :final max) ||
-          SortPrompt(:final min, :final max) => (min, max),
-          ChainPrompt(:final min) => (min, 1),
-          _ => (1, 1),
-        };
-        // 多选（非单张、非连锁、非解除选择）才需要本地确认按钮。
-        final showConfirm =
-            select != null &&
-            select is! ChainPrompt &&
-            select is! UnselectPrompt &&
-            !(min == 1 && max == 1);
+        // 显示条件来自题面变体自身：多选才要确认、解除选择才要完成；
+        // 取消文案由 cancelLabel 按题面语义给出（连锁是「不连锁」）。
         return SelectPromptLayer(
           mode: mode,
           inlineHint: state.inlineSelectHint,
-          // 可取消性读作答槽位（state.cancelable），不是题面字段。
-          inlineCancelLabel: state.cancelable
-              ? (select is ChainPrompt ? '不连锁' : '取消')
-              : null,
-          // 解除选择窗口才需要「完成」按钮（finishable 由服务端下发）。
-          inlineShowFinish: switch (select) {
-            UnselectPrompt(:final finishable) => finishable,
-            _ => false,
-          },
-          inlineShowConfirm: showConfirm,
+          inlineCancelLabel:
+              select?.cancelLabel(cancelable: state.cancelable),
+          inlineShowFinish: select?.needsFinishAction ?? false,
+          inlineShowConfirm: select?.needsConfirmAction ?? false,
           inlineCanConfirm: state.inlineSelectCanConfirm,
-          onInlineCancel: selectN.cancelInlineSelect,
-          onInlineFinish: selectN.finishInlineUnselect,
-          onInlineConfirm: selectN.confirmInlineSelect,
+          onInlineCancel: selectN.cancelSelect,
+          onInlineFinish: selectN.finishUnselect,
+          onInlineConfirm: selectN.confirmSelect,
         );
       case SelectPromptMode.modal:
         return SelectPromptLayer(
@@ -101,7 +80,7 @@ class DuelSelectOverlay extends ConsumerWidget {
                   cancelable: state.cancelable,
                 ),
           modalCancelable: state.cancelable,
-          onModalCancel: selectN.cancelInlineSelect,
+          onModalCancel: selectN.cancelSelect,
         );
     }
   }

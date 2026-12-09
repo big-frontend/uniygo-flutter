@@ -43,7 +43,7 @@ class SelectState {
     this.generation = 0,
     this.cancelable = false,
     this.rpsPlayer,
-    this.inlineSelectedOptionIndices = const {},
+    this.selectedOptionIndices = const {},
     this.announceCardDeclarableCodes,
   });
 
@@ -76,7 +76,7 @@ class SelectState {
   final int? rpsPlayer;
 
   /// 就地选择（高亮手牌/场上卡代替 CardSelector 弹窗）时已勾选的选项下标。
-  final Set<int> inlineSelectedOptionIndices;
+  final Set<int> selectedOptionIndices;
 
   /// 宣言卡名的可宣言卡码集合；null 表示自由宣言（任意卡名）。
   final Set<int>? announceCardDeclarableCodes;
@@ -92,7 +92,7 @@ class SelectState {
     int? generation,
     bool? cancelable,
     Object? rpsPlayer = _undefined,
-    Set<int>? inlineSelectedOptionIndices,
+    Set<int>? selectedOptionIndices,
     Object? announceCardDeclarableCodes = _undefined,
   }) {
     return SelectState(
@@ -111,8 +111,8 @@ class SelectState {
       rpsPlayer: identical(rpsPlayer, _undefined)
           ? this.rpsPlayer
           : rpsPlayer as int?,
-      inlineSelectedOptionIndices:
-          inlineSelectedOptionIndices ?? this.inlineSelectedOptionIndices,
+      selectedOptionIndices:
+          selectedOptionIndices ?? this.selectedOptionIndices,
       announceCardDeclarableCodes:
           identical(announceCardDeclarableCodes, _undefined)
           ? this.announceCardDeclarableCodes
@@ -139,14 +139,14 @@ class SelectState {
   bool get hasActivePrompt => currentSelect != null;
   bool get canOpenPhaseMenu => hasActivePrompt && hasPhaseCommand;
 
-  int get inlineSelectedCount => inlineSelectedOptionIndices.length;
+  int get inlineSelectedCount => selectedOptionIndices.length;
 
   /// 当前勾选是否满足「可确认」条件。
   ///
   /// 判定下沉到题面变体自身（[SelectPrompt.canConfirmSelection]）：默认按
   /// 数量下限，SUM 变体覆盖为引擎合计校验；这里只做空状态兜底。
   bool get inlineSelectCanConfirm =>
-      currentSelect?.canConfirmSelection(inlineSelectedOptionIndices) ?? false;
+      currentSelect?.canConfirmSelection(selectedOptionIndices) ?? false;
 
   /// 当前为放置选择（MSG_SELECT_PLACE）时的可放置槽位 key 集合，
   /// 供场地组件直接高亮对应槽位。
@@ -162,7 +162,7 @@ class SelectState {
   /// 下沉到 [SelectPrompt.hintText] / [SelectPrompt.defaultHintText]。
   String get inlineSelectHint =>
       currentSelect?.hintText(
-        selectedCount: inlineSelectedOptionIndices.length,
+        selectedCount: selectedOptionIndices.length,
         serverHint: hint,
       ) ??
       '';

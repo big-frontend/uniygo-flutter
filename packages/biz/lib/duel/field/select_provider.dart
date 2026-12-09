@@ -153,7 +153,7 @@ class SelectNotifier extends _$SelectNotifier {
         currentSelect: null,
         hint: null,
         cancelable: false,
-        inlineSelectedOptionIndices: const {},
+        selectedOptionIndices: const {},
       );
       return;
     }
@@ -163,7 +163,7 @@ class SelectNotifier extends _$SelectNotifier {
       generation: ++_generationCounter,
       cancelable: cancelable,
       rpsPlayer: null,
-      inlineSelectedOptionIndices: const {},
+      selectedOptionIndices: const {},
     );
     _preloadSelectImages(prompt);
   }
@@ -219,13 +219,13 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   /// 清除当前选择请求（题面与作答槽位元数据一起清掉）。
-  void clearSelect() {
+  void _clearSelect() {
     state = state.copyWith(
       currentSelect: null,
       hint: null,
       cancelable: false,
       rpsPlayer: null,
-      inlineSelectedOptionIndices: const {},
+      selectedOptionIndices: const {},
       announceCardDeclarableCodes: null,
     );
   }
@@ -235,7 +235,7 @@ class SelectNotifier extends _$SelectNotifier {
     _lastRespondedPrompt = null;
     _lastRespondedRpsPlayer = null;
     _lastAnnounceCard = null;
-    clearSelect();
+    _clearSelect();
   }
 
   /// MSG_ROCK_PAPER_SCISSORS：局内猜拳。
@@ -249,7 +249,7 @@ class SelectNotifier extends _$SelectNotifier {
     state = state.copyWith(
       currentSelect: null,
       rpsPlayer: msg.player,
-      inlineSelectedOptionIndices: const {},
+      selectedOptionIndices: const {},
     );
   }
 
@@ -276,7 +276,7 @@ class SelectNotifier extends _$SelectNotifier {
       state = state.copyWith(
         currentSelect: null,
         rpsPlayer: lastRps,
-        inlineSelectedOptionIndices: const {},
+        selectedOptionIndices: const {},
       );
       return;
     }
@@ -339,7 +339,7 @@ class SelectNotifier extends _$SelectNotifier {
   }) {
     if (!_acceptGeneration(generation, method)) return;
     _sendResponse(response);
-    clearSelect();
+    _clearSelect();
   }
 
   void respondIdleCmd(int sequence, {int? generation}) => _respond(
@@ -387,7 +387,7 @@ class SelectNotifier extends _$SelectNotifier {
       console.log('respondSelectCard: [$summary]');
     }
     _sendResponse(CtosGameMsgResponse.selectMulti(sequences));
-    clearSelect();
+    _clearSelect();
   }
 
   void respondSelectChain(int sequence, {int? generation}) => _respond(
@@ -451,7 +451,7 @@ class SelectNotifier extends _$SelectNotifier {
     } else {
       _sendResponse(CtosGameMsgResponse.selectMulti([sequence]));
     }
-    clearSelect();
+    _clearSelect();
   }
 
   /// MSG_SELECT_COUNTER 回包（playerop.cpp:624-637）：
@@ -492,7 +492,7 @@ class SelectNotifier extends _$SelectNotifier {
       return;
     }
     _sendResponse(CtosGameMsgResponse.selectCounter(counts));
-    clearSelect();
+    _clearSelect();
   }
 
   /// MSG_SELECT_SUM 回包（playerop.cpp:690-751 select_with_sum_limit）：
@@ -529,7 +529,7 @@ class SelectNotifier extends _$SelectNotifier {
       'indices=$selectableIndices',
     );
     _sendResponse(CtosGameMsgResponse.selectMulti(payload));
-    clearSelect();
+    _clearSelect();
   }
 
   void respondSortCard(List<int> indices, {int? generation}) => _respond(
@@ -542,28 +542,28 @@ class SelectNotifier extends _$SelectNotifier {
     if (!_acceptGeneration(generation, 'respondAnnounceCard')) return;
     console.log('respondAnnounceCard: code=$code');
     _sendResponse(CtosGameMsgResponse.selectOption(code));
-    clearSelect();
+    _clearSelect();
   }
 
   void respondAnnounceNumber(int index, {int? generation}) {
     if (!_acceptGeneration(generation, 'respondAnnounceNumber')) return;
     console.log('respondAnnounceNumber: index=$index');
     _sendResponse(CtosGameMsgResponse.selectOption(index));
-    clearSelect();
+    _clearSelect();
   }
 
   void respondAnnounceAttrib(int index, {int? generation}) {
     if (!_acceptGeneration(generation, 'respondAnnounceAttrib')) return;
     console.log('respondAnnounceAttrib: index=$index');
     _sendResponse(CtosGameMsgResponse.selectOption(index));
-    clearSelect();
+    _clearSelect();
   }
 
   void respondAnnounceRace(int index, {int? generation}) {
     if (!_acceptGeneration(generation, 'respondAnnounceRace')) return;
     console.log('respondAnnounceRace: index=$index');
     _sendResponse(CtosGameMsgResponse.selectOption(index));
-    clearSelect();
+    _clearSelect();
   }
 
   Future<List<pkg.CardInfo>> searchAnnounceCards(String keyword) async {
@@ -656,7 +656,7 @@ class SelectNotifier extends _$SelectNotifier {
       hint: null,
       generation: ++_generationCounter,
       cancelable: false,
-      inlineSelectedOptionIndices: const {},
+      selectedOptionIndices: const {},
     );
   }
 
@@ -706,12 +706,9 @@ class SelectNotifier extends _$SelectNotifier {
       hint: null,
       generation: ++_generationCounter,
       cancelable: false,
-      inlineSelectedOptionIndices: const {},
+      selectedOptionIndices: const {},
     );
   }
-
-
-
 
   void applySelectCard(MsgSelectCard msg) {
     final options = <SelectOption>[];
@@ -1152,7 +1149,7 @@ class SelectNotifier extends _$SelectNotifier {
       hint: null,
       generation: ++_generationCounter,
       cancelable: false,
-      inlineSelectedOptionIndices: const {},
+      selectedOptionIndices: const {},
     );
     console.log(
       'applyAnnounceCard: player=$player declarable=$declarable rawLen=$rawLen',
@@ -1219,7 +1216,7 @@ class SelectNotifier extends _$SelectNotifier {
       hint: null,
       generation: ++_generationCounter,
       cancelable: false,
-      inlineSelectedOptionIndices: const {},
+      selectedOptionIndices: const {},
     );
     console.log(log);
   }
@@ -1270,7 +1267,7 @@ class SelectNotifier extends _$SelectNotifier {
       generation: ++_generationCounter,
       cancelable: msg.cancelable,
       // 就地选择模式下同步已勾选项，保证高亮与「完成」门槛一致。
-      inlineSelectedOptionIndices: {...initiallySelected},
+      selectedOptionIndices: {...initiallySelected},
     );
     _preloadSelectImages(state.currentSelect!);
   }
@@ -1443,7 +1440,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// 是否还能再加选一项：SumPrompt 精确合计题面没有数量上限（合法性由
   /// [isSumSelectionValid] 判定），其余题面按变体自身的 max 限制
   /// （无数量字段的变体为 1）。
-  bool _canAddInlineOption(SelectPrompt select, int selectedCount) {
+  bool _canAddOption(SelectPrompt select, int selectedCount) {
     final (limited, max) = switch (select) {
       SumPrompt(:final sumExact, :final max) => (!sumExact, max),
       CardPrompt(:final max) ||
@@ -1456,29 +1453,12 @@ class SelectNotifier extends _$SelectNotifier {
     return !limited || selectedCount < max;
   }
 
-  /// 多选模式下切换某选项的勾选状态。
-  /// 数量上限仅对非精确合计题面生效（limit = max，
-  /// 引擎对可选段的数量约束即 max；必选段另计）；
-  /// 精确合计（sumExact）模式无数量上限，合法性由
-  /// [isSumSelectionValid] 判定。
-  void toggleInlineOption(int index) {
-    final select = state.currentSelect;
-    if (select == null) return;
-    final next = {...state.inlineSelectedOptionIndices};
-    if (next.contains(index)) {
-      next.remove(index);
-    } else if (_canAddInlineOption(select, next.length)) {
-      next.add(index);
-    }
-    state = state.copyWith(inlineSelectedOptionIndices: next);
-  }
-
   /// 多选确认：按选项下标升序提交已勾选的卡。
   /// SumPrompt 先过引擎合计校验，非法组合不提交（避免 MSG_RETRY）。
-  void confirmInlineSelect() {
+  void confirmSelect() {
     final select = state.currentSelect;
     if (select == null) return;
-    final selected = state.inlineSelectedOptionIndices;
+    final selected = state.selectedOptionIndices;
     if (select is SumPrompt) {
       if (!isSumSelectionValid(selected)) {
         console.log(
@@ -1491,23 +1471,16 @@ class SelectNotifier extends _$SelectNotifier {
       return;
     }
     if (!state.inlineSelectCanConfirm) return;
-    respondInlineMulti(selected.toList()..sort());
+    respondMulti(selected.toList()..sort());
   }
 
   /// 解除选择（unselect）的「完成」：向服务端确认当前勾选结果。
-  void finishInlineUnselect() {
+  void finishUnselect() {
     final select = state.currentSelect;
     if (select is! UnselectPrompt || !state.inlineSelectCanConfirm) {
       return;
     }
     respondSelectUnselectCard(null);
-  }
-
-  /// 清空就地选择的勾选（不改动题面本身，等价于「取消本次点选」，
-  /// 而不是放弃整个选择题面）。
-  void clearInlineSelection() {
-    if (state.inlineSelectedOptionIndices.isEmpty) return;
-    state = state.copyWith(inlineSelectedOptionIndices: const {});
   }
 
   /// 取消当前就地选择（等价于弹窗的「取消」）。
@@ -1521,7 +1494,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// min==0 的题面空选择本身即合法应答，保持空列表行为。
   ///
   /// 可取消性读作答槽位（[SelectState.cancelable]），不是题面字段。
-  void cancelInlineSelect() {
+  void cancelSelect() {
     final select = state.currentSelect;
     if (select == null || !state.cancelable) return;
     switch (select) {
@@ -1530,28 +1503,76 @@ class SelectNotifier extends _$SelectNotifier {
       case UnselectPrompt():
         respondSelectUnselectCard(null);
       default:
-        // min==0 的题面空选择本身即合法应答（无数量字段的变体为 1）。
-        final min = switch (select) {
-          CardPrompt(:final min) ||
-          ChainPrompt(:final min) ||
-          PlacePrompt(:final min) ||
-          TributePrompt(:final min) ||
-          UnselectPrompt(:final min) ||
-          SumPrompt(:final min) ||
-          SortPrompt(:final min) => min,
-          _ => 1,
-        };
-        if (min == 0) {
+        // min==0 的题面空选择本身即合法应答（无数量字段的变体默认 1）。
+        if (select.selectionMin == 0) {
           respondSelectCard(const []);
         } else {
           _sendResponse(CtosGameMsgResponse.selectSingle(-1));
-          clearSelect();
+          _clearSelect();
         }
     }
   }
 
+  /// 就地选择点选：按候选项的卡槽 key（controller_zone_sequence）作答。
+  ///
+  /// 手牌也用同一套卡槽 key（controller_zone_sequence），因此一个入口就覆盖
+  /// 手牌与场上卡。返回 false 表示该位置不在本题的候选项内（没有题面、或
+  /// 这张卡不是候选），调用方据此回退为「仅检视卡片」。
+  bool respondSelect(String zoneKey) {
+    final options = optionsOf(state.currentSelect);
+    for (var index = 0; index < options.length; index++) {
+      if (optionZoneKey(options[index]) == zoneKey) {
+        return _answerTap(index);
+      }
+    }
+    return false;
+  }
+
+  /// 按当前题面语义作答已命中的候选项。
+  bool _answerTap(int index) {
+    final select = state.currentSelect;
+    if (select == null) return false;
+    switch (select) {
+      case ChainPrompt():
+        // 连锁：点卡即发动，响应为选项下标（与 response 一一对应）。
+        respondSelectChain(index);
+        return true;
+      case UnselectPrompt():
+        // 解除选择：点卡即向服务端切换勾选状态。
+        respondSelectUnselectCard(index);
+        return true;
+      default:
+        break;
+    }
+    // 单选（min==max==1）：点卡即提交；多选：本地勾选后由确认按钮提交。
+    // 数量上下限由题面变体自己给出（无数量字段的变体取基类默认 1/1）。
+    if (select.selectionMin == 1 && select.selectionMax == 1) {
+      respondMulti([index]);
+    } else {
+      _toggleOption(index);
+    }
+    return true;
+  }
+
+  /// 多选模式下切换某选项的勾选状态。
+  ///
+  /// 数量上限仅对非精确合计题面生效（limit = max，引擎对可选段的约束即
+  /// max；必选段另计）；精确合计（sumExact）没有数量上限，合法性由
+  /// [isSumSelectionValid] 判定。
+  void _toggleOption(int index) {
+    final select = state.currentSelect;
+    if (select == null) return;
+    final next = {...state.selectedOptionIndices};
+    if (next.contains(index)) {
+      next.remove(index);
+    } else if (_canAddOption(select, next.length)) {
+      next.add(index);
+    }
+    state = state.copyWith(selectedOptionIndices: next);
+  }
+
   /// 按当前题面类型把多选下标编码为对应的响应消息。
-  void respondInlineMulti(List<int> indices) {
+  void respondMulti(List<int> indices) {
     switch (state.currentSelect) {
       case TributePrompt():
         respondSelectTribute(indices);
@@ -1573,7 +1594,11 @@ class SelectNotifier extends _$SelectNotifier {
 // - 需要读 DuelBoardState（myController / fieldCards）的聚合才用 ref.watch
 //   取快照，其余只订阅 selectProvider。
 //
-// ⚠️ 手写 Provider 必须显式声明 `dependencies:`（列出所有 ref.watch/read 的
+// 实现函数一律只接收数据（SelectState / int / String），不接收 Ref 或
+// provider：ref.watch 全部留在下面的 Provider 闭包里，派生逻辑因此可以
+// 直接单测，也看不出订阅关系。
+//
+// 手写 Provider 必须显式声明 dependencies（列出所有 ref.watch/read 的
 // 房间级 provider），否则会解析到根容器而不是房间 scope，详见
 // duel_action_menu_provider.dart 文件头的维护约定。
 // ──────────────────────────────────────────
@@ -1583,34 +1608,12 @@ class SelectNotifier extends _$SelectNotifier {
 ///
 /// 优先级：
 /// 1. 无题面或阶段指令题面（由阶段菜单处理）→ none；
-/// 2. 放置选择 → place（即使可用槽位为空也走 place，见分支注释）；
+/// 2. 放置选择 → place（即使可用槽位为空也走 place，见实现注释）；
 /// 3. 可就地选择 → inline；
 /// 4. 其余 → modal。
 final selectPromptModeProvider = Provider<SelectPromptMode>(
-  (ref) => _selectPromptMode(ref),
-  dependencies: [selectProvider, inlineSelectActiveProvider],
-);
-
-/// 当前是否为模态弹窗呈现（阻断式 UI，返回键归模态自己处理）。
-final modalSelectActiveProvider = Provider<bool>(
-  (ref) => ref.watch(selectPromptModeProvider) == SelectPromptMode.modal,
-  dependencies: [selectPromptModeProvider],
-);
-
-/// 当前是否为放置选择呈现（可放置槽位已在场地高亮，仅显示提示横幅）。
-final placeSelectActiveProvider = Provider<bool>(
-  (ref) => ref.watch(selectPromptModeProvider) == SelectPromptMode.place,
-  dependencies: [selectPromptModeProvider],
-);
-
-/// 当前选择是否可以就地选择：题面变体支持就地选择
-/// （[SelectPrompt.supportsInlineSelect]），且所有选项都落在己方手牌或
-/// 双方场上（怪兽/魔陷区）的可见位置——后者要读场地事实，是这里唯一
-/// 依赖 board 的部分（纯函数见 util/action_resolve.dart 的
-/// resolveInlineSelectActive）。与 `selectPromptModeProvider == inline` 等价。
-final inlineSelectActiveProvider = Provider<bool>(
-  (ref) => resolveInlineSelectActive(
-    ref.watch(selectProvider).currentSelect,
+  (ref) => _selectPromptMode(
+    ref.watch(selectProvider),
     ref.watch(duelBoardProvider),
   ),
   dependencies: [selectProvider, duelBoardProvider],
@@ -1618,40 +1621,46 @@ final inlineSelectActiveProvider = Provider<bool>(
 
 /// 就地选择中可点击的己方手牌下标。
 final inlineSelectableHandSequencesProvider = Provider<Set<int>>(
-  (ref) => _inlineSelectableHandSequences(ref),
-  dependencies: [inlineSelectActiveProvider, selectProvider, duelBoardProvider],
+  (ref) => ref.watch(selectPromptModeProvider) == SelectPromptMode.inline
+      ? handSequencesOf(
+          optionsOf(ref.watch(selectProvider).currentSelect),
+          _myController(ref),
+        )
+      : const {},
+  dependencies: [selectPromptModeProvider, selectProvider, duelBoardProvider],
 );
 
-/// 就地选择中可点击的场上卡 key（`controller_zone_sequence`）。
+/// 就地选择中可点击的场上卡 key（controller_zone_sequence）。
 final inlineSelectableFieldKeysProvider = Provider<Set<String>>(
-  (ref) => _inlineSelectableFieldKeys(ref),
-  dependencies: [inlineSelectActiveProvider, selectProvider],
+  (ref) => ref.watch(selectPromptModeProvider) == SelectPromptMode.inline
+      ? fieldKeysOf(optionsOf(ref.watch(selectProvider).currentSelect))
+      : const {},
+  dependencies: [selectPromptModeProvider, selectProvider],
 );
-
+/// 已选下标 → 选项（越界下标丢弃）。
+Iterable<SelectOption> _selectedOptions(SelectState select) sync* {
+  final options = optionsOf(select.currentSelect);
+  for (final index in select.selectedOptionIndices) {
+    if (index < options.length) yield options[index];
+  }
+}
 /// 就地选择中已勾选的手牌下标（用于高亮样式）。
 final inlineSelectedHandSequencesProvider = Provider<Set<int>>(
-  (ref) => _inlineSelectedHandSequences(ref),
+  (ref) => handSequencesOf(
+    _selectedOptions(ref.watch(selectProvider)),
+    _myController(ref),
+  ),
   dependencies: [selectProvider, duelBoardProvider],
 );
 
 /// 就地选择中已勾选的场上卡 key（用于高亮样式）。
 final inlineSelectedFieldKeysProvider = Provider<Set<String>>(
-  (ref) => _inlineSelectedFieldKeys(ref),
+  (ref) => fieldKeysOf(_selectedOptions(ref.watch(selectProvider))),
   dependencies: [selectProvider],
 );
-
-/// 就地选择中已勾选的选项下标集合。
-///
-/// 点选/多选的写操作仍在 Notifier 上（toggleInlineOption 等），这里只暴露
-/// 只读快照，供需要「已选下标」而非手牌/场上位置的消费者使用。
-final inlineSelectedOptionIndicesProvider = Provider<Set<int>>(
-  (ref) => ref.watch(selectProvider).inlineSelectedOptionIndices,
-  dependencies: [selectProvider],
-);
-
 /// 当前为放置选择时的可放置槽位 key 集合，供场地组件直接高亮对应槽位。
 ///
-/// 槽位推导在 [PlacePrompt.placeTargetKeys]（其余变体为空集），这里只做
+/// 槽位推导在 PlacePrompt.placeTargetKeys（其余变体为空集），这里只做
 /// 空状态兜底的薄封装；不需要场地事实，故只依赖 selectProvider。
 final placeTargetFieldKeysProvider = Provider<Set<String>>(
   (ref) =>
@@ -1661,13 +1670,13 @@ final placeTargetFieldKeysProvider = Provider<Set<String>>(
 
 /// 就地选择「确认」按钮是否可用（张数下限或 SUM 合计校验）。
 ///
-/// 判定在 [SelectPrompt.canConfirmSelection]（SUM 覆盖为引擎合计校验），
+/// 判定在 SelectPrompt.canConfirmSelection（SUM 覆盖为引擎合计校验），
 /// 这里只做薄封装；不需要场地事实，故只依赖 selectProvider。
 final inlineSelectCanConfirmProvider = Provider<bool>(
   (ref) {
     final select = ref.watch(selectProvider);
     return select.currentSelect
-            ?.canConfirmSelection(select.inlineSelectedOptionIndices) ??
+            ?.canConfirmSelection(select.selectedOptionIndices) ??
         false;
   },
   dependencies: [selectProvider],
@@ -1675,14 +1684,14 @@ final inlineSelectCanConfirmProvider = Provider<bool>(
 
 /// 就地选择操作栏的提示文案（引擎提示优先，多选时附推进度）。
 ///
-/// 统一模板在 [SelectPrompt.hintText]，各变体只给兜底文案；无当前题面时为
+/// 统一模板在 SelectPrompt.hintText，各变体只给兜底文案；无当前题面时为
 /// 空串（clearSelect 后的空状态不能崩）。不需要场地事实，故只依赖
 /// selectProvider。
 final inlineSelectHintProvider = Provider<String>(
   (ref) {
     final select = ref.watch(selectProvider);
     return select.currentSelect?.hintText(
-          selectedCount: select.inlineSelectedOptionIndices.length,
+          selectedCount: select.selectedOptionIndices.length,
           serverHint: select.hint,
         ) ??
         '';
@@ -1691,11 +1700,14 @@ final inlineSelectHintProvider = Provider<String>(
 );
 
 // ──────────────────────────────────────────
-// 派生 Provider 的实现
+// 派生 Provider 的实现（只吃数据，不吃 Ref）
 // ──────────────────────────────────────────
 
-SelectPromptMode _selectPromptMode(Ref ref) {
-  final select = ref.watch(selectProvider);
+/// 本机控制者；Provider 闭包里用它把订阅收窄到单个字段。
+int _myController(Ref ref) =>
+    ref.watch(duelBoardProvider.select((b) => b.myController));
+
+SelectPromptMode _selectPromptMode(SelectState select, DuelBoardState board) {
   final currentSelect = select.currentSelect;
   // 阶段指令题面由阶段菜单/场上操作处理，不出选择提示。
   if (currentSelect == null || select.hasPhaseCommand) {
@@ -1707,104 +1719,48 @@ SelectPromptMode _selectPromptMode(Ref ref) {
   if (currentSelect is PlacePrompt) {
     return SelectPromptMode.place;
   }
-  if (ref.watch(inlineSelectActiveProvider)) {
-    return SelectPromptMode.inline;
+  // 就地选择：题面变体支持就地选择，且所有选项都落在己方手牌或双方场上
+  // （怪兽/魔陷区）的可见位置——后者要读场地事实，是这里唯一依赖 board 的
+  // 判定。
+  return resolveInlineSelectActive(currentSelect, board)
+      ? SelectPromptMode.inline
+      : SelectPromptMode.modal;
+}
+
+/// 就地选择可用性：题面变体支持就地选择，且所有选项都落在可直接点击的
+/// 区域（己方手牌 / 双方场上实际存在的卡）。
+bool resolveInlineSelectActive(SelectPrompt? select, DuelBoardState board) {
+  if (select == null || !select.supportsInlineSelect) return false;
+  final options = optionsOf(select);
+  if (options.isEmpty) return false;
+  return options.every((option) => _isInlineVisibleOptionIn(option, board));
+}
+
+bool _isInlineVisibleOptionIn(SelectOption option, DuelBoardState board) {
+  if (isMyHandOption(option, board.myController)) return true;
+  if (isOnFieldZone(option)) {
+    return board.fieldCards.containsKey(optionZoneKey(option));
   }
-  return SelectPromptMode.modal;
+  // 卡组、墓地、额外、除外等区域不可直接点击，应通过弹窗选择。
+  return false;
 }
 
-
-/// 可直接点击的己方手牌选项。
-bool _isMyHandOption(SelectOption option, int myController) =>
-    option.zone == CARD_ZONE_HAND && option.controller == myController;
-
-/// 场上区域（怪兽区 / 魔陷区；EMZ 与场地魔法归一化后也落在这两个区）。
-bool _isOnFieldZone(SelectOption option) =>
-    option.zone == CARD_ZONE_MZONE || option.zone == CARD_ZONE_SZONE;
-
-/// 选项的卡槽 key（controller_zone_sequence）。
-String _optionZoneKey(SelectOption option) =>
-    zoneKeyOf(option.controller, option.zone, option.sequence);
-
-/// 本机控制者；只订阅该字段，避免场地其它变化触发重算。
-int _myController(Ref ref) =>
-    ref.watch(duelBoardProvider.select((b) => b.myController));
-
-/// 已选下标 → 选项（越界下标丢弃）。
-Iterable<SelectOption> _selectedOptions(SelectState select) sync* {
-  final options = optionsOf(select.currentSelect);
-  for (final index in select.inlineSelectedOptionIndices) {
-    if (index < options.length) yield options[index];
-  }
-}
-
-Set<int> _handSequencesOf(Iterable<SelectOption> options, int myController) => {
-      for (final option in options)
-        if (_isMyHandOption(option, myController)) option.sequence,
-    };
-
-Set<String> _fieldKeysOf(Iterable<SelectOption> options) => {
-      for (final option in options)
-        if (_isOnFieldZone(option)) _optionZoneKey(option),
-    };
-
-Set<int> _inlineSelectableHandSequences(Ref ref) {
-  if (!ref.watch(inlineSelectActiveProvider)) return const {};
-  final myController = _myController(ref);
-  return _handSequencesOf(
-    optionsOf(ref.watch(selectProvider).currentSelect),
-    myController,
-  );
-}
-
-Set<String> _inlineSelectableFieldKeys(Ref ref) {
-  if (!ref.watch(inlineSelectActiveProvider)) return const {};
-  return _fieldKeysOf(optionsOf(ref.watch(selectProvider).currentSelect));
-}
-
-Set<int> _inlineSelectedHandSequences(Ref ref) {
-  final select = ref.watch(selectProvider);
-  return _handSequencesOf(_selectedOptions(select), _myController(ref));
-}
-
-Set<String> _inlineSelectedFieldKeys(Ref ref) {
-  return _fieldKeysOf(_selectedOptions(ref.watch(selectProvider)));
-}
-
-/// 手牌下标 → 就地选择选项下标；不可选时返回 null。
+/// 选卡选项卡密回查：服务端 MSG_SELECT_CARD 载荷对候选卡可能下发 code=0，
+/// 客户端需按位置回查本地已同步的公开区域卡密（墓地/除外/额外）。
 ///
-/// 供手势命中测试一次性读取（不订阅）。与 [inlineSelectableHandSequencesProvider]
-/// 同层、同为派生查询，故不放在 Notifier 上。
-final inlineOptionIndexForHandProvider = Provider.family<int?, int>(
-  (ref, sequence) => _inlineOptionIndexForHand(ref, sequence),
-  dependencies: [selectProvider, duelBoardProvider],
-);
-
-/// 场上卡槽 key → 就地选择选项下标；不可选时返回 null。
-///
-/// family 参数用 zoneKey 而不是 FieldCard：FieldCard 没有值相等语义，
-/// 用它做 key 会随每次场地快照重建产生大量缓存项。
-final inlineOptionIndexForFieldProvider = Provider.family<int?, String>(
-  (ref, zoneKey) => _inlineOptionIndexForFieldKey(ref, zoneKey),
-  dependencies: [selectProvider],
-);
-
-int? _inlineOptionIndexForHand(Ref ref, int sequence) {
-  final myController = _myController(ref);
-  final options = optionsOf(ref.watch(selectProvider).currentSelect);
-  for (var i = 0; i < options.length; i++) {
-    final option = options[i];
-    if (_isMyHandOption(option, myController) && option.sequence == sequence) {
-      return i;
-    }
-  }
-  return null;
-}
-
-int? _inlineOptionIndexForFieldKey(Ref ref, String zoneKey) {
-  final options = optionsOf(ref.watch(selectProvider).currentSelect);
-  for (var i = 0; i < options.length; i++) {
-    if (_optionZoneKey(options[i]) == zoneKey) return i;
-  }
-  return null;
+/// - code>0 直接返回原值；
+/// - 卡组/手牌（zoneCodeListFor 返回 null）保持 0：卡背占位；
+/// - 场上卡不在此回查（由内联点选承载）。
+int resolveSelectOptionCode(
+  int code,
+  int controller,
+  int zone,
+  int sequence,
+  DuelBoardState board,
+) {
+  if (code > 0) return code;
+  final list = board.zoneCodeListFor(controller, zone);
+  if (list == null || sequence < 0 || sequence >= list.length) return code;
+  final resolved = list[sequence];
+  return resolved > 0 ? resolved : code;
 }

@@ -72,4 +72,8 @@ final class UnselectPrompt extends SelectPrompt {
     finishable,
     initialSelectedIndices,
   );
+
+  /// 解除选择的「完成」按钮显隐由服务端下发（finishable）。
+  @override
+  bool get needsFinishAction => finishable;
 }

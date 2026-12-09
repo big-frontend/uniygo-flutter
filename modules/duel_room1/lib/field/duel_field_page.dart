@@ -27,9 +27,10 @@ import 'package:biz/duel/states/field_overlay_state.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/util/field_zone_key.dart';
+import 'package:duelink/duelink.dart';
 import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:duel_room1/field/widgets/confirm/duel_confirm_dialog.dart';
-import 'package:duel_room1/field/widgets/selector/duel_select_prompt.dart';
+import 'package:duel_room1/field/widgets/duel_select_prompt.dart';
 import 'package:duelink/duelink.dart' show PlayerInfo, PlayerType, RoomInDuel;
 import 'package:flame/game.dart';
 import 'package:resource_data/card_info.dart' as pkg;
@@ -272,7 +273,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       isPhaseLampEnabled: _canTapPhaseLamp,
       onSurrenderTap: _handleSurrenderTap,
       isSurrenderEnabled: _canSurrender,
-      onPlaceSlotTap: (key) => _selectN.respondSelectPlaceKey(key),
+      onPlaceSlotTap: _selectN.respondSelectPlaceKey,
       onHandCardTap: handleHandCardTap,
       onHandCardSecondaryTap: handleHandCardSecondaryTap,
       onFieldCardSecondaryTap: handleFieldCardSecondaryTap,
@@ -397,7 +398,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   HandSnapshot _buildSelfHandSnapshot() {
     final confirm = _confirm;
     final isDuelist = ref.read(duelRoomProvider).selfType.isDuelist;
-    final inlineActive = ref.read(inlineSelectActiveProvider);
+    final inlineActive = ref.read(selectPromptModeProvider) == SelectPromptMode.inline;
     final confirmedOnSelf =
         confirm.confirmedHandOwner == _board.myController &&
         confirm.confirmedHandSequences.isNotEmpty;
@@ -788,69 +789,15 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     _inspectCardMut(code);
   }
 
+  /// 当前是否处于「就地选择」呈现（高亮卡点击即作答）。
+  bool get _inlineSelecting =>
+      ref.read(selectPromptModeProvider) == SelectPromptMode.inline;
+
   void inspectPanelCard(int code) {
     if (code <= 0) return;
     _sound.playDialogOpen();
     _inspectCardMut(code, preserveMultiCardInspector: true);
   }
-
-  /// 就地选择模式下点击手牌：可选中则按当前选择语义处理，
-  /// 否则仅检视卡片详情。
-  void handleInlineHandCardTap(int sequence, int code) {
-    final index = ref.read(inlineOptionIndexForHandProvider(sequence));
-    if (index == null) {
-      _inspectCardMut(code, preserveHandSelection: true);
-      return;
-    }
-    _applyInlineOptionTap(index, code);
-  }
-
-  /// 就地选择模式下点击场上卡：可选中则按当前选择语义处理，
-  /// 否则仅检视卡片详情。
-  void handleInlineFieldCardTap(FieldCard card) {
-    final index = ref.read(inlineOptionIndexForFieldProvider(card.zoneKey));
-    if (index == null) {
-      _inspectCardMut(card.code);
-      return;
-    }
-    _applyInlineOptionTap(index, card.code);
-  }
-
-  void _applyInlineOptionTap(int index, int code) {
-    final select = _select.currentSelect;
-    if (select == null) return;
-    _inspectCardMut(code);
-    switch (select) {
-      case ChainPrompt():
-        // 连锁：点卡即发动，响应为选项下标（与 response 一一对应）。
-        _selectN.respondSelectChain(index);
-        return;
-      case UnselectPrompt():
-        // 解除选择：点卡即向服务端切换勾选状态。
-        _selectN.respondSelectUnselectCard(index);
-        return;
-      default:
-        break;
-    }
-    // 单选（min==max==1）：点卡即提交；多选：本地勾选后由确认按钮提交。
-    final singleCard = switch (select) {
-      CardPrompt(:final min, :final max) ||
-      PlacePrompt(:final min, :final max) ||
-      TributePrompt(:final min, :final max) ||
-      UnselectPrompt(:final min, :final max) ||
-      SumPrompt(:final min, :final max) ||
-      SortPrompt(:final min, :final max) => min == 1 && max == 1,
-      ChainPrompt(:final min) => min == 1,
-      // 其余变体不携带数量字段，等价于 min==max==1。
-      _ => true,
-    };
-    if (singleCard) {
-      _selectN.respondInlineMulti([index]);
-      return;
-    }
-    _selectN.toggleInlineOption(index);
-  }
-
   // ---- 手牌 ----
 
   /// 手牌单击：选中该手牌并检视（清掉浏览器/场上选中与阶段菜单）。
@@ -860,8 +807,13 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     // 随渲染关闭，隐形卡仍可被点中。
     if (!widget.isInDuel) return;
     // 就地选择窗口优先：高亮卡点击即选择/连锁，其余卡仅检视。
-    if (ref.read(inlineSelectActiveProvider)) {
-      handleInlineHandCardTap(sequence, code);
+    if (_inlineSelecting) {
+      /// 就地选择模式下点击手牌：作答交给 [SelectNotifier.respondInlineTap]，
+      /// 未命中候选项时仅检视卡片并保留手牌选择态。
+      final handled = _selectN.respondSelect(
+        zoneKeyOf(_board.myController, CARD_ZONE_HAND, sequence),
+      );
+      _inspectCardMut(code, preserveHandSelection: !handled);
       return;
     }
     _showHandCardMenu(sequence, code);
@@ -884,8 +836,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     // 与 handleHandCardTap 同理：HUD 隐藏阶段不响应场上点击。
     if (!widget.isInDuel) return;
     // 就地选择窗口优先：高亮卡点击即选择/连锁，其余卡仅检视。
-    if (fieldCard != null && ref.read(inlineSelectActiveProvider)) {
-      handleInlineFieldCardTap(fieldCard);
+    if (fieldCard != null && _inlineSelecting) {
+      /// 就地选择模式下点击场上卡：作答交给 [SelectNotifier.respondInlineTap]，
+      /// 未命中候选项时仍检视卡片。
+        _selectN.respondSelect(fieldCard.zoneKey);
+        _inspectCardMut(fieldCard.code);
       return;
     }
     _showFieldCardMenu(fieldCard, code);

@@ -11,7 +11,7 @@ import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/states/field_overlay_state.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/duel_menu.dart';
-import 'package:biz/util/field_zone_key.dart' show parseZoneKey;
+import 'package:biz/util/field_zone_key.dart' show parseZoneKey, zoneKeyOf;
 import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:duel_room3/field/widgets/inspector/multi_card_inspector.dart';
@@ -266,13 +266,11 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
       return;
     }
     final fieldCard = _board.fieldCards[zoneKey];
-    if (fieldCard != null && ref.read(inlineSelectActiveProvider)) {
-      final index = ref.read(inlineOptionIndexForFieldProvider(fieldCard.zoneKey));
-      if (index == null) {
-        _inspectCardMut(fieldCard.code);
-        return;
-      }
-      _applyInlineOptionTap(index, fieldCard.code);
+    if (fieldCard != null &&
+        ref.read(selectPromptModeProvider) == SelectPromptMode.inline) {
+      // 作答交给 Notifier；未命中候选项时仍检视卡片。
+      _selectN.respondSelect(fieldCard.zoneKey);
+      _inspectCardMut(fieldCard.code);
       return;
     }
     if (fieldCard == null) return;
@@ -330,12 +328,11 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   };
 
   void _handleHandCardTap(int sequence, int code) {
-    if (ref.read(inlineSelectActiveProvider)) {
-      final index = ref.read(inlineOptionIndexForHandProvider(sequence));
-      if (index != null) {
-        _applyInlineOptionTap(index, code);
-        return;
-      }
+    if (ref.read(selectPromptModeProvider) == SelectPromptMode.inline) {
+      // 作答交给 Notifier；未命中候选项时仍检视卡片。
+      _selectN.respondSelect(
+        zoneKeyOf(_board.myController, CARD_ZONE_HAND, sequence),
+      );
       _inspectCardMut(code);
       return;
     }
@@ -356,38 +353,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     _inspectCardMut(code);
   }
 
-  void _applyInlineOptionTap(int index, int code) {
-    final select = _select.currentSelect;
-    if (select == null) return;
-    _inspectCardMut(code);
-    switch (select) {
-      case ChainPrompt():
-        _selectN.respondSelectChain(index);
-        return;
-      case UnselectPrompt():
-        _selectN.respondSelectUnselectCard(index);
-        return;
-      default:
-        break;
-    }
-    // 单选（min==max==1）：点卡即提交；多选：本地勾选后由确认按钮提交。
-    final singleCard = switch (select) {
-      CardPrompt(:final min, :final max) ||
-      PlacePrompt(:final min, :final max) ||
-      TributePrompt(:final min, :final max) ||
-      UnselectPrompt(:final min, :final max) ||
-      SumPrompt(:final min, :final max) ||
-      SortPrompt(:final min, :final max) => min == 1 && max == 1,
-      ChainPrompt(:final min) => min == 1,
-      // 其余变体不携带数量字段，等价于 min==max==1。
-      _ => true,
-    };
-    if (singleCard) {
-      _selectN.respondInlineMulti([index]);
-      return;
-    }
-    _selectN.toggleInlineOption(index);
-  }
 
   void _inspectCardMut(int code) {
     if (code <= 0) return;
@@ -444,7 +409,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 
   void _cancelOperation() {
     if (_select.inlineSelectedCount > 0) {
-      _selectN.clearInlineSelection();
+      _selectN.cancelSelect();
       return;
     }
     _overlayN.clearLocalUi();
@@ -804,7 +769,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
               right: 24 * hudScale,
               bottom: 170 * hudScale,
               child: IconButton(
-                tooltip: '取消',
+                tooltip: '取消1111',
                 onPressed: _cancelOperation,
                 iconSize: 18 * hudScale,
                 padding: EdgeInsets.zero,

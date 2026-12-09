@@ -46,4 +46,8 @@ final class ChainPrompt extends SelectPrompt {
     options,
     min,
   );
+
+  @override
+  String? cancelLabel({required bool cancelable}) =>
+      cancelable ? '不连锁' : null;
 }

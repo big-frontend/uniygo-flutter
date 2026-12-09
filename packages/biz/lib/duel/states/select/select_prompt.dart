@@ -71,6 +71,23 @@ sealed class SelectPrompt {
   /// 变体自己的兜底提示文案（服务端没给 MSG_HINT 时使用）。
   String defaultHintText(int selectedCount);
 
+  /// 就地选择是否需要「确认」按钮（多选提交；单选点卡即提交）。
+  ///
+  /// 判定只看数量约束：下限或上限不为 1 就需要用户显式确认。
+  bool get needsConfirmAction => selectionMin != 1 || selectionMax != 1;
+
+  /// 就地选择是否需要「完成」按钮（解除选择的收尾动作）。
+  ///
+  /// 默认没有；[UnselectPrompt] 覆盖为服务端下发的 finishable。
+  bool get needsFinishAction => false;
+
+  /// 取消按钮文案；返回 null 表示当前题面不可取消。
+  ///
+  /// [cancelable] 来自服务端（作答槽位元数据），文案随题面语义变化：
+  /// 连锁窗口是「不连锁」，其余是「取消」。
+  String? cancelLabel({required bool cancelable}) =>
+      cancelable ? '取消' : null;
+
   /// 这道题的候选项；不携带候选项的变体为空表。
   ///
   /// 自带 options 字段的变体由字段隐式实现，其余继承空表——

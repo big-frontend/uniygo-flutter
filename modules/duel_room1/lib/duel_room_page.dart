@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as console;
 
+import 'package:biz/duel/states/select_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
@@ -488,8 +489,8 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
             if (showResult) return;
             // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
             // 这里不再叠加房间退出确认。
-            final modalActive = ref.read(modalSelectActiveProvider);
-            if (modalActive) return;
+            final mode = ref.watch(selectPromptModeProvider);
+            if (mode == SelectPromptMode.modal) return;
             backHomeDialog(
               context: context,
               ref: ref,

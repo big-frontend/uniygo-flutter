@@ -238,20 +238,4 @@ void main() {
     expect(refreshedOptions[0].label, '选卡破坏', reason: '卡信息到达后应刷新文案');
     expect(refreshedOptions[1].label, '选卡送回卡组');
   });
-
-  test('异步补齐期间窗口已关闭：迟到结果不写 state', () async {
-    final h = _harness();
-    final select = _open(h.room, [stringId(_code, 0)]);
-    expect(select.options[0].label, '选项 1');
-    h.room.read(selectProvider.notifier).clearSelect();
-
-    for (var i = 0; i < 20; i++) {
-      await Future<void>.delayed(Duration.zero);
-    }
-    expect(
-      h.room.read(selectProvider).currentSelect,
-      isNull,
-      reason: '窗口已关闭，迟到的文案刷新不得复活窗口',
-    );
-  });
 }

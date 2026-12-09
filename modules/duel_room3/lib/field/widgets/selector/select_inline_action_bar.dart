@@ -34,7 +34,7 @@ class DuelInlineActionBar extends ConsumerWidget {
         children: [
           if (cancelLabel != null) ...[
             TextButton(
-              onPressed: selectN.cancelInlineSelect,
+              onPressed: selectN.cancelSelect,
               style: TextButton.styleFrom(
                 foregroundColor: HudTheme.danger,
                 minimumSize: const Size(0, 34),
@@ -53,7 +53,7 @@ class DuelInlineActionBar extends ConsumerWidget {
               label: Text('确认 (${select.inlineSelectedCount})'),
               // confirmInlineSelect 内部按类型分发（tribute/sum/card）并
               // 先做 SUM 引擎校验，非法组合不发包（避免 MSG_RETRY）。
-              onPressed: canConfirm ? selectN.confirmInlineSelect : null,
+              onPressed: canConfirm ? selectN.confirmSelect : null,
             ),
           if (action == InlineSelectAction.finish)
             FilledButton.icon(
@@ -65,7 +65,7 @@ class DuelInlineActionBar extends ConsumerWidget {
               label: const Text('完成'),
               // unselect 的「完成」必须回 -1（finishInlineUnselect），
               // 不能走 respondInlineMulti（它只特判 tribute/sum）。
-              onPressed: canConfirm ? selectN.finishInlineUnselect : null,
+              onPressed: canConfirm ? selectN.finishUnselect : null,
             ),
         ],
       ),

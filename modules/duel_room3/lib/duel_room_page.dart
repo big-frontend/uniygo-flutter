@@ -13,6 +13,7 @@ import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/duel/states/select_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:duel_room3/tab.dart';
 import 'package:duelink/duelink.dart';
@@ -486,8 +487,9 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
         if (didPop) return;
         // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
         // 这里不再叠加房间退出确认（对齐 room2）。
-        final modalActive = ref.read(modalSelectActiveProvider);
-        if (modalActive) return;
+        // 这里不再叠加房间退出确认。
+        final mode = ref.watch(selectPromptModeProvider);
+        if (mode == SelectPromptMode.modal) return;
         backHomeDialog(
           context: context,
           ref: ref,

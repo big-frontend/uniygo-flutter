@@ -13,7 +13,7 @@ import 'dart:typed_data';
 
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:biz/util/action_resolve.dart';
+import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/util/field_zone_key.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';

@@ -97,7 +97,7 @@ class DuelShortcuts extends ConsumerWidget {
     if (select.currentSelect != null) {
       // 可取消性读作答槽位（SelectState.cancelable），不是题面字段。
       if (select.cancelable) {
-        selectN.cancelInlineSelect();
+        selectN.cancelSelect();
       }
       return true;
     }
@@ -134,13 +134,13 @@ class DuelShortcuts extends ConsumerWidget {
       case SumPrompt():
         // 多选/单选：走确认逻辑（与 inline 的「确认」按钮一致）。
         if (select.inlineSelectCanConfirm) {
-          selectN.confirmInlineSelect();
+          selectN.confirmSelect();
           return true;
         }
         return false;
       case UnselectPrompt():
         if (select.inlineSelectCanConfirm) {
-          selectN.finishInlineUnselect();
+          selectN.finishUnselect();
           return true;
         }
         return false;

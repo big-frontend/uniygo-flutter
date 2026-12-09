@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/widget_previews.dart';
 import 'package:biz/duel/states/select_state.dart';
+import 'package:biz/widgets/hint_bar.dart';
 
 
 
@@ -80,25 +81,11 @@ class SelectPromptLayer extends StatelessWidget {
           top: _placeHintTop,
           left: 0,
           right: 0,
-          child: IgnorePointer(
-            child: Center(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 420),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: _panelDecoration,
-                child: Text(
-                  '请选择放置区域${placeTargetCount == 1 ? '' : '（可选 $placeTargetCount 处）'}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+          child: Center(
+            child: HintBar(
+              hint: placeTargetCount == 1
+                  ? '请选择放置区域'
+                  : '请选择放置区域（可选 $placeTargetCount 处）',
             ),
           ),
         ),
@@ -115,49 +102,18 @@ class SelectPromptLayer extends StatelessWidget {
           right: 0,
           bottom: 126,
           child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: _panelDecoration,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    inlineHint,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (inlineCancelLabel != null) ...[
-                    const SizedBox(width: 4),
-                    TextButton(
-                      onPressed: onInlineCancel,
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.redAccent,
-                        minimumSize: const Size(0, 34),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      child: Text(inlineCancelLabel!),
-                    ),
-                  ],
-                  if (inlineShowFinish) ...[
-                    const SizedBox(width: 4),
-                    _actionButton(
-                      label: '完成',
-                      enabled: inlineCanConfirm,
-                      onPressed: onInlineFinish,
-                    ),
-                  ] else if (inlineShowConfirm) ...[
-                    const SizedBox(width: 4),
-                    _actionButton(
-                      label: '确认',
-                      enabled: inlineCanConfirm,
-                      onPressed: onInlineConfirm,
-                    ),
-                  ],
-                ],
-              ),
+            child: HintBar(
+              hint: inlineHint,
+              cancelLabel: inlineCancelLabel,
+              onCancel: onInlineCancel,
+              primaryLabel: inlineShowFinish
+                  ? '完成'
+                  : inlineShowConfirm
+                      ? '确认'
+                      : null,
+              onPrimary:
+                  inlineShowFinish ? onInlineFinish : onInlineConfirm,
+              canPrimary: inlineCanConfirm,
             ),
           ),
         ),
@@ -190,37 +146,7 @@ class SelectPromptLayer extends StatelessWidget {
     );
   }
 
-  static final _panelDecoration = BoxDecoration(
-    color: const Color(0xE6111722),
-    borderRadius: BorderRadius.circular(14),
-    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-    boxShadow: const [
-      BoxShadow(
-        color: Color(0x66000000),
-        blurRadius: 20,
-        offset: Offset(0, 10),
-      ),
-    ],
-  );
 
-  Widget _actionButton({
-    required String label,
-    required bool enabled,
-    required VoidCallback? onPressed,
-  }) {
-    return ElevatedButton(
-      onPressed: enabled ? onPressed : null,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF00F0FF),
-        foregroundColor: Colors.black,
-        disabledBackgroundColor: Colors.grey.shade800,
-        disabledForegroundColor: Colors.grey.shade500,
-        minimumSize: const Size(0, 34),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-      ),
-      child: Text(label),
-    );
-  }
 }
 @Preview(name: 'SelectPromptLayer', size: Size(400, 60), brightness: Brightness.dark)
 Widget previewSelectPromptLayer() => const SelectPromptLayer(mode: SelectPromptMode.none);
