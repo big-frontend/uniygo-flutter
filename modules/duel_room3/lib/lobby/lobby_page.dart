@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:biz/duel/states/duel_field_helpers.dart' show teamOfSeat;
+import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/service_providers.dart';
@@ -22,6 +23,7 @@ import 'widgets/player_card.dart';
 import 'widgets/room_info_card.dart';
 import 'widgets/spectator_list_card.dart';
 import 'widgets/spectator_stack_icon.dart';
+import 'room_chat_launcher.dart';
 
 Future<void> _onEditDeck(BuildContext context, WidgetRef ref) async {
   final controller = ref.read(duelRoomProvider.notifier);
@@ -200,6 +202,10 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D>
                           onShowDeckCheck: () =>
                               showDeckCheckDialog(context, room),
                           onInvite: () {},
+                          // 换卡组动作归 duelRoomProvider：在容器侧取 notifier。
+                          onSelectDeck: (name) => ref
+                              .read(duelRoomProvider.notifier)
+                              .selectDeck(name),
                         ),
                       ),
                       SizedBox(width: 12 * k),
@@ -241,6 +247,8 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D>
                               showInviteDialog(context, id);
                             }
                           },
+                          // 对侧席位不展示卡组下拉，回调不会被触发。
+                          onSelectDeck: (_) {},
                         ),
                       ),
                     ],
@@ -278,6 +286,16 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D>
                       room: room,
                       stage: stage,
                       isAiRoom: widget.isAiRoom,
+                      // 底栏动作全部归房间/聊天 provider，在容器侧分发。
+                      onOpenChat: () => showRoomChat(context),
+                      onCallAi: () =>
+                          ref.read(duelChatProvider.notifier).sendChat('/ai'),
+                      onBecomeObserver: () =>
+                          ref.read(duelRoomProvider.notifier).becomeObserver(),
+                      onToggleReady: () =>
+                          ref.read(duelRoomProvider.notifier).toggleReady(),
+                      onBecomeDuelist: () =>
+                          ref.read(duelRoomProvider.notifier).becomeDuelist(),
                     ),
                   ],
                 ),

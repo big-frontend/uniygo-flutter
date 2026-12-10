@@ -22,12 +22,6 @@ final class SortPrompt extends SelectPrompt {
   bool get supportsInlineSelect => false;
 
   @override
-  int get selectionMin => min;
-
-  @override
-  int get selectionMax => max;
-
-  @override
   String defaultHintText(int selectedCount) =>
       max == 1 ? '请选择 1 张卡' : '选择 $min-$max 张卡 ($selectedCount/$max)';
 

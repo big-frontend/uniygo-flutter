@@ -1,15 +1,14 @@
-/// 选择窗口分发纯函数测试（实现在 widgets/selector/select_window_dispatch.dart）。
+/// 题面派生：就地选择按钮与取消文案的判定。
 ///
-/// 覆盖 code review 发现的三处分发缺陷：
-/// - modal 分发：card/tribute/chain/unselect/sum 必须回退卡网格弹窗
-///   （否则选项在墓地/卡组等区域时无任何入口 → 软锁）；counter/sort
-///   也必须有 UI；
-/// - 就地图标：unselect 是「完成」语义（回 -1），绝不能走确认多选；
-/// - 取消按钮：chain 显示「不连锁」，其余可取消窗口显示「取消」。
+/// 这些判定原本在本模块的 select_window_dispatch.dart 里做（返回枚举），
+/// 现已下沉到 SelectPrompt 变体自身；本文件只断言派生结果。
+///
+/// 覆盖要点：
+/// - 多选（min/max 不为 1）才需要确认按钮，单选点卡即提交；
+/// - unselect 的「完成」由服务端 finishable 决定，绝不走确认多选；
+/// - chain 点卡即答，无确认按钮；取消语义是「不连锁」。
 library;
 
-import 'package:duel_room3/field/models/select_modal.dart';
-import 'package:duel_room3/field/widgets/selector/select_window_dispatch.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 
@@ -40,107 +39,38 @@ SelectPrompt _sum({int min = 1, int max = 1}) =>
 SelectPrompt _counter() => CounterPrompt(options: _options);
 
 void main() {
-  group('selectModalKind', () {
-    test('是否/效果确认 → yesNo', () {
-      expect(selectModalKind(const YesNoPrompt()), SelectModalKind.yesNo);
-      expect(selectModalKind(const EffectYnPrompt()), SelectModalKind.yesNo);
+  group('题面派生：就地选择的按钮与取消文案', () {
+    test('unselect：finishable 才显示「完成」，且不走确认分支', () {
+      expect(_unselect(finishable: true).needsFinishAction, isTrue);
+      expect(_unselect().needsFinishAction, isFalse);
+      expect(_unselect().needsConfirmAction, isFalse);
     });
 
-    test('选项与数值/属性/种族宣言 → option', () {
-      expect(selectModalKind(const OptionPrompt()), SelectModalKind.option);
-      expect(
-        selectModalKind(const AnnounceNumberPrompt()),
-        SelectModalKind.option,
-      );
-      expect(
-        selectModalKind(const AnnounceAttribPrompt()),
-        SelectModalKind.option,
-      );
-      expect(
-        selectModalKind(const AnnounceRacePrompt()),
-        SelectModalKind.option,
-      );
+    test('chain 点卡即答，没有确认按钮', () {
+      expect(_chain().needsConfirmAction, isFalse);
     });
 
-    test('position / announceCard', () {
-      expect(selectModalKind(const PositionPrompt()), SelectModalKind.position);
-      expect(
-        selectModalKind(const AnnounceCardPrompt()),
-        SelectModalKind.announceCard,
-      );
+    test('多选题面才需要确认；单选点卡即提交', () {
+      // 张数上下限来自题面变体：min/max 都为 1 时视为单选。
+      expect(_tribute(max: 2).needsConfirmAction, isTrue);
+      expect(_tribute().needsConfirmAction, isFalse);
+      expect(_sum(max: 0).needsConfirmAction, isTrue);
+      expect(_card(max: 2).needsConfirmAction, isTrue);
+      expect(_card().needsConfirmAction, isFalse);
     });
 
-    test('就地类型必须有 modal 卡网格回退（墓地取对象等场景）', () {
-      for (final window in [
-        _card(),
-        _tribute(),
-        _chain(),
-        _unselect(),
-        _sum(),
-      ]) {
-        expect(
-          selectModalKind(window),
-          SelectModalKind.cardGrid,
-          reason: '${window.runtimeType}',
-        );
-      }
+    test('counter 不需要确认按钮', () {
+      expect(_counter().needsConfirmAction, isFalse);
     });
 
-    test('counter / sort 有专门弹窗，不再落入 shrink 死锁', () {
-      expect(selectModalKind(const CounterPrompt()), SelectModalKind.counter);
-      expect(selectModalKind(const SortPrompt()), SelectModalKind.sort);
-    });
-
-    test('阶段指令/放置等不出 modal', () {
-      expect(selectModalKind(const IdleCmdPrompt()), SelectModalKind.none);
-      expect(selectModalKind(const BattleCmdPrompt()), SelectModalKind.none);
-      expect(selectModalKind(const PlacePrompt()), SelectModalKind.none);
-    });
-  });
-
-  group('inlineSelectAction', () {
-    test('unselect 是「完成」语义（finishable 时），不走确认', () {
-      expect(
-        inlineSelectAction(_unselect(finishable: true)),
-        InlineSelectAction.finish,
-      );
-      expect(inlineSelectAction(_unselect()), InlineSelectAction.none);
-    });
-
-    test('chain 点卡即答，无确认按钮', () {
-      expect(
-        inlineSelectAction(_chain()),
-        InlineSelectAction.none,
-      );
-    });
-
-    test('tribute/sum 恒需确认；card 仅多选需确认', () {
-      expect(inlineSelectAction(_tribute()), InlineSelectAction.confirm);
-      expect(
-        inlineSelectAction(_sum(max: 0)),
-        InlineSelectAction.confirm,
-      );
-      expect(inlineSelectAction(_card(max: 2)), InlineSelectAction.confirm);
-      expect(inlineSelectAction(_card()), InlineSelectAction.none);
-    });
-
-    test('counter 不是确认分支（死分支已移除）', () {
-      expect(inlineSelectAction(_counter()), InlineSelectAction.none);
-    });
-  });
-
-  group('inlineCancelLabel', () {
     test('可取消 chain → 「不连锁」；其余 → 「取消」', () {
-      expect(
-        inlineCancelLabel(_chain(), true),
-        '不连锁',
-      );
-      expect(inlineCancelLabel(_card(), true), '取消');
+      expect(_chain().cancelLabel(cancelable: true), '不连锁');
+      expect(_card().cancelLabel(cancelable: true), '取消');
     });
 
     test('不可取消 → null（不显示按钮）', () {
-      expect(inlineCancelLabel(_chain(), false), isNull);
-      expect(inlineCancelLabel(_card(), false), isNull);
+      expect(_chain().cancelLabel(cancelable: false), isNull);
+      expect(_card().cancelLabel(cancelable: false), isNull);
     });
   });
 }

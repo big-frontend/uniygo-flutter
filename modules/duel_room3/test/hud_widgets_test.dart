@@ -40,10 +40,21 @@ void main() {
     testWidgets('显示提醒文本，超时后自动消失', (tester) async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
+      // DuelNoticeToast 现在是纯组件：提醒由外部（页面）从 provider 取值
+      // 后传入，这里用 Consumer 复现页面侧的同一条订阅。
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: _wrap(const DuelNoticeToast(scale: 1)),
+          child: _wrap(
+            Consumer(
+              builder: (context, ref, _) => DuelNoticeToast(
+                scale: 1,
+                notice: ref.watch(
+                  fieldOverlayProvider.select((s) => s.notice),
+                ),
+              ),
+            ),
+          ),
         ),
       );
       expect(find.text('错过时点'), findsNothing);

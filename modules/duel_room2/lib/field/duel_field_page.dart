@@ -22,7 +22,7 @@ import 'package:duel_room2/field/widgets/menus/phase_action_menu.dart';
 import 'package:duel_room2/field/widgets/overlay/chain_stack_overlay.dart';
 import 'package:duel_room2/field/widgets/overlay/confirm_cards_dialog.dart';
 import 'package:duel_room2/field/widgets/overlay/confirm_floating_card.dart';
-import 'package:duel_room2/field/widgets/overlay/duel_select_overlay.dart';
+import 'package:duel_room2/field/duel_select_overlay.dart';
 import 'package:duel_room2/field/widgets/overlay/turn_order_hint.dart';
 import 'package:duelink/duelink.dart' show PlayerInfo, PlayerType, CARD_ZONE_HAND;
 import 'package:flutter/material.dart';
@@ -54,8 +54,10 @@ import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/util/field_zone_key.dart';
 import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/widgets/toss_result_overlay.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
+import '../../duel_room_exit.dart';
 
 /// 决斗场地页：负责 store 接线与整体布局。
 ///
@@ -656,7 +658,18 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
     return DuelFieldHud(
       players: widget.players,
       isMyTurn: isMyTurn,
+      // HUD 只吃快照：两个子状态在这里订阅（本页是 ConsumerState）。
+      board: ref.watch(duelBoardProvider),
+      hud: ref.watch(duelHudProvider),
       onOpenMultiCardInspector: openMultiCardInspector,
+      onBack: () => backHomeDialog(
+        context: context,
+        ref: ref,
+        title: '退出决斗',
+        content: '是否确认退出当前决斗？',
+      ),
+      onSurrender: () => surrenderDialog(context: context, ref: ref),
+      openSettings: ref.watch(showYgoSettingsDialogProvider),
     );
   }
 
@@ -680,9 +693,28 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
 
   Widget _buildSelectOverlay(SelectPromptMode selectPromptMode) {
     return Positioned.fill(
-      child: DuelSelectOverlay(
-        mode: selectPromptMode,
-        onInspectCard: inspectCard,
+      child: Stack(
+        children: [
+          DuelSelectOverlay(
+            mode: selectPromptMode,
+            onInspectCard: inspectCard,
+          ),
+          // 抛硬币 / 掷骰子的结果揭示（只展示，不拦截点击）。
+          Consumer(
+            builder: (context, ref, _) {
+              // 揭示层是纯组件：结果/序号/归属在这里订阅后注入。
+              final event = ref.watch(selectProvider.select((s) => s.tossEvent));
+              return TossResultOverlay(
+                event: event,
+                tick: ref.watch(selectProvider.select((s) => s.tossTick)),
+                isSelf:
+                    event != null &&
+                    event.player ==
+                        ref.watch(duelBoardProvider.select((b) => b.myController)),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

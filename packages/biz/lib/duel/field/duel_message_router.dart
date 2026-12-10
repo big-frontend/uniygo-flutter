@@ -6,6 +6,7 @@ import 'package:biz/ygo_sound_service.dart';
 import 'package:duelink/duelink.dart';
 
 import '../states/duel_notice.dart';
+import '../states/select_state.dart';
 import 'card_confirm_provider.dart';
 import '../states/duel_board_state.dart';
 import 'duel_board_provider.dart';
@@ -496,17 +497,16 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         _sound.playBattle();
         break;
       case MSG_HINT: // 引擎提示
-        console.log(
-          'handleServerMessage: MSG_HINT（引擎提示） innerMsg=${gameMsg.innerMsg}',
-        );
         final hintMsg = innerMsg as MsgHint;
+        var hintTxt = ref.read(stringsServiceProvider).systemString(hintMsg.hintData);
+        console.log(
+          'handleServerMessage: MSG_HINT（引擎提示） innerMsg=${hintTxt} ${hintMsg.hintType} ${hintMsg.hintPlayer}',
+        );
         _boardN.handleHint(hintMsg);
         // 选择提示文案（selectMessage）在 MSG_SELECT_* 之前下发，缓存到
         // 选择窗口，供提示条/弹窗标题显示（如「请选择攻击对象」）。
         if (hintMsg.hintType == MsgHintType.selectMessage) {
-          _selectN.setSelectHint(
-            ref.read(stringsServiceProvider).systemString(hintMsg.hintData),
-          );
+          _selectN.setSelectHint(hintTxt);
           // 召唤/放置前的 selectMessage 提示的 hintData 实为待放置卡码
           // （如连接召唤百头龙前下发 44097050），缓存供 MSG_SELECT_PLACE
           // 自动选位识别连接怪兽、优先放入额外怪兽区；非卡码则清空残留。
@@ -767,32 +767,22 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         console.log(
           'handleServerMessage: MSG_SELECT_DISFIELD（选择禁用区域） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectDisfield(innerMsg as MsgSelectPlace);
+        _selectN.applySelectDisfield(innerMsg as MsgSelectDisfield);
         break;
-      // 选择事件  end
       case MSG_TOSS_COIN: // 抛硬币
-        console.log(
-          'handleServerMessage: MSG_TOSS_COIN（抛硬币） innerMsg=${gameMsg.innerMsg}',
-        );
-        {
-          final toss = innerMsg as MsgToss;
-          // ocgcore 硬币结果编码：0=反面，1=正面。
-          final results = toss.results
-              .map((r) => r == 1 ? '正面' : '反面')
-              .join('、');
-          _logN.addLog('抛硬币：$results。', player: toss.player);
-        }
+        console.log('handleServerMessage: MSG_TOSS_COIN（抛硬币）',);
+        final msg = innerMsg as MsgTossCoin;
+        final results = msg.results.map((r) => r == 1 ? '正面' : '反面').join('、');
+        _logN.addLog('抛硬币：$results。', player: msg.player);
         _sound.playCoinToss();
+        _selectN.showToss(TossKind.coin,msg);
         break;
       case MSG_TOSS_DICE: // 掷骰子
-        console.log(
-          'handleServerMessage: MSG_TOSS_DICE（掷骰子） innerMsg=${gameMsg.innerMsg}',
-        );
-        {
-          final toss = innerMsg as MsgToss;
-          _logN.addLog('掷骰子：${toss.results.join('、')}。', player: toss.player);
-        }
+        console.log('handleServerMessage: MSG_TOSS_DICE（掷骰子）',);
+        final msg = innerMsg as MsgTossDice;
+        _logN.addLog('掷骰子：${msg.results.join('、')}。', player: msg.player);
         _sound.playDice();
+        _selectN.showToss(TossKind.dice,msg);
         break;
 
       // ── 局内猜拳 / 只展示提醒（之前 Unhandled 的 22 条） ──
@@ -802,12 +792,8 @@ class DuelMessageRouter extends _$DuelMessageRouter {
       case MSG_HAND_RES: // 局内猜拳结果
         {
           final res = innerMsg as MsgHandRes;
-          final text =
-              '猜拳结果：' +
-              _handLabel(res.result1) +
-              ' vs ' +
-              _handLabel(res.result2);
-          _logN.addLog(text + '。');
+          final text = '猜拳结果：${_handLabel(res.result1)} vs ${_handLabel(res.result2)}';
+          _logN.addLog('$text。');
           _overlayN.showNotice(
             text,
             kind: res.result1 == res.result2
@@ -816,6 +802,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           );
         }
         break;
+    // 选择事件  end
       case MSG_MISSED_EFFECT: // 错过时点
         {
           final msg = innerMsg as MsgMissedEffect;

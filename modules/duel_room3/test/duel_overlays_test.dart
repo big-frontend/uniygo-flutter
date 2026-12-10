@@ -16,7 +16,7 @@ import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
 import 'package:duel_room3/field/widgets/selector/card_grid_select_dialog.dart';
-import 'package:duel_room3/field/widgets/duel_select_overlay.dart';
+import 'package:duel_room3/field/duel_select_overlay.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

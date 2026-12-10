@@ -1,21 +1,26 @@
 /// 等待室底栏操作（设计稿 05a：聊天 / 转为观战 / 开始决斗 / 准备）。
 library;
 
-import 'package:biz/duel/chat/duel_chat_provider.dart';
-import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'chat_sheet.dart';
 import '../../theme/duel_style.dart';
 
-class RoomActions extends ConsumerWidget {
+/// 等待室底栏操作（纯展示组件）。
+///
+/// 房间状态与全部动作由调用方（lobby_page.dart）注入：本组件不 import
+/// riverpod，也不持有 chat_sheet 的弹层桥接逻辑。
+class RoomActions extends StatelessWidget {
   const RoomActions({
     super.key,
     required this.room,
     required this.stage,
+    required this.onOpenChat,
+    required this.onCallAi,
+    required this.onBecomeObserver,
+    required this.onToggleReady,
+    required this.onBecomeDuelist,
     this.isAiRoom = false,
   });
 
@@ -25,12 +30,26 @@ class RoomActions extends ConsumerWidget {
   /// 人机房间：多一个「呼叫 AI」按钮，往聊天室发 /ai 让 AI 入座。
   final bool isAiRoom;
 
+  /// 打开聊天弹层（showRoomChat）。
+  final VoidCallback onOpenChat;
+
+  /// 呼叫 AI：往聊天室发 /ai（duelChatProvider.sendChat）。
+  final VoidCallback onCallAi;
+
+  /// 转为观战（duelRoomProvider.becomeObserver）。
+  final VoidCallback onBecomeObserver;
+
+  /// 准备 / 取消准备（duelRoomProvider.toggleReady）。
+  final VoidCallback onToggleReady;
+
+  /// 转为决斗者（duelRoomProvider.becomeDuelist）。
+  final VoidCallback onBecomeDuelist;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final k = (MediaQuery.sizeOf(context).width / 844).clamp(0.85, 2.4);
     double s(double v) => v * k;
 
-    final notifier = ref.read(duelRoomProvider.notifier);
     final inLobby = stage is RoomInLobby || stage is RoomJoined;
     final isDuelist = room.selfType.isDuelist;
 
@@ -68,7 +87,7 @@ class RoomActions extends ConsumerWidget {
           squareIcon(
             key: const ValueKey('waiting-chat'),
             icon: Icons.chat_bubble_outline,
-            onTap: () => showRoomChat(context),
+            onTap: onOpenChat,
           ),
           const Spacer(),
           if (inLobby && isAiRoom) ...[
@@ -77,7 +96,7 @@ class RoomActions extends ConsumerWidget {
               label: '呼叫 AI',
               width: 96,
               k: k,
-              onTap: () => ref.read(duelChatProvider.notifier).sendChat('/ai'),
+              onTap: onCallAi,
             ),
             gap(),
           ],
@@ -87,7 +106,7 @@ class RoomActions extends ConsumerWidget {
               label: '转为观战',
               width: 116,
               k: k,
-              onTap: notifier.becomeObserver,
+              onTap: onBecomeObserver,
             ),
             gap(),
             _BarButton(
@@ -96,7 +115,7 @@ class RoomActions extends ConsumerWidget {
               width: 112,
               k: k,
               primary: true,
-              onTap: () => notifier.toggleReady(),
+              onTap: onToggleReady,
             ),
           ] else if (inLobby) ...[
             _BarButton(
@@ -105,7 +124,7 @@ class RoomActions extends ConsumerWidget {
               width: 116,
               k: k,
               primary: true,
-              onTap: notifier.becomeDuelist,
+              onTap: onBecomeDuelist,
             ),
             gap(),
             // 保留这颗按钮是为了和决斗者底栏对齐，但观战者没有「准备」

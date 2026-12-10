@@ -8,8 +8,12 @@ import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_action_menu_provider.dart';
 import 'package:biz/duel/field/duel_hud_provider.dart';
 import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/multi_card_provider.dart';
 import 'package:biz/duel/states/field_overlay_state.dart';
 import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
+import 'package:biz/widgets/toss_result_overlay.dart';
 import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/util/field_zone_key.dart' show parseZoneKey, zoneKeyOf;
 import 'package:biz/duel/states/playmat_resolved_action.dart';
@@ -30,7 +34,7 @@ import 'widgets/inspector/card_detail_inspector.dart';
 import 'widgets/confirm/confirm_cards_dialog.dart';
 import 'widgets/confirm/confirm_floating_card.dart';
 import 'widgets/cyber_overlay.dart';
-import 'widgets/duel_select_overlay.dart';
+import 'duel_select_overlay.dart';
 import 'models/card_menu_request.dart';
 import 'widgets/menus/card_menu_overlay.dart';
 import '../theme/hud_theme.dart';
@@ -360,6 +364,18 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     _overlayN.applyInspect(code, _cardInfoN.getCardInfo(code));
   }
 
+  /// 区域浏览面板点卡：先确保卡信息在缓存里（卡名/详情可用），再把
+  /// 「选中 + 检视」交给 overlay 子状态；后续动作经面板动作条回包应答。
+  void _inspectMultiCardEntry(MultiCardEntry entry) {
+    final code = entry.code;
+    unawaited(_cardInfoN.ensureCardInfo(code));
+    _overlayN.applyMultiCardCardInspect(
+      entry.sequence,
+      code,
+      _cardInfoN.getCardInfo(code),
+    );
+  }
+
   /// 卡片菜单（flame overlay 版）。
   ///
   /// 3D 侧只记录「要显示什么 + 锚在哪」，真正的 widget 是页面注册的
@@ -674,6 +690,22 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           // 选择窗口（横幅 + 模态 + 确认）
           const DuelSelectOverlay(),
 
+          // 抛硬币 / 掷骰子的结果揭示（只展示，不拦截点击）。
+          Consumer(
+            builder: (context, ref, _) {
+              // 揭示层是纯组件：结果/序号/归属在这里订阅后注入。
+              final event = ref.watch(selectProvider.select((s) => s.tossEvent));
+              return TossResultOverlay(
+                event: event,
+                tick: ref.watch(selectProvider.select((s) => s.tossTick)),
+                isSelf:
+                    event != null &&
+                    event.player ==
+                        ref.watch(duelBoardProvider.select((b) => b.myController)),
+              );
+            },
+          ),
+
           // 双方 LP 已由 3D 的两块名牌（`Duel3DGame.oppPlate` / `selfPlate`）呈现
           // （设计稿 F00 的两条 190×34 状态条），Widget 层不再重复画。
 
@@ -814,7 +846,14 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
               top: 170 * hudScale,
               left: 0,
               right: 0,
-              child: Center(child: DuelNoticeToast(scale: hudScale)),
+              child: Center(
+                child: DuelNoticeToast(
+                  scale: hudScale,
+                  notice: ref.watch(
+                    fieldOverlayProvider.select((s) => s.notice),
+                  ),
+                ),
+              ),
             ),
 
           // 顶部浮动确认卡（A2b）：只读渲染 notifier 计时的当前下标，
@@ -900,6 +939,11 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           if (_logDrawerOpen)
             Positioned.fill(
               child: LogDrawer(
+                // 战报与聊天各自独立订阅，只在抽屉打开时读快照。
+                logs: ref.watch(duelLogProvider.select((s) => s.logs)),
+                messages: ref.watch(duelChatProvider).messages,
+                onSendChat: (text) =>
+                    ref.read(duelChatProvider.notifier).sendChat(text),
                 onClose: () => setState(() => _logDrawerOpen = false),
               ),
             ),
@@ -911,7 +955,34 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
               right: 12,
               top: 96,
               bottom: 132,
-              child: MultiCardInspector(zoneKey: overlay.openMultiCardKey!),
+              // 面板本身是纯组件：区域条目/动作/可发动集合/选中态在这里订阅
+              // 后注入，点卡与关闭反过来交回本页执行。
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final zoneKey = overlay.openMultiCardKey!;
+                  final board = ref.watch(duelBoardProvider);
+                  return MultiCardInspector(
+                    zoneKey: zoneKey,
+                    entries: ref.watch(multiCardEntriesProvider(zoneKey)),
+                    actions: ref.watch(multiCardActionsProvider(zoneKey)),
+                    activatableSequences: ref.watch(
+                      multiCardActivatableSequencesProvider(zoneKey),
+                    ),
+                    selectedSequence: ref.watch(
+                      fieldOverlayProvider.select(
+                        (s) => s.selectedMultiCardSequence,
+                      ),
+                    ),
+                    // 区域记录卡数 vs 可见条目数的差值 = 里侧不可见卡。
+                    recordedCount: board.getZoneCodes(zoneKey).length,
+                    isDuelist: ref.watch(
+                      duelRoomProvider.select((s) => s.selfType.isDuelist),
+                    ),
+                    onCardTap: _inspectMultiCardEntry,
+                    onClose: _overlayN.closeMultiCardInspector,
+                  );
+                },
+              ),
             ),
         ],
       ),

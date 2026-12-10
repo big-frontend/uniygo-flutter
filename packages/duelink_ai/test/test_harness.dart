@@ -297,7 +297,7 @@ bool isHumanPrompt(StocGameMessage gm) {
 ///
 /// ocgcore 线格式：bit0-6 = 己方怪兽区，bit8-14 = 己方魔陷区，
 /// bit16+ 为对方区域；置位 = 禁用（见 playerop.cpp select_place）。
-CtosSelectPlace firstFreePlace(MsgSelectPlace m) {
+CtosSelectPlace firstFreePlace(MsgSelectZone m) {
   for (var s = 0; s <= 4; s++) {
     if (m.field & (1 << s) == 0) {
       return CtosSelectPlace(
@@ -377,7 +377,7 @@ bool answerHumanPrompt(
 
     case MSG_SELECT_PLACE:
     case MSG_SELECT_DISFIELD:
-      final selPlace = gm.innerMsg as MsgSelectPlace;
+      final selPlace = gm.innerMsg as MsgSelectZone;
       service.playGameResponse(
         CtosGameMsgResponse.selectPlace(firstFreePlace(selPlace)),
       );

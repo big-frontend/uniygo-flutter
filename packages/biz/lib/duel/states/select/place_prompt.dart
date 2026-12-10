@@ -23,12 +23,6 @@ final class PlacePrompt extends SelectPrompt {
   bool get supportsInlineSelect => false;
 
   @override
-  int get selectionMin => min;
-
-  @override
-  int get selectionMax => max;
-
-  @override
   String defaultHintText(int selectedCount) => options.length <= 1
       ? '请选择放置区域'
       : '请选择放置区域（可选 ${options.length} 处）';

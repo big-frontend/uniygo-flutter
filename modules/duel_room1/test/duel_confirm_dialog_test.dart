@@ -127,9 +127,7 @@ void main() {
               child: DuelRoomLayout(
                 spec: spec,
                 child: Scaffold(
-                  body: Stack(
-                    children: [DuelConfirmDialog(slotRectOf: (_) => anchor)],
-                  ),
+                  body: Stack(children: [_ConfirmDialogHost(anchor: anchor)]),
                 ),
               ),
             ),
@@ -147,6 +145,52 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(spec.safeRect.right));
       expect(rect.bottom, lessThanOrEqualTo(spec.safeRect.bottom));
     });
+  }
+}
+
+/// 页面侧订阅的等价物：从 provider 取 cardConfirm / board 切片后注入弹层。
+///
+/// 弹层本身是纯组件（只吃 props），provider 读取由调用方负责——这里复现
+/// duel_field_page 里那段 Consumer 的取值方式。
+class _ConfirmDialogHost extends ConsumerWidget {
+  const _ConfirmDialogHost({required this.anchor});
+
+  final Rect anchor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final panel = ref.watch(cardConfirmProvider.select((s) => s.confirmPanel));
+    final preview = ref.watch(
+      cardConfirmProvider.select(
+        (s) => (
+          isFloat: s.isFloatPreview,
+          owner: s.floatPreviewOwner,
+          isExtra: s.floatPreviewIsExtra,
+          codes: s.floatPreviewCodes,
+          index: s.floatPreviewIndex,
+        ),
+      ),
+    );
+    // 卡名缓存到达时刷新面板/浮卡文字。
+    ref.watch(duelCardInfoProvider.select((s) => s.version));
+    final myController = ref.watch(
+      duelBoardProvider.select((s) => s.myController),
+    );
+    final confirmN = ref.read(cardConfirmProvider.notifier);
+    final cardInfoN = ref.read(duelCardInfoProvider.notifier);
+    return DuelConfirmDialog(
+      slotRectOf: (_) => anchor,
+      panel: panel,
+      floatPreviewCodes: preview.codes,
+      floatPreviewOwner: preview.owner,
+      floatPreviewIsExtra: preview.isExtra,
+      floatPreviewIndex: preview.index,
+      isFloatPreview: preview.isFloat,
+      myController: myController,
+      cardNameBuilder: (code) =>
+          cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
+      onDismiss: confirmN.dismissConfirmPanel,
+    );
   }
 }
 

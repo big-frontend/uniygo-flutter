@@ -20,9 +20,6 @@ final class ChainPrompt extends SelectPrompt {
   bool get supportsInlineSelect => true;
 
   @override
-  int get selectionMin => min;
-
-  @override
   String defaultHintText(int selectedCount) => '选择要发动连锁的卡';
 
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。

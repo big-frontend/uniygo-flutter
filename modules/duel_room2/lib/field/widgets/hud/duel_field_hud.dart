@@ -1,41 +1,60 @@
 import 'dart:ui';
 
-import 'package:biz/service_providers.dart';
+import 'package:biz/settings/ygo_settings_state.dart' show ShowYgoSettingsDialog;
 import 'package:duelink/duelink.dart' show PlayerInfo;
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
 // 只为 teamDisplayName / seatsOfTeam 等顶层纯函数。
 import 'package:biz/duel/states/duel_field_helpers.dart';
-import 'package:biz/duel/field/duel_hud_provider.dart';
-import '../../../duel_room_exit.dart';
+import 'package:biz/duel/states/duel_hud_state.dart';
 import 'phase_bar.dart';
 import 'player_status_card.dart';
 
 /// 顶部 HUD：返回按钮 + 双方 PlayerStatusCard + PhaseBar。
 ///
-/// 玩家名从 [players] 解析，其余字段直连 duelBoardProvider（场地卡与各区
-/// 计数）与 duelHudProvider（LP/回合/计时）；打开区域浏览器（墓地/除外/额外）
-/// 与退出决斗分别经 [onOpenMultiCardInspector] / backHomeDialog 处理。
-class DuelFieldHud extends ConsumerWidget {
+/// 玩家名从 [players] 解析，其余字段来自外部传入的两份快照：[board]
+/// （场地卡与各区计数）与 [hud]（LP/回合/计时）；打开区域浏览器（墓地/
+/// 除外/额外）、退出决斗、投降与设置弹窗分别经 [onOpenMultiCardInspector] /
+/// [onBack] / [onSurrender] / [openSettings] 由页面注入。
+///
+/// 本组件是纯展示组件：不在内部读写任何 provider，订阅与动作分发都在
+/// 页面（duel_field_page.dart 的对局页状态对象）完成。
+class DuelFieldHud extends StatelessWidget {
   const DuelFieldHud({
     super.key,
     required this.players,
     required this.isMyTurn,
+    required this.board,
+    required this.hud,
     required this.onOpenMultiCardInspector,
+    required this.onBack,
+    required this.onSurrender,
+    this.openSettings,
   });
 
   final List<PlayerInfo> players;
   final bool isMyTurn;
+
+  /// 场地事实快照（duelBoardProvider）：手牌张数/各区计数/控制者编号。
+  final DuelBoardState board;
+
+  /// 双方状态快照（duelHudProvider）：LP/LP 增量/回合数/计时/座位。
+  final DuelHudState hud;
+
   final void Function(String zoneKey) onOpenMultiCardInspector;
 
+  /// 返回按钮：页面注入退出确认（backHomeDialog）。
+  final VoidCallback onBack;
+
+  /// 投降按钮：页面注入投降确认（surrenderDialog）。
+  final VoidCallback onSurrender;
+
+  /// 设置弹窗入口（showYgoSettingsDialogProvider）；null 时提示不可用。
+  final ShowYgoSettingsDialog? openSettings;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // 本 HUD 同时消费场地事实（手牌张数/各区计数/控制者）与双方状态
-    // （LP/LP 增量/回合数/计时）：分别订阅两个子 provider，不再订阅整份快照。
-    final board = ref.watch(duelBoardProvider);
-    final hud = ref.watch(duelHudProvider);
+  Widget build(BuildContext context) {
     final mc = board.myController;
     // 引擎玩家编号 → 队伍 → 座位名字：tag（双打）模式引擎只看到两个
     // 「玩家」（队伍 0/1），同队两名队友的名字以 " / " 连接展示；
@@ -70,14 +89,7 @@ class DuelFieldHud extends ConsumerWidget {
             _hudIconButton(
               icon: Icons.arrow_back,
               tooltip: '返回',
-              onPressed: () {
-                backHomeDialog(
-                  context: context,
-                  ref: ref,
-                  title: '退出决斗',
-                  content: '是否确认退出当前决斗？',
-                );
-              },
+              onPressed: onBack,
             ),
             Expanded(
               child: FittedBox(
@@ -133,7 +145,7 @@ class DuelFieldHud extends ConsumerWidget {
               icon: Icons.settings,
               tooltip: '设置',
               onPressed: () {
-                final open = ref.read(showYgoSettingsDialogProvider);
+                final open = openSettings;
                 if (open == null) {
                   ScaffoldMessenger.of(
                     context,
@@ -147,7 +159,7 @@ class DuelFieldHud extends ConsumerWidget {
             _hudIconButton(
               icon: Icons.flag,
               tooltip: '投降',
-              onPressed: () => surrenderDialog(context: context, ref: ref),
+              onPressed: onSurrender,
             ),
             const SizedBox(width: 12),
           ],

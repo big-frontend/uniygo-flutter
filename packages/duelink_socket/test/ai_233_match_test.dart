@@ -48,7 +48,7 @@ StreamSubscription<YgoStocMsg> autoAnswer(IDuelService svc) {
     switch (gm.func) {
       case MSG_SELECT_PLACE:
       case MSG_SELECT_DISFIELD:
-        final m = gm.innerMsg as MsgSelectPlace;
+        final m = gm.innerMsg as MsgSelectZone;
         r = CtosGameMsgResponse.selectPlace(CtosSelectPlace(
             player: m.player, zone: CARD_ZONE_MZONE, sequence: 0));
         break;

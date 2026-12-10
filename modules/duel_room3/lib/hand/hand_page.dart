@@ -62,6 +62,8 @@ class HandPage3D extends ConsumerWidget {
                         onEditDeck: () {},
                         onShowDeckCheck: () {},
                         onInvite: () {},
+                        // 猜拳/选攻页不展示卡组下拉（showDeckActions: false）。
+                        onSelectDeck: (_) {},
                       ),
                     ),
                     SizedBox(width: 12 * k),
@@ -80,6 +82,8 @@ class HandPage3D extends ConsumerWidget {
                         onEditDeck: () {},
                         onShowDeckCheck: () {},
                         onInvite: () {},
+                        // 猜拳/选攻页不展示卡组下拉（showDeckActions: false）。
+                        onSelectDeck: (_) {},
                       ),
                     ),
                   ],

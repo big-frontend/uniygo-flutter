@@ -1,7 +1,5 @@
-import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/states/duel_notice.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/hud_theme.dart';
 
@@ -9,14 +7,22 @@ import '../../theme/hud_theme.dart';
 ///
 /// 数据由 [FieldOverlayNotifier.showNotice] 写入，2.4s 后自动清空；
 /// 没有提醒时返回空盒子，不占布局。
-class DuelNoticeToast extends ConsumerWidget {
-  const DuelNoticeToast({super.key, required this.scale});
+class DuelNoticeToast extends StatelessWidget {
+  const DuelNoticeToast({
+    super.key,
+    required this.scale,
+    required this.notice,
+  });
 
   final double scale;
 
+  /// 当前提醒（null = 无提醒，渲染空盒子）；由调用方从
+  /// fieldOverlayProvider 取值后传入。
+  final DuelNotice? notice;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final notice = ref.watch(fieldOverlayProvider.select((s) => s.notice));
+  Widget build(BuildContext context) {
+    final notice = this.notice;
     if (notice == null) return const SizedBox.shrink();
     final s = scale;
     final color = switch (notice.kind) {

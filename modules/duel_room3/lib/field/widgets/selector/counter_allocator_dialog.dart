@@ -42,15 +42,12 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
   late List<int> _counts;
 
   // ──────────────────────────────────────────
-  // 指示物窗口字段解构（Phase B：不再读基类过渡 getter，改为对 counter
-  // 变体做模式匹配；非 counter 窗口取该字段缺失时的中性值）。
+  // 指示物窗口字段解构：候选卡走基类 getter；
+  // counterRequired 等 counter 私有字段仍用模式匹配，非 counter 窗口取缺失值。
   // ──────────────────────────────────────────
 
   /// 候选卡（[SelectOption.level] 为该卡当前可用指示物数）。
-  List<SelectOption> get _options => switch (widget.select) {
-    CounterPrompt(:final options) => options,
-    _ => const <SelectOption>[],
-  };
+  List<SelectOption> get _options => widget.select.options;
 
   /// 需要移除的指示物总数。
   int get _counterRequired => switch (widget.select) {

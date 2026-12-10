@@ -1,42 +1,25 @@
-import 'package:biz/duel/field/select_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../theme/hud_theme.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 
-class DuelPositionDialog extends ConsumerWidget {
+class DuelPositionDialog extends StatelessWidget {
   const DuelPositionDialog({
+    super.key,
     required this.select,
-    required this.generation,
+    required this.onPick,
   });
 
   final SelectPrompt select;
 
-  /// 作答槽位序号（SelectState.generation），回包时原样带回。
-  final int generation;
+  /// 选中某个表示形式（0x1 表侧攻击 / 0x4 表侧守备 / 0x8 里侧守备）。
+  final ValueChanged<int> onPick;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final notifier = ref.read(selectProvider.notifier);
-    // 表示形式候选：携带 options 的窗口变体各自持有该字段（空表兜底）。
-    final options = switch (select) {
-      CardPrompt(:final options) ||
-      ChainPrompt(:final options) ||
-      OptionPrompt(:final options) ||
-      AnnounceNumberPrompt(:final options) ||
-      AnnounceAttribPrompt(:final options) ||
-      AnnounceRacePrompt(:final options) ||
-      PositionPrompt(:final options) ||
-      EffectYnPrompt(:final options) ||
-      PlacePrompt(:final options) ||
-      TributePrompt(:final options) ||
-      UnselectPrompt(:final options) ||
-      SumPrompt(:final options) ||
-      CounterPrompt(:final options) ||
-      SortPrompt(:final options) => options,
-      _ => const <SelectOption>[],
-    };
+  Widget build(BuildContext context) {
+    // 表示形式候选：基类 options 已覆盖全部变体（无候选项的变体为空表），
+    // 调用方不再对变体做 switch（见 SelectPrompt.options 的约定）。
+    final options = select.options;
     final entries = <(String, IconData, int)>[
       for (final option in options)
         if (option.position != null)
@@ -61,10 +44,7 @@ class DuelPositionDialog extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: InkWell(
-                    onTap: () => notifier.respondSelectPosition(
-                      pos,
-                      generation: generation,
-                    ),
+                    onTap: () => onPick(pos),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       width: 72,

@@ -456,7 +456,16 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
               offset: _logDrawerOpen ? Offset.zero : const Offset(1, 0),
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
-              child: DuelLogDrawer(onClose: _toggleLogDrawer),
+              child: Consumer(
+                builder: (context, ref, _) => DuelLogDrawer(
+                  // 战报 / 聊天各自独立订阅，日志与聊天变化只重建抽屉子树。
+                  logs: ref.watch(duelLogProvider.select((s) => s.logs)),
+                  messages: ref.watch(duelChatProvider).messages,
+                  onSendChat: (text) =>
+                      ref.read(duelChatProvider.notifier).sendChat(text),
+                  onClose: _toggleLogDrawer,
+                ),
+              ),
             ),
           ),
         ),

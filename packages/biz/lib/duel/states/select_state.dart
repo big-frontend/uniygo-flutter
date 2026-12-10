@@ -45,6 +45,8 @@ class SelectState {
     this.rpsPlayer,
     this.selectedOptionIndices = const {},
     this.announceCardDeclarableCodes,
+    this.tossEvent,
+    this.tossTick = 0,
   });
 
   final List<IdleAction> selectedIdleActions;
@@ -81,6 +83,12 @@ class SelectState {
   /// 宣言卡名的可宣言卡码集合；null 表示自由宣言（任意卡名）。
   final Set<int>? announceCardDeclarableCodes;
 
+  /// 最近一次抛硬币/掷骰子的结果；只用于展示，不是选择题面。
+  final TossEvent? tossEvent;
+
+  /// 结果序号：每次收到 MSG_TOSS_* 自增，UI 据此触发一次性揭示动画。
+  final int tossTick;
+
   SelectState copyWith({
     List<IdleAction>? selectedIdleActions,
     List<BattleAction>? selectedBattleActions,
@@ -94,6 +102,8 @@ class SelectState {
     Object? rpsPlayer = _undefined,
     Set<int>? selectedOptionIndices,
     Object? announceCardDeclarableCodes = _undefined,
+    Object? tossEvent = _undefined,
+    int? tossTick,
   }) {
     return SelectState(
       selectedIdleActions: selectedIdleActions ?? this.selectedIdleActions,
@@ -117,6 +127,10 @@ class SelectState {
           identical(announceCardDeclarableCodes, _undefined)
           ? this.announceCardDeclarableCodes
           : announceCardDeclarableCodes as Set<int>?,
+      tossEvent: identical(tossEvent, _undefined)
+          ? this.tossEvent
+          : tossEvent as TossEvent?,
+      tossTick: tossTick ?? this.tossTick,
     );
   }
 
@@ -160,7 +174,7 @@ class SelectState {
   ///
   /// 「服务端文案优先 + 多选追加进度」的统一模板与各变体的兜底文案
   /// 下沉到 [SelectPrompt.hintText] / [SelectPrompt.defaultHintText]。
-  String get inlineSelectHint =>
+  String get selectHint =>
       currentSelect?.hintText(
         selectedCount: selectedOptionIndices.length,
         serverHint: hint,
@@ -263,4 +277,54 @@ class BattleAction {
     _ => PlaymatResolvedActionKind.unknown,
   };
 }
+
+/// 抛硬币 / 掷骰子的结果展示模型（只展示，不是选择题面）。
+/// 随机结果的种类。
+enum TossKind {
+  /// MSG_TOSS_COIN：每项 0=反面，1=正面。
+  coin,
+
+  /// MSG_TOSS_DICE：每项为骰面（1~6）。
+  dice,
+}
+
+/// 一次抛硬币/掷骰子的结果，供 [SelectState.tossEvent] 承载。
+class TossEvent {
+  const TossEvent({
+    required this.kind,
+    required this.player,
+    required this.results,
+  });
+
+  final TossKind kind;
+
+  /// 发起者（0/1）；UI 用它区分「我方/对方」。
+  final int player;
+
+  /// 每一次的结果：硬币 0/1，骰子 1~6。
+  final List<int> results;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+          other is TossEvent &&
+              other.kind == kind &&
+              other.player == player &&
+              other.results.length == results.length &&
+              _sameResults(other.results, results);
+
+  static bool _sameResults(List<int> a, List<int> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(kind, player, Object.hashAll(results));
+
+  @override
+  String toString() => 'TossEvent(kind:$kind player:$player results:$results)';
+}
+
 

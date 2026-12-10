@@ -1,13 +1,6 @@
-import 'dart:async';
-
-import 'package:biz/duel/field/duel_board_provider.dart';
-import 'package:biz/duel/field/duel_card_info_provider.dart';
-import 'package:biz/duel/field/multi_card_provider.dart';
-import 'package:biz/duel/field/field_overlay_provider.dart';
-import 'package:biz/duel/states/duel_menu.dart';
-import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:biz/duel/states/duel_menu.dart';
 import '../card/card_widget.dart';
 import '../../../theme/hud_theme.dart';
 import '../../duel_field_page.dart';
@@ -28,19 +21,61 @@ const _activatableGold = Color(0xFFFFC400);
 /// - 选中卡用青色描边、可发动卡用金色脉冲环 + 角标，两种状态互不混淆；
 /// - 列表为空但该区域有里侧卡（对手额外卡组）时，提示「里侧不可见」，
 ///   而不是笼统的「（空）」。
-class MultiCardInspector extends ConsumerStatefulWidget {
-  const MultiCardInspector({super.key, required this.zoneKey});
+///
+/// 本组件是纯展示组件：区域条目、动作菜单、可发动集合、选中态都由调用方
+/// （fuel_field_page.dart 的 Consumer）从 provider 取好后注入；点卡/关闭动作
+/// 反过来以回调交回页面执行。组件内不 import riverpod、不出现 ref/Consumer。
+class MultiCardInspector extends StatefulWidget {
+  const MultiCardInspector({
+    super.key,
+    required this.zoneKey,
+    required this.entries,
+    required this.actions,
+    required this.activatableSequences,
+    required this.selectedSequence,
+    required this.recordedCount,
+    required this.isDuelist,
+    required this.onCardTap,
+    required this.onClose,
+  });
 
+  /// 区域 key（self_grave / opp_removed / ...），标题文案与卡数回查用。
   final String zoneKey;
+
+  /// 区域内可见的卡片条目（multiCardEntriesProvider(zoneKey)）。
+  final List<MultiCardEntry> entries;
+
+  /// 选中卡的操作条（multiCardActionsProvider(zoneKey)）。
+  final List<ActionMenuEntry> actions;
+
+  /// 当前窗口下可发动/可召唤的卡位（multiCardActivatableSequencesProvider）。
+  final Set<int> activatableSequences;
+
+  /// 面板内选中的卡位（fieldOverlayProvider.selectedMultiCardSequence）。
+  final int? selectedSequence;
+
+  /// 该区域服务端记录的卡数（board.getZoneCodes(zoneKey).length）：
+  /// 与可见条目数的差值即里侧不可见的卡。
+  final int recordedCount;
+
+  /// 是否决斗者：决定标题里的座位称谓（我们可以用「我方/对方」，
+  /// 观战者改用 ENG-1 / ENG-2）。
+  final bool isDuelist;
+
+  /// 点卡 = 选中（驱动动作菜单）+ 检视；动作回包由页面侧分发。
+  final void Function(MultiCardEntry entry) onCardTap;
+
+  /// 关闭面板（fieldOverlayProvider.closeMultiCardInspector）。
+  final VoidCallback onClose;
 
   /// 面板宽度：4 列 78px 卡图刚好放得下。
   static const double panelWidth = 340;
 
   @override
-  ConsumerState<MultiCardInspector> createState() => _MultiCardInspectorState();
+  State<MultiCardInspector> createState() => _MultiCardInspectorState();
 }
 
-class _MultiCardInspectorState extends ConsumerState<MultiCardInspector>
+class _MultiCardInspectorState extends State<MultiCardInspector>
     with SingleTickerProviderStateMixin {
   /// 可发动卡的金色呼吸环：整个面板共用一个 controller，
   /// 没有可发动卡时停表归零（避免每帧重建所有 tile）。
@@ -67,25 +102,14 @@ class _MultiCardInspectorState extends ConsumerState<MultiCardInspector>
   @override
   Widget build(BuildContext context) {
     final zoneKey = widget.zoneKey;
-    final entries = ref.watch(multiCardEntriesProvider(zoneKey));
-    final overlay = ref.watch(fieldOverlayProvider);
-    final actions = ref.watch(multiCardActionsProvider(zoneKey));
-    final activatable = ref.watch(
-      multiCardActivatableSequencesProvider(zoneKey),
-    );
-    final overlayN = ref.read(fieldOverlayProvider.notifier);
-    // 区域卡密、卡数回查与卡信息缓存都归 board 子状态。
-    final boardN = ref.read(duelBoardProvider.notifier);
-  final cardInfoN = ref.read(duelCardInfoProvider.notifier);
-    final board = ref.watch(duelBoardProvider);
-    final isDuelist = ref.watch(
-      duelRoomProvider.select((s) => s.selfType.isDuelist),
-    );
+    final entries = widget.entries;
+    final actions = widget.actions;
+    final activatable = widget.activatableSequences;
     _syncGlow(activatable.isNotEmpty);
 
-    final title = _zoneTitle(zoneKey, isDuelist: isDuelist);
+    final title = _zoneTitle(zoneKey, isDuelist: widget.isDuelist);
     // 该区域服务端记录的卡数 vs 可见条目数：差值是里侧不可见的卡。
-    final recorded = board.getZoneCodes(zoneKey).length;
+    final recorded = widget.recordedCount;
     final hidden = recorded > entries.length ? recorded - entries.length : 0;
 
     return SizedBox(
@@ -101,7 +125,7 @@ class _MultiCardInspectorState extends ConsumerState<MultiCardInspector>
               count: entries.length,
               activatableCount: activatable.length,
               glow: _glow,
-              onClose: overlayN.closeMultiCardInspector,
+              onClose: widget.onClose,
             ),
             const Divider(color: HudTheme.panelBorder, height: 12),
             Expanded(
@@ -127,29 +151,17 @@ class _MultiCardInspectorState extends ConsumerState<MultiCardInspector>
                         final entry = entries[index];
                         return _CardTile(
                           entry: entry,
-                          selected:
-                              overlay.selectedMultiCardSequence ==
-                              entry.sequence,
+                          selected: widget.selectedSequence == entry.sequence,
                           activatable: activatable.contains(entry.sequence),
                           glow: _glow,
-                          onTap: () {
-                            final code = entry.code;
-                            unawaited(cardInfoN.ensureCardInfo(code));
-                            // 点卡 = 选中（驱动动作菜单）+ 检视；动作经下方
-                            // 动作条回包应答（biz 已译成选择窗口应答）。
-                            overlayN.applyMultiCardCardInspect(
-                              entry.sequence,
-                              code,
-                              cardInfoN.getCardInfo(code),
-                            );
-                          },
+                          onTap: () => widget.onCardTap(entry),
                         );
                       },
                     ),
             ),
             if (actions.isNotEmpty) ...[
               const Divider(color: HudTheme.panelBorder, height: 12),
-              _ActionRow(actions: actions, onDone: overlayN.closeMultiCardInspector),
+              _ActionRow(actions: actions, onDone: widget.onClose),
             ],
           ],
         ),

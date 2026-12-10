@@ -158,7 +158,7 @@ class StocGameMessage {
       case MSG_SELECT_PLACE:
         return (innerMsg as MsgSelectPlace).encode();
       case MSG_SELECT_DISFIELD:
-        return (innerMsg as MsgSelectPlace).encode();
+        return (innerMsg as MsgSelectDisfield).encode();
       case MSG_SELECT_YES_NO:
         return (innerMsg as MsgSelectYesNo).encode();
       case MSG_SELECT_UNSELECT_CARD:
@@ -258,9 +258,9 @@ class StocGameMessage {
       case MSG_HAND_RES:
         return (innerMsg as MsgHandRes).encode();
       case MSG_TOSS_COIN:
-        return (innerMsg as MsgToss).encode();
+        return (innerMsg as MsgTossCoin).encode();
       case MSG_TOSS_DICE:
-        return (innerMsg as MsgToss).encode();
+        return (innerMsg as MsgTossDice).encode();
       case MSG_ROCK_PAPER_SCISSORS:
         return (innerMsg as MsgRockPaperScissors).encode();
 
@@ -388,7 +388,7 @@ class StocGameMessage {
             func: func, innerMsg: MsgSelectCounter.decode(innerData));
       case MSG_SELECT_DISFIELD:
         return StocGameMessage(
-            func: func, innerMsg: MsgSelectPlace.decode(innerData));
+            func: func, innerMsg: MsgSelectDisfield.decode(innerData));
       case MSG_SORT_CARD:
         return StocGameMessage(func: func, innerMsg: MsgSortCard.decode(innerData));
 
@@ -508,9 +508,11 @@ class StocGameMessage {
         return StocGameMessage(
             func: func, innerMsg: MsgHandRes.decode(innerData));
       case MSG_TOSS_COIN:
-        return StocGameMessage(func: func, innerMsg: MsgToss.decode(innerData));
+        return StocGameMessage(
+            func: func, innerMsg: MsgTossCoin.decode(innerData));
       case MSG_TOSS_DICE:
-        return StocGameMessage(func: func, innerMsg: MsgToss.decode(innerData));
+        return StocGameMessage(
+            func: func, innerMsg: MsgTossDice.decode(innerData));
       case MSG_ROCK_PAPER_SCISSORS:
         return StocGameMessage(
             func: func, innerMsg: MsgRockPaperScissors.decode(innerData));

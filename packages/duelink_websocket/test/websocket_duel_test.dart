@@ -149,7 +149,7 @@ class MsgCursor {
 }
 
 /// 按 flag 位图选第一个可用的己方格子（置位=禁用）。
-CtosSelectPlace firstFreePlace(MsgSelectPlace m) {
+CtosSelectPlace firstFreePlace(MsgSelectZone m) {
   for (var s = 0; s <= 4; s++) {
     if (m.field & (1 << s) == 0) {
       return CtosSelectPlace(
@@ -176,7 +176,7 @@ StreamSubscription<YgoStocMsg> autoAnswer(IDuelService svc) {
       case MSG_SELECT_PLACE:
       case MSG_SELECT_DISFIELD:
         r = CtosGameMsgResponse.selectPlace(
-            firstFreePlace(gm.innerMsg as MsgSelectPlace));
+            firstFreePlace(gm.innerMsg as MsgSelectZone));
         break;
       case MSG_SELECT_POSITION:
         r = CtosGameMsgResponse.selectPosition(POS_FACEUP_ATTACK);

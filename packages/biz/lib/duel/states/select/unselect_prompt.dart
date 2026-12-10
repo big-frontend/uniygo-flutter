@@ -29,12 +29,6 @@ final class UnselectPrompt extends SelectPrompt {
   bool get supportsInlineSelect => true;
 
   @override
-  int get selectionMin => min;
-
-  @override
-  int get selectionMax => max;
-
-  @override
   String defaultHintText(int selectedCount) =>
       '已选择 $selectedCount 张卡，点卡切换，满足条件后完成';
 

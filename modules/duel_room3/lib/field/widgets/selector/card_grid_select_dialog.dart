@@ -56,28 +56,14 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
   final List<int> _selected = []; // ordered 时保序；否则当集合用
 
   // ──────────────────────────────────────────
-  // 选择窗口字段解构（Phase B：不再读基类过渡 getter，改为对具体变体做
-  // 模式匹配；未携带该字段的变体取「无此字段」时的中性值，与迁移前一致）。
+  // 选择窗口字段解构：
+  // - 候选项走基类 getter（全部变体统一，新增变体无需改本文件）；
+  // - min/max/finishable/sumExact 等变体私有字段仍用模式匹配，
+  //   未携带该字段的变体取「无此字段」时的中性值。
   // ──────────────────────────────────────────
 
-  /// 候选项：携带 options 的变体各自持有该字段，其余变体为空表。
-  List<SelectOption> get _options => switch (widget.select) {
-    CardPrompt(:final options) ||
-    ChainPrompt(:final options) ||
-    OptionPrompt(:final options) ||
-    AnnounceNumberPrompt(:final options) ||
-    AnnounceAttribPrompt(:final options) ||
-    AnnounceRacePrompt(:final options) ||
-    PositionPrompt(:final options) ||
-    EffectYnPrompt(:final options) ||
-    PlacePrompt(:final options) ||
-    TributePrompt(:final options) ||
-    UnselectPrompt(:final options) ||
-    SumPrompt(:final options) ||
-    CounterPrompt(:final options) ||
-    SortPrompt(:final options) => options,
-    _ => const <SelectOption>[],
-  };
+  /// 候选项：基类 getter 已覆盖全部变体（无候选项的变体为空表）。
+  List<SelectOption> get _options => widget.select.options;
 
   /// 张数下限：携带数量约束的变体各自持有该字段，其余变体为 1。
   int get _min => switch (widget.select) {

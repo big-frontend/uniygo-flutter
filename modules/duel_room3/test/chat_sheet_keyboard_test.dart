@@ -1,6 +1,5 @@
 import 'package:duel_room3/lobby/widgets/chat_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -8,21 +7,21 @@ void main() {
   final panel = find.byKey(const ValueKey('chat-sheet-panel'));
 
   Widget subject({double keyboard = 0}) {
-    return ProviderScope(
-      child: MaterialApp(
-        home: Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQueryData(
-              size: design,
-              viewInsets: EdgeInsets.only(bottom: keyboard),
-            ),
-            // 弹层在真实调用里由 ModalBottomSheet 贴底摆放，这里用 same 的
-            // 底部对齐复现该约束。
-            child: const Scaffold(
-              body: Align(
-                alignment: Alignment.bottomCenter,
-                child: ChatSheet(),
-              ),
+    return MaterialApp(
+      home: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQueryData(
+            size: design,
+            viewInsets: EdgeInsets.only(bottom: keyboard),
+          ),
+          // 弹层在真实调用里由 ModalBottomSheet 贴底摆放，这里用 same 的
+          // 底部对齐复现该约束。
+          // ChatSheet 是纯组件：消息与发送回调由调用方注入（本组测试只
+          // 关心键盘避让布局，给空消息列表即可）。
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: ChatSheet(messages: const [], onSendChat: (_) {}),
             ),
           ),
         ),

@@ -1,21 +1,34 @@
 
-import 'package:biz/duel/chat/duel_chat_provider.dart';
-import 'package:biz/duel/field/duel_log_provider.dart';
+import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../theme/hud_theme.dart';
 
 /// 决斗日志 + 聊天抽屉（右侧滑入）。
-class LogDrawer extends ConsumerStatefulWidget {
-  const LogDrawer({super.key, required this.onClose});
+class LogDrawer extends StatefulWidget {
+  const LogDrawer({
+    super.key,
+    required this.logs,
+    required this.messages,
+    required this.onSendChat,
+    required this.onClose,
+  });
+
+  /// 决斗战报（最新在后）。
+  final List<String> logs;
+
+  /// 聊天消息（最新在后）。
+  final List<ChatMessage> messages;
+
+  /// 发送聊天；空串由本组件过滤掉。
+  final ValueChanged<String> onSendChat;
 
   final VoidCallback onClose;
 
   @override
-  ConsumerState<LogDrawer> createState() => _LogDrawerState();
+  State<LogDrawer> createState() => _LogDrawerState();
 }
 
-class _LogDrawerState extends ConsumerState<LogDrawer> {
+class _LogDrawerState extends State<LogDrawer> {
   final _input = TextEditingController();
 
   @override
@@ -26,9 +39,8 @@ class _LogDrawerState extends ConsumerState<LogDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    // 战报独立成 duelLogProvider，只订阅 logs 这一个字段。
-    final logs = ref.watch(duelLogProvider.select((s) => s.logs));
-    final chat = ref.watch(duelChatProvider).messages;
+    final logs = widget.logs;
+    final chat = widget.messages;
     return Row(
       children: [
         Expanded(
@@ -122,7 +134,7 @@ class _LogDrawerState extends ConsumerState<LogDrawer> {
   void _send(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    ref.read(duelChatProvider.notifier).sendChat(trimmed);
+    widget.onSendChat(trimmed);
     _input.clear();
   }
 }

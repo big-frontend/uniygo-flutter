@@ -139,12 +139,6 @@ final class SumPrompt extends SelectPrompt {
   @override
   bool get supportsInlineSelect => true;
 
-  @override
-  int get selectionMin => min;
-
-  @override
-  int get selectionMax => max;
-
   /// 可确认性由引擎合计校验决定（数量约束 + select_sum_check1），
   /// 不是简单的 count >= min。
   @override

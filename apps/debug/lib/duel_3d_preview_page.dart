@@ -4,14 +4,17 @@ import 'dart:ui' as ui;
 
 import 'package:duel_room3/field/models/field_layout.dart';
 import 'package:duel_room3/field/widgets/menus/hud_action.dart';
-import 'package:duelink/duelink.dart' show DuelPhase;
+import 'package:duelink/duelink.dart' show DuelPhase, MsgTossCoin, MsgTossDice;
 import 'package:duel_room3/field/components/phase_rail/phase_rail_geometry.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/widgets/toss_result_overlay.dart';
 import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/states/select_state.dart';
 import 'package:duel_room3/field/components/card/card_state.dart';
 import 'package:duel_room3/field/util/hud.dart';
 import 'package:duel_room3/field/widgets/top_bar/top_bar.dart';
@@ -19,7 +22,7 @@ import 'package:duel_room3/field/widgets/phase_banner.dart';
 import 'package:duel_room3/field/widgets/confirm/confirm_cards_dialog.dart';
 import 'package:duel_room3/field/widgets/confirm/confirm_floating_card.dart';
 import 'package:duel_room3/field/widgets/inspector/card_detail_inspector.dart';
-import 'package:duel_room3/field/widgets/duel_select_overlay.dart';
+import 'package:duel_room3/field/duel_select_overlay.dart';
 import 'package:duel_room3/field/duel_3d_game.dart';
 import 'package:duel_room3/field/models/card_menu_request.dart';
 import 'package:duel_room3/field/widgets/menus/card_menu_overlay.dart';
@@ -417,6 +420,8 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       onTap: _playLpDemo,
     ),
     _DebugAction(label: '连锁 CL', shortLabel: '连锁', onTap: _playChain),
+    _DebugAction(label: '抛硬币', shortLabel: '硬币', onTap: _playTossCoin),
+    _DebugAction(label: '掷骰子', shortLabel: '骰子', onTap: _playTossDice),
   ];
 
   /// 可召唤 / 可发动提醒：覆盖手牌、额外卡组与全部己方区域。
@@ -520,6 +525,30 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     LpChangeKind.pay => '支付',
     LpChangeKind.set => '变值',
   };
+  /// 抛硬币演示：单枚 + 三枚各来一次，验证多结果排版。
+  void _playTossCoin() {
+    final ctx = _gameWidgetKey.currentContext;
+    if (ctx == null) return;
+    final selectN = ProviderScope.containerOf(ctx, listen: false)
+        .read(selectProvider.notifier);
+    _tossDemoStep++;
+    final results = _tossDemoStep.isEven ? <int>[1] : <int>[1, 0, 1];
+    selectN.showToss(TossKind.coin, MsgTossCoin(player: 0, results: results));
+  }
+
+  /// 掷骰子演示：单颗 + 三颗。
+  void _playTossDice() {
+    final ctx = _gameWidgetKey.currentContext;
+    if (ctx == null) return;
+    final selectN = ProviderScope.containerOf(ctx, listen: false)
+        .read(selectProvider.notifier);
+    _tossDemoStep++;
+    final results = _tossDemoStep.isEven ? <int>[4] : <int>[2, 5, 1];
+    selectN.showToss(TossKind.dice, MsgTossDice(player: 0, results: results));
+  }
+
+  int _tossDemoStep = 0;
+
   void _playLpDemo() {
     final swap = _demoSwapLp;
     _demoSwapLp = !_demoSwapLp;
@@ -833,6 +862,21 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
               bottom: 16,
               child: _buildSummonPanel(),
             ),
+          // 抛硬币 / 掷骰子的结果揭示（只展示，不拦截点击）。
+          Consumer(
+            builder: (context, ref, _) {
+              // 揭示层是纯组件：结果/序号/归属在这里订阅后注入。
+              final event = ref.watch(selectProvider.select((s) => s.tossEvent));
+              return TossResultOverlay(
+                event: event,
+                tick: ref.watch(selectProvider.select((s) => s.tossTick)),
+                isSelf:
+                    event != null &&
+                    event.player ==
+                        ref.watch(duelBoardProvider.select((b) => b.myController)),
+              );
+            },
+          ),
           // 调试 HUD：固定左下角。
           //
           // 结构是 [面板(可滚动), 开关按钮] 的 Column 且底边贴住：

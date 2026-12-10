@@ -30,8 +30,9 @@ Uint8List? Function(int func, Uint8List payload) aiAutoAnswer(
       case MSG_SELECT_CHAIN:
         return aiChainResponse(MsgSelectChain.decode(payload));
       case MSG_SELECT_PLACE:
-      case MSG_SELECT_DISFIELD:
         return aiPlaceResponse(MsgSelectPlace.decode(payload));
+      case MSG_SELECT_DISFIELD:
+        return aiPlaceResponse(MsgSelectDisfield.decode(payload));
       // ── 缺失流程的确定性兜底 ──
       case MSG_SELECT_CARD:
         return aiSelectCardResponse(MsgSelectCard.decode(payload));
@@ -159,13 +160,13 @@ Uint8List? aiChainResponse(MsgSelectChain cmd) {
 ///
 /// ocgcore 位图约定与 playerop.cpp `select_place` 一致：
 /// bit0-6/16-22 为怪兽区，bit8-14/24-30 为魔陷区；置位表示不可用。
-Uint8List? aiPlaceResponse(MsgSelectPlace cmd) {
+Uint8List? aiPlaceResponse(MsgSelectZone cmd) {
   final place = _firstFreePlace(cmd);
   if (place == null) return null;
   return CtosGameMsgResponse.selectPlace(place).encode();
 }
 
-CtosSelectPlace? _firstFreePlace(MsgSelectPlace cmd) {
+CtosSelectPlace? _firstFreePlace(MsgSelectZone cmd) {
   for (final controller in [cmd.player, 1 - cmd.player]) {
     for (var sequence = 0; sequence <= 6; sequence++) {
       final bit = controller == cmd.player ? sequence : 16 + sequence;

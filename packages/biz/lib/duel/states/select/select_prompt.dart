@@ -43,27 +43,30 @@ sealed class SelectPrompt {
   /// 抽象成员：新增变体必须显式声明，不能靠基类默认 false 静默降级。
   bool get supportsInlineSelect;
 
-  /// 就地选择时可勾选数量的下限；无数量约束的变体为 1。
-  int get selectionMin => 1;
+  /// 可选数量下限；null 表示该题型没有数量约束（不适用）。
+  ///
+  /// 只有带数量字段的变体用 final int min; 隐式覆盖（协变返回），
+  /// 其余变体继承 null，不再带一个假的哨兵值。
+  int? get min => null;
 
-  /// 就地选择时可勾选数量的上限；无数量约束的变体为 1。
-  int get selectionMax => 1;
+  /// 可选数量上限；null 表示该题型没有数量约束（不适用）。
+  int? get max => null;
 
   /// 当前勾选是否满足「可确认」条件。默认按数量下限判定；
   /// 合计类题面（SUM）覆盖为引擎校验。
   bool canConfirmSelection(Set<int> selectedIndices) =>
-      selectedIndices.length >= selectionMin;
+      selectedIndices.length >= (min ?? 1);
 
   /// 就地选择操作栏的提示文案。
   ///
   /// 统一模板放在基类：引擎下发的 MSG_HINT 文案优先（多选时追加进度），
   /// 没有服务端文案时回退到变体自己的 [defaultHintText]。
   String hintText({required int selectedCount, String? serverHint}) {
-    final server = serverHint;
-    if (server != null && server.isNotEmpty) {
-      return selectionMax > 1
-          ? '$server ($selectedCount/$selectionMax)'
-          : server;
+    final limit = max;
+    if (serverHint != null && serverHint.isNotEmpty) {
+      return limit != null && limit > 1
+          ? '$serverHint ($selectedCount/$limit)'
+          : serverHint;
     }
     return defaultHintText(selectedCount);
   }
@@ -74,7 +77,7 @@ sealed class SelectPrompt {
   /// 就地选择是否需要「确认」按钮（多选提交；单选点卡即提交）。
   ///
   /// 判定只看数量约束：下限或上限不为 1 就需要用户显式确认。
-  bool get needsConfirmAction => selectionMin != 1 || selectionMax != 1;
+  bool get needsConfirmAction => (min ?? 1) != 1 || (max ?? 1) != 1;
 
   /// 就地选择是否需要「完成」按钮（解除选择的收尾动作）。
   ///

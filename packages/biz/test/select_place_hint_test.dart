@@ -35,16 +35,16 @@ SelectState _placeWindow({int optionCount = 4, int player = 1}) {
 void main() {
   group('MSG_SELECT_PLACE 放置窗口', () {
     test('文案是放置区域提示（回归：不能落到「请选择 1 张卡」）', () {
-      expect(_placeWindow().inlineSelectHint, contains('放置区域'));
-      expect(_placeWindow().inlineSelectHint, isNot(contains('张卡')));
+      expect(_placeWindow().selectHint, contains('放置区域'));
+      expect(_placeWindow().selectHint, isNot(contains('张卡')));
     });
 
     test('多个可选槽位时附带数量', () {
-      expect(_placeWindow(optionCount: 4).inlineSelectHint, contains('4'));
+      expect(_placeWindow(optionCount: 4).selectHint, contains('4'));
     });
 
     test('单一槽位时不带数量后缀', () {
-      expect(_placeWindow(optionCount: 1).inlineSelectHint, '请选择放置区域');
+      expect(_placeWindow(optionCount: 1).selectHint, '请选择放置区域');
     });
 
     test('placeTargetFieldKeys 映射为场地槽位 key（controller_zone_seq）', () {
@@ -74,7 +74,7 @@ void main() {
           options: [SelectOption(code: 89631139)],
         ),
       );
-      expect(state.inlineSelectHint, '请选择 1 张卡');
+      expect(state.selectHint, '请选择 1 张卡');
     });
   });
 }

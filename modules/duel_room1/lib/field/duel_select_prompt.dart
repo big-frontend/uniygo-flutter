@@ -48,7 +48,7 @@ class DuelSelectPrompt extends ConsumerWidget {
       selectProvider.select(
             (s) => (
         s.currentSelect,
-        s.inlineSelectHint,
+        s.selectHint,
         s.inlineSelectCanConfirm,
         s.placeTargetFieldKeys.length,
         ),
@@ -134,7 +134,7 @@ class DuelSelectPrompt extends ConsumerWidget {
               constraints: BoxConstraints(maxWidth: spec.dialogMaxSize.width),
               child: HintBar(
                 key: const ValueKey('select-inline-bar'),
-                hint: state.inlineSelectHint,
+                hint: state.selectHint,
                 cancelLabel: select?.cancelLabel(cancelable: state.cancelable),
                 onCancel: selectN.cancelSelect,
                 primaryLabel: showFinish
@@ -151,25 +151,6 @@ class DuelSelectPrompt extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _actionButton({
-    required String label,
-    required bool enabled,
-    required VoidCallback? onPressed,
-  }) {
-    return ElevatedButton(
-      onPressed: enabled ? onPressed : null,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF00F0FF),
-        foregroundColor: Colors.black,
-        disabledBackgroundColor: Colors.grey.shade800,
-        disabledForegroundColor: Colors.grey.shade500,
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-      ),
-      child: Text(label),
     );
   }
 

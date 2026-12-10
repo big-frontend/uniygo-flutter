@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_card_info_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
-import 'announce_card_dialog.dart';
-import 'announce_choice_dialog.dart';
-import 'card_selector.dart';
-import 'counter_allocator_dialog.dart';
-import 'position_selector.dart';
-import 'select_prompt_layer.dart';
-import 'yes_no_dialog.dart';
+import 'widgets/overlay/announce_card_dialog.dart';
+import 'widgets/overlay/announce_choice_dialog.dart';
+import 'widgets/overlay/card_selector.dart';
+import 'widgets/overlay/counter_allocator_dialog.dart';
+import 'widgets/overlay/position_selector.dart';
+import 'widgets/overlay/select_prompt_layer.dart';
+import 'widgets/overlay/yes_no_dialog.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
 
@@ -54,7 +54,7 @@ class DuelSelectOverlay extends ConsumerWidget {
         // 取消文案由 cancelLabel 按题面语义给出（连锁是「不连锁」）。
         return SelectPromptLayer(
           mode: mode,
-          inlineHint: state.inlineSelectHint,
+          inlineHint: state.selectHint,
           inlineCancelLabel:
               select?.cancelLabel(cancelable: state.cancelable),
           inlineShowFinish: select?.needsFinishAction ?? false,

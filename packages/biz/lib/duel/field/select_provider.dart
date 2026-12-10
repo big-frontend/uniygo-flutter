@@ -9,13 +9,13 @@ import 'package:resource_data/card_info.dart' as pkg;
 import 'package:resource_data/card_info.dart';
 import 'package:resource_strings_mycard/ygo_strings_mycard.dart';
 
-import '../../util/action_resolve.dart';
 import '../states/duel_board_state.dart';
 import 'duel_board_provider.dart';
+import 'package:biz/ygo_sound_service.dart';
+import 'duel_log_provider.dart';
 import 'duel_effect_provider.dart';
 import '../states/duel_field_helpers.dart';
 import 'duel_hud_provider.dart';
-import '../states/field_card.dart';
 import '../../util/field_zone_key.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -87,6 +87,8 @@ class SelectNotifier extends _$SelectNotifier {
   DuelEffectNotifier get _effect => ref.read(duelEffectProvider.notifier);
   YgoSettings get _settings => ref.read(ygoSettingsProvider);
   StringsService get _strings => ref.read(stringsServiceProvider);
+  DuelLogNotifier get _log => ref.read(duelLogProvider.notifier);
+  YgoSoundService get _sound => ref.read(ygoSoundServiceProvider);
 
   // ──────────────────────────────────────────
   // 选择响应
@@ -115,15 +117,14 @@ class SelectNotifier extends _$SelectNotifier {
   ///
   /// [player] 是消息自带的题面所有者（msg.player）；题面本身不持有
   /// 该字段（能落到 state 的题面恒为本机玩家的，见 apply* 的过滤）。
-  /// [hint] 是题面自带的提示（如 MSG_SELECT_DISFIELD），
-  /// 前一条 MSG_HINT 的待消费提示优先于它。
+  /// 提示文案只来自「待消费的 MSG_HINT」（[setSelectHint] 缓存的那条）：
+  /// 重开题面时由 [handleRetry] 先把原提示写回该缓存，语义与首开一致。
   ///
   /// 进入作答前先过 [_tryAutoAnswer]：若该题面是「恰好一个必选项且不可
   /// 取消」的无脑选择，直接代为应答、不弹 UI，减少无意义点击。
   void _openPrompt(
     SelectPrompt prompt,
     int player, {
-    String? hint,
     bool cancelable = false,
   }) {
     // 正常网络对局只下发本机的题面；本地 AI 房会把 AI 的题面也发下来，
@@ -137,13 +138,11 @@ class SelectNotifier extends _$SelectNotifier {
     // 新题面出现 = 上一条应答已被接受，清掉重试缓存。
     _lastRespondedPrompt = null;
     _lastRespondedRpsPlayer = null;
-    final pending = _pendingSelectHint;
+    final slotHint = _pendingSelectHint;
     _pendingSelectHint = null;
     // 待放置卡码与提示文案同为「下一个题面消费」语义；非放置题面消费不到，
     // 在此统一清掉，避免陈旧卡码污染后续（可能跨回合的）放置题面。
     _pendingPlaceCardCode = null;
-    // 引擎的 MSG_HINT 提示优先于题面自带的提示。
-    final slotHint = pending ?? hint;
     // 自己的题面一出现，本机就重新持有优先权：清掉「等待对手」提示。
     // （对手题面已在上面的分支丢弃，走不到这里。）
     _hud.clearWaitingForOpponent();
@@ -238,10 +237,16 @@ class SelectNotifier extends _$SelectNotifier {
     _clearSelect();
   }
 
-  /// MSG_ROCK_PAPER_SCISSORS：局内猜拳。
-  ///
-  /// 只保留本机的请求；对手的请求（本地 AI 房）由引擎自动应答，
-  /// 客户端不弹窗、不回包。
+  void showToss(TossKind kind, MsgToss msg) {
+    state = state.copyWith(
+      tossEvent: TossEvent(
+        kind: kind,
+        player: msg.player,
+        results: List<int>.unmodifiable(msg.results),
+      ),
+      tossTick: state.tossTick + 1,
+    );
+  }
   void applyRockPaperScissors(MsgRockPaperScissors msg) {
     if (msg.player != _board.myController) return;
     _lastRespondedPrompt = null;
@@ -286,10 +291,12 @@ class SelectNotifier extends _$SelectNotifier {
     final last = _lastRespondedPrompt;
     if (last != null) {
       _lastRespondedPrompt = null;
+      // 重开的题面要恢复原提示：写回「下一个题面消费」的缓存，
+      // 与首次下发时 MSG_HINT → 题面的路径完全一致。
+      _pendingSelectHint = last.hint;
       _openPrompt(
         last.prompt,
         _board.myController,
-        hint: last.hint,
         cancelable: last.cancelable,
       );
       return;
@@ -1276,7 +1283,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// flag 位 置位 = 不可用；回包校验为 `(sel & flag)` 即重试
   /// （playerop.cpp:460-467）。因此与 MSG_SELECT_PLACE 相同：
   /// 仅 flag 未置位的区域可选（selectableWhenBitSet: false）。
-  void applySelectDisfield(MsgSelectPlace msg) {
+  void applySelectDisfield(MsgSelectDisfield msg) {
     _openPrompt(
       PlacePrompt(
         options: _placeOptionsFromFieldMask(
@@ -1288,7 +1295,6 @@ class SelectNotifier extends _$SelectNotifier {
         max: msg.count,
       ),
       msg.player,
-      hint: '请选择无效区域',
     );
   }
 
@@ -1503,8 +1509,8 @@ class SelectNotifier extends _$SelectNotifier {
       case UnselectPrompt():
         respondSelectUnselectCard(null);
       default:
-        // min==0 的题面空选择本身即合法应答（无数量字段的变体默认 1）。
-        if (select.selectionMin == 0) {
+        // min==0 的题面空选择本身即合法应答（无数量字段的变体为 -1，按单选处理）。
+        if (select.min == 0) {
           respondSelectCard(const []);
         } else {
           _sendResponse(CtosGameMsgResponse.selectSingle(-1));
@@ -1545,8 +1551,10 @@ class SelectNotifier extends _$SelectNotifier {
         break;
     }
     // 单选（min==max==1）：点卡即提交；多选：本地勾选后由确认按钮提交。
-    // 数量上下限由题面变体自己给出（无数量字段的变体取基类默认 1/1）。
-    if (select.selectionMin == 1 && select.selectionMax == 1) {
+    // 数量上下限由题面变体自己给出；null 表示该变体没有数量字段（继承基类默认），按单选处理。
+    final effectiveMin = select.min ?? 1;
+    final effectiveMax = select.max ?? 1;
+    if (effectiveMin == 1 && effectiveMax == 1) {
       respondMulti([index]);
     } else {
       _toggleOption(index);
@@ -1665,37 +1673,6 @@ final inlineSelectedFieldKeysProvider = Provider<Set<String>>(
 final placeTargetFieldKeysProvider = Provider<Set<String>>(
   (ref) =>
       ref.watch(selectProvider).currentSelect?.placeTargetKeys ?? const {},
-  dependencies: [selectProvider],
-);
-
-/// 就地选择「确认」按钮是否可用（张数下限或 SUM 合计校验）。
-///
-/// 判定在 SelectPrompt.canConfirmSelection（SUM 覆盖为引擎合计校验），
-/// 这里只做薄封装；不需要场地事实，故只依赖 selectProvider。
-final inlineSelectCanConfirmProvider = Provider<bool>(
-  (ref) {
-    final select = ref.watch(selectProvider);
-    return select.currentSelect
-            ?.canConfirmSelection(select.selectedOptionIndices) ??
-        false;
-  },
-  dependencies: [selectProvider],
-);
-
-/// 就地选择操作栏的提示文案（引擎提示优先，多选时附推进度）。
-///
-/// 统一模板在 SelectPrompt.hintText，各变体只给兜底文案；无当前题面时为
-/// 空串（clearSelect 后的空状态不能崩）。不需要场地事实，故只依赖
-/// selectProvider。
-final inlineSelectHintProvider = Provider<String>(
-  (ref) {
-    final select = ref.watch(selectProvider);
-    return select.currentSelect?.hintText(
-          selectedCount: select.selectedOptionIndices.length,
-          serverHint: select.hint,
-        ) ??
-        '';
-  },
   dependencies: [selectProvider],
 );
 

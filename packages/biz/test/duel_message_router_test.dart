@@ -191,7 +191,7 @@ YgoStocMsg _phaseMsg(int phase) => YgoStocMsg.gameMsg(
 YgoStocMsg _tossMsg() => YgoStocMsg.gameMsg(
       const StocGameMessage(
         func: MSG_TOSS_COIN,
-        innerMsg: MsgToss(player: 0, count: 1, results: [1]),
+        innerMsg: MsgTossCoin(player: 0, results: [1]),
       ),
     );
 

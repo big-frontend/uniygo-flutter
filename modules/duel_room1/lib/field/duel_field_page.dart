@@ -25,12 +25,13 @@ import 'package:biz/duel/states/duel_hud_state.dart';
 import 'package:biz/duel/field/field_overlay_provider.dart';
 import 'package:biz/duel/states/field_overlay_state.dart';
 import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/widgets/toss_result_overlay.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/util/field_zone_key.dart';
 import 'package:duelink/duelink.dart';
 import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:duel_room1/field/widgets/confirm/duel_confirm_dialog.dart';
-import 'package:duel_room1/field/widgets/duel_select_prompt.dart';
+import 'package:duel_room1/field/duel_select_prompt.dart';
 import 'package:duelink/duelink.dart' show PlayerInfo, PlayerType, RoomInDuel;
 import 'package:flame/game.dart';
 import 'package:resource_data/card_info.dart' as pkg;
@@ -706,10 +707,49 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
                       );
                     },
                   ),
-                  DuelConfirmDialog(
-                    slotRectOf: (key) => _fieldAnchors?.slotRects[key],
-                    onInspectCard: inspectCard,
-                    onInspectPanelCard: inspectPanelCard,
+                  Consumer(
+                    builder: (context, ref, _) {
+                      // cardConfirm 子状态、卡名缓存版本与控制者编号在这里
+                      // 订阅：确认弹层只吃 props，provider 读取收在页面侧。
+                      final panel = ref.watch(
+                        cardConfirmProvider.select((s) => s.confirmPanel),
+                      );
+                      final preview = ref.watch(
+                        cardConfirmProvider.select(
+                          (s) => (
+                            isFloat: s.isFloatPreview,
+                            owner: s.floatPreviewOwner,
+                            isExtra: s.floatPreviewIsExtra,
+                            codes: s.floatPreviewCodes,
+                            index: s.floatPreviewIndex,
+                          ),
+                        ),
+                      );
+                      // 卡名缓存到达时刷新面板/浮卡文字。
+                      ref.watch(duelCardInfoProvider.select((s) => s.version));
+                      final myController = ref.watch(
+                        duelBoardProvider.select((s) => s.myController),
+                      );
+                      final confirmN = ref.read(cardConfirmProvider.notifier);
+                      final cardInfoN = ref.read(
+                        duelCardInfoProvider.notifier,
+                      );
+                      return DuelConfirmDialog(
+                        slotRectOf: (key) => _fieldAnchors?.slotRects[key],
+                        panel: panel,
+                        floatPreviewCodes: preview.codes,
+                        floatPreviewOwner: preview.owner,
+                        floatPreviewIsExtra: preview.isExtra,
+                        floatPreviewIndex: preview.index,
+                        isFloatPreview: preview.isFloat,
+                        myController: myController,
+                        cardNameBuilder: (code) =>
+                            cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
+                        onDismiss: confirmN.dismissConfirmPanel,
+                        onInspectCard: inspectCard,
+                        onInspectPanelCard: inspectPanelCard,
+                      );
+                    },
                   ),
                   if (overlayPanels.hasInspector)
                     _buildInspector((
@@ -725,6 +765,21 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
         // 选择提示弹层：模式判定、呈现与 respondXxx 分发
         // 全部收口在 DuelSelectPrompt。
         DuelSelectPrompt(onInspectCard: inspectCard),
+        // 抛硬币 / 掷骰子的结果揭示（只展示，不拦截点击）。
+        Consumer(
+          builder: (context, ref, _) {
+            // 揭示层是纯组件：结果/序号/归属在这里订阅后注入。
+            final event = ref.watch(selectProvider.select((s) => s.tossEvent));
+            return TossResultOverlay(
+              event: event,
+              tick: ref.watch(selectProvider.select((s) => s.tossTick)),
+              isSelf:
+                  event != null &&
+                  event.player ==
+                      ref.watch(duelBoardProvider.select((b) => b.myController)),
+            );
+          },
+        ),
         if (_showTurnOrderHint)
           Positioned.fill(
             child: IgnorePointer(

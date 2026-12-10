@@ -1,10 +1,7 @@
 import 'dart:ui';
 
-import 'package:biz/duel/chat/duel_chat_provider.dart';
-import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 决斗日志 + 聊天合并抽屉（右侧滑入面板）。
 ///
@@ -15,10 +12,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 本组件只是面板本体：非模态常驻在 DuelRoomPage 的 Stack 右侧
 ///（AnimatedSlide 开合），无遮罩、面板外点击穿透、点外部不关闭；
 /// onClose 收起面板（抽屉内 ✕ 与右下角开关按钮同一条路径）。
-class DuelLogDrawer extends ConsumerStatefulWidget {
+class DuelLogDrawer extends StatefulWidget {
+  /// 决斗战报（最新在后）。
+  final List<String> logs;
+
+  /// 聊天消息（最新在后）。
+  final List<ChatMessage> messages;
+
+  /// 发送聊天：文本原样转交调用方（页面侧写 duelChatProvider）。
+  final ValueChanged<String> onSendChat;
+
   final VoidCallback onClose;
 
-  const DuelLogDrawer({super.key, required this.onClose});
+  const DuelLogDrawer({
+    super.key,
+    required this.logs,
+    required this.messages,
+    required this.onSendChat,
+    required this.onClose,
+  });
 
   /// 面板宽度（沿用旧聊天停靠宽；桌面参考值）。
   static const double panelWidth = 320.0;
@@ -31,10 +43,10 @@ class DuelLogDrawer extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<DuelLogDrawer> createState() => _DuelLogDrawerState();
+  State<DuelLogDrawer> createState() => _DuelLogDrawerState();
 }
 
-class _DuelLogDrawerState extends ConsumerState<DuelLogDrawer> {
+class _DuelLogDrawerState extends State<DuelLogDrawer> {
   static const goldGlow = Color(0xFFFFD700);
   static const cyanGlow = Color(0xFF00F0FF);
   static const panelDark = Color(0xE6080E18); // rgba(8, 14, 24, 0.9)
@@ -68,15 +80,16 @@ class _DuelLogDrawerState extends ConsumerState<DuelLogDrawer> {
   }
 
   void _send() {
-    ref.read(duelChatProvider.notifier).sendChat(_chatCtrl.text);
+    // 空白过滤与回包逻辑在 duelChatProvider 侧，这里原样转交输入内容。
+    widget.onSendChat(_chatCtrl.text);
     _chatCtrl.clear();
   }
 
   @override
   Widget build(BuildContext context) {
-    // 战报已独立成 duelLogProvider：只订阅该切片，日志变化不带动整页重建。
-    final logs = ref.watch(duelLogProvider.select((s) => s.logs));
-    final messages = ref.watch(duelChatProvider).messages;
+    // 战报 / 聊天由页面从 duelLogProvider、duelChatProvider 取好后注入。
+    final logs = widget.logs;
+    final messages = widget.messages;
 
     // 抽屉经 showGeneralDialog 挂在根 Navigator 的 Overlay 上，
     // 路由内容没有 Material 祖先：TextField/IconButton 等 Material

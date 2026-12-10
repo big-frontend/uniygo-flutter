@@ -17,34 +17,7 @@ class MsgHint {
     required this.hintData,
   });
 
-  MsgHintType get hintType {
-    switch (hintCommand) {
-      case 1:
-        return MsgHintType.event;
-      case 2:
-        return MsgHintType.message;
-      case 3:
-        return MsgHintType.selectMessage;
-      case 4:
-        return MsgHintType.optionSelected;
-      case 5:
-        return MsgHintType.effect;
-      case 6:
-        return MsgHintType.race;
-      case 7:
-        return MsgHintType.attribute;
-      case 8:
-        return MsgHintType.code;
-      case 9:
-        return MsgHintType.number;
-      case 10:
-        return MsgHintType.card;
-      case 11:
-        return MsgHintType.zone;
-      default:
-        return MsgHintType.unknown;
-    }
-  }
+  MsgHintType get hintType => MsgHintType.of(hintCommand);
 
   int get funcId => MSG_HINT;
 
@@ -82,5 +55,34 @@ enum MsgHintType {
   code,
   number,
   card,
-  zone,
+  zone;
+
+  static MsgHintType of(int n) {
+    switch (n) {
+      case 1:
+        return MsgHintType.event;
+      case 2:
+        return MsgHintType.message;
+      case 3:
+        return MsgHintType.selectMessage;
+      case 4:
+        return MsgHintType.optionSelected;
+      case 5:
+        return MsgHintType.effect;
+      case 6:
+        return MsgHintType.race;
+      case 7:
+        return MsgHintType.attribute;
+      case 8:
+        return MsgHintType.code;
+      case 9:
+        return MsgHintType.number;
+      case 10:
+        return MsgHintType.card;
+      case 11:
+        return MsgHintType.zone;
+      default:
+        return MsgHintType.unknown;
+    }
+  }
 }

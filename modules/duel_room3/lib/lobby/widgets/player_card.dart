@@ -1,16 +1,18 @@
 /// 等待室玩家席位卡（设计稿 401:1 / 401:7 / 401:18 / 401:33）。
 library;
 
-import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/hud_theme.dart';
 import '../../theme/duel_style.dart';
 
-class PlayerCard extends ConsumerWidget {
+/// 等待室玩家席位卡（纯展示组件）。
+///
+/// 房间状态与全部交互回调由调用方（lobby_page.dart）注入：本组件不 import
+/// riverpod、不读写任何 provider。
+class PlayerCard extends StatelessWidget {
   const PlayerCard({
     super.key,
     required this.room,
@@ -22,10 +24,14 @@ class PlayerCard extends ConsumerWidget {
     required this.onEditDeck,
     required this.onShowDeckCheck,
     required this.onInvite,
+    required this.onSelectDeck,
     this.showDeckActions = true,
   });
 
   final VoidCallback onChangeDeck;
+
+  /// 卡组下拉选择（duelRoomProvider.selectDeck）。
+  final ValueChanged<String> onSelectDeck;
   final VoidCallback onEditDeck;
   final VoidCallback onShowDeckCheck;
   final VoidCallback onInvite;
@@ -62,16 +68,16 @@ class PlayerCard extends ConsumerWidget {
   bool get _isTag => room.roomOptions?.mode == RoomMode.tag;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final primary = _primary;
     if (_isTag) {
       if (isAlly && selfSlot != null && primary != null) {
-        return _selfTagCard(context, ref, primary);
+        return _selfTagCard(context, primary);
       }
       return _teamTagCard(context);
     }
     if (isAlly && selfSlot != null && primary != null) {
-      return _selfCard(context, ref, primary);
+      return _selfCard(context, primary);
     }
     return _slotCard(context, primary);
   }
@@ -131,7 +137,7 @@ class PlayerCard extends ConsumerWidget {
     );
   }
 
-  List<Widget> _selfInfo(WidgetRef ref, PlayerInfo me) {
+  List<Widget> _selfInfo(PlayerInfo me) {
     final ready = me.ready;
     final deck = room.selectedDeckName;
     final deckInfo = room.availableDecks
@@ -250,7 +256,7 @@ class PlayerCard extends ConsumerWidget {
                 onEditDeck();
                 return;
               }
-              ref.read(duelRoomProvider.notifier).selectDeck(name);
+              onSelectDeck(name);
             },
             itemBuilder: (_) => [
               for (final d in room.availableDecks)
@@ -273,12 +279,12 @@ class PlayerCard extends ConsumerWidget {
     ];
   }
 
-  Widget _selfCard(BuildContext context, WidgetRef ref, PlayerInfo me) {
+  Widget _selfCard(BuildContext context, PlayerInfo me) {
     return _frame(
       context,
       cardKey: const ValueKey('waiting-ally-card'),
       height: 106,
-      child: Stack(children: _selfInfo(ref, me)),
+      child: Stack(children: _selfInfo(me)),
     );
   }
 
@@ -307,7 +313,7 @@ class PlayerCard extends ConsumerWidget {
     );
   }
 
-  Widget _selfTagCard(BuildContext context, WidgetRef ref, PlayerInfo me) {
+  Widget _selfTagCard(BuildContext context, PlayerInfo me) {
     final teammate = _teammate;
     return _frame(
       context,
@@ -315,7 +321,7 @@ class PlayerCard extends ConsumerWidget {
       height: 160,
       child: Stack(
         children: [
-          ..._selfInfo(ref, me),
+          ..._selfInfo(me),
           Positioned(
             left: 14,
             top: 105,

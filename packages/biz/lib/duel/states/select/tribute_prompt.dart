@@ -19,12 +19,6 @@ final class TributePrompt extends SelectPrompt {
   bool get supportsInlineSelect => true;
 
   @override
-  int get selectionMin => min;
-
-  @override
-  int get selectionMax => max;
-
-  @override
   String defaultHintText(int selectedCount) => max == 1
       ? '请选择解放的怪兽'
       : '选择解放的怪兽 ($selectedCount/$max)';

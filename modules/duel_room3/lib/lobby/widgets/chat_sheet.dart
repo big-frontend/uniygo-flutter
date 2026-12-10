@@ -1,21 +1,35 @@
 /// 等待室聊天抽屉。
 library;
 
-import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/hud_theme.dart';
 import '../../theme/duel_style.dart';
 
-class ChatSheet extends ConsumerStatefulWidget {
-  const ChatSheet({super.key});
+/// 房间聊天抽屉（纯展示组件）。
+///
+/// 消息列表与发送动作全部由调用方注入：等待室底栏经 `showRoomChat`
+/// （lobby/room_chat_launcher.dart）把房间级容器桥接给弹层后传入，
+/// 本组件不 import riverpod、不持有任何 provider 订阅。
+class ChatSheet extends StatefulWidget {
+  const ChatSheet({
+    super.key,
+    required this.messages,
+    required this.onSendChat,
+  });
+
+  /// 聊天消息（最新在后）。
+  final List<ChatMessage> messages;
+
+  /// 发送聊天；空串由本组件过滤掉。
+  final ValueChanged<String> onSendChat;
 
   @override
-  ConsumerState<ChatSheet> createState() => ChatSheetState();
+  State<ChatSheet> createState() => ChatSheetState();
 }
 
-class ChatSheetState extends ConsumerState<ChatSheet> {
+class ChatSheetState extends State<ChatSheet> {
   final _input = TextEditingController();
 
   @override
@@ -26,7 +40,7 @@ class ChatSheetState extends ConsumerState<ChatSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final messages = ref.watch(duelChatProvider).messages;
+    final messages = widget.messages;
     // 软键盘弹起时整条抽屉贴着键盘顶部：让出 insets，并把高度收进键盘上方
     // 的剩余空间（应用在 app.dart 里已把真实键盘高度换算成设计坐标）。
     final insets = MediaQuery.viewInsetsOf(context).bottom;
@@ -95,25 +109,7 @@ class ChatSheetState extends ConsumerState<ChatSheet> {
   void _send(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    ref.read(duelChatProvider.notifier).sendChat(trimmed);
+    widget.onSendChat(trimmed);
     _input.clear();
   }
-}
-
-// ────────────────────────────────────────────────────────────
-// 05 对战-等候：顶部状态栏 / 选手卡 / 等待舞台 / 规则条
-// ────────────────────────────────────────────────────────────
-
-/// 打开房间聊天（把房间级 ProviderScope 桥接给弹层）。
-void showRoomChat(BuildContext context) {
-  final container = ProviderScope.containerOf(context);
-  showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    builder: (ctx) => UncontrolledProviderScope(
-      container: container,
-      child: const ChatSheet(),
-    ),
-  );
 }
