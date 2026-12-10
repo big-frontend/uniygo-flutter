@@ -115,12 +115,6 @@ class DuelFieldOrchestrator {
     hud.applyReloadLp(selfLp: lp.selfLp, opponentLp: lp.opponentLp);
   }
 
-  /// MSG_SHUFFLE_HAND：手牌内容归 board，洗牌抖动信号归 effect。
-  void applyShuffleHand(MsgShuffleHand msg) {
-    board.applyShuffleHand(msg);
-    effect.emitHandShuffle(msg.player);
-  }
-
   /// 本地洗切自己的手牌：board 重排（<2 张不动），成功才抖一次。
   void shuffleSelfHand() {
     if (!board.shuffleSelfHand()) return;

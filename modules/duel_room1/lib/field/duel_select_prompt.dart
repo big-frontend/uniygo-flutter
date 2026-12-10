@@ -24,7 +24,8 @@ import 'package:biz/widgets/hint_bar.dart';
 ///
 /// 呈现与组装合并在本组件内（原 SelectPromptLayer 纯壳层已并入：
 /// 它只是把这里读到的 state 再转述一遍，没有独立价值）。
-/// 对照 duel_room2 的 field/widgets/overlay/duel_select_overlay.dart。
+/// 对照 duel_room2 的 field/duel_select_overlay.dart（同样放在 widgets/ 之外
+/// 的容器层：两者都直接读写 select/board provider，只负责分发响应）。
 /// 页面在 Stack 中直接插入本组件：none 模式渲染空盒子，其余模式
 /// Positioned.fill 铺满（modal 阻断全屏点击，place/inline 仅局部响应）。
 class DuelSelectPrompt extends ConsumerWidget {
