@@ -32,13 +32,11 @@ part 'duel_board_provider.g.dart';
 /// override 隔离。
 @Riverpod(keepAlive: true)
 class DuelBoardNotifier extends _$DuelBoardNotifier {
-
   /// 战报另立 provider：本类只做转发，不持有战报字段。
   DuelLogNotifier get _log => ref.read(duelLogProvider.notifier);
 
   /// 卡信息加载/缓存另立 provider：本类只把回填结果写回场地。
-  DuelCardInfoNotifier get _cardInfo =>
-      ref.read(duelCardInfoProvider.notifier);
+  DuelCardInfoNotifier get _cardInfo => ref.read(duelCardInfoProvider.notifier);
   bool _disposed = false;
 
   @override
@@ -123,7 +121,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
 
   /// MSG_START 的 board 部分：身份、卡组数量、手牌与场地清空。
   ///
-  /// LP/回合/胜负属 hud，动画队列信号属 effect，连锁栈属 chain，
+  /// LP/回合/胜负属 status，动画队列信号属 effect，连锁栈属 chain，
   /// 由编排层分别写入；这里只重置「牌在哪」的事实。
   void applyStart(MsgStart msg) {
     // MSG_START 首字节是服务端按客户端单独下发的引擎玩家编号
@@ -175,40 +173,17 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
 
   /// 批量应用服务端发来的区域更新。
   void applyUpdateData(MsgUpdateData msg) {
-    // 怪兽区的 MSG_UPDATE_DATA 是「7 槽位整区快照」（空槽 len=4 无 action）。
-    // 先清掉该玩家怪兽区里所有卡再按快照重建，避免 EMZ 等已离开但没走
-    // MOVE 的卡残留（整区重同步语义）。
-    //
-    // 快照只带 code/position（不含 attack/defense/name），清空重建会丢掉
-    // 之前从 MSG_UPDATE_CARD / MSG_BATTLE 拿到的攻守与卡名；这里先按 key
-    // 备份旧怪兽区卡，重建时回退这些字段，避免攻击力徽章消失。
-    Map<String, FieldCard>? prevZoneCards;
+    // 怪兽区的 MSG_UPDATE_DATA 是「7 槽位整区快照」：先清空该玩家怪兽区，
+    // 再按快照重建。**整区重建必须一次提交**——若先 state = 清空再逐张写回，
+    // 监听者（3D 立牌）会看到「整区为空」的中间帧：这一排怪先被拆掉、下一帧
+    // 再重新生成，实机就是「召唤 / 发动效果时整排卡不停闪一下」。
     if (msg.zone == CARD_ZONE_MZONE) {
-      prevZoneCards = {
-        for (final e in state.fieldCards.entries)
-          if (e.value.controller == msg.player &&
-              e.value.zone == CARD_ZONE_MZONE)
-            e.key: e.value,
-      };
-      state = _clearZone(state, msg.player, CARD_ZONE_MZONE);
+      _applyFieldZoneSnapshot(msg);
+      return;
     }
-    var atkFallbackCount = 0;
     for (final action in msg.actions) {
       final location = action.location;
-      if (location == null) {
-        continue;
-      }
-      final fallbackKey = state.fieldCardKey(
-        location.controller,
-        location.location,
-        location.sequence,
-      );
-      final fallback = prevZoneCards?[fallbackKey];
-      if (fallback != null &&
-          action.attack == null &&
-          fallback.attack != null) {
-        atkFallbackCount++;
-      }
+      if (location == null) continue;
       _applyUpdateAction(
         controller: location.controller,
         zone: location.location,
@@ -218,16 +193,56 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
         // 仍占槽并渲染卡背，而不是当作空槽跳过。
         code: action.code ?? 0,
         action: action,
-        fallback: fallback,
       );
     }
-    if (msg.zone == CARD_ZONE_MZONE) {
-      console.log(
-        'applyUpdateData: MZONE rebuild player=${msg.player} '
-        'prev=${prevZoneCards?.length ?? 0} actions=${msg.actions.length} '
-        'atkFallback=$atkFallbackCount',
+  }
+
+  /// 怪兽区整区快照：清空 + 重建，**只提交一次**。
+  ///
+  /// 快照只带 code/position（不含 attack/defense/name），清空重建会丢掉
+  /// 之前从 MSG_UPDATE_CARD / MSG_BATTLE 拿到的攻守与卡名；这里先按 key
+  /// 备份旧怪兽区卡，重建时回退这些字段，避免攻击力徽章消失。
+  void _applyFieldZoneSnapshot(MsgUpdateData msg) {
+    final prevZoneCards = <String, FieldCard>{
+      for (final e in state.fieldCards.entries)
+        if (e.value.controller == msg.player && e.value.zone == CARD_ZONE_MZONE)
+          e.key: e.value,
+    };
+    // 以「去掉该玩家怪兽区」的卡表为底，按快照写回；全程不中途赋值。
+    final cards = Map<String, FieldCard>.of(
+      _clearZone(state, msg.player, CARD_ZONE_MZONE).fieldCards,
+    );
+    var atkFallbackCount = 0;
+    for (final action in msg.actions) {
+      final location = action.location;
+      if (location == null) continue;
+      final key = state.fieldCardKey(
+        location.controller,
+        location.location,
+        location.sequence,
+      );
+      final fallback = prevZoneCards[key];
+      if (fallback != null &&
+          action.attack == null &&
+          fallback.attack != null) {
+        atkFallbackCount++;
+      }
+      cards[key] = _fieldCardFromAction(
+        controller: location.controller,
+        zone: location.location,
+        sequence: location.sequence,
+        position: location.position,
+        code: action.code ?? 0,
+        action: action,
+        previous: fallback,
       );
     }
+    console.log(
+      'applyUpdateData: MZONE rebuild player=${msg.player} '
+      'prev=${prevZoneCards.length} actions=${msg.actions.length} '
+      'atkFallback=${atkFallbackCount}',
+    );
+    state = state.copyWith(fieldCards: cards);
   }
 
   /// 清掉指定玩家在指定区域的全部场地卡（保留其它区域）。
@@ -257,8 +272,8 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
 
   /// 使用整包场面快照重建本地战场状态。
   ///
-  /// LP 属于 hud，这里只带回快照里出现的双方 LP（null = 该侧不在快照里，
-  /// 保持 hud 现有值），由编排层写入 hud。
+  /// LP 属于 status，这里只带回快照里出现的双方 LP（null = 该侧不在快照里，
+  /// 保持 status 现有值），由编排层写入 status。
   ({int? selfLp, int? opponentLp}) applyReloadField(MsgReloadField msg) {
     final fieldCards = <String, FieldCard>{};
     final selfGraveCodes = <int>[];
@@ -624,54 +639,73 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     }
 
     if (state.isOnFieldLocation(zone)) {
-      final normalizedZone = DuelBoardState.normalizeZone(zone);
-      final normalizedSequence = DuelBoardState.normalizeSequence(zone, sequence);
       final key = state.fieldCardKey(controller, zone, sequence);
-      final current = state.fieldCards[key];
-      // 清空重建后 current 为 null，回退到旧卡（fallback）补齐快照未带的字段。
-      final base = current ?? fallback;
-      final effectiveCode = code > 0 ? code : (base?.code ?? 0);
-      final overlayCount = action.overlayCards.isNotEmpty
-          ? action.overlayCards.length
-          : (base?.overlayCount ?? 0);
-      final cards = state.fieldCards;
-      state = state.copyWith(
-        fieldCards: {
-          ...cards,
-          key: FieldCard(
-            code: effectiveCode,
-            controller: controller,
-            zone: normalizedZone,
-            sequence: normalizedSequence,
-            position: position != 0 ? position : (base?.position ?? 0),
-            overlayCount: overlayCount,
-            disabled: base?.disabled ?? false,
-            attack: action.attack ?? base?.attack,
-            defense: action.defense ?? base?.defense,
-            name: base?.name,
-            // counters 有 UPDATE_FLAG_COUNTERS 时是权威快照；否则沿用旧值。
-            counters: action.hasCounters
-                ? action.counters
-                : (base?.counters ?? const {}),
-          ),
-        },
+      final card = _fieldCardFromAction(
+        controller: controller,
+        zone: zone,
+        sequence: sequence,
+        position: position,
+        code: code,
+        action: action,
+        previous: state.fieldCards[key] ?? fallback,
       );
-      // 里侧卡（code<=0）或攻击力从旧卡回退时打印，便于定位卡背/攻击力缺失问题。
-      final atkFallbackHit = action.attack == null && base?.attack != null;
-      if (effectiveCode <= 0 || atkFallbackHit) {
-        console.log(
-          'applyUpdateField: c=$controller z=$normalizedZone '
-          's=$normalizedSequence code=$effectiveCode '
-          'pos=${position != 0 ? position : (base?.position ?? 0)} '
-          'atk=${action.attack ?? base?.attack} '
-          'def=${action.defense ?? base?.defense}'
-          '${atkFallbackHit ? ' (atkFallback)' : ''}',
-        );
-      }
-      if (effectiveCode > 0) {
-        unawaited(_cardInfo.ensureCardInfo(effectiveCode));
-      }
+      state = state.copyWith(fieldCards: {...state.fieldCards, key: card});
     }
+  }
+
+  /// 一条「场上卡」更新 → 合成后的卡片（**不提交状态**）。
+  ///
+  /// 抽出来是为了让整区快照能一次性提交（见 [_applyFieldZoneSnapshot]）：
+  /// 单卡增量与整区重建共用同一套字段回退规则，避免两处逻辑漂移。
+  FieldCard _fieldCardFromAction({
+    required int controller,
+    required int zone,
+    required int sequence,
+    required int position,
+    required int code,
+    required MsgUpdateAction action,
+    FieldCard? previous,
+  }) {
+    final normalizedZone = DuelBoardState.normalizeZone(zone);
+    final normalizedSequence = DuelBoardState.normalizeSequence(zone, sequence);
+    // 整区重建后 current 为 null，回退到旧卡（previous）补齐快照未带的字段。
+    final base = previous;
+    final effectiveCode = code > 0 ? code : (base?.code ?? 0);
+    final overlayCount = action.overlayCards.isNotEmpty
+        ? action.overlayCards.length
+        : (base?.overlayCount ?? 0);
+    final card = FieldCard(
+      code: effectiveCode,
+      controller: controller,
+      zone: normalizedZone,
+      sequence: normalizedSequence,
+      position: position != 0 ? position : (base?.position ?? 0),
+      overlayCount: overlayCount,
+      disabled: base?.disabled ?? false,
+      attack: action.attack ?? base?.attack,
+      defense: action.defense ?? base?.defense,
+      name: base?.name,
+      // counters 有 UPDATE_FLAG_COUNTERS 时是权威快照；否则沿用旧值。
+      counters: action.hasCounters
+          ? action.counters
+          : (base?.counters ?? const {}),
+    );
+    // 里侧卡（code<=0）或攻击力从旧卡回退时打印，便于定位卡背/攻击力缺失问题。
+    final atkFallbackHit = action.attack == null && base?.attack != null;
+    if (effectiveCode <= 0 || atkFallbackHit) {
+      console.log(
+        'applyUpdateField: c=$controller z=$normalizedZone '
+        's=$normalizedSequence code=$effectiveCode '
+        'pos=${position != 0 ? position : (base?.position ?? 0)} '
+        'atk=${action.attack ?? base?.attack} '
+        'def=${action.defense ?? base?.defense}'
+        '${atkFallbackHit ? ' (atkFallback)' : ''}',
+      );
+    }
+    if (effectiveCode > 0) {
+      unawaited(_cardInfo.ensureCardInfo(effectiveCode));
+    }
+    return card;
   }
 
   /// 根据区域序号推导该区域当前至少应有多少张卡。
@@ -725,9 +759,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
             )
           : state.copyWith(
               opponentGraveCodes: codes,
-              oppGrave: state.oppGrave < nextCount
-                  ? nextCount
-                  : state.oppGrave,
+              oppGrave: state.oppGrave < nextCount ? nextCount : state.oppGrave,
             );
       if (code != null && code > 0) {
         unawaited(_cardInfo.ensureCardInfo(code));
@@ -908,7 +940,10 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     }
     if (s.isOnFieldLocation(location)) {
       final normalizedZone = DuelBoardState.normalizeZone(location);
-      final normalizedSequence = DuelBoardState.normalizeSequence(location, sequence);
+      final normalizedSequence = DuelBoardState.normalizeSequence(
+        location,
+        sequence,
+      );
       final key = s.fieldCardKey(controller, location, sequence);
       final cards = s.fieldCards;
       return s.copyWith(
@@ -1037,7 +1072,10 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
                   code: code,
                   controller: controller,
                   zone: DuelBoardState.normalizeZone(location),
-                  sequence: DuelBoardState.normalizeSequence(location, sequence),
+                  sequence: DuelBoardState.normalizeSequence(
+                    location,
+                    sequence,
+                  ),
                 ),
         },
       );
@@ -1046,11 +1084,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
 
   /// 指示物增量：ADD_COUNTER 用正 delta，REMOVE_COUNTER 用负 delta。
   /// 只处理场上卡；计数器归零时从 map 移除。
-  void applyCounter(
-    CardShortLocation location,
-    int counterType,
-    int delta,
-  ) {
+  void applyCounter(CardShortLocation location, int counterType, int delta) {
     if (!state.isOnFieldLocation(location.location)) return;
     final key = state.fieldCardKey(
       location.controller,
@@ -1110,25 +1144,5 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     state = player == state.myController
         ? state.copyWith(selfDeckTop: null)
         : state.copyWith(oppDeckTop: null);
-  }
-
-  void handleHint(MsgHint msg) {
-    final code = cardCodeFromDescriptionValue(msg.hintData);
-    if (code != null && code >= 1000000) {
-      unawaited(_cardInfo.ensureCardInfo(code));
-    }
-    // 提示文案（event/message/selectMessage/optionSelected 的 hintData 是
-    // strings.conf 的 !system 索引）：能解析到中文文案就写进战报。
-    final hintText = switch (msg.hintType) {
-      MsgHintType.event ||
-      MsgHintType.message ||
-      MsgHintType.selectMessage ||
-      MsgHintType.optionSelected =>
-        ref.read(stringsServiceProvider).systemString(msg.hintData),
-      _ => null,
-    };
-    if (hintText != null && hintText.isNotEmpty) {
-      _log.addLog(hintText);
-    }
   }
 }

@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flame_3d/camera.dart';
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';

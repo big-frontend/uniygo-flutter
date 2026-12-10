@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
@@ -34,7 +34,7 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
   Widget build(BuildContext context) {
     // 结算页只需要双方状态（胜负/回合数/初始 LP）与战报：
     // 分别订阅 hud 与 log 子 provider，不订阅场地事实。
-    final hud = ref.watch(duelHudProvider);
+    final hud = ref.watch(duelStatusProvider);
     final logs = ref.watch(duelLogProvider.select((s) => s.logs));
     final result = hud.duelResult;
     if (result == null || identical(_dismissed, result)) {

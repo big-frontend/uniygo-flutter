@@ -151,6 +151,40 @@ class RoomSideDecking extends RoomStage {
   @override String toString() => 'RoomSideDecking';
 }
 
+/// 连接中断（对局中/房间里 socket 被服务端关闭或网络重置）。
+///
+/// 与 [RoomNotJoined] 的区别：
+/// - 玩家主动离房（[IDuelService.disconnect]）仍然映射到 [RoomNotJoined]，
+///   页面按原逻辑导航回首页；
+/// - 服务端关闭连接 / 网络断开这类**非预期**断开落在这里，房间状态不清空，
+///   页面据此提供「重连 / 返回首页」两个出口，而不是把整个房间当作已退出。
+///
+/// 之所以要单独一个态：ygopro 协议里 socket 就是会话，任何一次 TCP 关闭
+/// 都会被误读成「玩家离房」；没有中间态时，超时踢人/网络抖动 = 房间消失。
+class RoomDisconnected extends RoomStage {
+  /// 断线原因（socket 错误文本 / 服务端关闭连接）。
+  final String reason;
+
+  /// 断线前所处的阶段：用于判断「是否对局中被断开」。
+  final RoomStage lastStage;
+
+  const RoomDisconnected({
+    super.players = const [],
+    super.observerCount = 0,
+    required this.reason,
+    required this.lastStage,
+  });
+
+  /// 断线时是否正在对局（含决斗结束但结算未展示）。
+  bool get wasInDuel =>
+      lastStage is RoomInDuel ||
+      lastStage is RoomStartDuel ||
+      lastStage is RoomDuelEnded;
+
+  @override
+  String toString() => 'RoomDisconnected($reason, was:${lastStage.runtimeType})';
+}
+
 class RoomError extends RoomStage {
   /// 错误信息。
   final String message;

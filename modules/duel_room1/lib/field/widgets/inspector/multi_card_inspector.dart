@@ -6,6 +6,7 @@ import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/field/widgets/docked_panel_shell.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duel_room1/platform/platform_adaptive.dart';
+import 'package:biz/duel/states/action_menu_state.dart';
 
 /// 区域标题查表（zoneKey → 显示名）。
 const _zoneTitles = <String, String>{

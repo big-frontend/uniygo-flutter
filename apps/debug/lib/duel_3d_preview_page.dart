@@ -8,12 +8,13 @@ import 'package:duelink/duelink.dart' show DuelPhase, MsgTossCoin, MsgTossDice;
 import 'package:duel_room3/field/components/phase_rail/phase_rail_geometry.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
-import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
+import 'package:biz/duel/field/random_event_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
-import 'package:biz/widgets/toss_result_overlay.dart';
+import 'package:biz/widgets/random_event_overlay.dart';
 import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/duel/states/field_card.dart';
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/states/select_state.dart';
 import 'package:duel_room3/field/components/card/card_state.dart';
 import 'package:duel_room3/field/util/hud.dart';
@@ -37,6 +38,7 @@ import 'package:flutter/services.dart';
 import 'package:duelink/duelink.dart'
     show POS_FACEUP_ATTACK, POS_FACEUP_DEFENSE, POS_FACEDOWN_DEFENSE;
 import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:biz/duel/states/action_menu_state.dart';
 
 /// 3D 场景调试预览页：不连服务器，直接摆 mock 立牌 + 触发全套效果。
 ///
@@ -529,22 +531,22 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   void _playTossCoin() {
     final ctx = _gameWidgetKey.currentContext;
     if (ctx == null) return;
-    final selectN = ProviderScope.containerOf(ctx, listen: false)
-        .read(selectProvider.notifier);
+    final randomN = ProviderScope.containerOf(ctx, listen: false)
+        .read(randomEventProvider.notifier);
     _tossDemoStep++;
     final results = _tossDemoStep.isEven ? <int>[1] : <int>[1, 0, 1];
-    selectN.showToss(TossKind.coin, MsgTossCoin(player: 0, results: results));
+    randomN.showCoin(MsgTossCoin(player: 0, results: results));
   }
 
   /// 掷骰子演示：单颗 + 三颗。
   void _playTossDice() {
     final ctx = _gameWidgetKey.currentContext;
     if (ctx == null) return;
-    final selectN = ProviderScope.containerOf(ctx, listen: false)
-        .read(selectProvider.notifier);
+    final randomN = ProviderScope.containerOf(ctx, listen: false)
+        .read(randomEventProvider.notifier);
     _tossDemoStep++;
     final results = _tossDemoStep.isEven ? <int>[4] : <int>[2, 5, 1];
-    selectN.showToss(TossKind.dice, MsgTossDice(player: 0, results: results));
+    randomN.showDice(MsgTossDice(player: 0, results: results));
   }
 
   int _tossDemoStep = 0;
@@ -771,7 +773,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
             // 卡片详情面板调试。
             Consumer(
               builder: (context, ref, _) {
-                final overlay = ref.watch(fieldOverlayProvider);
+                final overlay = ref.watch(inspectorProvider);
                 final code = overlay.inspectedCardCode;
                 if (!overlay.showInspector || code == null) {
                   return const SizedBox.shrink();
@@ -784,7 +786,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                     code: code,
                     info: overlay.inspectedCardInfo,
                     onClose: ref
-                        .read(fieldOverlayProvider.notifier)
+                        .read(inspectorProvider.notifier)
                         .dismissInspector,
                   ),
                 );
@@ -862,14 +864,14 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
               bottom: 16,
               child: _buildSummonPanel(),
             ),
-          // 抛硬币 / 掷骰子的结果揭示（只展示，不拦截点击）。
+          // 随机判定揭示（抛硬币/掷骰子/随机选中/猜拳结果，只展示不拦截点击）。
           Consumer(
             builder: (context, ref, _) {
-              // 揭示层是纯组件：结果/序号/归属在这里订阅后注入。
-              final event = ref.watch(selectProvider.select((s) => s.tossEvent));
-              return TossResultOverlay(
+              // 揭示层是纯组件：事件/序号/归属在这里订阅后注入。
+              final event = ref.watch(randomEventProvider.select((s) => s.event));
+              return RandomEventOverlay(
                 event: event,
-                tick: ref.watch(selectProvider.select((s) => s.tossTick)),
+                tick: ref.watch(randomEventProvider.select((s) => s.tick)),
                 isSelf:
                     event != null &&
                     event.player ==
@@ -909,7 +911,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     final ctx = _gameWidgetKey.currentContext;
     if (ctx == null || code <= 0) return;
     ProviderScope.containerOf(ctx, listen: false)
-        .read(fieldOverlayProvider.notifier)
+        .read(inspectorProvider.notifier)
         .applyInspect(code, null);
   }
 

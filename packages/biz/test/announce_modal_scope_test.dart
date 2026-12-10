@@ -12,9 +12,9 @@ import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
-import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
-import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
@@ -161,13 +161,13 @@ void main() {
       // 单体 duelFieldProvider 已拆成四个子 provider（战报另立 duelLogProvider），
       // 房间 scope 逐个 override。
       duelBoardProvider.overrideWith(DuelBoardNotifier.new),
-      duelHudProvider.overrideWith(DuelHudNotifier.new),
+      duelStatusProvider.overrideWith(DuelStatusNotifier.new),
       duelEffectProvider.overrideWith(DuelEffectNotifier.new),
       duelChainProvider.overrideWith(DuelChainNotifier.new),
       duelLogProvider.overrideWith(DuelLogNotifier.new),
       selectProvider.overrideWith(SelectNotifier.new),
       cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
-      fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
+      inspectorProvider.overrideWith(InspectorNotifier.new),
     ]);
     addTearDown(() {
       roomContainer.dispose();
@@ -204,13 +204,13 @@ void main() {
       // 单体 duelFieldProvider 已拆成四个子 provider（战报另立 duelLogProvider），
       // 房间 scope 逐个 override。
       duelBoardProvider.overrideWith(DuelBoardNotifier.new),
-      duelHudProvider.overrideWith(DuelHudNotifier.new),
+      duelStatusProvider.overrideWith(DuelStatusNotifier.new),
       duelEffectProvider.overrideWith(DuelEffectNotifier.new),
       duelChainProvider.overrideWith(DuelChainNotifier.new),
       duelLogProvider.overrideWith(DuelLogNotifier.new),
       selectProvider.overrideWith(SelectNotifier.new),
       cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
-      fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
+      inspectorProvider.overrideWith(InspectorNotifier.new),
     ]);
     addTearDown(() {
       roomContainer.dispose();
@@ -232,14 +232,14 @@ void main() {
       (ref) => (
         logs: ref.watch(duelLogProvider).logs.length,
         boardSelfDeck: ref.watch(duelBoardProvider).selfDeck,
-        hudSelfLp: ref.watch(duelHudProvider).selfLp,
+        hudSelfLp: ref.watch(duelStatusProvider).selfLp,
         effectShuffleTick: ref.watch(duelEffectProvider).handShuffleTick,
         chains: ref.watch(duelChainProvider).chains.length,
       ),
       dependencies: [
         duelLogProvider,
         duelBoardProvider,
-        duelHudProvider,
+        duelStatusProvider,
         duelEffectProvider,
         duelChainProvider,
       ],
@@ -260,7 +260,7 @@ void main() {
             extraSize2: 15,
           ),
         );
-    roomContainer.read(duelHudProvider.notifier).applyReloadLp(selfLp: 4321);
+    roomContainer.read(duelStatusProvider.notifier).applyReloadLp(selfLp: 4321);
     roomContainer.read(duelEffectProvider.notifier).emitHandShuffle(1);
     roomContainer.read(duelChainProvider.notifier).applyChaining(
           const MsgChaining(

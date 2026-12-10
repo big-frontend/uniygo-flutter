@@ -45,8 +45,8 @@ class LpChangeEvent {
 /// 从 `DuelFieldState` 拆出。LP 变动事件（[lpChangeEvent] 等）按
 /// 「同一份事实的派生观察」与 LP 本体放在一起，避免 handler 跨 provider 写。
 @immutable
-class DuelHudState {
-  const DuelHudState({
+class DuelStatusState {
+  const DuelStatusState({
     this.selfLp = 8000,
     this.opponentLp = 8000,
     this.startLp = 8000,
@@ -97,7 +97,7 @@ class DuelHudState {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is DuelHudState &&
+    return other is DuelStatusState &&
         other.selfLp == selfLp &&
         other.opponentLp == opponentLp &&
         other.startLp == startLp &&
@@ -142,8 +142,8 @@ class DuelHudState {
 /// `copyWith` 的「未传参」哨兵：区分「没传」与「显式传 null」。
 const Object _undefined = Object();
 
-extension DuelHudStateCopy on DuelHudState {
-  DuelHudState copyWith({
+extension DuelStatusStateCopy on DuelStatusState {
+  DuelStatusState copyWith({
     int? selfLp,
     int? opponentLp,
     int? startLp,
@@ -161,7 +161,7 @@ extension DuelHudStateCopy on DuelHudState {
     int? lpChangeTick,
     List<PlayerInfo>? players,
     Object? duelResult = _undefined,
-  }) => DuelHudState(
+  }) => DuelStatusState(
     selfLp: selfLp ?? this.selfLp,
     opponentLp: opponentLp ?? this.opponentLp,
     startLp: startLp ?? this.startLp,

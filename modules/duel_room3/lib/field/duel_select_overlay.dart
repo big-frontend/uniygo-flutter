@@ -1,4 +1,5 @@
 import 'package:biz/duel/field/duel_card_info_provider.dart';
+import 'package:biz/duel/field/random_event_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/select_state.dart';
 import 'package:biz/widgets/hint_bar.dart';
@@ -30,9 +31,10 @@ class DuelSelectOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final select = ref.watch(selectProvider);
+    final randomEventN = ref.watch(randomEventProvider.notifier);
     final selectN = ref.read(selectProvider.notifier);
     // 局内猜拳是独立必答窗口（不是 SelectPrompt），优先于普通选择窗。
-    if (select.rpsPlayer != null) {
+    if (ref.watch(rpsChallengePendingProvider)) {
       return Stack(
         children: [
           Positioned.fill(
@@ -42,7 +44,7 @@ class DuelSelectOverlay extends ConsumerWidget {
                 color: Colors.black.withValues(alpha: 0.55),
                 child: Center(
                   child: DuelRpsDialog(
-                    onPick: selectN.respondRockPaperScissors,
+                    onPick: randomEventN.respondRockPaperScissors,
                   ),
                 ),
               ),

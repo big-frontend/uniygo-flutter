@@ -1,7 +1,8 @@
 /// 指示物分配 / 宣言卡名 / LP 条 / 卡片详情面板的 widget 测试。
 library;
 
-import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:duel_room3/field/widgets/duel_notice_toast.dart';
 import 'package:duel_room3/field/widgets/opponent_waiting_pill.dart';
 import 'package:duel_room3/field/widgets/selector/duel_rps_dialog.dart';
@@ -50,7 +51,7 @@ void main() {
               builder: (context, ref, _) => DuelNoticeToast(
                 scale: 1,
                 notice: ref.watch(
-                  fieldOverlayProvider.select((s) => s.notice),
+                  duelLogProvider.select((s) => s.notice),
                 ),
               ),
             ),
@@ -58,7 +59,7 @@ void main() {
         ),
       );
       expect(find.text('错过时点'), findsNothing);
-      container.read(fieldOverlayProvider.notifier).showNotice('错过时点');
+      container.read(duelLogProvider.notifier).showNotice('错过时点');
       await tester.pump();
       expect(find.text('错过时点'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));

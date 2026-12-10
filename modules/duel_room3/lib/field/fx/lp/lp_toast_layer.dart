@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:duel_room3/field/fx/lp/plate_key.dart';
 import 'package:flame_3d/camera.dart';
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';

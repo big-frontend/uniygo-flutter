@@ -95,7 +95,7 @@ class DuelEffectNotifier extends _$DuelEffectNotifier {
   /// （播放中到达的新事件由页面侧 FIFO 队列排队）。
   ///
   /// [codes] 由 board 算好（对方抽卡为 0 占位，隐私只到 board 为止），
-  /// [turnCount] 是 hud 字段，由编排层传入。
+  /// [turnCount] 是 status 字段，由编排层传入。
   void emitDrawAnimation({
     required int player,
     required List<int> codes,

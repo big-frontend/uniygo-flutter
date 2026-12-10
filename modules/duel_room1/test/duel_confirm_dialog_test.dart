@@ -4,7 +4,8 @@ import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_card_info_provider.dart';
 import 'package:biz/duel/states/duel_card_info_state.dart';
-import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
+import 'package:biz/duel/field/action_menu_provider.dart';
 import 'package:duel_room1/field/widgets/confirm/confirm_floating_card.dart';
 import 'package:duel_room1/field/widgets/confirm/duel_confirm_dialog.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
@@ -65,29 +66,29 @@ void main() {
   test('真实 provider 保留 zone 与 confirm，关闭详情后可恢复', () {
     final container = ProviderContainer(
       overrides: [
-        fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
+        inspectorProvider.overrideWith(InspectorNotifier.new),
         cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
       ],
     );
     addTearDown(container.dispose);
-    final overlay = container.read(fieldOverlayProvider.notifier);
+    final overlay = container.read(inspectorProvider.notifier);
     final confirm = container.read(cardConfirmProvider.notifier);
 
     overlay.openMultiCardInspector('self_grave');
     confirm.showConfirmPanel(title: '确认卡', codes: const [1001]);
     overlay.applyInspect(1001, null, preserveMultiCardInspector: true);
 
-    expect(container.read(fieldOverlayProvider).showInspector, isTrue);
+    expect(container.read(inspectorProvider).showInspector, isTrue);
     expect(
-      container.read(fieldOverlayProvider).openMultiCardKey,
+      container.read(inspectorProvider).multiCardKey,
       'self_grave',
     );
     expect(container.read(cardConfirmProvider).confirmPanel, isNotNull);
     overlay.dismissInspector();
-    expect(container.read(fieldOverlayProvider).showInspector, isFalse);
+    expect(container.read(inspectorProvider).showInspector, isFalse);
     confirm.dismissConfirmPanel();
     expect(
-      container.read(fieldOverlayProvider).openMultiCardKey,
+      container.read(inspectorProvider).multiCardKey,
       'self_grave',
     );
   });

@@ -15,18 +15,21 @@ import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/field/duel_field_orchestrator.dart';
-import 'package:biz/duel/field/duel_hud_provider.dart';
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/states/duel_log_state.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
+import 'package:biz/duel/states/random_event_state.dart';
+import 'package:biz/duel/field/random_event_provider.dart';
 import 'package:biz/settings/ygo_settings_provider.dart';
-import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
+import 'package:duelink/duelink.dart' as dl show CardInfo;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -202,6 +205,74 @@ YgoStocMsg _winMsg() => YgoStocMsg.gameMsg(
       ),
     );
 
+/// 计时消息：player / leftTime（秒）。
+YgoStocMsg _timeMsg({required int player, required int leftTime}) =>
+    YgoStocMsg.timeLimit(StocTimeLimit(player: player, leftTime: leftTime));
+
+MsgIdleCmdGroup _idleGroup(IdleCmdType type, [List<MsgIdleCmdOption>? options]) =>
+    MsgIdleCmdGroup(type: type, options: options ?? const <MsgIdleCmdOption>[]);
+
+/// 主要阶段指令题面：默认六组全空（= 没有可执行动作，只能推进阶段）。
+YgoStocMsg _idleMsg({
+  int player = 0,
+  bool enableBp = false,
+  bool enableEp = true,
+  bool withSummon = false,
+}) => YgoStocMsg.gameMsg(
+      StocGameMessage(
+        func: MSG_SELECT_IDLE_CMD,
+        innerMsg: MsgSelectIdleCmd(
+          player: player,
+          commandGroups: [
+            _idleGroup(
+              IdleCmdType.summon,
+              withSummon
+                  ? [
+                      MsgIdleCmdOption(
+                        cardInfo: dl.CardInfo(
+                          code: 123456,
+                          controller: 0,
+                          location: 0x02,
+                          sequence: 0,
+                        ),
+                        response: 0,
+                      ),
+                    ]
+                  : null,
+            ),
+            _idleGroup(IdleCmdType.spSummon),
+            _idleGroup(IdleCmdType.posChange),
+            _idleGroup(IdleCmdType.mset),
+            _idleGroup(IdleCmdType.sset),
+            _idleGroup(IdleCmdType.activate),
+          ],
+          enableBp: enableBp,
+          enableEp: enableEp,
+          enableShuffle: false,
+        ),
+      ),
+    );
+
+/// 战斗阶段指令题面：默认没有攻击/发动。
+YgoStocMsg _battleMsg({
+  int player = 0,
+  bool enableM2 = true,
+  bool enableEp = true,
+}) => YgoStocMsg.gameMsg(
+      StocGameMessage(
+        func: MSG_SELECT_BATTLE_CMD,
+        innerMsg: MsgSelectBattleCmd(
+          player: player,
+          commandGroups: const [
+            MsgBattleCmdGroup(type: BattleCmdType.activate, options: []),
+            MsgBattleCmdGroup(type: BattleCmdType.attack, options: []),
+          ],
+          enableM2: enableM2,
+          enableEp: enableEp,
+        ),
+      ),
+    );
+
 YgoStocMsg _waitMsg() => YgoStocMsg.gameMsg(
       const StocGameMessage(func: MSG_WAITING, innerMsg: MsgWait()),
     );
@@ -210,6 +281,20 @@ YgoStocMsg _rpsMsg(int player) => YgoStocMsg.gameMsg(
       StocGameMessage(
         func: MSG_ROCK_PAPER_SCISSORS,
         innerMsg: MsgRockPaperScissors(player: player),
+      ),
+    );
+
+YgoStocMsg _randomSelectedMsg() => YgoStocMsg.gameMsg(
+      StocGameMessage(
+        func: MSG_RANDOM_SELECTED,
+        innerMsg: const MsgRandomSelected(
+          player: 0,
+          count: 2,
+          cards: [
+            CardLocation(controller: 0, location: 0x02, sequence: 0),
+            CardLocation(controller: 0, location: 0x02, sequence: 3),
+          ],
+        ),
       ),
     );
 
@@ -262,7 +347,7 @@ void main() {
 
   // 字段归属：拆分后不再有整份快照 provider，按字段读对应子 provider。
   DuelBoardState board() => container.read(duelBoardProvider);
-  DuelHudState hud() => container.read(duelHudProvider);
+  DuelStatusState hud() => container.read(duelStatusProvider);
   DuelChainState chain() => container.read(duelChainProvider);
   DuelLogState log() => container.read(duelLogProvider);
 
@@ -625,23 +710,22 @@ void main() {
         router.start();
 
         service.emit(_rpsMsg(0));
-        expect(container.read(selectProvider).rpsPlayer, 0);
+        expect((container.read(randomEventProvider).event as RpsChallenge?)?.player, 0);
 
         container
-            .read(selectProvider.notifier)
+            .read(randomEventProvider.notifier)
             .respondRockPaperScissors(HandType.scissors);
         expect(service.lastResponse?.selectRpsHand, 1);
-        expect(container.read(selectProvider).rpsPlayer, isNull);
+        expect(container.read(rpsChallengePendingProvider), isFalse);
 
-        // 被服务端拒绝（MSG_RETRY）时重新出题。
+        // 猜拳出拳即收题面，不参与 MSG_RETRY 重开（random 层只管展示+回包）。
         container.read(selectProvider.notifier).handleRetry();
-        expect(container.read(selectProvider).rpsPlayer, 0);
-        container
-            .read(selectProvider.notifier)
-            .respondRockPaperScissors(HandType.rock);
+        expect(container.read(randomEventProvider).event, isNull);
 
+        // 对手的出题不下发给本机（AI 房防闪窗）。
         service.emit(_rpsMsg(1));
-        expect(container.read(selectProvider).rpsPlayer, isNull);
+        async.elapse(const Duration(seconds: 1));
+        expect(container.read(rpsChallengePendingProvider), isFalse);
         async.elapse(const Duration(seconds: 3));
       });
     });
@@ -676,11 +760,11 @@ void main() {
         router.start();
         service.emit(_missedMsg());
         expect(
-          container.read(fieldOverlayProvider).notice?.text,
+          container.read(duelLogProvider).notice?.text,
           contains('错过时点'),
         );
         async.elapse(const Duration(seconds: 3));
-        expect(container.read(fieldOverlayProvider).notice, isNull);
+        expect(container.read(duelLogProvider).notice, isNull);
       });
     });
 
@@ -697,6 +781,99 @@ void main() {
             .read(selectProvider.notifier)
             .setSelect(const CardPrompt(), 0);
         expect(hud().waitingForOpponent, isFalse);
+      });
+    });
+  });
+
+  group('随机判定消息', () {
+    test('猜拳出题期间其他随机事件不顶掉题面（否则回包通道丢失）', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final randomN = container.read(randomEventProvider.notifier);
+        randomN.showRpsChallenge(0);
+
+        randomN.showCoin(const MsgTossCoin(player: 0, results: [1]));
+
+        expect(container.read(randomEventProvider).event, isA<RpsChallenge>());
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+
+    test('MSG_RANDOM_SELECTED 交给随机层揭示，战报仍留痕', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        service.emit(_randomSelectedMsg());
+
+        final event = container.read(randomEventProvider).event;
+        expect(event, isA<RandomSelected>());
+        expect((event! as RandomSelected).count, 2);
+        // 留痕：战报有记录；展示：归随机层，不再单独发 toast。
+        expect(log().logs.last, contains('随机选中'));
+        expect(container.read(duelLogProvider).notice, isNull);
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+  });
+
+  group('卡死兜底（超时前自动推进题面）', () {
+    test('无牌可动 + 计时将尽 → 自动结束回合', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        service.emit(_idleMsg());
+        expect(container.read(selectProvider).hasIdleCommand, isTrue);
+
+        service.emit(_timeMsg(player: 0, leftTime: 5));
+        expect(service.lastResponse?.selectIdleCmdCode, 7);
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+
+    test('有可召唤的卡时不代为推进（玩家可能在思考）', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        service.emit(_idleMsg(withSummon: true));
+        expect(container.read(selectProvider).selectedIdleActions, isNotEmpty);
+
+        service.emit(_timeMsg(player: 0, leftTime: 5));
+        expect(service.lastResponse, isNull);
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+
+    test('对手的计时不为本机推进题面', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        service.emit(_idleMsg());
+        service.emit(_timeMsg(player: 1, leftTime: 2));
+        expect(service.lastResponse, isNull);
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+
+    test('战斗阶段无攻击 → 进入主要阶段 2（保留盖卡机会）', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        service.emit(_battleMsg());
+        expect(container.read(selectProvider).hasBattleCommand, isTrue);
+
+        service.emit(_timeMsg(player: 0, leftTime: 3));
+        expect(service.lastResponse?.selectBattleCmdValue, 2);
+        async.elapse(const Duration(seconds: 3));
       });
     });
   });

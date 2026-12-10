@@ -8,15 +8,33 @@ part of 'duel_log_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 战报 Notifier：只负责追加/清空，不参与任何对局判定。
+/// 战报 + 顶部提醒 Notifier。
+///
+/// 两者都是「服务端事件的只读呈现」，不参与任何对局判定：
+/// - 战报：留痕，进抽屉可回看（[DuelLogState.logs]）；
+/// - 提醒：瞬时报文，浮在场地顶部 2.4 秒自动消失（[DuelLogState.notice]）。
+/// 提醒原本挂在 inspector（检视面板）上，但检视是「玩家自己打开的只读面板」，
+/// 与「服务器推给我们的一条提示」不是一回事，故归位到本层。
 
 @ProviderFor(DuelLogNotifier)
 final duelLogProvider = DuelLogNotifierProvider._();
 
-/// 战报 Notifier：只负责追加/清空，不参与任何对局判定。
+/// 战报 + 顶部提醒 Notifier。
+///
+/// 两者都是「服务端事件的只读呈现」，不参与任何对局判定：
+/// - 战报：留痕，进抽屉可回看（[DuelLogState.logs]）；
+/// - 提醒：瞬时报文，浮在场地顶部 2.4 秒自动消失（[DuelLogState.notice]）。
+/// 提醒原本挂在 inspector（检视面板）上，但检视是「玩家自己打开的只读面板」，
+/// 与「服务器推给我们的一条提示」不是一回事，故归位到本层。
 final class DuelLogNotifierProvider
     extends $NotifierProvider<DuelLogNotifier, DuelLogState> {
-  /// 战报 Notifier：只负责追加/清空，不参与任何对局判定。
+  /// 战报 + 顶部提醒 Notifier。
+  ///
+  /// 两者都是「服务端事件的只读呈现」，不参与任何对局判定：
+  /// - 战报：留痕，进抽屉可回看（[DuelLogState.logs]）；
+  /// - 提醒：瞬时报文，浮在场地顶部 2.4 秒自动消失（[DuelLogState.notice]）。
+  /// 提醒原本挂在 inspector（检视面板）上，但检视是「玩家自己打开的只读面板」，
+  /// 与「服务器推给我们的一条提示」不是一回事，故归位到本层。
   DuelLogNotifierProvider._()
     : super(
         from: null,
@@ -44,9 +62,15 @@ final class DuelLogNotifierProvider
   }
 }
 
-String _$duelLogNotifierHash() => r'1769d1d7db7a636674af299b755ec2e9cd9d9ede';
+String _$duelLogNotifierHash() => r'e29fffbedf36b18748ce6753c1e27908d9406f4d';
 
-/// 战报 Notifier：只负责追加/清空，不参与任何对局判定。
+/// 战报 + 顶部提醒 Notifier。
+///
+/// 两者都是「服务端事件的只读呈现」，不参与任何对局判定：
+/// - 战报：留痕，进抽屉可回看（[DuelLogState.logs]）；
+/// - 提醒：瞬时报文，浮在场地顶部 2.4 秒自动消失（[DuelLogState.notice]）。
+/// 提醒原本挂在 inspector（检视面板）上，但检视是「玩家自己打开的只读面板」，
+/// 与「服务器推给我们的一条提示」不是一回事，故归位到本层。
 
 abstract class _$DuelLogNotifier extends $Notifier<DuelLogState> {
   DuelLogState build();

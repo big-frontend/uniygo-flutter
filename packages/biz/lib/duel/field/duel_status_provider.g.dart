@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'duel_hud_provider.dart';
+part of 'duel_status_provider.dart';
 
 // **************************************************************************
 // RiverpodGenerator
@@ -16,8 +16,8 @@ part of 'duel_hud_provider.dart';
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 
-@ProviderFor(DuelHudNotifier)
-final duelHudProvider = DuelHudNotifierProvider._();
+@ProviderFor(DuelStatusNotifier)
+final duelStatusProvider = DuelStatusNotifierProvider._();
 
 /// 双方状态（LP/阶段/计时/胜负）的 Notifier。
 ///
@@ -26,8 +26,8 @@ final duelHudProvider = DuelHudNotifierProvider._();
 /// `DuelFieldOrchestrator` 编排。战报统一经 board.addLog 落盘。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
-final class DuelHudNotifierProvider
-    extends $NotifierProvider<DuelHudNotifier, DuelHudState> {
+final class DuelStatusNotifierProvider
+    extends $NotifierProvider<DuelStatusNotifier, DuelStatusState> {
   /// 双方状态（LP/阶段/计时/胜负）的 Notifier。
   ///
   /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
@@ -35,34 +35,35 @@ final class DuelHudNotifierProvider
   /// `DuelFieldOrchestrator` 编排。战报统一经 board.addLog 落盘。
   /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
   /// override 隔离。
-  DuelHudNotifierProvider._()
+  DuelStatusNotifierProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'duelHudProvider',
+        name: r'duelStatusProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$duelHudNotifierHash();
+  String debugGetCreateSourceHash() => _$duelStatusNotifierHash();
 
   @$internal
   @override
-  DuelHudNotifier create() => DuelHudNotifier();
+  DuelStatusNotifier create() => DuelStatusNotifier();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(DuelHudState value) {
+  Override overrideWithValue(DuelStatusState value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<DuelHudState>(value),
+      providerOverride: $SyncValueProvider<DuelStatusState>(value),
     );
   }
 }
 
-String _$duelHudNotifierHash() => r'c61a3a302933b341d16046580729b5a7b00b82e4';
+String _$duelStatusNotifierHash() =>
+    r'5b56a7d2a05c68a9a7033d0fd88c5d143edc36be';
 
 /// 双方状态（LP/阶段/计时/胜负）的 Notifier。
 ///
@@ -72,17 +73,17 @@ String _$duelHudNotifierHash() => r'c61a3a302933b341d16046580729b5a7b00b82e4';
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 
-abstract class _$DuelHudNotifier extends $Notifier<DuelHudState> {
-  DuelHudState build();
+abstract class _$DuelStatusNotifier extends $Notifier<DuelStatusState> {
+  DuelStatusState build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<DuelHudState, DuelHudState>;
+    final ref = this.ref as $Ref<DuelStatusState, DuelStatusState>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<DuelHudState, DuelHudState>,
-              DuelHudState,
+              AnyNotifier<DuelStatusState, DuelStatusState>,
+              DuelStatusState,
               Object?,
               Object?
             >;

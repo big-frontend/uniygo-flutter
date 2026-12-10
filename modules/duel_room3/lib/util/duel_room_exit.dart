@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:applog/console.dart' as console;
 
 import 'package:biz/service_providers.dart';
 import 'package:flutter/material.dart';
@@ -76,24 +77,60 @@ void surrenderDialog({required BuildContext context, required WidgetRef ref}) {
 Future<void> showDisconnectDialog({
   required BuildContext context,
   required WidgetRef ref,
+  bool canReconnect = false,
+  bool wasInDuel = false,
 }) {
   return showDialog(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => AlertDialog(
       title: const Text('连接已断开'),
-      content: const Text('与服务器的连接已中断，无法继续对局。'),
+      content: Text(
+        canReconnect
+            ? (wasInDuel
+                  ? '与服务器的连接已中断，本局对局已结束。可以尝试重连（AI 房间会重新开一局），或返回首页。'
+                  : '与服务器的连接已中断。可以尝试重连（AI 房间会重新开一局），或返回首页。')
+            : '与服务器的连接已中断，无法继续对局。',
+      ),
       actions: [
-        FilledButton(
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            unawaited(leaveRoomAfterNotJoined(context, ref));
-          },
-          child: const Text('返回首页'),
-        ),
+        if (canReconnect) ...[
+          FilledButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              unawaited(reconnectOrLeave(context, ref));
+            },
+            child: const Text('重连'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              unawaited(leaveRoomAfterNotJoined(context, ref));
+            },
+            child: const Text('返回首页'),
+          ),
+        ] else
+          FilledButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              unawaited(leaveRoomAfterNotJoined(context, ref));
+            },
+            child: const Text('返回首页'),
+          ),
       ],
     ),
   );
+}
+
+/// 断线重连：失败（缺地址/口令、连不上）时直接退回离房流程，
+/// 不把玩家卡在一个重连不了的弹窗里。
+Future<void> reconnectOrLeave(BuildContext context, WidgetRef ref) async {
+  try {
+    await ref.read(duelRoomProvider.notifier).reconnect();
+  } catch (e) {
+    console.log('reconnect failed: $e');
+    if (!context.mounted) return;
+    unawaited(leaveRoomAfterNotJoined(context, ref));
+  }
 }
 
 /// 离开房间回首页。

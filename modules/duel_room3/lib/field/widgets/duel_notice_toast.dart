@@ -5,7 +5,7 @@ import '../../theme/hud_theme.dart';
 
 /// 场地非阻塞提醒 toast（MSG_MISSED_EFFECT / CHAIN_NEGATED / SHOW_HINT 等）。
 ///
-/// 数据由 [FieldOverlayNotifier.showNotice] 写入，2.4s 后自动清空；
+/// 数据由 [DuelLogNotifier.showNotice] 写入（战报层），2.4s 后自动清空；
 /// 没有提醒时返回空盒子，不占布局。
 class DuelNoticeToast extends StatelessWidget {
   const DuelNoticeToast({
@@ -17,7 +17,7 @@ class DuelNoticeToast extends StatelessWidget {
   final double scale;
 
   /// 当前提醒（null = 无提醒，渲染空盒子）；由调用方从
-  /// fieldOverlayProvider 取值后传入。
+  /// inspectorProvider 取值后传入。
   final DuelNotice? notice;
 
   @override

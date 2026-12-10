@@ -1,6 +1,6 @@
 /// LP 变动事件流测试。
 ///
-/// DuelHudNotifier 在 handleDamage / handleRecover / handlePayLife /
+/// DuelStatusNotifier 在 handleDamage / handleRecover / handlePayLife /
 /// handleLpUpdate 时除更新 LP 数值外，还要推一条 LpChangeEvent
 /// （lpChangeTick 自增 + lpChangeEvent 记录最新一条），供 Flame 侧
 /// LP 变动锚定 toast 按 tick diff 消费。
@@ -12,8 +12,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:biz/duel/field/duel_field_orchestrator.dart';
-import 'package:biz/duel/field/duel_hud_provider.dart';
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -138,8 +138,8 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  DuelHudState read() => container.read(duelHudProvider);
-  DuelHudNotifier notifier() => container.read(duelHudProvider.notifier);
+  DuelStatusState read() => container.read(duelStatusProvider);
+  DuelStatusNotifier notifier() => container.read(duelStatusProvider.notifier);
 
   group('LP 变动事件流', () {
     test('初始：无事件，tick 为 0', () {

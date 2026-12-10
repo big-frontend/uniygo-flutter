@@ -8,6 +8,7 @@ import 'package:duelink/duelink.dart'
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../models/field_layout.dart';
 import '../../util/raycast_3d.dart';
@@ -170,6 +171,34 @@ class ZoneGridComponent extends Component3D {
     return _zones[id]?.highlight ?? _highlights[id] ?? SlotHighlight.none;
   }
 
+  /// 一次性应用一组高亮（**只写变化项**）。
+  ///
+  /// 逐个"先全清、再写回"会让没变的高亮槽位脉冲相位归零：连锁 / 选择窗口
+  /// 每来一条消息就闪一下（实机表现=召唤、发动效果时整片场地在闪）。这里
+  /// 与当前状态求差，只更新真正变化的槽位。
+  void applyHighlights(Map<String, SlotHighlight> next) {
+    final target = <String, SlotHighlight>{};
+    for (final entry in next.entries) {
+      if (entry.value == SlotHighlight.none) continue;
+      target[_slotByKey[entry.key]?.id ?? entry.key] = entry.value;
+    }
+    final changed = <String>{
+      for (final entry in _highlights.entries)
+        if (target[entry.key] != entry.value) entry.key,
+      for (final entry in target.entries)
+        if (_highlights[entry.key] != entry.value) entry.key,
+    };
+    for (final id in changed) {
+      final value = target[id] ?? SlotHighlight.none;
+      if (value == SlotHighlight.none) {
+        _highlights.remove(id);
+      } else {
+        _highlights[id] = value;
+      }
+      _zones[id]?.highlight = value;
+    }
+  }
+
   /// 清掉全部高亮。
   void clearHighlights() {
     _highlights.clear();
@@ -184,7 +213,32 @@ class ZoneGridComponent extends Component3D {
   void update(double dt) {
     super.update(dt);
     _tweens.tick(dt);
+    _reapStuckExits(dt);
   }
+
+  /// 离场补间超过 [stuckExitSeconds] 还没收尾时的兜底摘卡。
+  ///
+  /// 正常路径是补间 `onComplete` 里摘卡；可一旦补间被后续补间覆盖、补间
+  /// 引擎被清、或热重载打断，`_byKey` 里就会留一张永远不动的残影（实机
+  /// 表现：Link 素材送墓后还留在场上）。这里按时间兜底，幅度取最长离场
+  /// （倒地 0.45s / 飞牌 0.26s）的两倍多。
+  void _reapStuckExits(double dt) {
+    List<String>? stuck;
+    for (final entry in _byKey.entries) {
+      final motion = entry.value;
+      if (!motion.dying && !motion.exiting) continue;
+      motion.exitAge += dt;
+      if (motion.exitAge > stuckExitSeconds) (stuck ??= []).add(entry.key);
+    }
+    if (stuck == null) return;
+    for (final key in stuck) {
+      debugPrint('zoneGrid: 离场补间超时，兜底摘卡 $key');
+      _byKey.remove(key)?.card.removeFromParent();
+    }
+  }
+
+  /// 离场演出的兜底期限（秒）：正常最慢 0.45s 收尾。
+  static const double stuckExitSeconds = 1.2;
 
   // ───────────────────────── 查询 ─────────────────────────
 
@@ -291,45 +345,58 @@ class ZoneGridComponent extends Component3D {
     Set<String> skipEntranceFor = const {},
   }) {
     final diff = diffFieldCards(_snapshot, next);
-    if (diff.isEmpty) return;
+    // 离场以「卡层实际持有的卡」为准，而不是只信 prev→next 的 diff：
+    // _snapshot 一旦在某一帧被推进却没把卡摘掉（异常中断、热重载、竞态），
+    // 这张卡就再也不会出现在任何 diff.removed 里，实机表现就是「素材已经
+    // 送墓，残影却永远留在场上」。这里每次都用 next 对账，幂等兜底。
+    final leaving = <String>[
+      for (final entry in _byKey.entries)
+        if (!next.containsKey(entry.key) &&
+            !entry.value.dying &&
+            !entry.value.exiting)
+          entry.key,
+    ];
+    // 需要建立牌的卡：diff.added + 「快照有、卡层没有」的反向对账（上一帧
+    // 若在 added 处理前中断，_snapshot 已认为它在场，added 不再触发）。
+    // 只收有槽位的 key：手牌区等不立牌，否则每帧都会空转补一次。
+    final spawning = <String>{
+      ...diff.added.keys,
+      for (final key in next.keys)
+        if (!_byKey.containsKey(key) && _slotByKey.containsKey(key)) key,
+    };
+    if (diff.isEmpty && leaving.isEmpty && spawning.isEmpty) return;
+    final staleLeaving = leaving.any((key) => !diff.removed.containsKey(key));
     _snapshot = Map.of(next);
-
-    for (final key in diff.removed.keys) {
-      final motion = _byKey[key];
-      if (motion == null) continue;
-      // 演出中的卡仍然留在表里（at() 查得到、位置在动），播完再摘。
-      if (motion.dying) {
-        motion.card.removeFromParent();
-        _byKey.remove(key);
-        continue;
-      }
-      void finish() {
-        motion.card.removeFromParent();
-        _byKey.remove(key);
-      }
-
-      final exit = exits[key];
-      final target = exit == null ? null : _exitTarget(key, exit);
-      if (exit == null || target == null) {
-        motion.die(onDone: finish);
-        continue;
-      }
-      motion.playExit(
-        exit,
-        target,
-        onDone: () {
-          onExitLanded?.call(exit, Vector3(target.x, 0, target.z));
-          finish();
-        },
+    if (staleLeaving) {
+      debugPrint(
+        'zoneGrid: 对账摘除残影 $leaving（本帧 diff.removed='
+        '${diff.removed.keys.toList()}）',
       );
     }
-    for (final entry in diff.added.entries) {
+
+    for (final key in leaving) {
+      final motion = _byKey[key];
+      if (motion == null) continue;
+      try {
+        _removeMotion(key, motion, exits[key]);
+      } catch (error) {
+        // 单张卡的离场演出出错不能拖累同帧的其它素材（同帧多张同时离场
+        // 是 Link 召唤的常态）：直接摘掉这张，保证场上不再有残影。
+        debugPrint('zoneGrid: 摘卡失败 $key -> $error');
+        motion.card.removeFromParent();
+        _byKey.remove(key);
+      }
+    }
+    // 立牌按「新快照里有、卡层里没有」补齐：逻辑上等于 diff.added，
+    // 但反方向也兜住——上一帧若在 added 处理前中断，_snapshot 已经认为这张
+    // 牌在场，此后再也不会触发 added，卡就永远不出现。
+    for (final key in spawning) {
       // 召唤/盖放的那张卡由桥接层播专属入场演出（summon/set/flip），
       // 这里跳过默认的 appear，避免两条补间同时写 scale。
       _spawn(
-        entry.key,
-        entry.value,
-        animate: animateAdded && !skipEntranceFor.contains(entry.key),
+        key,
+        next[key]!,
+        animate: animateAdded && !skipEntranceFor.contains(key),
       );
     }
     for (final entry in diff.updated.entries) {
@@ -348,6 +415,40 @@ class ZoneGridComponent extends Component3D {
       motion.updatePose(entry.value.position);
     }
     _syncStackCounts(next, stackCounts);
+  }
+
+  /// 摘掉一张已经离场的卡：能给出落点就飞过去，否则原地倒地。
+  ///
+  /// 演出期间卡仍留在 [_byKey] 里（[at] 查得到、位置在动），补间收尾时
+  /// 再真正摘除；[CardMotion.exitAge] 另有超时兜底。
+  void _removeMotion(String key, CardMotion motion, CardExit? exit) {
+    // 已经在演出的卡：收起即可，别叠第二条离场补间。
+    if (motion.dying) {
+      motion.card.removeFromParent();
+      _byKey.remove(key);
+      return;
+    }
+    void finish() {
+      // 槽位可能已经被新卡占用（离场演出还没播完就又来了一张）：这时旧立牌
+      // 已经由 _spawn 摘掉，既不能再从表里划卡，也不要重复 detach。
+      if (!identical(_byKey[key], motion)) return;
+      _byKey.remove(key);
+      motion.card.removeFromParent();
+    }
+
+    final target = exit == null ? null : _exitTarget(key, exit);
+    if (exit == null || target == null) {
+      motion.die(onDone: finish);
+      return;
+    }
+    motion.playExit(
+      exit,
+      target,
+      onDone: () {
+        onExitLanded?.call(exit, Vector3(target.x, 0, target.z));
+        finish();
+      },
+    );
   }
 
   /// 牌堆叠放张数：墓地/除外/额外卡组可以按快照自己数（每个 sequence
@@ -408,6 +509,9 @@ class ZoneGridComponent extends Component3D {
   void _spawn(String key, FieldCard card, {bool animate = true}) {
     final slot = _slotByKey[key];
     if (slot == null) return; // 手牌/额外等区域不立卡
+    // 同一槽位可能在上一次离场演出还没收尾时又来了新卡（回手再上场、
+    // 素材被重新放置）：旧立牌立刻摘掉，别留在场上变成第二张。
+    _byKey.remove(key)?.card.removeFromParent();
     final isSelf = key.startsWith('${myController}_');
     final component = CardComponent(
       code: card.code,

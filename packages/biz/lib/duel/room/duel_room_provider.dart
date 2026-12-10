@@ -444,6 +444,19 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
     }
   }
 
+  /// 断线重连：用同一服务器地址与房间口令重新连接并重新进房。
+  ///
+  /// ygopro 没有会话 token（STOC_JOIN_GAME 也不下发 gameId），所以这是
+  /// 「用同一口令重新进房」：233 的 AI 房会新开一局，大厅房若服务端还
+  /// 保留座位则原座位回归。失败时抛 [StateError]，由调用方决定是否退房。
+  Future<void> reconnect() async {
+    final service = _duelService;
+    if (service is! BaseDuelService || !service.canRejoin) {
+      throw StateError('无法重连：缺少服务器地址或房间口令');
+    }
+    await service.rejoin();
+  }
+
   void clearError() {
     state = state.copyWith(errorMessage: null);
   }
@@ -622,6 +635,14 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
         unawaited(_enterSideDecking());
         break;
 
+      case RoomDisconnected():
+        // 断线：取消自动操作定时器——连接已死，自动出拳/自动选先后攻
+        // 只会往一个不存在的 socket 写数据，还会污染重连后的新一局。
+        _autoHandTimer?.cancel();
+        _autoHandTimer = null;
+        _autoTurnTimer?.cancel();
+        _autoTurnTimer = null;
+        break;
       case RoomError():
         setErrorText('房间错误：${roomStage.message}');
         break;

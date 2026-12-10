@@ -36,6 +36,13 @@ class CardMotion {
   bool dying = false;
   bool exiting = false;
 
+  /// 离场演出开始后经过的秒数（[die] / [playExit] 启动时归零）。
+  ///
+  /// 由 `ZoneGridComponent` 每帧累加：补间本身会自己收尾，这个计时只是
+  /// 给「补间被覆盖 / 引擎被清 / 热重载打断」留一个兜底期限，免得卡永远
+  /// 停在场上（实机表现为素材送墓后残影不消失）。
+  double exitAge = 0;
+
   double get _targetYaw => Field3DLayout.orientedCardYaw(
     _cardPosition,
     isMonsterZone: Field3DLayout.isMonsterRole(slot.role),
@@ -174,6 +181,7 @@ class CardMotion {
 
   void die({void Function()? onDone}) {
     dying = true;
+    exitAge = 0;
     final fromY = card.position.y;
     engine.addVector(
       Vector3Tween(
@@ -199,6 +207,7 @@ class CardMotion {
   void playExit(CardExit exit, Vector3 target, {void Function()? onDone}) {
     if (exiting || dying) return;
     exiting = true;
+    exitAge = 0;
     final from = card.position.clone();
     final fromScale = card.scale.clone();
 

@@ -5,9 +5,9 @@ import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/states/duel_effect_state.dart';
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/util/field_zone_key.dart';
-import 'package:biz/duel/states/duel_hud_state.dart' show LpChangeKind;
+import 'package:biz/duel/states/duel_status_state.dart' show LpChangeKind;
 import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/game.dart';
 
@@ -22,10 +22,21 @@ import '../fx/effects_manager.dart';
 import '../models/camera_shot.dart';
 import '../models/field_layout.dart';
 import '../components/card/card_state.dart';
+import '../util/card_exit_map.dart';
 import '../util/chain_order_map.dart';
 
 import 'package:duelink/duelink.dart'
-    show CARD_ZONE_HAND, CARD_ZONE_REMOVED, DuelPhase, CARD_ZONE_DECK, CARD_ZONE_EXTRA, CARD_ZONE_FZONE, CARD_ZONE_GRAVE, CARD_ZONE_MZONE, CARD_ZONE_SZONE, IdleCmdType;
+    show
+        CARD_ZONE_HAND,
+        CARD_ZONE_REMOVED,
+        DuelPhase,
+        CARD_ZONE_DECK,
+        CARD_ZONE_EXTRA,
+        CARD_ZONE_FZONE,
+        CARD_ZONE_GRAVE,
+        CARD_ZONE_MZONE,
+        CARD_ZONE_SZONE,
+        IdleCmdType;
 import 'package:biz/duel/states/select_state.dart';
 
 /// 场景就绪闸（纯 Dart，可单测）：onLoad 完成前快照类指令缓存
@@ -74,7 +85,7 @@ class SceneReadyGate<T> {
 /// 因此「等值新快照」不会被当成一次变化。
 typedef FieldSnapshot = ({
   DuelBoardState board,
-  DuelHudState hud,
+  DuelStatusState hud,
   DuelEffectState effect,
   DuelChainState chain,
 });
@@ -177,7 +188,9 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // 这样点某一张能弹检查器（观战/公开手牌场景需要）。
     opp.setCodes(state.board.opponentHand);
 
-    final phase = state.hud.phase == DuelPhase.idle ? DuelPhase.dp : state.hud.phase;
+    final phase = state.hud.phase == DuelPhase.idle
+        ? DuelPhase.dp
+        : state.hud.phase;
     final turn = state.hud.turnCount <= 0 ? 1 : state.hud.turnCount;
     final selfTurn = _isSelfTurn(state);
     phaseRail..setPhase(phase);
@@ -242,7 +255,9 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
         prev != null &&
         next.effect.summonEffectTick != prev.effect.summonEffectTick &&
         next.effect.summonEffectEvent != null;
-    final summonedKey = summoning ? next.effect.summonEffectEvent!.zoneKey : null;
+    final summonedKey = summoning
+        ? next.effect.summonEffectEvent!.zoneKey
+        : null;
     // 立牌摆放。离场去向要先算：applySnapshot 在同一个 diff 里就要知道
     // 消失的卡是「送墓 / 回卡组 / 回额外」，否则只能落到原地倒地。
     zoneGrid.applySnapshot(
@@ -306,20 +321,24 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
 
     // 洗牌（主卡组/额外/手牌，表现一致：对应侧卡组槽位粒子爆发；
     // 3D 场地无手牌槽位，手牌洗牌锚到同侧卡组位）。
-    if (prev != null && next.effect.selfDeckShuffleTick != prev.effect.selfDeckShuffleTick) {
+    if (prev != null &&
+        next.effect.selfDeckShuffleTick != prev.effect.selfDeckShuffleTick) {
       _playShuffle('self_deck');
     }
-    if (prev != null && next.effect.oppDeckShuffleTick != prev.effect.oppDeckShuffleTick) {
+    if (prev != null &&
+        next.effect.oppDeckShuffleTick != prev.effect.oppDeckShuffleTick) {
       _playShuffle('opp_deck');
     }
     if (prev != null &&
         next.effect.selfExtraShuffleTick != prev.effect.selfExtraShuffleTick) {
       _playShuffle('self_deck');
     }
-    if (prev != null && next.effect.oppExtraShuffleTick != prev.effect.oppExtraShuffleTick) {
+    if (prev != null &&
+        next.effect.oppExtraShuffleTick != prev.effect.oppExtraShuffleTick) {
       _playShuffle('opp_deck');
     }
-    if (prev != null && next.effect.handShuffleTick != prev.effect.handShuffleTick) {
+    if (prev != null &&
+        next.effect.handShuffleTick != prev.effect.handShuffleTick) {
       final isSelf = next.effect.handShufflePlayer == next.board.myController;
       // 手牌洗切只做扇形视觉抖动，不重排 _entries：手牌点击与
       // onCardTap(sequence, code) 都按服务端 selfHand 下标工作。
@@ -389,7 +408,9 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     }
     if (z == CARD_ZONE_HAND) {
       final isSelf = controller == state.board.myController;
-      final count = isSelf ? state.board.selfHand.length : state.board.opponentHand.length;
+      final count = isSelf
+          ? state.board.selfHand.length
+          : state.board.opponentHand.length;
       if (count <= 0) return null;
       return Field3DLayout.handFanTarget(
         seq.clamp(0, count - 1),
@@ -412,30 +433,10 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     FieldSnapshot? prev,
     FieldSnapshot next,
   ) {
-    final event = next.board.cardMoveEvent;
-    if (prev == null || event == null) return const {};
-    if (next.board.cardMoveTick == prev.board.cardMoveTick) return const {};
-
-    final CardExit exit;
-    if (event.toLocation == CARD_ZONE_GRAVE) {
-      exit = CardExit.grave;
-    } else if (event.toLocation == CARD_ZONE_DECK) {
-      exit = CardExit.deck;
-    } else if (event.toLocation == CARD_ZONE_EXTRA) {
-      exit = CardExit.extra;
-    } else {
-      return const {};
-    }
-
-    // 场地魔法（FZONE 0x100）在 fieldCards 里归一化为魔陷区 5 号位，
-    // 与 biz 的 _normalizeFieldZone 保持一致，否则 from key 对不上。
-    var zone = event.fromLocation;
-    var sequence = event.fromSequence;
-    if ((zone & CARD_ZONE_FZONE) != 0) {
-      zone = CARD_ZONE_SZONE;
-      sequence = 5;
-    }
-    return {'${event.fromController}_${zone}_$sequence': exit};
+    if (prev == null) return const {};
+    // 同帧只剩最后一条移动事件；其余离场的卡（Link 素材）由纯函数
+    // 按墓地 / 额外卡组新增的卡码补齐，见 [exitDestinationsOf]。
+    return exitDestinationsOf(prev.board, next.board);
   }
 
   /// 抽牌飞牌（设计稿 03 行「A→B 入手」/ 08 行「开场 5 张」）。
@@ -516,9 +517,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // 冲刺起点要在 lunge 之前定格：lunge 会持续改卡的位置，
     // 命中回调里读到的已经是扑到一半的位置，算不出被打方的滑退方向。
     final attackerOrigin = zoneGrid.slotCardCenter(fromKey);
-    final targetPos = toKey != null
-        ? zoneGrid.slotCardCenter(toKey)
-        : null;
+    final targetPos = toKey != null ? zoneGrid.slotCardCenter(toKey) : null;
     // 直接攻击时冲向对方牌手锚点（新机位下 -3.4 会落到画面外，收到 -2.4）
     final impactPos = targetPos ?? Vector3(0, 0.8, -2.4);
     // 卡牌平铺后卡心离地只有 0.03：命中特效/光束要抬到卡面上方，
@@ -532,9 +531,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       battlePanel.show(
         battle,
         attackerAnchor: attackAnchor,
-        defenderAnchor: toKey == null
-            ? null
-            : zoneGrid.slotCardCenter(toKey),
+        defenderAnchor: toKey == null ? null : zoneGrid.slotCardCenter(toKey),
       );
     }
     zoneGrid.lunge(
@@ -597,25 +594,20 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // （就绪后的快照回放会补一次全量同步）。
     if (!_gate.offerEvent()) return;
 
-    zoneGrid.clearHighlights();
-
     final selectable = selectableFieldKeys;
     final checked = selectedFieldKeys;
     final placeTargets = placeTargetFieldKeys;
     final confirmed = confirm.confirmedFieldSlotKeys;
 
-    for (final key in placeTargets) {
-      zoneGrid.setSlotHighlight(key, SlotHighlight.placeTarget);
-    }
-    for (final key in selectable) {
-      zoneGrid.setSlotHighlight(key, SlotHighlight.selectable);
-    }
-    for (final key in checked) {
-      zoneGrid.setSlotHighlight(key, SlotHighlight.checked);
-    }
-    for (final key in confirmed) {
-      zoneGrid.setSlotHighlight(key, SlotHighlight.checked);
-    }
+    // 高亮按优先级叠一张表（后面的覆盖前面的），再整体求差应用：只写变化项，
+    // 否则「先全清再写回」会把没变的高亮脉冲相位归零，整片场地看起来在闪。
+    final highlights = <String, SlotHighlight>{
+      for (final key in placeTargets) key: SlotHighlight.placeTarget,
+      for (final key in selectable) key: SlotHighlight.selectable,
+      for (final key in checked) key: SlotHighlight.checked,
+      for (final key in confirmed) key: SlotHighlight.checked,
+    };
+    zoneGrid.applyHighlights(highlights);
 
     // 手牌上扬：可选中 / 已勾选 / 单选高亮三种态都让卡微微抬起
     // （设计稿《03 动效时间轴》第 09 行，与地砖/立牌高亮同一时机）。
@@ -688,11 +680,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       field.board.selfDeckTop,
       faceOpponent: false,
     );
-    zoneGrid.setDeckTop(
-      'opp_deck',
-      field.board.oppDeckTop,
-      faceOpponent: true,
-    );
+    zoneGrid.setDeckTop('opp_deck', field.board.oppDeckTop, faceOpponent: true);
     final activatable = <String>{
       for (final action in select.selectedIdleActions)
         if (action.type == IdleCmdType.activate &&

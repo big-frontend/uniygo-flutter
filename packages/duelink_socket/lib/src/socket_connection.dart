@@ -30,7 +30,12 @@ class SocketConnection implements DuelConnection {
     _recvBuf.clear();
 
     try {
-      _socket = await Socket.connect(address.host, address.port);
+      // 连接阶段必须有超时：没有超时时网络不通会一直挂着，
+      // 页面停在「连接中」，用户既进不去也退不出。
+      _socket = await Socket.connect(
+        address.host,
+        address.port,
+      ).timeout(const Duration(seconds: 10));
       _state = ConnectionConnected();
       _stateController.add(_state);
 
@@ -44,6 +49,15 @@ class SocketConnection implements DuelConnection {
           console.log('Socket connection closed');
           _setState(ConnectionDisconnected());
         },
+      );
+      // 写端错误不走 listen 的 onError：它从 done 上抛（对端 RST 后
+      // add/flush 失败即此路径）。不接住就是日志里的
+      // `Unhandled Exception: SocketException`，而且连接状态不会降级。
+      unawaited(
+        _socket!.done.then((_) {}, onError: (Object error) {
+          console.log('Socket done with error: $error');
+          _setState(ConnectionDisconnected());
+        }),
       );
     } catch (e) {
       _setState(ConnectionError(message: '$e'));

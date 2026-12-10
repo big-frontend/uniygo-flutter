@@ -43,6 +43,57 @@ void main() {
     });
   });
 
+  group('Link 素材（同帧两张离场 + 新卡落 EMZ）', () {
+    test('素材送墓后不再留在场上（后续快照对账也不复活）', () {
+      final field = layer();
+      field.applySnapshot({
+        '0_4_0': card('0_4_0', 70095154),
+        '0_4_1': card('0_4_1', 19715246, position: 4),
+        '0_4_2': card('0_4_2', 70095154),
+      }, animateAdded: false);
+      expect(field.at('0_4_1'), isNotNull);
+      expect(field.at('0_4_2'), isNotNull);
+
+      // 真实对局里素材的离场没有专门轨迹（biz 只保留最后一条移动事件），
+      // 走「原地倒地」；下一帧 MSG_UPDATE_DATA 还会再推一次同样的快照。
+      for (var frame = 0; frame < 3; frame++) {
+        field.applySnapshot({
+          '0_4_0': card('0_4_0', 70095154),
+          '0_4_6': card('0_4_6', 46724542),
+        });
+        for (var i = 0; i < 20; i++) {
+          field.update(0.016);
+        }
+      }
+      expect(field.at('0_4_1'), isNull, reason: '素材 s1 必须摘掉');
+      expect(field.at('0_4_2'), isNull, reason: '素材 s2 必须摘掉');
+      expect(field.at('0_4_0'), isNotNull);
+      expect(field.at('0_4_6'), isNotNull);
+    });
+  });
+
+  group('槽位复用（离场演出没播完又来了新卡）', () {
+    test('旧补间收尾不会把新卡摘掉', () {
+      final field = layer();
+      field.applySnapshot({'0_4_0': card('0_4_0', 1000)}, animateAdded: false);
+
+      // 旧卡离场：开始倒地，此时还没收尾。
+      field.applySnapshot(const {});
+      // 同一槽位立刻来了新卡（回手再上场）。
+      field.applySnapshot({'0_4_0': card('0_4_0', 2000)});
+      final now = field.at('0_4_0');
+      expect(now, isNotNull);
+      expect(now!.code, 2000, reason: '槽位上必须是新卡，不能叠两张');
+
+      // 旧补间收尾（0.45s）之后，新卡仍在。
+      for (var i = 0; i < 60; i++) {
+        field.update(0.016);
+      }
+      expect(field.at('0_4_0'), isNotNull, reason: '新卡被旧补间误删');
+      expect(field.at('0_4_0')!.code, 2000);
+    });
+  });
+
   group('受击滑退（07 行「命中 220ms」）', () {
     test('沿受击方向顶开后在 220ms 内回到原位', () {
       final field = layer();

@@ -15,11 +15,12 @@ import 'package:biz/ygo_sound_service.dart';
 import 'duel_log_provider.dart';
 import 'duel_effect_provider.dart';
 import '../states/duel_field_helpers.dart';
-import 'duel_hud_provider.dart';
+import 'duel_status_provider.dart';
 import '../../util/field_zone_key.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../states/select/select_prompt.dart';
+import '../states/random_event_state.dart';
 import '../states/select_state.dart';
 
 part 'select_provider.g.dart';
@@ -38,6 +39,9 @@ typedef _RespondedPrompt = ({
 ///
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
+///
+/// 局内猜拳（MSG_ROCK_PAPER_SCISSORS）不在本类：出题/出拳/展示都在
+/// RandomEventNotifier，出拳即收题面，也不参与本类的 MSG_RETRY 重开。
 @Riverpod(keepAlive: true)
 class SelectNotifier extends _$SelectNotifier {
   late YgoDataService _dataService;
@@ -53,9 +57,6 @@ class SelectNotifier extends _$SelectNotifier {
   /// 最近一次已回包的题面快照（题面 + 作答槽位元数据）；
   /// MSG_RETRY 表示服务端要求重答时用它重开。
   _RespondedPrompt? _lastRespondedPrompt;
-
-  /// 最近一次已回包的局内猜拳玩家；MSG_RETRY 时重新出题。
-  int? _lastRespondedRpsPlayer;
 
   /// 最近一次 MSG_HINT selectMessage 的选择提示文案，待下一个选择题面消费。
   String? _pendingSelectHint;
@@ -79,11 +80,11 @@ class SelectNotifier extends _$SelectNotifier {
   /// 跨 provider 的只读访问器：一律集中在 [_board] 这一处，方法体内不再
   /// 散落 `ref.read(…)`。全部用 `ref.read`（不登记依赖），随用随取。
   ///
-  /// - [_hud]：HUD 子状态通知器（「等待对手」提示的清除）。
+  /// - [_status]：status 子状态通知器（「等待对手」提示的清除）。
   /// - [_effect]：表现事件通知器（进入指令/战斗选择时清残留攻击动效）。
   /// - [_settings]：全局设置（自动选位开关）。
   /// - [_strings]：引擎字符串表（MSG_SELECT_OPTION 的系统文案）。
-  DuelHudNotifier get _hud => ref.read(duelHudProvider.notifier);
+  DuelStatusNotifier get _status => ref.read(duelStatusProvider.notifier);
   DuelEffectNotifier get _effect => ref.read(duelEffectProvider.notifier);
   YgoSettings get _settings => ref.read(ygoSettingsProvider);
   StringsService get _strings => ref.read(stringsServiceProvider);
@@ -137,7 +138,6 @@ class SelectNotifier extends _$SelectNotifier {
     }
     // 新题面出现 = 上一条应答已被接受，清掉重试缓存。
     _lastRespondedPrompt = null;
-    _lastRespondedRpsPlayer = null;
     final slotHint = _pendingSelectHint;
     _pendingSelectHint = null;
     // 待放置卡码与提示文案同为「下一个题面消费」语义；非放置题面消费不到，
@@ -145,7 +145,7 @@ class SelectNotifier extends _$SelectNotifier {
     _pendingPlaceCardCode = null;
     // 自己的题面一出现，本机就重新持有优先权：清掉「等待对手」提示。
     // （对手题面已在上面的分支丢弃，走不到这里。）
-    _hud.clearWaitingForOpponent();
+    _status.clearWaitingForOpponent();
     if (_tryAutoAnswer(prompt, cancelable)) {
       // 已自动应答：清掉可能残留的题面，不占用 generation。
       state = state.copyWith(
@@ -161,7 +161,6 @@ class SelectNotifier extends _$SelectNotifier {
       hint: slotHint,
       generation: ++_generationCounter,
       cancelable: cancelable,
-      rpsPlayer: null,
       selectedOptionIndices: const {},
     );
     _preloadSelectImages(prompt);
@@ -223,7 +222,6 @@ class SelectNotifier extends _$SelectNotifier {
       currentSelect: null,
       hint: null,
       cancelable: false,
-      rpsPlayer: null,
       selectedOptionIndices: const {},
       announceCardDeclarableCodes: null,
     );
@@ -232,40 +230,10 @@ class SelectNotifier extends _$SelectNotifier {
   /// 新对局（MSG_START）重置：清题面与重试缓存，避免上一局的题面复活。
   void resetForNewDuel() {
     _lastRespondedPrompt = null;
-    _lastRespondedRpsPlayer = null;
     _lastAnnounceCard = null;
     _clearSelect();
   }
 
-  void showToss(TossKind kind, MsgToss msg) {
-    state = state.copyWith(
-      tossEvent: TossEvent(
-        kind: kind,
-        player: msg.player,
-        results: List<int>.unmodifiable(msg.results),
-      ),
-      tossTick: state.tossTick + 1,
-    );
-  }
-  void applyRockPaperScissors(MsgRockPaperScissors msg) {
-    if (msg.player != _board.myController) return;
-    _lastRespondedPrompt = null;
-    _lastRespondedRpsPlayer = null;
-    state = state.copyWith(
-      currentSelect: null,
-      rpsPlayer: msg.player,
-      selectedOptionIndices: const {},
-    );
-  }
-
-  /// 局内猜拳出拳：回一字节 CTOS_RESPONSE。
-  void respondRockPaperScissors(HandType hand) {
-    final player = state.rpsPlayer;
-    if (player == null || hand == HandType.unknown) return;
-    _lastRespondedRpsPlayer = player;
-    _sendResponse(CtosGameMsgResponse.selectRps(hand));
-    state = state.copyWith(rpsPlayer: null);
-  }
 
   /// 处理服务端 MSG_RETRY：重开刚刚被拒绝的题面，让玩家重选。
   ///
@@ -273,18 +241,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// `_lastAnnounceCard` 兜底。不重开的话，客户端已 clearSelect，
   /// 服务端仍在等待重答，对局会卡死。
   void handleRetry() {
-    if (state.currentSelect != null || state.rpsPlayer != null) return;
-    // 猜拳被拒时重新出题。
-    final lastRps = _lastRespondedRpsPlayer;
-    if (lastRps != null) {
-      _lastRespondedRpsPlayer = null;
-      state = state.copyWith(
-        currentSelect: null,
-        rpsPlayer: lastRps,
-        selectedOptionIndices: const {},
-      );
-      return;
-    }
+    if (state.currentSelect != null) return;
     // 优先重开刚刚被拒的通用题面；宣言卡名题面保留原有兜底路径。
     // 作答槽位元数据（hint / cancelable）随快照一起恢复，重开后的题面
     // 与原题面等价。
@@ -354,6 +311,33 @@ class SelectNotifier extends _$SelectNotifier {
     CtosGameMsgResponse.selectIdleCmd(sequence),
     generation: generation,
   );
+
+  /// 计时耗尽前的兜底「推进题面」。
+  ///
+  /// 只在指令题面（主要阶段 / 战斗阶段）且**没有任何卡片动作**时生效：
+  /// 玩家此时唯一能点的就是阶段按钮，卡着不动只会被服务器按超时断开
+  /// （房间整个丢失）。有可发动/可攻击的卡一律不动——那是在思考。
+  ///
+  /// - 主要阶段：能结束回合就结束回合，否则进战斗阶段；
+  /// - 战斗阶段：先进主要阶段 2（保留盖卡/发动机会），不允许时再结束回合。
+  ///
+  /// 返回是否真的代为应答。
+  bool autoPassIfStalled() {
+    final prompt = state.currentSelect;
+    if (prompt is IdleCmdPrompt) {
+      if (state.selectedIdleActions.isNotEmpty) return false;
+      if (!state.enableEp && !state.enableBp) return false;
+      respondIdleCmd(state.enableEp ? 7 : 6);
+      return true;
+    }
+    if (prompt is BattleCmdPrompt) {
+      if (state.selectedBattleActions.isNotEmpty) return false;
+      if (!state.enableM2 && !state.enableEp) return false;
+      respondBattleCmd(state.enableM2 ? 2 : 3);
+      return true;
+    }
+    return false;
+  }
 
   void respondBattleCmd(int sequence, {int? generation}) => _respond(
     'respondBattleCmd',
@@ -1608,7 +1592,7 @@ class SelectNotifier extends _$SelectNotifier {
 //
 // 手写 Provider 必须显式声明 dependencies（列出所有 ref.watch/read 的
 // 房间级 provider），否则会解析到根容器而不是房间 scope，详见
-// duel_action_menu_provider.dart 文件头的维护约定。
+// action_menu_provider.dart 文件头的维护约定。
 // ──────────────────────────────────────────
 
 /// 选择提示的统一呈现方式：页面只消费该结果插入 SelectPromptLayer，

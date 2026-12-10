@@ -6,10 +6,10 @@ import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
-import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
-import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
@@ -63,13 +63,13 @@ class DuelRoomPage3D extends StatelessWidget {
           // 战场四个子状态在房间 scope 内重建（不 override 会解析到
           // parent 容器变成跨房间单例）。
           duelBoardProvider.overrideWith(DuelBoardNotifier.new),
-          duelHudProvider.overrideWith(DuelHudNotifier.new),
+          duelStatusProvider.overrideWith(DuelStatusNotifier.new),
           duelEffectProvider.overrideWith(DuelEffectNotifier.new),
           duelChainProvider.overrideWith(DuelChainNotifier.new),
           duelLogProvider.overrideWith(DuelLogNotifier.new),
           selectProvider.overrideWith(SelectNotifier.new),
           cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
-          fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
+          inspectorProvider.overrideWith(InspectorNotifier.new),
           duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
           // 连接生命周期钩子必须在房间 scope 内实例化：它只 watch 应用级
           // duelServiceProvider，不 override 会解析到根容器，onDispose 只在
@@ -267,11 +267,11 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
   /// 组装入场动画的双方席位数据（名字 / 先攻 / 观战）。
   ///
   /// 名字与座位直接取场上已解析的结果（与场地页 HUD 同一数据源，避免
-  /// 入场写的名字和落地后不一致）：玩家名要用 hud 的 players/turnCount，
+  /// 入场写的名字和落地后不一致）：玩家名要用 status 的 players/turnCount，
   /// 座位锚点（myController/mySeat/roomMode）在 board。
   DuelIntroSceneData _buildIntroData(WidgetRef ref, DuelRoomState room) {
     final board = ref.read(duelBoardProvider);
-    final hud = ref.read(duelHudProvider);
+    final hud = ref.read(duelStatusProvider);
     // 用 !isDuelist 而不是 == observer：unknown（刚进房还没收到
     // TYPE_CHANGE）也不该被当成决斗者显示「YOU / 你」。
     final isSpectator = !room.selfType.isDuelist;
@@ -307,9 +307,9 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
   @override
   Widget build(BuildContext context) {
     ref.watch(roomConnectionLifetimeProvider);
-    // 玩家列表是 hud 子状态，归 DuelHudNotifier 管。
+    // 玩家列表是 status 子状态，归 DuelStatusNotifier 管。
     ref.listen(duelRoomProvider.select((s) => s.players), (prev, next) {
-      ref.read(duelHudProvider.notifier).syncPlayers(next);
+      ref.read(duelStatusProvider.notifier).syncPlayers(next);
     });
     ref.listen(duelRoomProvider.select((s) => s.errorMessage), (prev, next) {
       if (next == null || next.isEmpty) return;
@@ -330,13 +330,16 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
           if (mounted) setState(() => _sideDeckingOpen = false);
         });
       }
-      if (prev is! RoomNotJoined && next is RoomNotJoined) {
+      // 两种断开都要处理：主动离房/被踢（RoomNotJoined），以及
+      // 服务端关闭连接/网络重置（RoomDisconnected，可重连）。
+      if ((prev is! RoomNotJoined && next is RoomNotJoined) ||
+          next is RoomDisconnected) {
         // MSG_WIN 可能还排在节奏泵队列里（观战/爆发积压，服务器在关
         // 连接前的最后一个 TCP 段才发结果）：hasPendingWin 把它算作
         // 已有结果，否则正常结算会被误判成意外断连。
         final router = ref.read(duelMessageRouterProvider.notifier);
         final hasResult =
-            ref.read(duelHudProvider).duelResult != null ||
+            ref.read(duelStatusProvider).duelResult != null ||
             router.hasPendingWin;
         // 决斗刚结束就被断开（AI 对决的本地服务端在 MSG_WIN 后立即
         // 关连接）：停留展示结算 overlay，导航由其「返回首页」按钮触发。
@@ -361,7 +364,15 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted || _disconnectDialogOpen) return;
             _disconnectDialogOpen = true;
-            showDisconnectDialog(context: context, ref: ref).whenComplete(() {
+            showDisconnectDialog(
+              context: context,
+              ref: ref,
+              // 只有 RoomDisconnected 能重连：RoomNotJoined 是主动离房
+              // 或被踢，重进没有意义。
+              canReconnect: next is RoomDisconnected,
+              // 断线发生在对局中：文案明确「本局已结束」，避免玩家以为能续上。
+              wasInDuel: next is RoomDisconnected && next.wasInDuel,
+            ).whenComplete(() {
               _disconnectDialogOpen = false;
             });
           });
@@ -375,8 +386,8 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     // 放在房间页而不是各处 UI：duelResult 是全局单例数据，如果三个页面
     // 各自「看到结果就 +1」，换备往返一次就会重复计数。这里以 result
     // 实例为幂等键（DuelRoomNotifier.recordMatchResult），同一局只记一次。
-    // 结算结果归 hud 子状态。
-    ref.listen(duelHudProvider.select((s) => s.duelResult), (prev, next) {
+    // 结算结果归 status 子状态。
+    ref.listen(duelStatusProvider.select((s) => s.duelResult), (prev, next) {
       if (next == null) return;
       // 观战者没有胜负立场（myController 恒为 1，didWin 只是座位对齐的
       // 副产品），不参与计分，避免观战把比分算歪。
@@ -394,7 +405,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     });
     // 断连弹窗弹出期间 MSG_WIN 才消费到（结果曾排在节奏泵队列里）：
     // 关掉断连弹窗，结算页按既有 duelResult 自动展示。
-    ref.listen(duelHudProvider.select((s) => s.duelResult), (prev, next) {
+    ref.listen(duelStatusProvider.select((s) => s.duelResult), (prev, next) {
       if (next != null && _disconnectDialogOpen) {
         _disconnectDialogOpen = false;
         Navigator.of(context, rootNavigator: true).pop();
@@ -408,7 +419,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     // 归这里：此时 stage 已不是 RoomInDuel，但玩家要看的是本局结果 +
     // 「进入换备阶段」按钮，交给结算页自己决定按钮文案。
     final hasResult = ref.watch(
-      duelHudProvider.select((s) => s.duelResult != null),
+      duelStatusProvider.select((s) => s.duelResult != null),
     );
     // 下一局已经进入开赛/猜拳/选攻/场地时，上一局的 duelResult 可能
     // 仍留在 field 状态里；不能把它当成「本局结束」，否则换备确认后

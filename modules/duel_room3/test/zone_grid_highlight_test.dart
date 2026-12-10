@@ -55,4 +55,35 @@ void main() {
       expect(grid.highlightOf('self_deck'), SlotHighlight.none);
     });
   });
+
+  group('applyHighlights（按表求差，不重置未变槽位的脉冲）', () {
+    test('整表应用 / 局部移除都正确', () {
+      final grid = ZoneGridComponent(slots: slots);
+      final monster = slots.firstWhere((s) => s.label == 'self_m_0');
+
+      grid.applyHighlights({
+        emz1.slotKeys[1]: SlotHighlight.placeTarget,
+        monster.slotKeys.single: SlotHighlight.selectable,
+      });
+      expect(grid.highlightOf(emz1.id), SlotHighlight.placeTarget);
+      expect(grid.highlightOf(monster.id), SlotHighlight.selectable);
+
+      // 下一次表里去掉 EMZ：只剩怪兽位，EMZ 必须回到 none
+      grid.applyHighlights({monster.slotKeys.single: SlotHighlight.checked});
+      expect(grid.highlightOf(emz1.id), SlotHighlight.none);
+      expect(grid.highlightOf(monster.id), SlotHighlight.checked);
+    });
+
+    test('等价表重复应用不会改变任何槽位', () {
+      final grid = ZoneGridComponent(slots: slots);
+      final monster = slots.firstWhere((s) => s.label == 'self_m_0');
+      grid.applyHighlights({monster.id: SlotHighlight.selectable});
+      final zone = grid.highlightOf(monster.id);
+
+      // 同一张表再应用一次：值仍相同（内部走"无变化"分支）
+      grid.applyHighlights({monster.slotKeys.single: SlotHighlight.selectable});
+      expect(grid.highlightOf(monster.id), zone);
+      expect(grid.highlightOf(monster.id), SlotHighlight.selectable);
+    });
+  });
 }

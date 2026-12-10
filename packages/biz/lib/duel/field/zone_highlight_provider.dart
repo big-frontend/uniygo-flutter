@@ -5,7 +5,7 @@
 //
 // ⚠️ 手写 Provider 必须显式声明 `dependencies:`（列出所有 ref.watch/read 的
 // 房间级 provider），否则会解析到根容器而不是房间 scope，详见
-// duel_action_menu_provider.dart 文件头的维护约定。
+// action_menu_provider.dart 文件头的维护约定。
 
 import '../../util/action_resolve.dart';
 import 'duel_board_provider.dart';

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 // 只为 teamDisplayName / seatsOfTeam 等顶层纯函数。
 import 'package:biz/duel/states/duel_field_helpers.dart';
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'phase_bar.dart';
 import 'player_status_card.dart';
 
@@ -39,8 +39,8 @@ class DuelFieldHud extends StatelessWidget {
   /// 场地事实快照（duelBoardProvider）：手牌张数/各区计数/控制者编号。
   final DuelBoardState board;
 
-  /// 双方状态快照（duelHudProvider）：LP/LP 增量/回合数/计时/座位。
-  final DuelHudState hud;
+  /// 双方状态快照（duelStatusProvider）：LP/LP 增量/回合数/计时/座位。
+  final DuelStatusState hud;
 
   final void Function(String zoneKey) onOpenMultiCardInspector;
 

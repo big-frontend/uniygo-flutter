@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'duel_board_provider.dart';
 import 'duel_chain_provider.dart';
 import 'duel_effect_provider.dart';
-import 'duel_hud_provider.dart';
+import 'duel_status_provider.dart';
 import 'duel_log_provider.dart';
 
 /// 战场消息编排层：跨多个子 provider 的复合消息在这里按顺序分发。
@@ -40,7 +40,7 @@ class DuelFieldOrchestrator {
   final ProviderContainer container;
 
   DuelBoardNotifier get board => container.read(duelBoardProvider.notifier);
-  DuelHudNotifier get hud => container.read(duelHudProvider.notifier);
+  DuelStatusNotifier get hud => container.read(duelStatusProvider.notifier);
   DuelEffectNotifier get effect => container.read(duelEffectProvider.notifier);
   DuelChainNotifier get chain => container.read(duelChainProvider.notifier);
   DuelLogNotifier get log => container.read(duelLogProvider.notifier);
@@ -52,7 +52,7 @@ class DuelFieldOrchestrator {
 
   /// MSG_START（首局或 Match 局间）：事实(state)全部重置后清表现残留。
   ///
-  /// 顺序：board（身份/卡组/场地）→ hud（LP/回合/结果）→ effect（动画
+  /// 顺序：board（身份/卡组/场地）→ status（LP/回合/结果）→ effect（动画
   /// 队列信号）→ chain（连锁栈）→ 战报。先写事实再清表现，避免表现层
   /// 在新快照到达前先收到一个「空表现 + 旧事实」的中间态。
   void handleStart(dynamic data) {
@@ -89,7 +89,7 @@ class DuelFieldOrchestrator {
       codes: codes,
       // turnCount 是 hud 字段：read 取值（不 watch、不碰 notifier 的
       // protected state），编排层只在这一刻拼装参数。
-      turnCount: container.read(duelHudProvider).turnCount,
+      turnCount: container.read(duelStatusProvider).turnCount,
     );
   }
 
@@ -103,7 +103,7 @@ class DuelFieldOrchestrator {
       effect.emitDrawAnimation(
         player: drawPlayer,
         codes: const [0],
-        turnCount: container.read(duelHudProvider).turnCount,
+        turnCount: container.read(duelStatusProvider).turnCount,
       );
     }
   }

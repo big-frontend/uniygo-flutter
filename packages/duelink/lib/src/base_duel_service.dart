@@ -40,18 +40,71 @@ abstract class BaseDuelService implements IDuelService {
   ConnectionState _connState = ConnectionDisconnected();
   RoomOptions? _pendingOptions;
 
+  /// 最近一次 connect 的服务器地址 / enterRoom 的房间口令。
+  ///
+  /// 断线后「重连」需要两者：ygopro 没有会话 token，能回到原房间的唯一
+  /// 办法是拿同一口令重新 CTOS_JOIN_GAME。
+  Uri? _lastAddress;
+  String? _lastPassword;
+
+  /// 是否是玩家主动离房（[disconnect] 触发）。
+  ///
+  /// 连接状态事件经广播流异步派发，用「临时标志 + 立即复位」会漏掉回调；
+  /// 这里让标志一直保持到下一次 [connect]，任何断线事件在此之前都算主动离房。
+  bool _leaveRequested = false;
+
   BaseDuelService(this.connection) {
     connection.state.listen((state) {
       _connState = state;
       switch (state) {
         case ConnectionDisconnected():
-          console.log('RoomStage: Disconnected → RoomNotJoined');
-          _roomStage = const RoomNotJoined();
+          if (_leaveRequested || _roomStage is RoomNotJoined) {
+            console.log('RoomStage: Disconnected → RoomNotJoined（主动离房）');
+            _roomStage = const RoomNotJoined();
+          } else if (_roomStage is RoomDisconnected) {
+            // 同一连接的重复断线事件：保持原样，别把 lastStage 覆盖成断线态。
+            break;
+          } else {
+            // 非预期断开：保留断线前的阶段，交给页面决定「重连 / 返回首页」。
+            final last = _roomStage;
+            console.log('RoomStage: Disconnected → RoomDisconnected（was: $last）');
+            _roomStage = RoomDisconnected(
+              reason: '连接已断开',
+              lastStage: last,
+              players: last.players,
+              observerCount: last.observerCount,
+            );
+          }
           _roomStageController.add(_roomStage);
           break;
         case ConnectionError():
-          console.log('RoomStage: Connection error → RoomError');
-          _roomStage = RoomError(message: state.message);
+          if (_leaveRequested) {
+            // 主动离房过程中报错：房态保持 NotJoined，不再翻成错误态。
+            break;
+          }
+          if (_roomStage is RoomNotJoined) {
+            // 还没进房就失败（服务器拒绝 / 网络不通）：没有房间可保留，
+            // 报错让页面提示用户，避免卡在「连接中」。
+            console.log('RoomStage: Connection error → RoomError');
+            _roomStage = RoomError(message: state.message);
+          } else if (_roomStage is RoomDisconnected) {
+            // 断线已经落位（onError 先于 onDone 或者重复错误）：保持原样。
+            break;
+          } else {
+            // 已在房间/对局中：socket 错误就是断线。不能落 RoomError——
+            // 那会让房间页弹一条红色错误条，并把断线前的阶段覆盖掉，
+            // 「对局中被断开」这条信息随之丢失（重连与结算判定都要用它）。
+            final last = _roomStage;
+            console.log(
+              'RoomStage: Connection error → RoomDisconnected（was: $last）',
+            );
+            _roomStage = RoomDisconnected(
+              reason: state.message,
+              lastStage: last,
+              players: last.players,
+              observerCount: last.observerCount,
+            );
+          }
           _roomStageController.add(_roomStage);
           break;
         default:
@@ -68,15 +121,45 @@ abstract class BaseDuelService implements IDuelService {
 
   @override
   Future<void> connect(Uri address) async {
+    _lastAddress = address;
+    _leaveRequested = false;
     await connection.connect(address);
+    // 重连时旧的订阅必须取消，否则同一个消息会被消费两次
+    // （重复 respond、状态被写两遍）。
+    await _connectionSub?.cancel();
     _connectionSub = connection.messages.listen(_onServerMessage);
+  }
+
+  /// 是否有足够信息重连（地址 + 房间口令都在）。
+  bool get canRejoin => _lastAddress != null && _lastPassword != null;
+
+  /// 断线重连：用同一地址与房间口令重新连接并重新进房。
+  ///
+  /// 注意：ygopro 的 CTOS_JOIN_GAME 里 gameId 由服务端分配且客户端拿不到
+  /// （STOC_JOIN_GAME 不下发），所以对 233 的 AI 房来说这只是「重新开一局」；
+  /// 对能拿回同一口令的大厅房，服务端会把座位还给原玩家。
+  Future<void> rejoin() async {
+    final address = _lastAddress;
+    final password = _lastPassword;
+    if (address == null || password == null) {
+      throw StateError('无法重连：缺少服务器地址或房间口令');
+    }
+    await connect(address);
+    enterRoom(password);
   }
 
   @override
   Future<void> disconnect() async {
+    // 标志先置位：状态事件是异步派发的，等到 await 结束再置会漏。
+    _leaveRequested = true;
     await _connectionSub?.cancel();
     if (_connState is! ConnectionDisconnected) {
       await connection.disconnect();
+    } else if (_roomStage is! RoomNotJoined) {
+      // 连接已经断了（服务端先关的）：不会再收到状态事件，
+      // 主动离房时必须自己把房态归位，否则页面等不到 RoomNotJoined 卡死。
+      _roomStage = const RoomNotJoined();
+      _roomStageController.add(_roomStage);
     }
   }
 
@@ -400,6 +483,13 @@ abstract class BaseDuelService implements IDuelService {
         players: players,
         observerCount: _obsOf(_roomStage),
       ),
+      // 断线态也要跟着玩家列表刷新（重连前玩家可能已被服务端移出）。
+      RoomDisconnected(:final reason, :final lastStage) => RoomDisconnected(
+        players: players,
+        observerCount: _obsOf(_roomStage),
+        reason: reason,
+        lastStage: lastStage,
+      ),
     };
   }
 
@@ -447,6 +537,12 @@ abstract class BaseDuelService implements IDuelService {
         players: _playersOf(_roomStage),
         observerCount: count,
       ),
+      RoomDisconnected(:final reason, :final lastStage) => RoomDisconnected(
+        players: _playersOf(_roomStage),
+        observerCount: count,
+        reason: reason,
+        lastStage: lastStage,
+      ),
     };
   }
 
@@ -465,6 +561,8 @@ abstract class BaseDuelService implements IDuelService {
 
   @override
   void enterRoom(String password) {
+    _lastPassword = password;
+    _leaveRequested = false;
     console.log('enterRoom: $password');
     _send(
       YgoCtosMsg.joinGame(

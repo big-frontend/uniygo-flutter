@@ -18,10 +18,10 @@ import 'field/duel_field_page.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
-import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
-import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 
 // 条件导出分发器：Web 上解析到 ocgcore_web_debug_web.dart（真实探测），
@@ -56,13 +56,13 @@ class DuelRoomPage extends StatelessWidget {
           // 战场四个子状态在房间 scope 内重建（不 override 会解析到 parent
           // 容器变成跨房间单例）；协调器读取子状态并负责流订阅回收。
           duelBoardProvider.overrideWith(DuelBoardNotifier.new),
-          duelHudProvider.overrideWith(DuelHudNotifier.new),
+          duelStatusProvider.overrideWith(DuelStatusNotifier.new),
           duelEffectProvider.overrideWith(DuelEffectNotifier.new),
           duelChainProvider.overrideWith(DuelChainNotifier.new),
           duelLogProvider.overrideWith(DuelLogNotifier.new),
           selectProvider.overrideWith(SelectNotifier.new),
           cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
-          fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
+          inspectorProvider.overrideWith(InspectorNotifier.new),
           duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
           // 连接生命周期钩子必须在房间 scope 内实例化：它只 watch 应用级
           // duelServiceProvider，不 override 会解析到根容器，onDispose 只在
@@ -181,9 +181,9 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
     // 与 backHome 里的显式 disconnect 幂等共存。
     ref.watch(roomConnectionLifetimeProvider);
     // 房间玩家列表（日志文案中的玩家名）同步到对局 store。
-    // 玩家列表是 hud 子状态，归 DuelHudNotifier 管。
+    // 玩家列表是 hud 子状态，归 DuelStatusNotifier 管。
     ref.listen(duelRoomProvider.select((s) => s.players), (prev, next) {
-      ref.read(duelHudProvider.notifier).syncPlayers(next);
+      ref.read(duelStatusProvider.notifier).syncPlayers(next);
     });
     // 服务器错误 → SnackBar（替代原 build 内 addPostFrameCallback 写法）。
     ref.listen(duelRoomProvider.select((s) => s.errorMessage), (prev, next) {
@@ -198,6 +198,18 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
     // 这里补做导航兜底（若主动退出方在断开期间被销毁，保证仍能离房）；
     // 服务器踢人/断连（未走 backHome）时负责完整离房流程。
     ref.listen(duelRoomProvider.select((s) => s.stage), (prev, next) {
+      // 断线（服务端关闭连接/网络重置）：停留并给「重连 / 返回首页」两个出口。
+      if (next is RoomDisconnected) {
+        if (prev is! RoomDisconnected) {
+          showDisconnectDialog(
+            context: context,
+            ref: ref,
+            canReconnect: true,
+            wasInDuel: next.wasInDuel,
+          );
+        }
+        return;
+      }
       if (prev is! RoomNotJoined && next is RoomNotJoined) {
         unawaited(leaveRoomAfterNotJoined(context, ref));
       }

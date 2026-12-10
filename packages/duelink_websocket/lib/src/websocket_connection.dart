@@ -21,7 +21,7 @@ class WebSocketConnection implements DuelConnection {
     try {
       console.log('Connecting to wss://${address.host}:${address.port}');;
       _channel = WebSocketChannel.connect(address);
-      await _channel!.ready;
+      await _channel!.ready.timeout(const Duration(seconds: 10));
       _state = ConnectionConnected();
       _stateController.add(_state);
       _channel!.stream.listen(
@@ -48,6 +48,15 @@ class WebSocketConnection implements DuelConnection {
           _stateController.add(_state);
         },
       );
+      // 与 TCP 实现同理：写端错误从 sink.done 上抛，不接住就是未捕获
+      // 异常，连接状态也不会降级。
+      unawaited(
+        _channel!.sink.done.then((_) {}, onError: (Object error) {
+          console.log('WebSocket sink done with error: $error');
+          _state = ConnectionDisconnected();
+          _stateController.add(_state);
+        }),
+      );
     } catch (e) {
       _state = ConnectionError(message: '$e');
       _stateController.add(_state);
@@ -65,7 +74,8 @@ class WebSocketConnection implements DuelConnection {
     }
     try {
       _channel!.sink.add(encodeCtos(msg));
-    } on StateError catch (e) {
+    } catch (e) {
+      // 关闭/重置后的写入一律降级为断线，不进上层异常路径。
       console.log('Ignoring send on closed socket: $e');
       _state = ConnectionDisconnected();
       _stateController.add(_state);
@@ -77,8 +87,13 @@ class WebSocketConnection implements DuelConnection {
 
   @override
   Future<void> disconnect() async {
-    await _channel?.sink.close();
+    final channel = _channel;
     _channel = null;
+    try {
+      await channel?.sink.close();
+    } catch (e) {
+      console.log('Ignoring websocket close error: $e');
+    }
     _state = ConnectionDisconnected();
     _stateController.add(_state);
   }

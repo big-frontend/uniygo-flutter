@@ -5,7 +5,7 @@ import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
-import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/game.dart';
@@ -86,7 +86,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
   /// 同一次回调里只读一次，保证一份快照内部不会新旧混用。
   FieldSnapshot _readField() => (
     board: ref.read(duelBoardProvider),
-    hud: ref.read(duelHudProvider),
+    hud: ref.read(duelStatusProvider),
     effect: ref.read(duelEffectProvider),
     chain: ref.read(duelChainProvider),
   );
@@ -107,7 +107,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
 
     _playbackSubs.addAll([
       ref.listenManual(duelBoardProvider, (_, _) => onSubChanged()),
-      ref.listenManual(duelHudProvider, (_, _) => onSubChanged()),
+      ref.listenManual(duelStatusProvider, (_, _) => onSubChanged()),
       ref.listenManual(duelEffectProvider, (_, _) => onSubChanged()),
       ref.listenManual(duelChainProvider, (_, _) => onSubChanged()),
       ref.listenManual(selectProvider, (_, _) => _syncHighlights()),

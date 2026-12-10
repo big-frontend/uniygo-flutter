@@ -2,39 +2,46 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../duel/states/select_state.dart';
+import '../duel/states/random_event_state.dart';
 
-/// 抛硬币 / 掷骰子的结果揭示层。
+/// 随机判定事件的揭示层（抛硬币 / 掷骰子 / 随机选中 / 猜拳结果）。
 ///
-/// 数据来自 [SelectState.tossEvent] + [SelectState.tossTick]：每次结果到达
+/// 数据来自 [RandomEventState.event] + [RandomEventState.tick]：每次事件到达
 /// tick 自增，本层据此播放一次性揭示动画（放大回弹 + 停留 + 淡出），
 /// 不拦截点击（IgnorePointer）。
+///
+/// 为什么四种事件共用一层：它们同属「随机判定」，都是一次性、只展示、
+/// 不需要回包；各自一套浮层会让 tick/动画/停留时长各写一遍。分支差异只在
+/// 面板内容（硬币点数 / 骰面 / 选中张数 / 双方出拳），由 [_EventPanel] 承担。
+///
+/// 猜拳**出题**（[RpsChallenge]）不走这里：它由 `DuelRpsDialog` 独占展示，
+/// 本层遇到它会直接不渲染，避免同一个题面弹两次。
 ///
 /// 纯展示组件：event / tick / isSelf 全部由调用方（三个房间的场地页与
 /// debug 预览页）从 provider 取好后注入；tick 变化经 [didUpdateWidget]
 /// 比较触发动画（替代原来的 ref.listen 订阅）。
-class TossResultOverlay extends StatefulWidget {
-  const TossResultOverlay({
+class RandomEventOverlay extends StatefulWidget {
+  const RandomEventOverlay({
     super.key,
     required this.event,
     required this.tick,
     required this.isSelf,
   });
 
-  /// 最近一次抛硬币/掷骰子的结果（selectProvider.tossEvent）。
-  final TossEvent? event;
+  /// 最近一次随机判定事件（randomEventProvider.event）。
+  final RandomEvent? event;
 
-  /// 结果序号（selectProvider.tossTick）：每来一次新结果自增。
+  /// 事件序号（randomEventProvider.tick）：每来一次新事件自增。
   final int tick;
 
-  /// 该结果是否由我方发起（event.player == board.myController）。
+  /// 该事件是否由我方发起（event.player == board.myController）。
   final bool isSelf;
 
   @override
-  State<TossResultOverlay> createState() => _TossResultOverlayState();
+  State<RandomEventOverlay> createState() => _RandomEventOverlayState();
 }
 
-class _TossResultOverlayState extends State<TossResultOverlay>
+class _RandomEventOverlayState extends State<RandomEventOverlay>
     with SingleTickerProviderStateMixin {
   static const Duration _hold = Duration(milliseconds: 1200);
 
@@ -54,27 +61,26 @@ class _TossResultOverlayState extends State<TossResultOverlay>
     ),
   ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
 
-  /// 已播放过的序号，避免同一结果重复播放。
+  /// 已播放过的序号，避免同一事件重复播放。
   int _playedTick = 0;
-  TossEvent? _event;
+  RandomEvent? _event;
   Timer? _hideTimer;
 
   @override
   void initState() {
     super.initState();
-    // 挂载时把当前序号记为已播放：只对「新到达」的结果播动画。
+    // 挂载时把当前序号记为已播放：只对「新到达」的事件播动画。
     _playedTick = widget.tick;
   }
 
   @override
-  void didUpdateWidget(covariant TossResultOverlay oldWidget) {
+  void didUpdateWidget(covariant RandomEventOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 原实现用 ref.listen(selectProvider.select((s) => s.tossTick)) 播动画；
-    // 纯组件改为比较 tick 是否前进，语义一致（同一 tick 不重播）。
     if (widget.tick == _playedTick) return;
     _playedTick = widget.tick;
     final event = widget.event;
-    if (event != null) _play(event);
+    // 猜拳出题由 DuelRpsDialog 展示，这里不重复弹。
+    if (event != null && event is! RpsChallenge) _play(event);
   }
 
   @override
@@ -84,7 +90,7 @@ class _TossResultOverlayState extends State<TossResultOverlay>
     super.dispose();
   }
 
-  void _play(TossEvent event) {
+  void _play(RandomEvent event) {
     _hideTimer?.cancel();
     setState(() => _event = event);
     _controller.forward(from: 0);
@@ -102,22 +108,35 @@ class _TossResultOverlayState extends State<TossResultOverlay>
       child: Center(
         child: ScaleTransition(
           scale: _scale,
-          child: _TossPanel(event: event, isSelf: widget.isSelf),
+          child: _EventPanel(event: event, isSelf: widget.isSelf),
         ),
       ),
     );
   }
 }
 
-/// 结果面板：标题 + 每个结果一枚硬币/骰子图标。
-class _TossPanel extends StatelessWidget {
-  const _TossPanel({required this.event, required this.isSelf});
+/// 结果面板：标题 + 与事件类型对应的内容（硬币 / 骰面 / 张数 / 出拳）。
+class _EventPanel extends StatelessWidget {
+  const _EventPanel({required this.event, required this.isSelf});
 
-  final TossEvent event;
+  final RandomEvent event;
   final bool isSelf;
+
+  /// 面板标题：类型名 + 归属（无发起者的事件不标归属）。
+  String get _title {
+    final base = switch (event) {
+      CoinToss() => '抛硬币',
+      DiceRoll() => '掷骰子',
+      RandomSelected() => '随机选中',
+      RpsReveal() => '猜拳结果',
+      RpsChallenge() => '猜拳',
+    };
+    if (event.player == null) return base;
+    return base + (isSelf ? '（我方）' : '（对方）');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isCoin = event.kind == TossKind.coin;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
       decoration: BoxDecoration(
@@ -136,7 +155,7 @@ class _TossPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            (isCoin ? '抛硬币' : '掷骰子') + (isSelf ? '（我方）' : '（对方）'),
+            _title,
             style: const TextStyle(
               color: Colors.white70,
               fontSize: 12,
@@ -144,21 +163,73 @@ class _TossPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < event.results.length; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                isCoin
-                    ? _CoinFace(head: event.results[i] == 1)
-                    : _DiceFace(value: event.results[i]),
-              ],
-            ],
-          ),
+          _buildBody(),
         ],
       ),
     );
   }
+
+  Widget _buildBody() {
+    switch (event) {
+      case CoinToss(:final results):
+        final coin = event as CoinToss;
+        return _row([
+          for (var i = 0; i < results.length; i++)
+            _CoinFace(head: coin.isHeads(i)),
+        ]);
+      case DiceRoll(:final results):
+        return _row([for (final face in results) _DiceFace(value: face)]);
+      case RandomSelected(:final count):
+        return Text(
+          '共 $count 张',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        );
+      case RpsReveal(:final mine, :final theirs, :final outcome):
+        final label = switch (outcome) {
+          RpsOutcome.win => '胜',
+          RpsOutcome.lose => '负',
+          RpsOutcome.draw => '平',
+        };
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${handLabelOf(mine)}  vs  ${handLabelOf(theirs)}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        );
+      case RpsChallenge():
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _row(List<Widget> children) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < children.length; i++) ...[
+        if (i > 0) const SizedBox(width: 10),
+        children[i],
+      ],
+    ],
+  );
 }
 
 /// 硬币：正面（1）金色实心 + 「正」，反面（0）灰底 + 「反」。

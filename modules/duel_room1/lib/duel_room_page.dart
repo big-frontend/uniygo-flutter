@@ -10,10 +10,10 @@ import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
-import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
-import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:duel_room1/field/widgets/duel_log_drawer.dart';
 import 'package:duelink/duelink.dart';
@@ -78,14 +78,14 @@ class DuelRoomPage extends StatelessWidget {
             // 四个子 provider 都是 keepAlive 手写 Notifier，各自按房间
             // scope 覆盖，等价原单体 duelFieldProvider 的一次覆盖。
             duelBoardProvider.overrideWith(DuelBoardNotifier.new),
-            duelHudProvider.overrideWith(DuelHudNotifier.new),
+            duelStatusProvider.overrideWith(DuelStatusNotifier.new),
             duelEffectProvider.overrideWith(DuelEffectNotifier.new),
             duelChainProvider.overrideWith(DuelChainNotifier.new),
             // 战报是独立的纯展示状态，同样按房间 scope 重建。
             duelLogProvider.overrideWith(DuelLogNotifier.new),
             selectProvider.overrideWith(SelectNotifier.new),
             cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
-            fieldOverlayProvider.overrideWith(FieldOverlayNotifier.new),
+            inspectorProvider.overrideWith(InspectorNotifier.new),
             duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
             // 连接生命周期钩子必须在房间 scope 内实例化：它只 watch 应用级
             // duelServiceProvider，不 override 会解析到根容器，onDispose 只在
@@ -302,7 +302,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     ref.watch(roomConnectionLifetimeProvider);
     // 房间玩家列表（日志文案中的玩家名）同步到对局状态。
     ref.listen(duelRoomProvider.select((s) => s.players), (prev, next) {
-      ref.read(duelHudProvider.notifier).syncPlayers(next);
+      ref.read(duelStatusProvider.notifier).syncPlayers(next);
     });
     // 服务器错误 → SnackBar。
     ref.listen(duelRoomProvider.select((s) => s.errorMessage), (prev, next) {
@@ -318,13 +318,16 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     // 服务器踢人/断连（未走 backHome）时负责完整离房流程。
     ref.listen(duelRoomProvider.select((s) => s.stage), (prev, next) {
       _handleStagePageTransition(prev, next);
-      if (prev is! RoomNotJoined && next is RoomNotJoined) {
+      // 两种断开都要处理：主动离房/被踢（RoomNotJoined），以及
+      // 服务端关闭连接/网络重置（RoomDisconnected，可重连）。
+      if ((prev is! RoomNotJoined && next is RoomNotJoined) ||
+          next is RoomDisconnected) {
         // MSG_WIN 可能还排在节奏泵队列里（观战/爆发积压，服务器在关
         // 连接前的最后一个 TCP 段才发结果）：hasPendingWin 把它算作
         // 已有结果，否则正常结算会被误判成意外断连。
         final router = ref.read(duelMessageRouterProvider.notifier);
         final hasResult =
-            ref.read(duelHudProvider).duelResult != null ||
+            ref.read(duelStatusProvider).duelResult != null ||
             router.hasPendingWin;
         // 决斗刚结束就被断开（AI 对决的本地服务端在 MSG_WIN 后立即
         // 关连接）：停留展示结算弹窗，导航由其「返回首页」按钮触发。
@@ -349,7 +352,15 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted || _disconnectDialogOpen) return;
             _disconnectDialogOpen = true;
-            showDisconnectDialog(context: context, ref: ref).whenComplete(() {
+            showDisconnectDialog(
+              context: context,
+              ref: ref,
+              // 只有 RoomDisconnected 能重连：RoomNotJoined 是主动离房
+              // 或被踢，重进没有意义。
+              canReconnect: next is RoomDisconnected,
+              // 断线发生在对局中：文案明确「本局已结束」，避免玩家以为能续上。
+              wasInDuel: next is RoomDisconnected && next.wasInDuel,
+            ).whenComplete(() {
               _disconnectDialogOpen = false;
             });
           });
@@ -360,7 +371,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     });
     // 断连弹窗弹出期间 MSG_WIN 才消费到（结果曾排在节奏泵队列里）：
     // 关掉断连弹窗，结算弹窗随之按既有 roundResult 逻辑挂载。
-    ref.listen(duelHudProvider.select((s) => s.duelResult), (prev, next) {
+    ref.listen(duelStatusProvider.select((s) => s.duelResult), (prev, next) {
       if (next != null && _disconnectDialogOpen) {
         _disconnectDialogOpen = false;
         Navigator.of(context, rootNavigator: true).pop();
@@ -368,7 +379,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     });
     final room = ref.watch(duelRoomProvider);
     final roundResult = ref.watch(
-      duelHudProvider.select((s) => s.duelResult),
+      duelStatusProvider.select((s) => s.duelResult),
     );
     final effectiveRoundResult = _resultDismissal.effective(roundResult);
     final stage = room.stage;

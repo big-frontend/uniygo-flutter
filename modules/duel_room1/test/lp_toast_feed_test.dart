@@ -4,7 +4,7 @@
 /// 同侧同类型 0.8s 内连续变动合并累加，避免连锁烧血刷屏。
 library;
 
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:duel_room1/field/fx/lp_toast_feed.dart';
 import 'package:flutter_test/flutter_test.dart';
 

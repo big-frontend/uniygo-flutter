@@ -11,6 +11,8 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
+  applog:
+    path: ../../packages/applog
   flutter_localizations:
     sdk: flutter
   intl: any

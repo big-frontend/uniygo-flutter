@@ -37,7 +37,10 @@ bool shouldHoldForDuelResult({
   required RoomStage next,
   required bool hasDuelResult,
 }) {
-  return prev is RoomDuelEnded && next is RoomNotJoined && hasDuelResult;
+  if (!hasDuelResult || prev is! RoomDuelEnded) return false;
+  // 断线现在落在 RoomDisconnected（主动离房仍是 RoomNotJoined），
+  // 两种都要走「停留展示结算」，否则 AI 房打完即断的结算会被吞掉。
+  return next is RoomNotJoined || next is RoomDisconnected;
 }
 
 /// 断连/被踢时是否应「页面内弹窗提醒」而不是静默自动离房。
@@ -53,7 +56,10 @@ bool shouldPromptDisconnect({
   required bool isLeaving,
   required bool hasDuelResult,
 }) {
-  if (prev is RoomNotJoined || next is! RoomNotJoined) return false;
+  if (prev is RoomNotJoined) return false;
+  // 非预期断开有两种落点：主动离房/被踢仍是 RoomNotJoined，
+  // 服务端关闭连接/网络重置则是 RoomDisconnected。
+  if (next is! RoomNotJoined && next is! RoomDisconnected) return false;
   if (isLeaving) return false;
   return !shouldHoldForDuelResult(
     prev: prev,
@@ -163,7 +169,7 @@ class DuelRoomState {
   /// 服务端的 match 胜负判定不回传给客户端，客户端只能自己累计。
   ///
   /// 累计入口是 [DuelRoomNotifier.recordMatchResult]，由房间页在
-  /// `duelHudProvider.duelResult` 首次出现时调用一次（换备阶段结算页
+  /// `duelStatusProvider.duelResult` 首次出现时调用一次（换备阶段结算页
   /// 关闭、下一局开始前完成）。
   ///
   /// 已知偏差：断线重连后本机状态从零开始，看不到断线前已打的局。这是

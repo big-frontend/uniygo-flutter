@@ -8,7 +8,7 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/multi_card_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';

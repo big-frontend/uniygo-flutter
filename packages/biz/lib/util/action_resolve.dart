@@ -2,7 +2,7 @@
 //
 // 从 duel_field_derived.dart 的纯函数区整体迁入（原 1–395 行），函数体与
 // 注释保持原样，只调整可见性：被另一个库的 provider 文件（duel_action_menu_
-// provider / multi_card_provider / zone_highlight_provider）与页面调用的去掉
+// provider / inspector_provider / zone_highlight_provider）与页面调用的去掉
 // 下划线改 camelCase，纯内部 helper 保持 private。
 //
 // 两处刻意的例外：
@@ -10,7 +10,7 @@
 //   公开入口 resolveFieldActions 同名，会被遮蔽，故保持 private——它只被本
 //   文件的入口调用，不需要跨库可见。
 // - 需要 Notifier 类型的两段（菜单 onTap 的 dispatch、手牌卡信息查表）随
-//   菜单 provider 一起搬到 duel_action_menu_provider.dart：本文件不 import
+//   菜单 provider 一起搬到 action_menu_provider.dart：本文件不 import
 //   Riverpod，只依赖不可变状态模型，便于单测直接调用。
 
 import 'package:applog/console.dart' as console;

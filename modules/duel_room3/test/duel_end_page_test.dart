@@ -7,8 +7,8 @@
 /// - 结算页是平级 tab 页（无遮罩），空结果时退化为空白占位。
 library;
 
-import 'package:biz/duel/field/duel_hud_provider.dart';
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/states/duel_log_state.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
@@ -35,8 +35,8 @@ void main() {
   }) async {
     final container = ProviderContainer(
       overrides: [
-        duelHudProvider.overrideWithValue(
-          DuelHudState(
+        duelStatusProvider.overrideWithValue(
+          DuelStatusState(
             duelResult: result,
             turnCount: turnCount,
             startLp: startLp,

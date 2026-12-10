@@ -65,7 +65,7 @@ final class DuelBoardNotifierProvider
   }
 }
 
-String _$duelBoardNotifierHash() => r'e26092664982b80a46d319099c79bdcf21e44287';
+String _$duelBoardNotifierHash() => r'2ef26b3ced881b877a13bb46b267e9048770927c';
 
 /// 场地事实的 Notifier：MSG_* 中「牌在哪、还剩几张、牌怎么动」的写逻辑。
 ///

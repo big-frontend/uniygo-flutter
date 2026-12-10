@@ -1,5 +1,6 @@
 import 'package:biz/duel/field/card_confirm_provider.dart';
-import 'package:biz/duel/field/field_overlay_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
+import 'package:biz/duel/field/action_menu_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -64,8 +65,8 @@ class DuelShortcuts extends ConsumerWidget {
   /// ESC 关闭优先级：越上层的浮层越先关闭。
   /// 返回 true 表示消费了事件。
   bool _handleEscape(WidgetRef ref) {
-    final overlay = ref.read(fieldOverlayProvider);
-    final overlayN = ref.read(fieldOverlayProvider.notifier);
+    final overlay = ref.read(inspectorProvider);
+    final overlayN = ref.read(inspectorProvider.notifier);
     final select = ref.read(selectProvider);
     final selectN = ref.read(selectProvider.notifier);
 
@@ -76,19 +77,19 @@ class DuelShortcuts extends ConsumerWidget {
     }
 
     // 2. 区域浏览器
-    if (overlay.openMultiCardKey != null) {
+    if (ref.read(inspectorProvider).multiCardKey != null) {
       overlayN.closeMultiCardInspector();
       return true;
     }
 
     // 3. 阶段动作菜单
-    if (overlay.showPhaseMenu) {
-      overlayN.setPhaseMenuVisible(false);
+    if (ref.read(phaseMenuOpenProvider)) {
+      ref.read(actionMenuProvider.notifier).close();
       return true;
     }
 
     // 4. 手牌或场上操作菜单：统一清掉本地弹层。
-    if (overlay.selectedHandSequence != null || overlay.selectedFieldCard != null) {
+    if (ref.read(actionMenuProvider) != null) {
       overlayN.clearLocalUi();
       return true;
     }

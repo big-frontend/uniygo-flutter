@@ -14,8 +14,8 @@ import 'dart:typed_data';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_field_orchestrator.dart';
-import 'package:biz/duel/field/duel_hud_provider.dart';
-import 'package:biz/duel/states/duel_hud_state.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -139,7 +139,7 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  DuelHudState hud() => container.read(duelHudProvider);
+  DuelStatusState hud() => container.read(duelStatusProvider);
   DuelBoardState board() => container.read(duelBoardProvider);
 
   /// MSG_START 是复合消息，走编排层按「board 事实 → hud 事实」分发。

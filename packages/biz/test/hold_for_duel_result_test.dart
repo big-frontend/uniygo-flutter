@@ -99,6 +99,47 @@ void main() {
       );
     });
 
+    test('出结算即断线（RoomDisconnected）→ 停留展示结算', () {
+      expect(
+        shouldHoldForDuelResult(
+          prev: const RoomDuelEnded(),
+          next: const RoomDisconnected(reason: 'x', lastStage: RoomDuelEnded()),
+          hasDuelResult: true,
+        ),
+        isTrue,
+      );
+    });
+
+    test('对局中断线（RoomDisconnected、无结果）→ 弹窗（可重连）', () {
+      expect(
+        shouldPromptDisconnect(
+          prev: const RoomInDuel(isFirstTurn: true),
+          next: const RoomDisconnected(
+            reason: 'x',
+            lastStage: RoomInDuel(isFirstTurn: true),
+          ),
+          isLeaving: false,
+          hasDuelResult: false,
+        ),
+        isTrue,
+      );
+    });
+
+    test('主动退出时即使落成 RoomDisconnected 也不弹窗', () {
+      expect(
+        shouldPromptDisconnect(
+          prev: const RoomInDuel(isFirstTurn: true),
+          next: const RoomDisconnected(
+            reason: 'x',
+            lastStage: RoomInDuel(isFirstTurn: true),
+          ),
+          isLeaving: true,
+          hasDuelResult: false,
+        ),
+        isFalse,
+      );
+    });
+
     test('非 RoomNotJoined 转换 → 不停留', () {
       expect(
         shouldHoldForDuelResult(

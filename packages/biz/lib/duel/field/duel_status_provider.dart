@@ -7,12 +7,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'duel_board_provider.dart';
 import 'duel_log_provider.dart';
-import '../states/duel_hud_state.dart';
+import '../states/duel_status_state.dart';
 
-part 'duel_hud_provider.g.dart';
+part 'duel_status_provider.g.dart';
 
 // ──────────────────────────────────────────
-// Notifier：只写 DuelHudState
+// Notifier：只写 DuelStatusState
 // ──────────────────────────────────────────
 
 /// 双方状态（LP/阶段/计时/胜负）的 Notifier。
@@ -23,7 +23,7 @@ part 'duel_hud_provider.g.dart';
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 @Riverpod(keepAlive: true)
-class DuelHudNotifier extends _$DuelHudNotifier {
+class DuelStatusNotifier extends _$DuelStatusNotifier {
   Timer? _timeLimitTimer;
 
   /// 战报另立 provider：本类只做转发。
@@ -31,9 +31,9 @@ class DuelHudNotifier extends _$DuelHudNotifier {
   bool _disposed = false;
 
   @override
-  DuelHudState build() {
+  DuelStatusState build() {
     ref.onDispose(() => _disposed = true);
-    return const DuelHudState();
+    return const DuelStatusState();
   }
 
   /// 我方引擎玩家编号（board 字段）：只读取用，不登记依赖。

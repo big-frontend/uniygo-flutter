@@ -3,6 +3,7 @@ import 'package:duel_room1/field/widgets/inspector/card_detail_drawer.dart';
 import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:biz/duel/states/action_menu_state.dart';
 
 /// 区域浏览面板的非模态契约测试。
 ///

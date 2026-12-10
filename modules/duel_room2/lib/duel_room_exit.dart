@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:biz/duel/field/duel_hud_provider.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 
 /// 退出决斗前的确认弹窗。
@@ -107,7 +107,7 @@ Future<void> backHome(
   // 这里直接返回，由 leaveRoomAfterNotJoined 用房间页自身的 ref 完成导航。
   if (!context.mounted) return;
   // 结算结果归 hud 子状态。
-  final duelResult = ref.read(duelHudProvider).duelResult;
+  final duelResult = ref.read(duelStatusProvider).duelResult;
   console.log('backHome: duelResult=$duelResult');
   // 单次导航直达目标：有结算去结算页，否则回首页
   // （旧实现先 go('/') 再 go('/duel-result')，多一次无谓跳转）。
@@ -141,7 +141,7 @@ Future<void> leaveRoomAfterNotJoined(
     await ref.read(duelServiceProvider).disconnect();
     if (!context.mounted) return;
   }
-  final duelResult = ref.read(duelHudProvider).duelResult;
+  final duelResult = ref.read(duelStatusProvider).duelResult;
   if (duelResult != null) {
     context.go('/duel-result', extra: duelResult);
   } else {
@@ -158,4 +158,64 @@ void backHomeAfterDuel(BuildContext context) {
   duelRoomServiceContainer.read(ygoSoundServiceProvider).playBackNavigation();
   unawaited(duelRoomServiceContainer.read(duelServiceProvider).disconnect());
   context.go('/');
+}
+
+Future<void> showDisconnectDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  bool canReconnect = false,
+  bool wasInDuel = false,
+}) {
+  return showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      title: const Text('连接已断开'),
+      content: Text(
+        canReconnect
+            ? (wasInDuel
+                  ? '与服务器的连接已中断，本局对局已结束。可以尝试重连（AI 房间会重新开一局），或返回首页。'
+                  : '与服务器的连接已中断。可以尝试重连（AI 房间会重新开一局），或返回首页。')
+            : '与服务器的连接已中断，无法继续对局。',
+      ),
+      actions: [
+        if (canReconnect)
+          FilledButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              unawaited(reconnectOrLeave(context, ref));
+            },
+            child: const Text('重连'),
+          ),
+        if (canReconnect)
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              unawaited(leaveRoomAfterNotJoined(context, ref));
+            },
+            child: const Text('返回首页'),
+          )
+        else
+          FilledButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              unawaited(leaveRoomAfterNotJoined(context, ref));
+            },
+            child: const Text('返回首页'),
+          ),
+      ],
+    ),
+  );
+}
+
+/// 断线重连：失败（缺地址/口令、连不上）时直接退回离房流程，
+/// 不把玩家卡在一个重连不了的弹窗里。
+Future<void> reconnectOrLeave(BuildContext context, WidgetRef ref) async {
+  try {
+    await ref.read(duelRoomProvider.notifier).reconnect();
+  } catch (e) {
+    console.log('reconnect failed: $e');
+    if (!context.mounted) return;
+    unawaited(leaveRoomAfterNotJoined(context, ref));
+  }
 }

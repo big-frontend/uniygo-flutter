@@ -4,6 +4,7 @@ import 'package:biz/duel/states/duel_menu.dart';
 import '../card/card_widget.dart';
 import '../../../theme/hud_theme.dart';
 import '../../duel_field_page.dart';
+import 'package:biz/duel/states/action_menu_state.dart';
 
 /// 「可发动」的统一强调色。
 ///
@@ -51,7 +52,7 @@ class MultiCardInspector extends StatefulWidget {
   /// 当前窗口下可发动/可召唤的卡位（multiCardActivatableSequencesProvider）。
   final Set<int> activatableSequences;
 
-  /// 面板内选中的卡位（fieldOverlayProvider.selectedMultiCardSequence）。
+  /// 面板内选中的卡位（inspectorProvider.selectedMultiCardSequence）。
   final int? selectedSequence;
 
   /// 该区域服务端记录的卡数（board.getZoneCodes(zoneKey).length）：
@@ -65,7 +66,7 @@ class MultiCardInspector extends StatefulWidget {
   /// 点卡 = 选中（驱动动作菜单）+ 检视；动作回包由页面侧分发。
   final void Function(MultiCardEntry entry) onCardTap;
 
-  /// 关闭面板（fieldOverlayProvider.closeMultiCardInspector）。
+  /// 关闭面板（inspectorProvider.closeMultiCardInspector）。
   final VoidCallback onClose;
 
   /// 面板宽度：4 列 78px 卡图刚好放得下。
