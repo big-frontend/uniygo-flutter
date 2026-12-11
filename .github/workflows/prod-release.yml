@@ -41,6 +41,11 @@ on:
         required: true
         default: false
         type: boolean
+      milestone:
+        description: '关联里程碑（如 v1.3.0）。填写后自动汇总其中已完成需求写入 Release Notes；留空则用 Repo Variable RELEASE_MILESTONE，仍无则仅保留自动生成说明'
+        required: false
+        default: ''
+        type: string
 
 env:
   FLUTTER_VERSION: '3.47.0'
@@ -555,12 +560,60 @@ jobs:
       - name: List artifacts
         run: ls -la artifacts/ || true
 
+      - name: Generate release notes from milestone
+        id: milestone_notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MILESTONE: ${{ inputs.milestone || vars.RELEASE_MILESTONE }}
+        run: |
+          set -euo pipefail
+          NOTES_FILE="$RUNNER_TEMP/release_notes.md"
+          : > "$NOTES_FILE"
+
+          if [ -n "$MILESTONE" ]; then
+            MNUM=$(gh api "repos/${GITHUB_REPOSITORY}/milestones" \
+              | jq -r --arg m "$MILESTONE" '.[] | select(.title == $m) | .number' | head -1 || true)
+            if [ -n "$MNUM" ]; then
+              # issues API 会把 PR 也返回，需排除；只统计已关闭的需求。
+              CLOSED=$(gh api "repos/${GITHUB_REPOSITORY}/issues?milestone=${MNUM}&state=closed&per_page=100" \
+                --jq '[.[] | select(.pull_request == null)]' || echo "[]")
+              COUNT=$(printf '%s' "$CLOSED" | jq 'length')
+              if [ "$COUNT" -gt 0 ]; then
+                {
+                  echo "## 本版本完成的需求"
+                  echo ""
+                  echo "| 需求 | 优先级 | 模块 |"
+                  echo "| --- | --- | --- |"
+                  printf '%s' "$CLOSED" | jq -r '.[] | "| [#\(.number) \(.title)](\(.html_url)) | \(.labels | map(select(.name | startswith("priority:")) | .name) | join(",")) | \(.labels | map(select(.name | startswith("module:")) | .name) | join(",")) |"'
+                  echo ""
+                } >> "$NOTES_FILE"
+              fi
+
+              OPEN_COUNT=$(gh api "repos/${GITHUB_REPOSITORY}/issues?milestone=${MNUM}&state=open&per_page=100" \
+                --jq '[.[] | select(.pull_request == null)] | length' || echo "0")
+              if [ "${OPEN_COUNT:-0}" -gt 0 ]; then
+                echo "> 注意：另有 ${OPEN_COUNT} 条需求未完成，应已顺延至下一版本。" >> "$NOTES_FILE"
+                echo "" >> "$NOTES_FILE"
+              fi
+            else
+              echo "::warning::未找到里程碑 ${MILESTONE}，跳过需求汇总。"
+            fi
+          fi
+
+          if [ -s "$NOTES_FILE" ]; then
+            echo "=== 生成的 Release Notes ==="
+            cat "$NOTES_FILE"
+          else
+            echo "未指定里程碑，保留 GitHub 自动生成的 Release Notes。"
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
           name: Release ${{ env.TAG }}
+          body_path: ${{ runner.temp }}/release_notes.md
           generate_release_notes: true
           draft: false
           prerelease: false

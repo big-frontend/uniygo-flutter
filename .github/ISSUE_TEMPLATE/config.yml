@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 玩法提案 / 玩家反馈
+    url: https://github.com/electrolyteJ/uniygo-flutter/discussions
+    about: 玩法想法、规则提案、玩家反馈先在 Discussions 讨论，方案成熟后再提炼为 Issue。
+  - name: 使用与部署文档
+    url: https://electrolytej.github.io/uniygo-flutter/
+    about: 构建、部署与版本说明，先查文档再提问题。
