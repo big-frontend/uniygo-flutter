@@ -573,12 +573,19 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       );
     }
 
-    /// 牌堆顶牌的**可见**卡码：只看最后一项——最后一张是里侧（0）就
-    /// 必须画卡背，不能拿更早的明牌顶上去（里侧除外的顶牌是不能看的）。
+    /// 牌堆顶牌的**可见**卡码：从后往前找最后一张已知明牌。
+    ///
+    /// 牌堆在场景里只是「一摞」的示意，没有真正的顶牌：只要这一摞里存在
+    /// **表侧**的卡（卡码 > 0），显示它的卡面是合法信息；整摞都是里侧
+    /// （0，如强欲而贪欲之壶的里侧除外）才画卡背。
+    ///
+    /// 不能反过来「只看最后一项」：卡码列表按 sequence 排，里侧/表侧混在
+    /// 一起时最后一项可能恰好是里侧卡，于是整堆明明有明牌却只看到卡背。
     int? topFaceUpCode(List<int> codes) {
-      if (codes.isEmpty) return null;
-      final last = codes.last;
-      return last > 0 ? last : null;
+      for (final code in codes.reversed) {
+        if (code > 0) return code;
+      }
+      return null;
     }
 
     final counts = _pileCounts(board);
@@ -655,6 +662,18 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     if (deckCenter == null) return;
     final count = event.codes.length;
     final opening = count >= 5;
+    // 手牌内容随 MSG_DRAW 立刻进了 board，飞牌还在空中：先把落点槽位藏
+    // 起来，飞到再揭示，否则扇形里先冒一张、空中再飞一张，像抽了两张。
+    final fan = isSelf ? handFanSelf : handFanOpp;
+    final start = fan.codes.length - count;
+    final startIndex = start < 0 ? 0 : start;
+    fan.conceal([for (var i = 0; i < count; i++) startIndex + i]);
+    // 兜底：飞牌事件被合并/丢弃时（历史上踩过）不能让手牌永久隐形。
+    unawaited(
+      Future<void>.delayed(const Duration(seconds: 3)).then((_) {
+        if (_gate.isReady) fan.revealAllConcealed();
+      }),
+    );
     for (var i = 0; i < count; i++) {
       // 己方抽牌（含明牌）展示卡图；对方抽牌只见卡背（隐私）
       final code = event.codes[i];
@@ -666,6 +685,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
         faceCode: faceCode,
         duration: opening ? 0.4 : 0.32,
         targetOverride: Field3DLayout.handFanTarget(i, count, self: isSelf),
+        onArrived: () => fan.reveal(startIndex + i),
       );
     }
   }

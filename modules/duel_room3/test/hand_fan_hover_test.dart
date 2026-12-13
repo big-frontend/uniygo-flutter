@@ -162,7 +162,7 @@ void main() {
       expect(fan.selectableSequences, {0, 2});
     });
 
-    test('悬停让位：悬停那张抬起，左右相邻各让开 0.035 世界单位，其余不动', () {
+    test('悬停让位：悬停那张抬起，左右相邻各让开 0.02 世界单位，其余不动', () {
       final fan = fanOf([1000, 1001, 1002, 1003, 1004]);
       final before = [for (var i = 0; i < 5; i++) fan.cardCenter(i)!];
 
@@ -172,8 +172,8 @@ void main() {
       // 悬停那张抬起（选中抬升之外，再 +0.04 世界单位这个量级）。
       expect(fan.cardCenter(1)!.y, greaterThan(before[1].y));
       // 左右相邻各向外让开 0.02：左减右加。
-      expect(fan.cardCenter(0)!.x, closeTo(before[0].x - 0.035, 1e-6));
-      expect(fan.cardCenter(2)!.x, closeTo(before[2].x + 0.035, 1e-6));
+      expect(fan.cardCenter(0)!.x, closeTo(before[0].x - 0.02, 1e-6));
+      expect(fan.cardCenter(2)!.x, closeTo(before[2].x + 0.02, 1e-6));
       // 更远的牌保持原样。
       expect(fan.cardCenter(3)!.x, closeTo(before[3].x, 1e-6));
       expect(fan.cardCenter(4)!.x, closeTo(before[4].x, 1e-6));
@@ -192,8 +192,8 @@ void main() {
 
       expect(fan.cardCenter(3)!.y, greaterThan(before[3].y));
       // 新的左右相邻：2 号现在在左边、4 号在右边。
-      expect(fan.cardCenter(2)!.x, closeTo(before[2].x - 0.035, 1e-6));
-      expect(fan.cardCenter(4)!.x, closeTo(before[4].x + 0.035, 1e-6));
+      expect(fan.cardCenter(2)!.x, closeTo(before[2].x - 0.02, 1e-6));
+      expect(fan.cardCenter(4)!.x, closeTo(before[4].x + 0.02, 1e-6));
       // 旧悬停位（1 号）与它的左邻（0 号）都回到原位。
       expect(fan.cardCenter(1)!.y, closeTo(before[1].y, 1e-6));
       expect(fan.cardCenter(0)!.x, closeTo(before[0].x, 1e-6));

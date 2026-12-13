@@ -33,6 +33,7 @@ class HandFanProfile {
     required this.boxOverhang,
     this.designedHalfCount = 2,
     this.dropExp = 1,
+    this.radial = false,
   });
 
   /// 己方正面手牌的**统一基准**（设计稿 `648:253`「C/HandFan/Front · 6 张」）。
@@ -115,6 +116,10 @@ class HandFanProfile {
   /// 实测 3.2 → 9.1 → 23.8，中间张只下沉一点点，两侧才明显下沉）。
   final double dropExp;
 
+  /// 放射扇形：卡心落在半径 R 的圆弧上、绕扇心（卡下方）旋转，
+  /// 而不是「横排 + 各自小角度」。实机观感即一手牌真正被摊开的样子。
+  final bool radial;
+
   /// 本规格是按多少张画的「半张数」（5 张 → 2，6 张 → 2.5）。
   ///
   /// 决定 [dropPerStep] 适用的最大偏离步数：牌再多时按比例收小每步下沉，
@@ -130,6 +135,37 @@ class HandFanProfile {
 
   /// 选中 / 勾选卡的额外上浮（设计 px）。
   static const double activeLift = 18;
+
+  /// 展开规格：卡心间距 = 卡宽 + 6（相邻卡留 6 设计 px 缝，互不遮挡内容）。
+  ///
+  /// 设计稿 648:253 的间距只有 54.4（卡宽 89），5 张时相邻卡叠掉 34px——
+  /// 叠出来像扇子，但每张卡的效果文字会被右边那张盖住。这里给一份「展开」
+  /// 规格：卡面尺寸、弧线、下沉量都不变，只把间距放宽到不遮字。
+  static HandFanProfile selfSpread(int count) {
+    final n = count < 1 ? 1 : count;
+    final half = (n - 1) / 2;
+    final coeff = half <= 0 ? 0.0 : 20.6 / (half * half);
+    return HandFanProfile(
+      cardW: selfBase.cardW,
+      cardH: selfBase.cardH,
+      // 张角 12°/张：5 张总张角 48°，圆弧下沉明显，和设计稿的扇形轮廓一致。
+      stepAngleDeg: 12,
+      centerGap: selfBase.cardW + 6,
+      minGap: 72,
+      dropPerStep: coeff,
+      // 盒宽放宽到约一屏（1600 设计 px）：十几张以内都能按自然间距铺开。
+      boxW: 1600,
+      boxH: selfBase.boxH,
+      arcTop: selfBase.arcTop,
+      boxOverhang: selfBase.boxOverhang,
+      designedHalfCount: half <= 0 ? 1 : half,
+      dropExp: 2,
+      radial: true,
+    );
+  }
+
+  /// 放射扇形最外张允许的下沉量（设计 px）：牌多时按它收紧半径。
+  static const double maxRadialDrop = 60;
 
   /// 扇形重排时长（设计稿《03 动效时间轴》第 09 行）。
   static const Duration rearrangeDuration = Duration(milliseconds: 320);
@@ -223,6 +259,32 @@ class HandFanProfile {
     final half = (count - 1) / 2;
     final off = (index - half) * (mirrored ? -1 : 1);
     final gap = gapFor(count);
+    if (radial) {
+      // 放射扇形：卡心落在半径 R 的圆弧上，卡绕扇心（卡下方的圆心）旋转。
+      // 相邻卡心沿弧长 ≈ gap，所以「不遮字」和「成扇」可以同时成立。
+      final stepRad = stepAngleDeg * math.pi / 180;
+      final thetaMax = half * stepRad;
+      var radius = stepRad.abs() < 1e-9 ? 0.0 : gap / stepRad;
+      // 外侧下沉量封顶：牌多时收紧半径，最外张不会掉出画面。
+      if (thetaMax > 1e-6) {
+        radius = math.min(
+          radius,
+          HandFanProfile.maxRadialDrop / (1 - math.cos(thetaMax)),
+        );
+      }
+      final theta = off * stepRad;
+      return HandFanPose(
+        centerX: boxW / 2 + radius * math.sin(theta),
+        top: arcTop + radius * (1 - math.cos(theta)) -
+            (lifted ? activeLift : 0),
+        // 卡面法向要指向扇心：扇心在卡下方，左端（off<0）的卡必须**逆时针**
+        // 转、右端顺时针，看起来才是「向两边摊开」。绕 Z 的正角在屏幕上
+        // 是逆时针，所以这里取 -theta。
+        angle: -theta,
+        width: cardW,
+        height: cardH,
+      );
+    }
     // 圆弧**向上**：中间那张顶边最高（drop = 0），越往两侧 drop 越大、
     // 顶边越低，卡心沿一条以盒底为圆心的凸弧排开。
     final drop =

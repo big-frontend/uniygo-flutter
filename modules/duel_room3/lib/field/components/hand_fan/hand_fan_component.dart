@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/game.dart';
 
@@ -28,6 +29,7 @@ class HandFanComponent extends Component3D {
     required this.worldPerDesignPx,
     required this.selfSide,
     this.layFlat = false,
+    this.spread = false,
     super.position,
   }) : _codes = List<int>.of(codes) {
     // 构造时就建好卡实体，`codes` 非空也能直接上屏；否则要等第一次
@@ -44,10 +46,15 @@ class HandFanComponent extends Component3D {
   final bool layFlat;
 
   /// 1 设计 px 对应多少世界单位。
-  final double worldPerDesignPx;
+  double worldPerDesignPx;
 
   /// 己方（可点）还是对方（只露卡背、镜像）。
   final bool selfSide;
+
+  /// 展开排布：卡心间距 = 卡宽 + 6，相邻卡不再互相遮住效果文字。
+  /// 设计稿的 54.4 叠法只保留给 [HandFanProfile.forCount]（测试/回退）。
+  final bool spread;
+
 
   /// 手牌点击回调：(下标, 卡号)。
   void Function(int sequence, int code)? onCardTap;
@@ -90,14 +97,13 @@ class HandFanComponent extends Component3D {
 
   /// 本侧规格：对方恒用卡背版；己方按张数在 HandFanProfile.selfBase 上换
   /// 步进/间距/下沉，弧线统一走 648:253。
-  HandFanProfile get profile =>
-      HandFanProfile.forCount(_codes.length, self: selfSide);
+  HandFanProfile get profile => spread && selfSide
+      ? HandFanProfile.selfSpread(_codes.length)
+      : HandFanProfile.forCount(_codes.length, self: selfSide);
 
   /// 实例盒尺寸（设计 px）。
-  double get boxW =>
-      selfSide ? HandFanProfile.selfBase.boxW : HandFanProfile.oppSide.boxW;
-  double get boxH =>
-      selfSide ? HandFanProfile.selfBase.boxH : HandFanProfile.oppSide.boxH;
+  double get boxW => profile.boxW;
+  double get boxH => profile.boxH;
 
   final List<_FanEntry> _entries = [];
 
@@ -126,6 +132,7 @@ class HandFanComponent extends Component3D {
 
   void setCodes(List<int> codes) {
     if (_sameCodes(codes, _codes)) return;
+    _concealed.removeWhere((i) => i >= codes.length);
     // 手牌洗切：服务端 MSG_SHUFFLE_HAND 会下发新的 selfHand 顺序。
     // 如果只是同一批卡换序，按「卡身份」重排实体，让它们在扇形里真的
     // 换位置；下标仍与新顺序一一对应，点击/连锁/选择不会错位。
@@ -217,6 +224,35 @@ class HandFanComponent extends Component3D {
 
   /// 鼠标悬停的手牌下标（null = 无）。悬停时抬卡 + 边框提亮，和「可选中」
   /// 的青色描边区分开。
+  /// 抽牌飞行期间被「暂时藏起来」的手牌下标。
+  ///
+  /// 手牌内容在 board 上随 MSG_DRAW 立刻更新，飞牌动画还在空中；不藏的话
+  /// 扇形里会先冒出一张卡、空中又飞一张，读起来像抽了两张（room1 的
+  /// HandBarComponent 用 concealTrailing/reveal 解决同一个问题）。
+  final Set<int> _concealed = <int>{};
+
+  /// 藏住这些下标（飞行中的落点槽位）。
+  void conceal(Iterable<int> sequences) {
+    var changed = false;
+    for (final i in sequences) {
+      if (i < 0 || i >= _entries.length) continue;
+      if (_concealed.add(i)) changed = true;
+    }
+    if (changed) _commit();
+  }
+
+  /// 飞牌落地：揭示这一张（重复调用安全）。
+  void reveal(int sequence) {
+    if (_concealed.remove(sequence)) _commit();
+  }
+
+  /// 兜底全揭示：飞行事件被合并/丢弃时不该让手牌永久隐形。
+  void revealAllConcealed() {
+    if (_concealed.isEmpty) return;
+    _concealed.clear();
+    _commit();
+  }
+
   void setHover(int? index) {
     if (index == _hoveredIndex) return;
     _hoveredIndex = index;
@@ -455,7 +491,9 @@ class HandFanComponent extends Component3D {
           ..position = Vector3(lx, ly, dz)
           ..rotation = NotifyingQuaternion.euler(0, 0, pose.angle)
           ..setSize(sx * pressScale, sy * pressScale)
-          ..opacity = _entering.contains(e.id) ? _t : 1;
+          ..opacity = _concealed.contains(i)
+              ? 0
+              : (_entering.contains(e.id) ? _t : 1);
         continue;
       }
       final dz = HandFanDepth.at(i, n);
@@ -468,7 +506,9 @@ class HandFanComponent extends Component3D {
         )
         ..rotation = NotifyingQuaternion.euler(0, 0, pose.angle)
         ..setSize(sx * k * pressScale, sy * k * pressScale)
-        ..opacity = _entering.contains(e.id) ? _t : 1;
+        ..opacity = _concealed.contains(i)
+            ? 0
+            : (_entering.contains(e.id) ? _t : 1);
     }
   }
 
@@ -484,6 +524,7 @@ class HandFanComponent extends Component3D {
   /// 所以这里不区分 selfSide。
   int? hitTest(Ray3D ray) {
     for (var i = _entries.length - 1; i >= 0; i--) {
+      if (_concealed.contains(i)) continue;
       if (_entries[i].card.hitTest(ray)) return i;
     }
     return null;
@@ -495,6 +536,7 @@ class HandFanComponent extends Component3D {
   /// 「下标 + 卡号」再交给 [onCardTap]。返回 null 表示没点到牌。
   int? tapAt(Ray3D ray) {
     for (var i = _entries.length - 1; i >= 0; i--) {
+      if (_concealed.contains(i)) continue;
       final card = _entries[i].card;
       if (!card.hitTest(ray)) continue;
       onCardTap?.call(i, card.code);
@@ -511,6 +553,33 @@ class HandFanComponent extends Component3D {
     final pose = _poseFor(_entries[index].id);
     if (pose == null) return Vector2.zero();
     return Vector2(pose.width, pose.height);
+  }
+
+  /// 第 [index] 张卡四个角的世界坐标（操作菜单定位用）。
+  ///
+  /// 位姿 = 组件位姿 ×（卡心 + 绕 Z 旋转的角点）；平铺 / 相机平面两种布局
+  /// 都成立，调用方只做投影取包围盒，不需要知道布局细节。
+  List<Vector3>? cardWorldCorners(int index) {
+    if (index < 0 || index >= _entries.length) return null;
+    final pose = _poseFor(_entries[index].id);
+    final center = cardCenter(index);
+    if (pose == null || center == null) return null;
+    final hw = pose.width * worldPerDesignPx / 2;
+    final hh = pose.height * worldPerDesignPx / 2;
+    final cosA = math.cos(pose.angle);
+    final sinA = math.sin(pose.angle);
+    Vector3 corner(double x, double y) {
+      final rx = x * cosA - y * sinA;
+      final ry = x * sinA + y * cosA;
+      return position + rotation.rotated(center + Vector3(rx, ry, 0));
+    }
+
+    return [
+      corner(-hw, -hh),
+      corner(hw, -hh),
+      corner(hw, hh),
+      corner(-hw, hh),
+    ];
   }
 
   Vector3? cardCenter(int index) {

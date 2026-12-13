@@ -912,6 +912,7 @@ class EffectsManager extends Component3D {
     double duration = 0.32,
     double stagger = 0.08,
     Vector3? targetOverride,
+    void Function()? onArrived,
   }) async {
     final target = targetOverride ?? Field3DLayout.handFanBase(self: toSelf);
     final hover =
@@ -935,6 +936,7 @@ class EffectsManager extends Component3D {
       trail: true,
       // 抽牌也跟随相机 yaw：卡图上边始终朝屏幕上方，侧视角不会读成斜卡。
       faceCamera: true,
+      onArrived: onArrived,
     );
   }
 

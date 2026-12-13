@@ -113,6 +113,8 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
       worldPerDesignPx: handWpp,
       selfSide: true,
       layFlat: true,
+      // 展开排布：设计稿的 54.4 间距会让相邻卡盖住效果文字。
+      spread: true,
     );
     handFanSelf.onCardTap = (seq, code) => onHandCardTap?.call(seq, code);
     handFanSelf.rotation = NotifyingQuaternion.euler(0, -math.pi / 2, 0);

@@ -44,8 +44,15 @@ class CardMenuOverlay extends StatelessWidget {
           builder: (context, constraints) {
             final maxX = constraints.maxWidth - menuWidth - 8;
             final maxY = constraints.maxHeight - 8;
-            final left = request.anchor.dx.clamp(8.0, maxX < 8 ? 8.0 : maxX);
-            final top = (request.anchor.dy - 12).clamp(8.0, maxY);
+            // 锚点是「卡片顶边中点」：菜单整块贴在卡上方（底边距卡顶 6px），
+            // 水平以卡心对齐；上方放不下才翻到卡片底边下方。
+            final left = (request.anchor.dx - menuWidth / 2)
+                .clamp(8.0, maxX < 8 ? 8.0 : maxX);
+            // 高度估算：标题 ~20 + 每项 30 + 面板上下留白 12。
+            final estimatedHeight = 32.0 + 30.0 * request.entries.length;
+            final above = request.anchor.dy - 6 - estimatedHeight;
+            final belowTop = (request.cardBottom ?? request.anchor.dy) + 6;
+            final top = (above >= 8 ? above : belowTop).clamp(8.0, maxY);
             return Stack(
               children: [
                 Positioned.fill(

@@ -29,6 +29,7 @@ import 'package:duel_room3/field/widgets/observer_waiting_chip.dart';
 import 'package:duel_room3/field/widgets/top_bar/top_bar.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flame_riverpod/flame_riverpod.dart';
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -229,6 +230,12 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     };
     game.onFieldCardTap = _handleFieldCardTap;
     game.onHandCardTap = _handleHandCardTap;
+    // 副操作（右键）：直接检视，不弹菜单（对齐 room1 的手感）。
+    game.onHandCardSecondaryTap = (_, code) => _inspectCardMut(code);
+    game.onFieldCardSecondaryTap = (zoneKey) {
+      final card = _board.fieldCards[zoneKey];
+      if (card != null) _inspectCardMut(card.code);
+    };
     game.onOpponentHandTap = _handleOpponentHandTap;
     // 点导轨某一行 = 请求推进到该阶段（只能往前走，具体由服务端裁决）：
     // 直接复用协议已经算好的「阶段动作」，不自己拼命令。
@@ -313,6 +320,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
       title: _cardTitleOf(fieldCard.code),
       entries: _fieldMenuEntries,
       fallbackCode: fieldCard.code,
+      zoneKey: fieldCard.zoneKey,
     );
   }
 
@@ -423,21 +431,39 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     required List<ActionMenuEntry> entries,
     required int fallbackCode,
     int? handIndex,
+    String? zoneKey,
   }) {
     final game = _game;
     if (game == null) return;
     final box = _gameAreaKey.currentContext?.findRenderObject();
-    final anchor =
-        _lastTapPosition ??
+    if (entries.isEmpty) return;
+    // 菜单栏紧贴卡片上方：锚点取「卡片顶边中点」的屏幕矩形，而不是点按
+    // 位置（点卡边缘时菜单会偏到一边，也压住卡面）。取不到投影才退回点按
+    // 位置 / 画布中心。
+    Offset? anchor;
+    double? cardBottom;
+    if (box is RenderBox) {
+      final rect = handIndex != null
+          ? game.handCardScreenRect(handIndex, box.size)
+          : zoneKey != null
+          ? game.fieldCardScreenRect(zoneKey, box.size)
+          : null;
+      if (rect != null) {
+        anchor = Offset(rect.center.dx, rect.top);
+        cardBottom = rect.bottom;
+      }
+    }
+    anchor ??= _lastTapPosition ??
         (box is RenderBox
             ? box.localToGlobal(box.size.center(Offset.zero))
             : null);
-    if (anchor == null || entries.isEmpty) return;
+    if (anchor == null) return;
     game.openCardMenu(
       CardMenuRequest(
         title: title,
         entries: entries,
         anchor: anchor,
+        cardBottom: cardBottom,
         handIndex: handIndex,
       ),
     );
@@ -626,6 +652,20 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                   key: _gameAreaKey,
                   behavior: HitTestBehavior.opaque,
                   onPointerDown: (event) {
+                    // 右键 / 辅助点击：直接检视目标卡，不参与主点击的
+                    // 按下-抬起判定（否则会同时弹出操作菜单）。
+                    if (event.buttons == kSecondaryMouseButton) {
+                      final secBox =
+                          _gameAreaKey.currentContext?.findRenderObject()
+                              as RenderBox?;
+                      if (secBox != null) {
+                        game.handleSecondaryTap(
+                          event.localPosition,
+                          secBox.size,
+                        );
+                      }
+                      return;
+                    }
                     _tapDownAt = event.localPosition;
                     _tapDownTime = event.timeStamp;
                     // 按下即给一次按压反馈：不等服务端回包，避免「点了像没点」。
