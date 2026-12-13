@@ -65,7 +65,7 @@ final class SelectNotifierProvider
   }
 }
 
-String _$selectNotifierHash() => r'43d675e23233a0198d04ee58eb5c11d372f77061';
+String _$selectNotifierHash() => r'd229f73708a16748d4d4d836209b277b469d905f';
 
 /// 选择题面的 Notifier：持有全部 MSG_SELECT_* / MSG_SORT_CARD /
 /// MSG_ANNOUNCE_CARD 的消息应用逻辑，以及 respond* 回包编码。

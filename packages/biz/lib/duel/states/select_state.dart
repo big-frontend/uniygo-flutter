@@ -114,7 +114,7 @@ class SelectState {
   // ──────────────────────────────────────────
 
   /// 是否有待作答的题面（猜拳出题不在本状态里，见
-  /// random_event_state.dart / waitingForInputProvider）。
+  /// random_event_state.dart）。
   bool get isWaitingForInput => currentSelect != null;
   bool get hasIdleCommand => currentSelect is IdleCmdPrompt;
   bool get hasBattleCommand => currentSelect is BattleCmdPrompt;

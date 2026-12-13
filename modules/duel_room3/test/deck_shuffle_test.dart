@@ -20,26 +20,49 @@ MeshComponent onlyPlate(EffectsManager fx) => fx.children
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('卡堆抖动 280ms：中途偏出、抖完回正、300ms 后卸载', () async {
+  test('卡组洗牌：上下两摞分开再交叉换位，630ms 后卸载', () async {
     final fx = EffectsManager(camera: CameraComponent3D());
     await fx.onLoad();
     final at = Vector3(1, 0, 2);
     await fx.playDeckShuffle(at);
-    final plate = onlyPlate(fx);
-    final base = plate.position.clone();
 
-    // 半程（140ms）：阻尼正弦此时偏到一侧，且整体还在轻微放大
-    fx.update(0.14);
-    expect(plate.position.x - base.x, isNot(closeTo(0, 0.005)));
-    expect((plate.position.x - base.x).abs(), lessThan(0.08));
+    // 6 张临时卡背：一摞牌，每张沿 +Y 错开 6mm。
+    final plates = fx.children
+        .whereType<MeshComponent>()
+        .where((c) => c.mesh is PlaneMesh)
+        .toList();
+    expect(plates, hasLength(6));
+    final starts = [
+      for (var i = 0; i < plates.length; i++)
+        at + Vector3(0, 0.045 + 0.006 * i, 0),
+    ];
 
-    // 走完 280ms：回到牌堆位置、缩放回 1
-    fx.update(0.15);
-    expect(plate.position.x, closeTo(base.x, 1e-5));
-    expect(plate.scale.x, closeTo(1.0, 0.06));
+    // 110ms ≈ split 阶段中段（220ms 的一半）：上下两摞沿 Z 分开、方向相反。
+    fx.update(0.11);
+    for (var i = 0; i < plates.length; i++) {
+      final dz = plates[i].position.z - starts[i].z;
+      expect(
+        dz.sign,
+        i.isEven ? -1.0 : 1.0,
+        reason: '偶数张（上摞）向 -Z 分开，奇数张（下摞）向 +Z',
+      );
+      expect(dz.abs(), greaterThan(0.01));
+    }
 
-    // ttl 0.30 → 到点摘牌
-    fx.update(0.05);
+    // 走完 550ms：两摞已经交叉到对面（上下互换），且抬升回落到牌堆高度。
+    fx.update(0.44);
+    for (var i = 0; i < plates.length; i++) {
+      final dz = plates[i].position.z - starts[i].z;
+      expect(
+        dz.sign,
+        i.isEven ? 1.0 : -1.0,
+        reason: '交叉完成：上摞落到 +Z、下摞换到 -Z',
+      );
+      expect(plates[i].position.y, closeTo(starts[i].y, 1e-3));
+    }
+
+    // ttl 0.63 → 到点摘牌。
+    fx.update(0.09);
     expect(
       fx.children.whereType<MeshComponent>().where((c) => c.mesh is PlaneMesh),
       isEmpty,

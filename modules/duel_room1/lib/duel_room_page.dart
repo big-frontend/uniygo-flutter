@@ -10,6 +10,7 @@ import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_shuffle_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
@@ -80,6 +81,7 @@ class DuelRoomPage extends StatelessWidget {
             duelBoardProvider.overrideWith(DuelBoardNotifier.new),
             duelStatusProvider.overrideWith(DuelStatusNotifier.new),
             duelEffectProvider.overrideWith(DuelEffectNotifier.new),
+            duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
             duelChainProvider.overrideWith(DuelChainNotifier.new),
             // 战报是独立的纯展示状态，同样按房间 scope 重建。
             duelLogProvider.overrideWith(DuelLogNotifier.new),

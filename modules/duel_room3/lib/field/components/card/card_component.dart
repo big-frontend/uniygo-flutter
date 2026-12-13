@@ -70,7 +70,23 @@ class CardComponent extends Component3D {
   bool _faceDown;
   int _overlayCount;
 
+  /// 翻面 tween：卡背 → 卡面（280ms，绕竖轴压扁到边后换面再展开）。
+  ///
+  /// 只在[playFlip]时启动；update 里推进。用 Z 轴压扁而不是真绕轴旋转：
+  /// 卡面是单面 PlaneMesh，转过去会露出背面（不可见/镜像）。
+  static const Duration _flipDuration = Duration(milliseconds: 280);
+  double _flipElapsed = 0;
+  bool _flipActive = false;
+  bool _flipSwapped = false;
+
+  /// 正在翻面（状态同步要避让，别在中途把卡面直接改掉）。
+  bool get isFlipping => _flipActive;
+
   bool _selectable = false;
+
+  /// 悬停态用可空存储：热重载新增字段时，老实例上这个字段会是 null，
+  /// 非空 bool 会在下一次读它时直接抛 TypeError（卡面渲染中断）。
+  bool? _hoveredState;
   int? _chainSequence;
   bool _chainNegated = false;
   bool _alert = false;
@@ -156,6 +172,9 @@ class CardComponent extends Component3D {
   static const ui.Color _frameIdle = ui.Color(0xFF161B28);
   static const ui.Color _frameSelectable = ui.Color(0xFF22E6FF);
 
+  /// 鼠标悬停：比常态亮、但不抢「可选中」的青色。
+  static const ui.Color _frameHover = ui.Color(0xFF3E6F8C);
+
   int get code => _code;
   bool get faceDown => _faceDown;
 
@@ -202,8 +221,7 @@ class CardComponent extends Component3D {
                 ? const ui.Color(0xFF8A93A8)
                 : const ui.Color(0xFFFFFFFF))
             .withValues(alpha: _opacity);
-    _frameMaterial.albedoColor = (_selectable ? _frameSelectable : _frameIdle)
-        .withValues(alpha: _opacity);
+    _applyFrameColor();
     _chainBadge.opacity = _opacity;
     _alertBadge.opacity = _opacity;
     _countBadge.opacity = _opacity;
@@ -223,12 +241,47 @@ class CardComponent extends Component3D {
     _loadFace();
   }
 
+  /// 从卡背翻到卡面：起步先显卡背，中途（t=0.5）换面，再展开。
+  ///
+  /// 用于「卡组顶被公开」这类一次性披露；重复调用会从头重放。
+  void playFlip() {
+    // 不判 isLoaded：刚创建（尚未 onLoad）的顶卡也要能排上翻面，
+    // tween 只在 update 里推进，scale/material 在挂载前设置是安全的。
+    _flipActive = true;
+    _flipElapsed = 0;
+    _flipSwapped = false;
+    // 起步必须是卡背，才有「翻出来」的观感（顶卡此前通常已是卡面）。
+    if (!_faceDown) {
+      _faceDown = true;
+      _loadFace();
+    }
+    _body.scale.setFrom(Vector3(1, 1, 1));
+  }
+
   /// 整卡边框高亮（选择窗口里「这张可点」）。
   set selectable(bool value) {
     if (value == _selectable) return;
     _selectable = value;
-    _frameMaterial.albedoColor = (value ? _frameSelectable : _frameIdle)
-        .withValues(alpha: _opacity);
+    _applyFrameColor();
+  }
+
+  /// 鼠标悬停态：边框提亮一档（3D 场地是透视投影、卡又小，没有 hover 反馈
+  /// 时点击像碰运气；可选中态优先级更高，不被 hover 覆盖）。
+  bool get hovered => _hoveredState ?? false;
+
+  set hovered(bool value) {
+    if (value == hovered) return;
+    _hoveredState = value;
+    _applyFrameColor();
+  }
+
+  void _applyFrameColor() {
+    final color = _selectable
+        ? _frameSelectable
+        : hovered
+        ? _frameHover
+        : _frameIdle;
+    _frameMaterial.albedoColor = color.withValues(alpha: _opacity);
   }
 
   bool get selectable => _selectable;
@@ -294,6 +347,9 @@ class CardComponent extends Component3D {
     }
     return true;
   }
+
+  /// 右上角红色圆圈提醒是否点亮。
+  bool get alert => _alert;
 
   /// 右上角红色圆圈提醒。
   set alert(bool value) {
@@ -481,9 +537,30 @@ class CardComponent extends Component3D {
 
   bool hitTest(Ray3D ray) => rayDistance(ray) != null;
 
+  void _advanceFlip(double dt) {
+    if (!_flipActive) return;
+    _flipElapsed += dt;
+    final total = _flipDuration.inMilliseconds / 1000.0;
+    final t = (_flipElapsed / total).clamp(0.0, 1.0);
+    // 余弦压扁：t=0 展开 → t=0.5 贴边 → t=1 展开；留 0.02 避免零缩放。
+    final squeeze = math.cos(t * math.pi).abs().clamp(0.02, 1.0);
+    _body.scale.setFrom(Vector3(1, 1, squeeze));
+    if (!_flipSwapped && t >= 0.5) {
+      _flipSwapped = true;
+      // 贴边瞬间换面：前半段是卡背，后半段是卡面。
+      _faceDown = false;
+      _loadFace();
+    }
+    if (t >= 1) {
+      _flipActive = false;
+      _body.scale.setFrom(Vector3(1, 1, 1));
+    }
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
+    _advanceFlip(dt);
     // 卡背纹理（素材/牌堆共用）：万一首次异步加载没贴上，下一帧继续补。
     if (_stackMaterial.albedoTexture == null &&
         (_overlayCount > 0 || _stackCount > 1)) {

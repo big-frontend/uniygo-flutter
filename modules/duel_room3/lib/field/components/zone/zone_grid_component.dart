@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/util/field_zone_key.dart' show parseZoneKey;
 import 'package:duelink/duelink.dart'
@@ -63,6 +63,10 @@ class ZoneGridComponent extends Component3D {
 
   /// 公开的卡组顶卡（MSG_DECK_TOP isReversed=true 时显示），按 deck label 索引。
   final Map<String, CardComponent> _deckTopCards = {};
+  String? _hoveredKey;
+
+  /// 等待「卡组顶卡出现后再翻」的标签：播放层先到 tick、卡片后建时用。
+  final Set<String> _pendingDeckTopFlip = <String>{};
   Map<String, FieldCard> _snapshot = {};
 
   /// 场上卡动画补间引擎（所有卡共用一条 tick）。
@@ -245,6 +249,13 @@ class ZoneGridComponent extends Component3D {
   /// 某卡槽上的卡片可视化组件（未知 key 返回 null）。
   CardComponent? at(String zoneKey) => _byKey[zoneKey]?.card;
 
+  /// 当前场地上实际挂着的卡位 key（含正在播离场补间的卡）。
+  ///
+  /// 高亮/连锁角标/红点的同步必须按它遍历，而不是按 board 的卡表：
+  /// 演示页（debug）的卡是直接喂 zoneGrid 的，board 里没有，按 board
+  /// 遍历会让 CL 角标、描边、红点全部静默不生效。
+  Iterable<String> get occupiedKeys => _byKey.keys;
+
   /// 卡槽的世界坐标（卡中心）。未知 key 返回 null。
   Vector3? slotCardCenter(String zoneKey) {
     final slot = _slotByKey[zoneKey];
@@ -260,6 +271,21 @@ class ZoneGridComponent extends Component3D {
   void setSelectable(String zoneKey, bool value) {
     _byKey[zoneKey]?.card.selectable = value;
   }
+
+  /// 鼠标悬停的卡槽（null 清除）：只把边框提亮一档，不移动卡。
+  ///
+  /// 3D 场地是透视投影、卡在屏幕上偏小，没有 hover 反馈时点击像碰运气
+  ///（room1 的 2D 场地有 MouseRegion + hover 高亮，这是明显的手感差距）。
+  void setHovered(String? zoneKey) {
+    if (zoneKey == _hoveredKey) return;
+    _hoveredKey = zoneKey;
+    for (final entry in _byKey.entries) {
+      entry.value.card.hovered = entry.key == _hoveredKey;
+    }
+  }
+
+  /// 当前悬停的卡槽 key（测试 / 调试用）。
+  String? get hoveredKey => _hoveredKey;
 
   /// 左上角连锁序列（null 清除）；negated 时画无效样式。
   void setChainSequence(String zoneKey, int? sequence, {bool negated = false}) {
@@ -301,7 +327,11 @@ class ZoneGridComponent extends Component3D {
       return;
     }
     if (existing != null) {
-      existing.setFace(code: top.code, faceDown: false);
+      // 翻面 tween 进行中：卡面/卡背由 tween 自己切换，状态同步让路。
+      if (!existing.isFlipping) {
+        existing.setFace(code: top.code, faceDown: false);
+      }
+      if (_pendingDeckTopFlip.remove(label)) existing.playFlip();
       return;
     }
     ZoneSlot3D? slot;
@@ -328,6 +358,21 @@ class ZoneGridComponent extends Component3D {
     );
     add(card);
     _deckTopCards[label] = card;
+    // 播放层可能先收到 tick（这张卡本帧才建出来）：补播翻面。
+    if (_pendingDeckTopFlip.remove(label)) card.playFlip();
+  }
+
+  /// 卡组顶公开的 3D 翻面（卡背 → 卡面 280ms）。
+  ///
+  /// 顶卡尚未建出来时挂起，等 [setDeckTop] 创建后立刻补播——
+  /// 保证「动效 tick 先到、卡片后建」的顺序也能翻。
+  void playDeckTopFlip(String label) {
+    final card = _deckTopCards[label];
+    if (card == null) {
+      _pendingDeckTopFlip.add(label);
+      return;
+    }
+    card.playFlip();
   }
 
   /// 右上角红点提醒。
@@ -520,6 +565,7 @@ class ZoneGridComponent extends Component3D {
     );
     component.counters = card.counters;
 
+    component.hovered = key == _hoveredKey;
     final motion = CardMotion(
       slot: slot,
       card: component,
@@ -559,6 +605,17 @@ class ZoneGridComponent extends Component3D {
   /// 受击滑退。
   void shove(String zoneKey, Vector3 awayDir) =>
       _byKey[zoneKey]?.shove(awayDir);
+
+  /// 点按即时反馈：卡片快速缩一下再弹回（1 → 0.94 → 1，约 110ms）。
+  ///
+  /// key 不存在（空槽位 / 不在立牌层的区域，如手牌）时静默忽略；卡片正在
+  /// [CardMotion.die] / [CardMotion.playExit] 的离场演出中也忽略——离场补间
+  /// 正在写 scale，再叠一条按压会互相覆盖（实机表现为残影抖一下）。
+  void pressKey(String zoneKey) {
+    final motion = _byKey[zoneKey];
+    if (motion == null || motion.dying || motion.exiting) return;
+    motion.press();
+  }
 
   /// 离场落点：按 key 的 controller 前缀选己方/对方侧区。
   Vector3? _exitTarget(String zoneKey, CardExit exit) {

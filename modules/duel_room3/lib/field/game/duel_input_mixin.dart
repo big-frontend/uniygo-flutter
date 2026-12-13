@@ -1,6 +1,7 @@
 import 'dart:ui' show Offset, Size;
 
 import 'package:flame_3d/camera.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flame_3d/game.dart';
 
 import '../components/hand_fan/hand_fan_component.dart';
@@ -43,16 +44,95 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
   void Function(Offset localPosition)? onTapLocal;
 
   /// 手牌第 [index] 张的卡心 → 屏幕逻辑像素（左上角原点）。
+  ///
+  /// [HandFanComponent.cardCenter] 给的是扇形**局部**坐标：扇形整体绕 Y 转了
+  /// -90°（手牌平铺朝上）。直接 position + local 会忽略这层旋转，投影点被甩
+  /// 到别处——菜单跟着卡走时就会飘到屏幕角落（实测：点手牌，菜单跑右下角）。
   Vector2? handCardScreenCenter(int index, Size viewportSize) {
     final local = handFanSelf.cardCenter(index);
     if (local == null) return null;
-    final world = handFanSelf.position + local;
+    final world = handFanSelf.position + handFanSelf.rotation.rotated(local);
     return worldToScreen(
       worldPoint: world,
       viewportSize: Vector2(viewportSize.width, viewportSize.height),
       viewMatrix: camera.viewMatrix,
       projectionMatrix: camera.projectionMatrix,
     );
+  }
+
+  // ───────────────────────── 悬停（桌面/Web 手感）─────────────────────────
+
+  /// 鼠标是否停在一个「可点」目标上：页面据此切换系统鼠标指针。
+  ///
+  /// 3D 场地没有 hover 反馈时，「点了没反应」几乎无法自查；room1 的 2D 场地
+  /// 整套 MouseRegion + hover 高亮，这里补齐同等反馈。
+  /// 懒初始化 + 可空存储：热重载新增字段时老实例上是 null，非空 final
+  /// 字段会直接抛错（那会让整个指针反馈链路挂掉）。
+  ValueNotifier<bool>? _hoverInteractive;
+
+  ValueNotifier<bool> get hoverInteractive =>
+      _hoverInteractive ??= ValueNotifier<bool>(false);
+
+  /// 最近一次 hover 命中的目标（调试用）：hand:N / card:key / rail:N。
+  String? lastHoverResult;
+
+  /// 鼠标移动：射线拾取，给出「指到哪张卡/哪个槽」的反馈。
+  ///
+  /// 优先级与点击一致：手牌 > 场上卡 > 阶段导轨。
+  void handleHover(Offset screenPoint, Size viewportSize) {
+    if (!isSceneReady) return;
+    final ray = screenPointToRay(
+      screenPoint: Vector2(screenPoint.dx, screenPoint.dy),
+      viewportSize: Vector2(viewportSize.width, viewportSize.height),
+      viewMatrix: camera.viewMatrix,
+      projectionMatrix: camera.projectionMatrix,
+    );
+    final handIndex = handFanSelf.hitTest(ray);
+    final cardKey = handIndex == null ? zoneGrid.hitTest(ray) : null;
+    final phaseIndex = handIndex == null && cardKey == null && canTapPhase
+        ? phaseRail.hitTest(ray)
+        : null;
+
+    handFanSelf.setHover(handIndex);
+    zoneGrid.setHovered(cardKey);
+    lastHoverResult = handIndex != null
+        ? 'hand:' + handIndex.toString()
+        : cardKey != null
+        ? 'card:' + cardKey
+        : phaseIndex != null
+        ? 'rail:' + phaseIndex.toString()
+        : null;
+    final interactive =
+        handIndex != null || cardKey != null || phaseIndex != null;
+    if (hoverInteractive.value != interactive) {
+      hoverInteractive.value = interactive;
+    }
+  }
+
+  /// 鼠标离开画布 / 场景重置：清掉 hover 态。
+  void clearHover() {
+    handFanSelf.setHover(null);
+    zoneGrid.setHovered(null);
+    lastHoverResult = null;
+    if (hoverInteractive.value) hoverInteractive.value = false;
+  }
+
+  /// 按下即给一次按压反馈（不等服务端回包）。
+  void pressAt(Offset screenPoint, Size viewportSize) {
+    if (!isSceneReady) return;
+    final ray = screenPointToRay(
+      screenPoint: Vector2(screenPoint.dx, screenPoint.dy),
+      viewportSize: Vector2(viewportSize.width, viewportSize.height),
+      viewMatrix: camera.viewMatrix,
+      projectionMatrix: camera.projectionMatrix,
+    );
+    final handIndex = handFanSelf.hitTest(ray);
+    if (handIndex != null) {
+      handFanSelf.press(handIndex);
+      return;
+    }
+    final cardKey = zoneGrid.hitTest(ray);
+    if (cardKey != null) zoneGrid.pressKey(cardKey);
   }
 
   void handleTap(Offset screenPoint, Size viewportSize) {
@@ -93,6 +173,43 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
     if (cardKey != null) {
       lastTapResult = 'card:$cardKey';
       return;
+    }
+    // 点击容错：正中打空时再打一圈 ±6/±8/±10 逻辑像素的偏移射线。
+    //
+    // 3D 是透视投影、卡在屏幕上偏小，差几个像素就打空；room1 的 2D 命中天然
+    // 宽松，这是两边手感差距最大的一条。只补「手牌 / 场上卡」，避免误触导轨
+    // 与槽位（那两者的行为会直接发指令）。
+    for (final offset in const [
+      Offset(6, 0),
+      Offset(-6, 0),
+      Offset(0, 6),
+      Offset(0, -6),
+      Offset(8, 8),
+      Offset(-8, 8),
+      Offset(8, -8),
+      Offset(-8, -8),
+      Offset(0, 10),
+      Offset(0, -10),
+    ]) {
+      final tolerantRay = screenPointToRay(
+        screenPoint: Vector2(
+          screenPoint.dx + offset.dx,
+          screenPoint.dy + offset.dy,
+        ),
+        viewportSize: Vector2(viewportSize.width, viewportSize.height),
+        viewMatrix: camera.viewMatrix,
+        projectionMatrix: camera.projectionMatrix,
+      );
+      final tolerantHand = handFanSelf.tapAt(tolerantRay);
+      if (tolerantHand != null) {
+        lastTapResult = 'hand:' + tolerantHand.toString() + '(tolerance)';
+        return;
+      }
+      final tolerantCard = zoneGrid.tapAt(tolerantRay);
+      if (tolerantCard != null) {
+        lastTapResult = 'card:' + tolerantCard + '(tolerance)';
+        return;
+      }
     }
     final t = intersectPlaneY(ray, 0);
     if (t == null) return;

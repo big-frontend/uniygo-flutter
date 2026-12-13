@@ -39,12 +39,8 @@ class DuelEffectNotifier extends _$DuelEffectNotifier {
     return const DuelEffectState();
   }
 
-  /// 我方引擎玩家编号（board 字段）：只读取用，不登记依赖。
-  int get _myController => ref.read(duelBoardProvider).myController;
-
   /// 卡名/战报都归 board：这里只做调用转发。
-  DuelCardInfoNotifier get _cardInfo =>
-      ref.read(duelCardInfoProvider.notifier);
+  DuelCardInfoNotifier get _cardInfo => ref.read(duelCardInfoProvider.notifier);
 
   DuelBoardNotifier get _board => ref.read(duelBoardProvider.notifier);
 
@@ -58,6 +54,16 @@ class DuelEffectNotifier extends _$DuelEffectNotifier {
   /// battlePresentation/lastAttack* 属 per-duel 表现态，Match 局间重开
   /// 必须清掉（900ms 清理计时器可能还没触发，残留 key 会让下一局首个
   /// 同 key 攻击被字符串 diff 吞掉）。
+  /// 我方引擎玩家编号：MSG_START 时按 isPlayer0 登记，之后本层自己判断归属，
+  /// 不再每个方法都从 board 现取（board 变化会把「谁是我」抖动进来）。
+  int myController = 0;
+
+  /// MSG_START：登记座位 + 清掉上一局的动效信号。
+  void applyStart(MsgStart msg) {
+    myController = msg.isPlayer0 ? 0 : 1;
+    clearForNewDuel();
+  }
+
   void clearForNewDuel() {
     state = state.copyWith(
       drawAnimationEvent: null,
@@ -116,7 +122,7 @@ class DuelEffectNotifier extends _$DuelEffectNotifier {
   /// MSG_CONFIRM_CARDS 揭示对手刚检索到手牌的卡时，更新当前动画事件为可见。
   void revealDeckToHandDraw(List<CardInfo> cards) {
     final current = state.drawAnimationEvent;
-    if (current == null || current.player == _myController) return;
+    if (current == null || current.player == myController) return;
     for (final card in cards) {
       if (card.controller == current.player &&
           (card.location & CARD_ZONE_HAND) != 0 &&
@@ -140,15 +146,97 @@ class DuelEffectNotifier extends _$DuelEffectNotifier {
     );
   }
 
+  /// MSG_SWAP：场上交换（位置变化由后续 MOVE 体现，这里只推「抖一下」）。
+  void emitSwap() {
+    state = state.copyWith(swapTick: state.swapTick + 1);
+  }
+
+  /// MSG_SWAP_GRAVE_DECK：墓地与卡组交换（[player] 的一对区域之间飞牌）。
+  void emitSwapGraveDeck(int player) {
+    state = state.copyWith(
+      graveDeckSwapPlayer: player,
+      graveDeckSwapTick: state.graveDeckSwapTick + 1,
+    );
+  }
+
+  /// MSG_TAG_SWAP：Tag 换人（手牌重排 + 卡组顶公开 + 计数变化）。
+  void emitTagSwap(int player) {
+    state = state.copyWith(
+      tagSwapPlayer: player,
+      tagSwapTick: state.tagSwapTick + 1,
+    );
+  }
+
+  /// MSG_MATCH_KILL：对局被服务器终止。
+  void emitMatchKill(int value) {
+    state = state.copyWith(
+      matchKillValue: value,
+      matchKillTick: state.matchKillTick + 1,
+    );
+  }
+
+  /// MSG_AI_NAME：对手 AI 名称（落到 HUD 名牌）。
+  void emitAiName(String name) {
+    state = state.copyWith(aiName: name, aiNameTick: state.aiNameTick + 1);
+  }
+
+  /// MSG_SIBYL_NAME：神托昵称（替换双方名牌文案）。
+  void emitSibylName({required String self, required String opp}) {
+    state = state.copyWith(
+      sibylSelfName: self,
+      sibylOppName: opp,
+      sibylNameTick: state.sibylNameTick + 1,
+    );
+  }
+
+  /// MSG_DECK_TOP（卡组顶被公开）的动效信号。
+  ///
+  /// 卡组顶内容（哪张、是否里侧）归确认层（cardConfirmProvider.deckTops）；
+  /// 这里只推「该播一次翻开脉冲」的信号。
+  void emitDeckTopReveal(int player) {
+    state = state.copyWith(
+      deckTopRevealPlayer: player,
+      deckTopRevealTick: state.deckTopRevealTick + 1,
+    );
+  }
+
+  /// MSG_REVERSE_DECK（整副卡组翻开展示）的动效信号。
+  void emitReverseDeck(int player) {
+    state = state.copyWith(
+      reverseDeckPlayer: player,
+      reverseDeckTick: state.reverseDeckTick + 1,
+    );
+  }
+
+  /// MSG_SHUFFLE_SET_CARD（盖放卡换位）的动效信号。
+  ///
+  /// 卡位内容归洗切层（duelShuffleProvider.setCardShuffleFrom），
+  /// 这里只推「该播一次换位动效」。
+  void emitSetCardShuffle(List<CardLocation> locations) {
+    // 卡位 key 由 board 的 fieldCardKey 统一算（zone/sequence 归一化在那边），
+    // 播放层拿到就能直接定位卡槽。
+    final board = ref.read(duelBoardProvider);
+    state = state.copyWith(
+      setCardShuffleTick: state.setCardShuffleTick + 1,
+      setCardShuffleKeys: [
+        for (final loc in locations)
+          board.fieldCardKey(loc.controller, loc.location, loc.sequence),
+      ],
+    );
+  }
+
   /// MSG_SHUFFLE_DECK（主卡组洗切）信号：全局 + 按侧 tick 一起前进。
   void applyDeckShuffle(int player) {
-    state = state.withDeckShuffle(player, _myController);
+    state = state.withDeckShuffle(player, myController);
   }
 
   /// 处理洗额外卡组消息（MSG_SHUFFLE_EXTRA）。
   void handleShuffleExtra(MsgShuffleExtra msg) {
-    _log.addLog('洗切了额外卡组。', player: msg.player);
-    state = state.withExtraShuffle(msg.player, _myController);
+    // [MsgShuffleExtra.cards] 是洗后的额外卡组顺序：额外卡组虽然是公开区，
+    // 但牌序不参与任何渲染/判定（TAG_SWAP 写入的 extraCodes 只用来显示
+    // 张数与翻牌），所以这里只取 count 写战报，不落地卡密。
+    _log.addLog('洗切了额外卡组（${msg.count} 张）。', player: msg.player);
+    state = state.withExtraShuffle(msg.player, myController);
   }
 
   // ──────────────────────────────────────────
@@ -295,10 +383,7 @@ class DuelEffectNotifier extends _$DuelEffectNotifier {
         player: msg.attacker.controller,
       );
     } else {
-      _log.addLog(
-        '$attackerName 发动直接攻击。',
-        player: msg.attacker.controller,
-      );
+      _log.addLog('$attackerName 发动直接攻击。', player: msg.attacker.controller);
     }
   }
 

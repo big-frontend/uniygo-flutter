@@ -19,15 +19,13 @@ part 'duel_status_provider.g.dart';
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
 /// （board 字段）时按 read 取，跨 provider 的复合消息交给
-/// `DuelFieldOrchestrator` 编排。战报统一经 board.addLog 落盘。
+/// `DuelMessageRouter` 编排。战报统一经 board.addLog 落盘。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 @Riverpod(keepAlive: true)
 class DuelStatusNotifier extends _$DuelStatusNotifier {
   Timer? _timeLimitTimer;
 
-  /// 战报另立 provider：本类只做转发。
-  DuelLogNotifier get _log => ref.read(duelLogProvider.notifier);
   bool _disposed = false;
 
   @override
@@ -35,12 +33,6 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
     ref.onDispose(() => _disposed = true);
     return const DuelStatusState();
   }
-
-  /// 我方引擎玩家编号（board 字段）：只读取用，不登记依赖。
-  int get _myController => ref.read(duelBoardProvider).myController;
-
-  /// 战报归属 board（duelLogs 是 board 字段），这里只做调用转发。
-  DuelBoardNotifier get _board => ref.read(duelBoardProvider.notifier);
 
   /// 同步房间玩家列表，供日志文案与玩家名解析。
   void syncPlayers(List<PlayerInfo> players) {
@@ -51,10 +43,18 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
   // 开局 / 回合 / 等待
   // ──────────────────────────────────────────
 
-  /// MSG_START 的 hud 部分：双方 LP、初始 LP 基准、回合计数与残留清空。
+  /// 我方引擎玩家编号：MSG_START 时按 isPlayer0 登记。
   ///
-  /// myController / 卡组数量 / 场地清空属 board，由编排层另行写入。
+  /// 本层需要「谁是我」来判断 LP 记在哪一侧、胜负归属、计时归属；
+  /// 放在成员里比每个方法都从 board 现取更稳（board 的编号要等它自己的
+  /// applyStart 落定，两个 provider 的调用顺序不该影响判定）。
+  int myController = 0;
+
+  /// MSG_START 的 hud 部分：登记座位 + 双方 LP、初始 LP 基准、回合计数与残留清空。
+  ///
+  /// 卡组数量 / 场地清空属 board，由编排层另行写入。
   void applyStart(MsgStart msg) {
+    myController = msg.isPlayer0 ? 0 : 1;
     final isPlayer0 = msg.isPlayer0;
     state = state.copyWith(
       selfLp: isPlayer0 ? msg.life1 : msg.life2,
@@ -67,7 +67,6 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
       duelResult: null,
       phase: DuelPhase.idle,
       currentPlayer: 0,
-      waitingForOpponent: false,
     );
   }
 
@@ -76,22 +75,7 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
     state = state.copyWith(
       currentPlayer: msg.player,
       turnCount: state.turnCount + 1,
-      // 新回合是对方的就是在等他；自己的回合先清掉上一段等待，
-      // 之后真有对手响应会再收到 MSG_WAITING。
-      waitingForOpponent: msg.player != _myController,
     );
-    _log.addLog('的回合。', player: msg.player);
-  }
-
-  void handleWaiting(MsgWait msg) {
-    state = state.copyWith(waitingForOpponent: true);
-    _log.addLog('等待对手操作。');
-  }
-
-  /// 自己的选择窗口打开时调用：本机已有作答权，不再显示等待对手。
-  void clearWaitingForOpponent() {
-    if (!state.waitingForOpponent) return;
-    state = state.copyWith(waitingForOpponent: false);
   }
 
   // ──────────────────────────────────────────
@@ -102,19 +86,17 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
     final msg = data as MsgDamage;
     _applyLpChange(msg.player, -msg.value);
     _pushLpChange(msg.player, -msg.value, LpChangeKind.damage);
-    _log.addLog('受到 ${msg.value} 点伤害。', player: msg.player);
   }
 
   void handleRecover(dynamic data) {
     final msg = data as MsgRecover;
     _applyLpChange(msg.player, msg.value);
     _pushLpChange(msg.player, msg.value, LpChangeKind.recover);
-    _log.addLog('回复了 ${msg.value} 点生命值。', player: msg.player);
   }
 
   void handleLpUpdate(dynamic data) {
     final msg = data as MsgLpUpdate;
-    final isSelf = msg.player == _myController;
+    final isSelf = msg.player == myController;
     final oldLp = isSelf ? state.selfLp : state.opponentLp;
     final delta = msg.newLp - oldLp;
     // 差值为 0 的 LP_UPDATE（刷新同步）不产生事件，避免无效 toast。
@@ -143,7 +125,6 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
     final msg = data as MsgPayLpCost;
     _applyLpChange(msg.player, -msg.value);
     _pushLpChange(msg.player, -msg.value, LpChangeKind.pay);
-    _log.addLog('支付了 ${msg.value} 点生命值。', player: msg.player);
   }
 
   /// MSG_RELOAD_FIELD 的 LP 部分：整包快照直接覆盖，不产生 LP 变动事件
@@ -165,7 +146,7 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
   }
 
   void _applyLpChange(int player, int delta) {
-    if (player == _myController) {
+    if (player == myController) {
       state = state.copyWith(
         selfLp: state.selfLp + delta,
         selfLpDelta: delta,
@@ -190,7 +171,6 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
   /// MSG_SELECT_IDLE_CMD / MSG_SELECT_BATTLE_CMD 驱动，这里不做本地推断。
   void setPhaseFromStream(DuelPhase phase, String? phaseName) {
     state = state.copyWith(phase: phase);
-    if (phaseName?.isNotEmpty == true) _log.addLog('$phaseName 开始。');
   }
 
   /// MSG_WIN 的 hud 部分：落胜负结果并清等待态。
@@ -198,10 +178,8 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
   /// 定时器回收（计时/战斗演出）分别由 hud 与 effect 各自负责，
   /// 由编排层统一调用。
   void applyWin(MsgWin msg) {
-    final myController = _myController;
     final didWin = msg.winPlayer == myController;
     state = state.copyWith(
-      waitingForOpponent: false,
       duelResult: <String, Object?>{
         'didWin': didWin,
         'winPlayer': msg.winPlayer,
@@ -224,7 +202,6 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
         'opponentLp': state.opponentLp,
       },
     );
-    _log.addLog(didWin ? '决斗胜利。' : '决斗失败。');
   }
 
   /// 对局结束：停掉本地计时器，避免胜负已分后倒计时继续跑。
@@ -245,7 +222,7 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
   void handleTimeLimit(StocTimeLimit msg) {
     final player = msg.player;
     final left = msg.leftTime;
-    state = player == _myController
+    state = player == myController
         ? state.copyWith(selfTimeLeft: left)
         : state.copyWith(opponentTimeLeft: left);
     _timeLimitTimer?.cancel();
@@ -253,7 +230,7 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
     if (left > 0) {
       _timeLimitTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (_disposed) return;
-        final isSelf = player == _myController;
+        final isSelf = player == myController;
         final timedLeft = isSelf ? state.selfTimeLeft : state.opponentTimeLeft;
         if (timedLeft <= 0) {
           // 被计时方已归零：停表（服务端会另行下发超时裁决）。

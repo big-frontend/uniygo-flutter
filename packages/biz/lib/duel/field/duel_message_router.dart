@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:applog/console.dart' as console;
+import 'package:biz/duel_service.dart';
 
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -15,7 +16,7 @@ import 'duel_board_provider.dart';
 import 'duel_card_info_provider.dart';
 import 'duel_chain_provider.dart';
 import 'duel_effect_provider.dart';
-import 'duel_field_orchestrator.dart';
+import 'duel_shuffle_provider.dart';
 import '../states/duel_field_helpers.dart';
 import '../states/duel_status_state.dart';
 import 'duel_status_provider.dart';
@@ -144,13 +145,12 @@ class DuelMessageRouter extends _$DuelMessageRouter {
 
   DuelEffectNotifier get _effectN => ref.read(duelEffectProvider.notifier);
 
+  /// 洗切动效信号（纯表现 tick）：主卡组 / 额外卡组 / 手牌。
+  DuelShuffleNotifier get _shuffleN => ref.read(duelShuffleProvider.notifier);
+
   DuelChainNotifier get _chainN => ref.read(duelChainProvider.notifier);
 
   DuelLogNotifier get _logN => ref.read(duelLogProvider.notifier);
-
-  /// 编排层入口走 [DuelFieldOrchestrator.fromRef]（Ref 自带 container，
-  /// 不建立订阅、不与子 notifier 的 build 成环）。
-  DuelFieldOrchestrator get _orchestrator => DuelFieldOrchestrator.fromRef(ref);
 
   SelectNotifier get _selectN => ref.read(selectProvider.notifier);
 
@@ -158,17 +158,18 @@ class DuelMessageRouter extends _$DuelMessageRouter {
   ///
   /// 与 [_boardN] 等同一约定：每个子层一个 getter，case 里只写动作，
   /// 不在分发逻辑里散落 ref.read(...notifier)。
-  RandomEventNotifier get _randomN =>
-      ref.read(randomEventProvider.notifier);
-
-  /// 引擎系统文案表（MSG_HINT 的提示文本）。
-  StringsService get _strings => ref.read(stringsServiceProvider);
+  RandomEventNotifier get _randomN => ref.read(randomEventProvider.notifier);
 
   CardConfirmNotifier get _confirmN => ref.read(cardConfirmProvider.notifier);
 
-  InspectorNotifier get _overlayN => ref.read(inspectorProvider.notifier);
+  InspectorNotifier get _inspectorN => ref.read(inspectorProvider.notifier);
 
+  /// 引擎系统文案表（MSG_HINT 的提示文本）。
+  StringsService get _strings => ref.read(stringsServiceProvider);
   YgoSoundService get _sound => ref.read(ygoSoundServiceProvider);
+  YgoSettingsNotifier get _settingsN => ref.read(ygoSettingsProvider.notifier);
+  YgoSettings get _settings => ref.read(ygoSettingsProvider);
+  IDuelService get _service => ref.read(duelServiceProvider);
 
   @override
   void build() {
@@ -195,7 +196,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
     _phaseLabel = phaseLabel;
     _cancelSubscriptions();
     _isObserverDuel = false;
-    final service = ref.read(duelServiceProvider);
+
     _pump = MessagePump(consume: _handleServerMessage);
     _hasPendingWin = false;
     _applyReplaySettings();
@@ -203,15 +204,14 @@ class DuelMessageRouter extends _$DuelMessageRouter {
     // 时会话，必须把闸门重新落到新泵上，否则新泵不认旧闸，消息照常消费——
     // 加载页里又会出现召唤/发动的音效。
     _applyGate();
-    _msgSub = service.onServerMessage.listen(_onServerMessage);
+    _msgSub = _service.onServerMessage.listen(_onServerMessage);
   }
 
   /// 把观战回放设置写入节奏泵：jump 仅观战局生效。
   void _applyReplaySettings() {
-    final s = ref.read(ygoSettingsProvider);
     _pump
-      ?..speedFactor = s.replaySpeedFactor
-      ..jumpToCurrent = s.spectateJumpToCurrent && _isObserverDuel;
+      ?..speedFactor = _settings.replaySpeedFactor
+      ..jumpToCurrent = _settings.spectateJumpToCurrent && _isObserverDuel;
   }
 
   /// 压住/放开决斗消息消费（入场演出期间用）。
@@ -251,7 +251,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
     final timeLimit = msg.timeLimit;
     if (timeLimit != null) {
       _statusN.handleTimeLimit(timeLimit);
-      _passIfStalling(timeLimit);
+      _selectN.autoPassIfStalled(timeLimit);
       return;
     }
     final pump = _pump;
@@ -279,15 +279,9 @@ class DuelMessageRouter extends _$DuelMessageRouter {
     pump.enqueue(msg);
   }
 
-  /// 计时只剩个位数时兜底推进题面。
-  ///
-  /// 服务器对「不响应」的处置是直接断开 socket（房间连同对局一起没了），
-  /// 比误判一次「结束阶段」代价大得多。只在指令题面且无任何卡片动作时
-  /// 生效（见 [SelectNotifier.autoPassIfStalled]），玩家在思考时不动。
-  void _passIfStalling(StocTimeLimit limit) {
-    if (limit.player != _board.myController) return;
-    if (limit.leftTime > 8) return;
-    _selectN.autoPassIfStalled();
+  void _passIfStalling() {
+
+
   }
 
   /// 泵消费入口：silent（观战「跳到当前局面」清场）时压掉音效。
@@ -314,7 +308,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
     final timeLimit = msg.timeLimit;
     if (timeLimit != null) {
       _statusN.handleTimeLimit(timeLimit);
-      _passIfStalling(timeLimit);
+      _selectN.autoPassIfStalled(timeLimit);
       return;
     }
     final gameMsg = msg.gameMsg;
@@ -348,14 +342,51 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         // [maxDuelLogs] 上限兜底（房间内累积）。
         // 随机判定层是一次性揭示，跨局残留会飘进新一局，这里收掉。
         _randomN.dismiss();
-        _overlayN.clearLocalUi();
-        _orchestrator.handleStart(innerMsg);
+        _inspectorN.clearLocalUi();
+
+        /// MSG_START（首局或 Match 局间）：事实(state)全部重置后清表现残留。
+        ///
+        /// 顺序：board（身份/卡组/场地）→ status（LP/回合/结果）→ effect（动画
+        /// 队列信号）→ chain（连锁栈）→ 战报。先写事实再清表现，避免表现层
+        /// 在新快照到达前先收到一个「空表现 + 旧事实」的中间态。
+        final msg = innerMsg as MsgStart;
+        _boardN.applyStart(msg);
+        _selectN.applyStart(msg);
+        _shuffleN.applyStart(msg);
+        _confirmN.applyStart(msg);
+        _statusN.applyStart(msg);
+        _randomN.applyStart(msg);
+        _effectN.applyStart(msg);
+        _chainN.clearForNewDuel();
+        _logN.addLog('决斗开始。');
         _sound.playDuelStart();
+        break;
+      case MSG_WIN: // 决出胜负
+        console.log(
+          'handleServerMessage: MSG_WIN（决出胜负） innerMsg=${gameMsg.innerMsg}',
+        );
+
+        /// MSG_WIN：先停表（hud 计时 / effect 战斗演出），再落胜负结果。
+        ///
+        /// 定时器分属两个 notifier，必须由本层统一回收：任何一方继续跑，
+        /// 都会在胜负已分后继续写状态（倒计时数字还在跳 / 900ms 后清演出）。
+        final msg = innerMsg as MsgWin;
+        _statusN.cancelTimeLimitTimer();
+        _effectN.cancelBattlePresentationTimer();
+        _statusN.applyWin(msg);
+        final didWin = msg.winPlayer == _statusN.myController;
+        _logN.addLog(didWin ? '决斗胜利。' : '决斗失败。');
+        // 只有本机真正获胜时才播放胜利音效（失败/投降不播）。
+        if (_status.duelResult?['didWin'] == true) {
+          _sound.playDuelWin();
+        }
         break;
       case MSG_NEW_TURN: // 新回合
         console.log(
           'handleServerMessage: MSG_NEW_TURN（新回合） innerMsg=${gameMsg.innerMsg}',
         );
+        final msg = innerMsg as MsgNewTurn;
+        _logN.addLog('的回合。', player: msg.player);
         _statusN.handleNewTurn(innerMsg);
         _sound.playNewTurn();
         break;
@@ -369,8 +400,42 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         // MSG_SELECT_IDLE_CMD / MSG_SELECT_BATTLE_CMD 驱动，这里不做本地推断。
         final phaseMsg = innerMsg as MsgNewPhase;
         final phase = DuelPhase.of(phaseMsg.rawPhase);
-        _statusN.setPhaseFromStream(phase, _phaseLabel?.call(phase));
+        final phaseName = _phaseLabel?.call(phase);
+        if (phaseName?.isNotEmpty == true) _logN.addLog('$phaseName 开始。');
+        _statusN.setPhaseFromStream(phase, phaseName);
         _sound.playNewPhase();
+        break;
+      case MSG_DRAW: // 抽牌
+        {
+          console.log(
+            'handleServerMessage: MSG_DRAW（抽牌） innerMsg=${gameMsg.innerMsg}',
+          );
+
+          /// MSG_DRAW：手牌/卡组计数归 board，抽卡动画事件归 effect。
+          ///
+          /// 动画事件的卡密由 board 算好（对方抽卡为 0 占位，隐私边界在 board），
+          /// turnCount 取自 hud。
+          final msg = innerMsg as MsgDraw;
+          final codes = _boardN.applyDraw(msg);
+          // 抽走的可能就是公开的卡组顶：该侧顶卡信息作废。
+          _confirmN.clearDeckTopFor(msg.player);
+          _effectN.emitDrawAnimation(
+            player: msg.player,
+            codes: codes,
+            // turnCount 是 hud 字段：read 取值（不 watch、不碰 notifier 的
+            // protected state），编排层只在这一刻拼装参数。
+            turnCount: _status.turnCount,
+          );
+          _logN.addLog('抽了 ${msg.count} 张卡。', player: msg.player);
+        }
+        _sound.playCardDraw();
+        break;
+
+      case MSG_BECOME_TARGET: // 成为效果对象
+        console.log(
+          'handleServerMessage: MSG_BECOME_TARGET（成为效果对象） innerMsg=${gameMsg.innerMsg}',
+        );
+        _effectN.handleBecomeTarget(innerMsg as MsgBecomeTarget);
         break;
       case MSG_ATTACK: // 攻击宣言
         console.log(
@@ -379,50 +444,11 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         _effectN.handleAttack(innerMsg);
         _sound.playAttack();
         break;
-      case MSG_DAMAGE: // 受到伤害
+      case MSG_ATTACK_DISABLE: // 攻击被无效
         console.log(
-          'handleServerMessage: MSG_DAMAGE（受到伤害） innerMsg=${gameMsg.innerMsg}',
+          'handleServerMessage: MSG_ATTACK_DISABLE（攻击被无效） innerMsg=${gameMsg.innerMsg}',
         );
-        _statusN.handleDamage(innerMsg);
-        _sound.playDamage();
-        break;
-      case MSG_RECOVER: // 生命回复
-        console.log(
-          'handleServerMessage: MSG_RECOVER（生命回复） innerMsg=${gameMsg.innerMsg}',
-        );
-        _statusN.handleRecover(innerMsg);
-        _sound.playRecover();
-        break;
-      case MSG_LP_UPDATE: // 生命值同步
-        console.log(
-          'handleServerMessage: MSG_LP_UPDATE（生命值同步） innerMsg=${gameMsg.innerMsg}',
-        );
-        _statusN.handleLpUpdate(innerMsg);
-        break;
-      case MSG_PAY_LP_COST: // 支付生命值费用
-        console.log(
-          'handleServerMessage: MSG_PAY_LP_COST（支付生命值费用） innerMsg=${gameMsg.innerMsg}',
-        );
-        _statusN.handlePayLife(innerMsg);
-        _sound.playDamage();
-        break;
-      case MSG_CONFIRM_CARDS: // 确认展示的卡片
-        console.log(
-          'handleServerMessage: MSG_CONFIRM_CARDS（确认展示的卡片） innerMsg=${gameMsg.innerMsg}',
-        );
-        _handleConfirmCards(gameMsg.func, innerMsg as MsgConfirmCards);
-        break;
-      case MSG_CONFIRM_DECKTOP: // 确认卡组顶部
-        console.log(
-          'handleServerMessage: MSG_CONFIRM_DECKTOP（确认卡组顶部） innerMsg=${gameMsg.innerMsg}',
-        );
-        _handleConfirmCards(gameMsg.func, innerMsg as MsgConfirmCards);
-        break;
-      case MSG_CONFIRM_EXTRATOP: // 确认额外卡组顶部
-        console.log(
-          'handleServerMessage: MSG_CONFIRM_EXTRATOP（确认额外卡组顶部） innerMsg=${gameMsg.innerMsg}',
-        );
-        _handleConfirmCards(gameMsg.func, innerMsg as MsgConfirmCards);
+        _effectN.handleAttackDisabled();
         break;
       case MSG_SUMMONING: // 正在召唤
         console.log(
@@ -475,147 +501,6 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         );
         _effectN.handleSummonFinished('反转召唤');
         break;
-      case MSG_BATTLE: // 战斗结算
-        console.log(
-          'handleServerMessage: MSG_BATTLE（战斗结算） innerMsg=${gameMsg.innerMsg}',
-        );
-        _orchestrator.handleBattle(innerMsg as MsgBattle);
-        _sound.playBattle();
-        break;
-      case MSG_WIN: // 决出胜负
-        console.log(
-          'handleServerMessage: MSG_WIN（决出胜负） innerMsg=${gameMsg.innerMsg}',
-        );
-        _orchestrator.handleWin(innerMsg as MsgWin);
-        // 只有本机真正获胜时才播放胜利音效（失败/投降不播）。
-        if (_status.duelResult?['didWin'] == true) {
-          _sound.playDuelWin();
-        }
-        break;
-      case MSG_RETRY: // 操作无效需重试
-        console.log(
-          'handleServerMessage: MSG_RETRY（操作无效需重试） innerMsg=${gameMsg.innerMsg}',
-        );
-        _logN.addLog('操作无效，请重新选择。');
-        // 被拒绝的选择窗口要重开（宣言卡名等），否则窗口已被 respond* 清空、
-        // 服务端仍在等待重试，对局会卡死。
-        _selectN.handleRetry();
-        break;
-      case MSG_SHUFFLE_DECK: // 洗切卡组
-        console.log(
-          'handleServerMessage: MSG_SHUFFLE_DECK（洗切卡组） innerMsg=${gameMsg.innerMsg}',
-        );
-        _orchestrator.handleShuffleDeck(innerMsg);
-        _sound.playShuffleDeck();
-        break;
-      case MSG_BECOME_TARGET: // 成为效果对象
-        console.log(
-          'handleServerMessage: MSG_BECOME_TARGET（成为效果对象） innerMsg=${gameMsg.innerMsg}',
-        );
-        _effectN.handleBecomeTarget(innerMsg as MsgBecomeTarget);
-        break;
-      case MSG_ATTACK_DISABLE: // 攻击被无效
-        console.log(
-          'handleServerMessage: MSG_ATTACK_DISABLE（攻击被无效） innerMsg=${gameMsg.innerMsg}',
-        );
-        _effectN.handleAttackDisabled();
-        break;
-      case MSG_EQUIP: // 装备关系
-        console.log(
-          'handleServerMessage: MSG_EQUIP（装备关系） innerMsg=${gameMsg.innerMsg}',
-        );
-        {
-          final msg = innerMsg as MsgEquip;
-          final name = _cardNameAt(
-            msg.target.controller,
-            msg.target.location,
-            msg.target.sequence,
-          );
-          _logN.addLog('装备关系更新：$name。', player: msg.target.controller);
-        }
-        break;
-      case MSG_CARD_TARGET: // 建立取对象关系（如「奈落的落穴」取对象）
-        // 取对象关系（source→target）当前不驱动 UI 高亮，仅记录日志，
-        // 避免落入 default 的 Unhandled 日志刷屏。
-        console.log(
-          'handleServerMessage: MSG_CARD_TARGET（建立取对象关系） innerMsg=${gameMsg.innerMsg}',
-        );
-        break;
-      case MSG_CANCEL_TARGET: // 取消取对象
-        console.log(
-          'handleServerMessage: MSG_CANCEL_TARGET（取消取对象） innerMsg=${gameMsg.innerMsg}',
-        );
-        {
-          final msg = innerMsg as MsgCancelTarget;
-          final name = _cardNameAt(
-            msg.target.controller,
-            msg.target.location,
-            msg.target.sequence,
-          );
-          _logN.addLog('取消取对象：$name。');
-        }
-        break;
-      case MSG_DAMAGE_STEP_START: // 伤害步骤开始
-        console.log(
-          'handleServerMessage: MSG_DAMAGE_STEP_START（伤害步骤开始） innerMsg=${gameMsg.innerMsg}',
-        );
-        _effectN.handleDamageStepStart();
-        _sound.playDamageStep();
-        break;
-      case MSG_DAMAGE_STEP_END: // 伤害步骤结束
-        console.log(
-          'handleServerMessage: MSG_DAMAGE_STEP_END（伤害步骤结束） innerMsg=${gameMsg.innerMsg}',
-        );
-        _effectN.handleDamageStepEnd();
-        break;
-      // 决斗事件 end
-      // 决斗场地  start
-      case MSG_DRAW: // 抽牌
-        {
-          console.log(
-            'handleServerMessage: MSG_DRAW（抽牌） innerMsg=${gameMsg.innerMsg}',
-          );
-          final msg = innerMsg as MsgDraw;
-          _orchestrator.applyDraw(msg);
-          _logN.addLog('抽了 ${msg.count} 张卡。', player: msg.player);
-        }
-        _sound.playCardDraw();
-        break;
-      case MSG_UPDATE_DATA: // 批量区域数据更新
-        console.log(
-          'handleServerMessage: MSG_UPDATE_DATA（批量区域数据更新） innerMsg=${gameMsg.innerMsg}',
-        );
-        _boardN.applyUpdateData(innerMsg as MsgUpdateData);
-        break;
-      case MSG_UPDATE_CARD: // 单卡数据更新
-        console.log(
-          'handleServerMessage: MSG_UPDATE_CARD（单卡数据更新） innerMsg=${gameMsg.innerMsg}',
-        );
-        _boardN.applyUpdateCard(innerMsg as MsgUpdateCard);
-        break;
-      case MSG_RELOAD_FIELD: // 整场快照重建
-        console.log(
-          'handleServerMessage: MSG_RELOAD_FIELD（整场快照重建） innerMsg=${gameMsg.innerMsg}',
-        );
-        _orchestrator.applyReloadField(innerMsg as MsgReloadField);
-        break;
-      case MSG_MOVE: // 卡片移动
-        console.log(
-          'handleServerMessage: MSG_MOVE（卡片移动） innerMsg=${gameMsg.innerMsg}',
-        );
-        _orchestrator.applyMove(innerMsg as MsgMove);
-        _sound.playCardDestroy();
-        break;
-      case MSG_FIELD_DISABLED: // 区域禁用状态更新
-        {
-          console.log(
-            'handleServerMessage: MSG_FIELD_DISABLED（区域禁用状态更新） innerMsg=${gameMsg.innerMsg}',
-          );
-          final msg = innerMsg as MsgFieldDisabled;
-          _boardN.applyFieldDisabled(msg);
-          _logN.addLog('区域禁用状态已更新。');
-        }
-        break;
       case MSG_POS_CHANGE: // 表示形式变更
         console.log(
           'handleServerMessage: MSG_POS_CHANGE（表示形式变更） innerMsg=${gameMsg.innerMsg}',
@@ -629,20 +514,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         );
         _sound.playPosChange();
         break;
-      case MSG_SHUFFLE_HAND: // 洗切手牌
-        console.log(
-          'handleServerMessage: MSG_SHUFFLE_HAND（洗切手牌） innerMsg=${gameMsg.innerMsg}',
-        );
-        MsgShuffleHand msg = innerMsg as MsgShuffleHand;
-        _boardN.applyShuffleHand(msg);
-        _effectN.emitHandShuffle(msg.player);
-        break;
-      case MSG_SHUFFLE_EXTRA: // 洗额外卡组
-        console.log(
-          'handleServerMessage: MSG_SHUFFLE_EXTRA（洗额外卡组） innerMsg=${gameMsg.innerMsg}',
-        );
-        _effectN.handleShuffleExtra(innerMsg as MsgShuffleExtra);
-        break;
+
       case MSG_SET: // 盖放卡片
         console.log(
           'handleServerMessage: MSG_SET（盖放卡片） innerMsg=${gameMsg.innerMsg}',
@@ -684,126 +556,513 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           _logN.showNotice(text);
         }
         break;
-      // 决斗场地  end
+
+      case MSG_BATTLE: // 战斗结算
+        console.log(
+          'handleServerMessage: MSG_BATTLE（战斗结算） innerMsg=${gameMsg.innerMsg}',
+        );
+
+        /// MSG_BATTLE：攻守写回 board，演出信息牌 + 战报走 effect。
+        ///
+        /// 顺序不能反：演出牌的名字/攻守是照场上（board）最新卡面算的。
+        final msg = innerMsg as MsgBattle;
+        _boardN.applyBattle(msg);
+        _effectN.applyBattlePresentation(msg);
+        _sound.playBattle();
+        break;
+
+      case MSG_EQUIP: // 装备关系
+        console.log(
+          'handleServerMessage: MSG_EQUIP（装备关系） innerMsg=${gameMsg.innerMsg}',
+        );
+        {
+          final msg = innerMsg as MsgEquip;
+          final name = _cardNameAt(
+            msg.target.controller,
+            msg.target.location,
+            msg.target.sequence,
+          );
+          _logN.addLog('装备关系更新：$name。', player: msg.target.controller);
+        }
+        break;
+      case MSG_CARD_TARGET: // 建立取对象关系（如「奈落的落穴」取对象）
+        // 取对象关系（source→target）当前不驱动 UI 高亮，仅记录日志，
+        // 避免落入 default 的 Unhandled 日志刷屏。
+        console.log(
+          'handleServerMessage: MSG_CARD_TARGET（建立取对象关系） innerMsg=${gameMsg.innerMsg}',
+        );
+        break;
+      case MSG_CANCEL_TARGET: // 取消取对象
+        console.log(
+          'handleServerMessage: MSG_CANCEL_TARGET（取消取对象） innerMsg=${gameMsg.innerMsg}',
+        );
+        {
+          final msg = innerMsg as MsgCancelTarget;
+          final name = _cardNameAt(
+            msg.target.controller,
+            msg.target.location,
+            msg.target.sequence,
+          );
+          _logN.addLog('取消取对象：$name。');
+        }
+        break;
+      case MSG_FIELD_DISABLED: // 区域禁用状态更新
+        {
+          console.log(
+            'handleServerMessage: MSG_FIELD_DISABLED（区域禁用状态更新） innerMsg=${gameMsg.innerMsg}',
+          );
+          final msg = innerMsg as MsgFieldDisabled;
+          _boardN.applyFieldDisabled(msg);
+          _logN.addLog('区域禁用状态已更新。');
+        }
+        break;
+      case MSG_UPDATE_DATA: // 批量区域数据更新
+        console.log(
+          'handleServerMessage: MSG_UPDATE_DATA（批量区域数据更新） innerMsg=${gameMsg.innerMsg}',
+        );
+        _boardN.applyUpdateData(innerMsg as MsgUpdateData);
+        break;
+      case MSG_UPDATE_CARD: // 单卡数据更新
+        console.log(
+          'handleServerMessage: MSG_UPDATE_CARD（单卡数据更新） innerMsg=${gameMsg.innerMsg}',
+        );
+        _boardN.applyUpdateCard(innerMsg as MsgUpdateCard);
+        break;
+      case MSG_RELOAD_FIELD: // 整场快照重建
+        console.log(
+          'handleServerMessage: MSG_RELOAD_FIELD（整场快照重建） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgReloadField;
+        final lp = _boardN.applyReloadField(msg);
+        _confirmN.clearDeckTops();
+        // 快照里没有该侧时传 null，hud 侧保持现有 LP（与旧的「缺失即保留」一致）。
+        _statusN.applyReloadLp(selfLp: lp.selfLp, opponentLp: lp.opponentLp);
+        break;
+      case MSG_MOVE: // 卡片移动
+        console.log(
+          'handleServerMessage: MSG_MOVE（卡片移动） innerMsg=${gameMsg.innerMsg}',
+        );
+
+        /// MSG_MOVE：场地/区域事实全部由 board 一次合成，随后补抽卡动画。
+        ///
+        /// 对方「卡组→手牌」走抽卡动画管线（board 返回展示方），其余移动已在
+        /// board 内生成 CardMoveEvent，effect 不再重复发事件。
+        final msg = innerMsg as MsgMove;
+        final drawPlayer = _boardN.applyMove(msg);
+        if ((msg.from.location & CARD_ZONE_DECK) != 0) {
+          // 卡组顶被移走：顶卡信息失效（披露层负责）。
+          _confirmN.clearDeckTopFor(msg.from.controller);
+        }
+        if (drawPlayer != null) {
+          _effectN.emitDrawAnimation(
+            player: drawPlayer,
+            codes: const [0],
+            turnCount: _status.turnCount,
+          );
+        }
+        _sound.playCardDestroy();
+        break;
+      case MSG_SWAP: // 场上交换（位置变化由后续 MOVE 体现）
+        console.log(
+          'handleServerMessage: MSG_SWAP（场上交换（位置变化由后续 MOVE 体现）） innerMsg=${gameMsg.innerMsg}',
+        );
+        _logN.addLog('场上卡片交换位置。');
+        _effectN.emitSwap();
+        break;
+      case MSG_SWAP_GRAVE_DECK: // 墓地/卡组交换
+        console.log(
+          'handleServerMessage: MSG_SWAP_GRAVE_DECK（墓地/卡组交换） innerMsg=${gameMsg.innerMsg}',
+        );
+        _logN.addLog('墓地与卡组交换。');
+        _effectN.emitSwapGraveDeck((innerMsg as MsgSwapGraveDeck).player);
+        break;
+
+      case MSG_SIBYL_NAME: // 神托/回放昵称
+        console.log(
+          'handleServerMessage: MSG_SIBYL_NAME（神托/回放昵称） innerMsg=${gameMsg.innerMsg}',
+        );
+        {
+          final msg = innerMsg as MsgSibylName;
+          _logN.addLog('昵称：${msg.name0} / ${msg.name1}。');
+          _effectN.emitSibylName(self: msg.name0, opp: msg.name1);
+        }
+        break;
+
+      case MSG_TAG_SWAP: // Tag 换人
+        console.log(
+          'handleServerMessage: MSG_TAG_SWAP（Tag 换人） innerMsg=${gameMsg.innerMsg}',
+        );
+        {
+          final msg = innerMsg as MsgTagSwap;
+          _boardN.applyTagSwap(msg);
+          // topCode 是「换人后公开的卡组顶」，披露语义归确认层。
+          _confirmN.setDeckTop(player: msg.player, code: msg.topCode);
+          // 换人：手牌重排 + 卡组顶公开 + 计数变化一起演出。
+          _effectN.emitTagSwap(msg.player);
+          _logN.addLog('Tag 换人。', player: msg.player);
+          _logN.showNotice('Tag 换人：队友上场', kind: DuelNoticeKind.info);
+        }
+        break;
+      case MSG_MATCH_KILL: // Match Kill
+        console.log(
+          'handleServerMessage: MSG_MATCH_KILL（Match Kill） innerMsg=${gameMsg.innerMsg}',
+        );
+        final matchKillValue = (innerMsg as MsgMatchKill).value;
+        _logN.showNotice(
+          '比赛结束标记：$matchKillValue',
+          kind: DuelNoticeKind.warning,
+        );
+        _effectN.emitMatchKill(matchKillValue);
+        break;
+      case MSG_AI_NAME: // AI 名称
+        final aiName = (innerMsg as MsgAiName).name;
+        _logN.addLog('AI：$aiName。');
+        _effectN.emitAiName(aiName);
+        break;
+      // 决斗事件 end
+      // lp 变化 start
+      case MSG_DAMAGE_STEP_START: // 伤害步骤开始
+        console.log(
+          'handleServerMessage: MSG_DAMAGE_STEP_START（伤害步骤开始） innerMsg=${gameMsg.innerMsg}',
+        );
+        _effectN.handleDamageStepStart();
+        _sound.playDamageStep();
+        break;
+      case MSG_DAMAGE: // 受到伤害
+        console.log(
+          'handleServerMessage: MSG_DAMAGE（受到伤害） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgDamage;
+        _logN.addLog('受到 ${msg.value} 点伤害。', player: msg.player);
+        _statusN.handleDamage(innerMsg);
+        _sound.playDamage();
+        break;
+      case MSG_DAMAGE_STEP_END: // 伤害步骤结束
+        console.log(
+          'handleServerMessage: MSG_DAMAGE_STEP_END（伤害步骤结束） innerMsg=${gameMsg.innerMsg}',
+        );
+        _effectN.handleDamageStepEnd();
+        break;
+      case MSG_RECOVER: // 生命回复
+        console.log(
+          'handleServerMessage: MSG_RECOVER（生命回复） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgRecover;
+        _logN.addLog('回复了 ${msg.value} 点生命值。', player: msg.player);
+        _statusN.handleRecover(innerMsg);
+        _sound.playRecover();
+        break;
+      case MSG_LP_UPDATE: // 生命值同步
+        console.log(
+          'handleServerMessage: MSG_LP_UPDATE（生命值同步） innerMsg=${gameMsg.innerMsg}',
+        );
+        _statusN.handleLpUpdate(innerMsg);
+        break;
+      case MSG_PAY_LP_COST: // 支付生命值费用
+        console.log(
+          'handleServerMessage: MSG_PAY_LP_COST（支付生命值费用） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgPayLpCost;
+        _logN.addLog('支付了 ${msg.value} 点生命值。', player: msg.player);
+        _statusN.handlePayLife(innerMsg);
+        _sound.playDamage();
+        break;
+      // lp 变化 end
+      case MSG_RETRY: // 操作无效需重试
+        console.log(
+          'handleServerMessage: MSG_RETRY（操作无效需重试） innerMsg=${gameMsg.innerMsg}',
+        );
+        _logN.addLog('操作无效，请重新选择。');
+        // 被拒绝的选择窗口要重开（宣言卡名等），否则窗口已被 respond* 清空、
+        // 服务端仍在等待重试，对局会卡死。
+        _selectN.handleRetry();
+        break;
+
+      // 洗切卡牌  start
+      case MSG_SHUFFLE_DECK: // 洗切卡组
+        console.log(
+          'handleServerMessage: MSG_SHUFFLE_DECK（洗切卡组） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgShuffleDeck;
+        _logN.addLog('洗切了卡组。', player: msg.player);
+        // 内容归洗切层，粒子动效 tick 归 effect（与 MSG_DRAW 的分工一致）。
+        _shuffleN.applyDeckShuffle(msg.player);
+        _effectN.applyDeckShuffle(msg.player);
+        _confirmN.clearDeckTopFor(msg.player);
+        _sound.playShuffleDeck();
+        break;
+      case MSG_SHUFFLE_HAND: // 洗切手牌
+        console.log(
+          'handleServerMessage: MSG_SHUFFLE_HAND（洗切手牌） innerMsg=${gameMsg.innerMsg}',
+        );
+        MsgShuffleHand msg = innerMsg as MsgShuffleHand;
+        // 手牌内容归 board（事实），洗切记录归 shuffle，抖动动效归 effect。
+        _boardN.applyShuffleHand(msg);
+        _shuffleN.applyHandShuffle(msg.player);
+        _effectN.emitHandShuffle(msg.player);
+        break;
+      case MSG_SHUFFLE_EXTRA: // 洗额外卡组
+        console.log(
+          'handleServerMessage: MSG_SHUFFLE_EXTRA（洗额外卡组） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgShuffleExtra;
+        // 内容归洗切层；战报与动效 tick 仍在 effect（本消息由 effect 记战报）。
+        _shuffleN.applyExtraShuffle(msg.player);
+        _effectN.handleShuffleExtra(msg);
+        break;
+      case MSG_SHUFFLE_SET_CARD: // 盖卡洗切
+        console.log(
+          'handleServerMessage: MSG_SHUFFLE_SET_CARD（盖卡洗切） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgShuffleSetCard;
+        // 协议不变量：count 必须等于「交换前卡位 + 叠放素材位」各侧的卡位数。
+        // 不一致说明这条消息的部署/解析有问题，先把差异打出来再按实际卡位处理。
+        final expected = msg.fromLocations.length + msg.overlayLocations.length;
+        if (msg.count * 2 != expected) {
+          console.log(
+            'MSG_SHUFFLE_SET_CARD 卡位数与 count 不一致：'
+            'count=${msg.count} from=${msg.fromLocations.length} '
+            'overlay=${msg.overlayLocations.length}',
+          );
+        }
+        // 内容（哪些盖卡换了位置、属于哪个区域）归洗切层，动效 tick 归 effect。
+        _shuffleN.applySetCardShuffle(msg);
+        _effectN.emitSetCardShuffle([
+          ...msg.fromLocations,
+          ...msg.overlayLocations,
+        ]);
+        // count 是「洗了几张」，直接进战报。
+        _logN.addLog('盖放卡片被洗切（${msg.count} 张）。');
+        break;
+      // 洗切卡牌  end
+      // 确认弹窗事件  start
+      case MSG_REVERSE_DECK: // 卡组翻转
+        final msg = gameMsg.innerMsg as MsgReverseDeck;
+        console.log(
+          'handleServerMessage: MSG_REVERSE_DECK（卡组翻转） innerMsg=${msg}',
+        );
+        // 翻开展示 = 一次卡片披露：内容与战报归确认层。
+        // 内容归确认层、动效归 effect、战报归 router。
+        _confirmN.handleReverseDeck(msg);
+        _effectN.emitReverseDeck(msg.player);
+        _logN.addLog('`${msg.player}` 的卡组翻转展示 ${msg.count} 张。');
+        _logN.showNotice('卡组翻开展示 ${msg.count} 张');
+        break;
+      case MSG_DECK_TOP: // 卡组顶变化
+        console.log(
+          'handleServerMessage: MSG_DECK_TOP（卡组顶变化） innerMsg=${gameMsg.innerMsg}',
+        );
+        // 卡组顶被公开 = 一次卡片披露：状态归确认层、动效归 effect、战报归 router。
+        final deckTopMsg = innerMsg as MsgDeckTop;
+        _confirmN.handleDeckTop(deckTopMsg);
+        _effectN.emitDeckTopReveal(deckTopMsg.player);
+        final deckTopName = _cardInfoN.getCardInfo(deckTopMsg.code)?.name;
+        if (deckTopName != null && deckTopName.isNotEmpty) {
+          _logN.addLog('卡组顶变为 $deckTopName。', player: deckTopMsg.player);
+          _logN.showNotice('卡组顶：$deckTopName');
+        }
+        break;
+      case MSG_CONFIRM_CARDS: // 确认展示的卡片
+        console.log(
+          'handleServerMessage: MSG_CONFIRM_CARDS（确认展示的卡片） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgConfirmCards;
+        _logN.addLog(
+          '确认了 ${_confirmZoneLabel(gameMsg.func)} 的 ${msg.count} 张卡。',
+          player: msg.player,
+        );
+        _confirmN.handleConfirmCards(gameMsg.func, msg);
+        break;
+      case MSG_CONFIRM_DECKTOP: // 确认卡组顶部
+        console.log(
+          'handleServerMessage: MSG_CONFIRM_DECKTOP（确认卡组顶部） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgConfirmCards;
+        _logN.addLog(
+          '确认了 ${_confirmZoneLabel(gameMsg.func)} 的 ${msg.count} 张卡。',
+          player: msg.player,
+        );
+        _confirmN.handleConfirmCards(gameMsg.func, msg);
+        break;
+      case MSG_CONFIRM_EXTRATOP: // 确认额外卡组顶部
+        console.log(
+          'handleServerMessage: MSG_CONFIRM_EXTRATOP（确认额外卡组顶部） innerMsg=${gameMsg.innerMsg}',
+        );
+        final msg = innerMsg as MsgConfirmCards;
+        _logN.addLog(
+          '确认了 ${_confirmZoneLabel(gameMsg.func)} 的 ${msg.count} 张卡。',
+          player: msg.player,
+        );
+        _confirmN.handleConfirmCards(gameMsg.func, msg);
+        break;
+      // 确认弹窗事件  end
       // 选择事件  start
       case MSG_SELECT_IDLE_CMD: // 空闲指令（召唤/盖放/结束回合等）
         console.log(
-          'handleServerMessage: MSG_SELECT_IDLE_CMD（空闲指令） innerMsg=${gameMsg.innerMsg}',
+          'handleServerMessage: MSG_SELECT_IDLE_CMD（空闲指令（召唤/盖放/结束回合等）） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applyIdleCmd(innerMsg as MsgSelectIdleCmd);
+        final msg = innerMsg as MsgSelectIdleCmd;
+        // 进入新的选择阶段时清除残留的动效（如攻击动画被反射镜力中断，怪兽破坏后无 MSG_BATTLE 结算）。
+        // 对手的指令题面同样意味着阶段已推进，故这步表现清理放在归属判断之前。
+        _effectN.scheduleBattlePresentationClear();
+        // 归属判断已下沉到 select 层（applyIdleCmd 自己核对 myController）。
+        _selectN.applyIdleCmd(msg);
         break;
       case MSG_SELECT_BATTLE_CMD: // 战斗指令（攻击/进 M2/结束回合等）
         console.log(
-          'handleServerMessage: MSG_SELECT_BATTLE_CMD（战斗指令） innerMsg=${gameMsg.innerMsg}',
+          'handleServerMessage: MSG_SELECT_BATTLE_CMD（战斗指令（攻击/进 M2/结束回合等）） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applyBattleCmd(innerMsg as MsgSelectBattleCmd);
+        final msg = innerMsg as MsgSelectBattleCmd;
+        // 进入新的战斗指令选择时，若前一击未进入伤害计算（如怪兽在伤害计算前被效果破坏，
+        // 无 MSG_BATTLE 结算），则清除残留的攻击动效。
+        _effectN.scheduleBattlePresentationClear();
+        // 归属判断已下沉到 select 层（applyBattleCmd 自己核对 myController）。
+        _selectN.applyBattleCmd(msg);
         break;
       case MSG_SELECT_CARD: // 选择卡片
         console.log(
           'handleServerMessage: MSG_SELECT_CARD（选择卡片） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectCard(innerMsg as MsgSelectCard);
+        final msg = innerMsg as MsgSelectCard;
+        // 归属判断放在调用处：对手（本地 AI 房）的题面根本不进选择层。
+        _selectN.applySelectCard(
+          msg,
+          // 区域卡密是 board 的事实，选择层不持有 board，按需注入。
+          zoneCodesOf: _board.zoneCodeListFor,
+        );
         break;
       case MSG_SELECT_CHAIN: // 选择要连锁的卡
         console.log(
           'handleServerMessage: MSG_SELECT_CHAIN（选择要连锁的卡） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectChain(innerMsg as MsgSelectChain);
+        final msg = innerMsg as MsgSelectChain;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectChain(msg);
         break;
       case MSG_SELECT_EFFECTYN: // 是否发动效果
         console.log(
           'handleServerMessage: MSG_SELECT_EFFECTYN（是否发动效果） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectEffectYn(innerMsg as MsgSelectEffectYn);
+        final msg = innerMsg as MsgSelectEffectYn;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectEffectYn(msg);
         break;
       case MSG_SELECT_YES_NO: // 是否执行
         console.log(
           'handleServerMessage: MSG_SELECT_YES_NO（是否执行） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectYesNo(innerMsg as MsgSelectYesNo);
+        final msg = innerMsg as MsgSelectYesNo;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectYesNo(msg);
         break;
       case MSG_SELECT_PLACE: // 选择放置位置
         console.log(
           'handleServerMessage: MSG_SELECT_PLACE（选择放置位置） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectPlace(innerMsg as MsgSelectPlace);
+        final msg = innerMsg as MsgSelectPlace;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectPlace(msg);
         break;
       case MSG_SELECT_POSITION: // 选择表示形式
         console.log(
           'handleServerMessage: MSG_SELECT_POSITION（选择表示形式） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectPosition(innerMsg as MsgSelectPosition);
+        final msg = innerMsg as MsgSelectPosition;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectPosition(msg);
         break;
       case MSG_SELECT_TRIBUTE: // 选择解放怪兽
         console.log(
           'handleServerMessage: MSG_SELECT_TRIBUTE（选择解放怪兽） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectTribute(innerMsg as MsgSelectTribute);
+        final msg = innerMsg as MsgSelectTribute;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectTribute(msg);
         break;
       case MSG_SELECT_COUNTER: // 选择移除指示物
         console.log(
           'handleServerMessage: MSG_SELECT_COUNTER（选择移除指示物） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectCounter(innerMsg as MsgSelectCounter);
+        final msg = innerMsg as MsgSelectCounter;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectCounter(msg);
         break;
       case MSG_SELECT_SUM: // 按等级合计选择
         console.log(
           'handleServerMessage: MSG_SELECT_SUM（按等级合计选择） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectSum(innerMsg as MsgSelectSum);
+        final msg = innerMsg as MsgSelectSum;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectSum(msg);
         break;
       case MSG_SORT_CARD: // 卡排序
         console.log(
           'handleServerMessage: MSG_SORT_CARD（卡排序） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySortCard(innerMsg as MsgSortCard);
+        final msg = innerMsg as MsgSortCard;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySortCard(msg);
         break;
       case MSG_SELECT_OPTION: // 选择选项
         console.log(
           'handleServerMessage: MSG_SELECT_OPTION（选择选项） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectOption(innerMsg as MsgSelectOption);
+        final msg = innerMsg as MsgSelectOption;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectOption(msg);
         break;
       case MSG_ANNOUNCE_CARD: // 宣言卡名
         console.log(
           'handleServerMessage: MSG_ANNOUNCE_CARD（宣言卡名） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applyAnnounceCard(innerMsg as MsgAnnounceCard);
+        final msg = innerMsg as MsgAnnounceCard;
+        // 归属判断已下沉到 select 层。
+        _selectN.applyAnnounceCard(msg);
         break;
-      case MSG_ANNOUNCE_NUMBER: // 宣言数值（如「名推理」宣言等级）
+      case MSG_ANNOUNCE_NUMBER: // 宣言数值
         console.log(
           'handleServerMessage: MSG_ANNOUNCE_NUMBER（宣言数值） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applyAnnounceNumber(innerMsg as MsgAnnounceNumber);
+        final msg = innerMsg as MsgAnnounceNumber;
+        // 归属判断已下沉到 select 层。
+        _selectN.applyAnnounceNumber(msg);
         break;
       case MSG_ANNOUNCE_ATTRIB: // 宣言属性
         console.log(
           'handleServerMessage: MSG_ANNOUNCE_ATTRIB（宣言属性） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applyAnnounceAttrib(innerMsg as MsgAnnounceAttrib);
+        final msg = innerMsg as MsgAnnounceAttrib;
+        // 归属判断已下沉到 select 层。
+        _selectN.applyAnnounceAttrib(msg);
         break;
       case MSG_ANNOUNCE_RACE: // 宣言种族
         console.log(
           'handleServerMessage: MSG_ANNOUNCE_RACE（宣言种族） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applyAnnounceRace(innerMsg as MsgAnnounceRace);
+        final msg = innerMsg as MsgAnnounceRace;
+        // 归属判断已下沉到 select 层。
+        _selectN.applyAnnounceRace(msg);
         break;
       case MSG_SELECT_UNSELECT_CARD: // 解除选择
         console.log(
           'handleServerMessage: MSG_SELECT_UNSELECT_CARD（解除选择） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectUnselectCard(innerMsg as MsgSelectUnselectCard);
+        final msg = innerMsg as MsgSelectUnselectCard;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectUnselectCard(msg);
         break;
       case MSG_SELECT_DISFIELD: // 选择禁用区域
         console.log(
           'handleServerMessage: MSG_SELECT_DISFIELD（选择禁用区域） innerMsg=${gameMsg.innerMsg}',
         );
-        _selectN.applySelectDisfield(innerMsg as MsgSelectDisfield);
+        final msg = innerMsg as MsgSelectDisfield;
+        // 归属判断已下沉到 select 层。
+        _selectN.applySelectDisfield(msg);
         break;
-    // 选择事件  end
+      // 选择事件  end
 
       case MSG_TOSS_COIN: // 抛硬币
-        console.log('handleServerMessage: MSG_TOSS_COIN（抛硬币）',);
+        console.log('handleServerMessage: MSG_TOSS_COIN（抛硬币）');
         final msg = innerMsg as MsgTossCoin;
         final results = msg.results.map((r) => r == 1 ? '正面' : '反面').join('、');
         _logN.addLog('抛硬币：$results。', player: msg.player);
@@ -811,7 +1070,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         _randomN.showCoin(msg);
         break;
       case MSG_TOSS_DICE: // 掷骰子
-        console.log('handleServerMessage: MSG_TOSS_DICE（掷骰子）',);
+        console.log('handleServerMessage: MSG_TOSS_DICE（掷骰子）');
         final msg = innerMsg as MsgTossDice;
         _logN.addLog('掷骰子：${msg.results.join('、')}。', player: msg.player);
         _sound.playDice();
@@ -824,12 +1083,9 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           'handleServerMessage: MSG_ROCK_PAPER_SCISSORS（局内猜拳出题） innerMsg=${gameMsg.innerMsg}',
         );
         {
-          // 本地 AI 房会把对手的题面也发下来：只对「本机」出题，
-          // 否则会弹出不该由本机作答的猜拳窗（AI 房防闪窗）。
+          // 归属判断已下沉到随机层（showRpsChallenge 自己核对 myController）。
           final rps = innerMsg as MsgRockPaperScissors;
-          if (rps.player == _board.myController) {
-            _randomN.showRpsChallenge(rps.player);
-          }
+          _randomN.showRpsChallenge(rps.player);
         }
         break;
       case MSG_HAND_RES: // 局内猜拳结果
@@ -843,10 +1099,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           );
           // 结果揭示交给随机层播一次性动画；这里不再额外发 toast——
           // 同一条结果由 overlay 展示，重复发会同时出现两层面板。
-          _randomN.showRpsReveal(
-            mine: res.result1,
-            theirs: res.result2,
-          );
+          _randomN.showRpsReveal(mine: res.result1, theirs: res.result2);
         }
         break;
       case MSG_RANDOM_SELECTED: // 随机选中
@@ -870,6 +1123,9 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         final chainMsg = innerMsg as MsgChaining;
         final name = _chainN.applyChaining(chainMsg);
         _logN.addLog('连锁发动 $name。', player: chainMsg.location.controller);
+        // 连锁发动额外给一条顶部提醒：战报行容易被日志抽屉淹没，3D 场地
+        // 上也只有卡角标 CLn，玩家常以为「点了没反应」。
+        _logN.showNotice('连锁发动：$name');
         _sound.playChain();
         break;
       case MSG_CHAINED: // 连锁入链
@@ -925,17 +1181,30 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           _logN.showNotice(text, kind: DuelNoticeKind.danger);
         }
         break;
-      case MSG_WAITING: // 等待对手操作
+      case MSG_MISSED_EFFECT: // 错过时点
+        console.log(
+          'handleServerMessage: MSG_MISSED_EFFECT（错过时点） innerMsg=${gameMsg.innerMsg}',
+        );
+        {
+          final msg = innerMsg as MsgMissedEffect;
+          final name = _cardInfoN.getCardInfo(msg.code)?.name ?? '卡片';
+          _logN.addLog('$name 错过时点。', player: msg.player);
+          _logN.showNotice('$name 错过时点', kind: DuelNoticeKind.warning);
+        }
+        break;
+      case MSG_WAITING: //等待对手操作
         console.log(
           'handleServerMessage: MSG_WAITING（等待对手操作） innerMsg=${gameMsg.innerMsg}',
         );
-        _statusN.handleWaiting(innerMsg as MsgWait);
+        _logN.addLog('等待对手操作。');
         break;
       case MSG_HINT: // 引擎提示
         final hintMsg = innerMsg as MsgHint;
         var hintTxt = _strings.systemString(hintMsg.hintData);
         final code = cardCodeFromDescriptionValue(hintMsg.hintData);
-        console.log('handleServerMessage: MSG_HINT（引擎提示） innerMsg=$hintTxt ${hintMsg.hintType} ${hintMsg.hintPlayer}');
+        console.log(
+          'handleServerMessage: MSG_HINT（引擎提示） innerMsg=$hintTxt ${hintMsg.hintType} ${hintMsg.hintPlayer}',
+        );
         if (code != null && code >= 1000000) {
           unawaited(_cardInfoN.ensureCardInfo(code));
         }
@@ -945,8 +1214,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           MsgHintType.event ||
           MsgHintType.message ||
           MsgHintType.selectMessage ||
-          MsgHintType.optionSelected =>
-              ref.read(stringsServiceProvider).systemString(hintMsg.hintData),
+          MsgHintType.optionSelected => hintTxt,
           _ => null,
         };
         if (hintText != null && hintText.isNotEmpty) {
@@ -963,7 +1231,9 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         }
         break;
       case MSG_SHOW_HINT: // 引擎提示文本
-        console.log('handleServerMessage: MSG_SHOW_HINT（引擎提示文本） innerMsg=${gameMsg.innerMsg}');
+        console.log(
+          'handleServerMessage: MSG_SHOW_HINT（引擎提示文本） innerMsg=${gameMsg.innerMsg}',
+        );
         final msg = innerMsg as MsgShowHint;
         if (msg.message.isNotEmpty) {
           _logN.showNotice(msg.message);
@@ -979,210 +1249,23 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           'handleServerMessage: MSG_PLAYER_HINT（玩家级 hint：内部描述状态，不弹窗） innerMsg=${gameMsg.innerMsg}',
         );
         break;
-      case MSG_MISSED_EFFECT: // 错过时点
-        console.log(
-          'handleServerMessage: MSG_MISSED_EFFECT（错过时点） innerMsg=${gameMsg.innerMsg}',
-        );
-        {
-          final msg = innerMsg as MsgMissedEffect;
-          final name = _cardInfoN.getCardInfo(msg.code)?.name ?? '卡片';
-          _logN.addLog('$name 错过时点。', player: msg.player);
-          _logN.showNotice('$name 错过时点', kind: DuelNoticeKind.warning);
-        }
-        break;
-      case MSG_SIBYL_NAME: // 神托/回放昵称
-        console.log(
-          'handleServerMessage: MSG_SIBYL_NAME（神托/回放昵称） innerMsg=${gameMsg.innerMsg}',
-        );
-        {
-          final msg = innerMsg as MsgSibylName;
-          _logN.addLog('昵称：${msg.name0} / ${msg.name1}。');
-        }
-        break;
-
-      case MSG_SWAP: // 场上交换（位置变化由后续 MOVE 体现）
-        console.log(
-          'handleServerMessage: MSG_SWAP（场上交换（位置变化由后续 MOVE 体现）） innerMsg=${gameMsg.innerMsg}',
-        );
-        _logN.addLog('场上卡片交换位置。');
-        break;
-      case MSG_SWAP_GRAVE_DECK: // 墓地/卡组交换
-        console.log(
-          'handleServerMessage: MSG_SWAP_GRAVE_DECK（墓地/卡组交换） innerMsg=${gameMsg.innerMsg}',
-        );
-        _logN.addLog('墓地与卡组交换。');
-        break;
-      case MSG_REVERSE_DECK: // 卡组翻转
-        console.log(
-          'handleServerMessage: MSG_REVERSE_DECK（卡组翻转） innerMsg=${gameMsg.innerMsg}',
-        );
-        _logN.addLog('卡组顺序翻转。');
-        break;
-      case MSG_DECK_TOP: // 卡组顶变化
-        console.log(
-          'handleServerMessage: MSG_DECK_TOP（卡组顶变化） innerMsg=${gameMsg.innerMsg}',
-        );
-        {
-          final msg = innerMsg as MsgDeckTop;
-          _boardN.handleDeckTop(msg);
-          final name = _cardInfoN.getCardInfo(msg.code)?.name;
-          if (name != null && name.isNotEmpty) {
-            _logN.addLog('卡组顶变为 $name。', player: msg.player);
-            _logN.showNotice('卡组顶：$name');
-          }
-        }
-        break;
-      case MSG_SHUFFLE_SET_CARD: // 盖卡洗切
-        console.log(
-          'handleServerMessage: MSG_SHUFFLE_SET_CARD（盖卡洗切） innerMsg=${gameMsg.innerMsg}',
-        );
-        _logN.addLog('盖放卡片被洗切。');
-        break;
-      case MSG_TAG_SWAP: // Tag 换人
-        console.log(
-          'handleServerMessage: MSG_TAG_SWAP（Tag 换人） innerMsg=${gameMsg.innerMsg}',
-        );
-        {
-          final msg = innerMsg as MsgTagSwap;
-          _boardN.applyTagSwap(msg);
-          _logN.addLog('Tag 换人。', player: msg.player);
-          _logN.showNotice('Tag 换人：队友上场', kind: DuelNoticeKind.info);
-        }
-        break;
-      case MSG_MATCH_KILL: // Match Kill
-        console.log(
-          'handleServerMessage: MSG_MATCH_KILL（Match Kill） innerMsg=${gameMsg.innerMsg}',
-        );
-        _logN.showNotice(
-          '比赛结束标记：${(innerMsg as MsgMatchKill).value}',
-          kind: DuelNoticeKind.warning,
-        );
-        break;
-      case MSG_AI_NAME: // AI 名称
-        _logN.addLog('AI：${(innerMsg as MsgAiName).name}。');
-        break;
-
       default: // 未处理的对局事件
         console.log('Unhandled  event: ${gameMsg.func}');
     }
   }
 
-  /// 指示物/装备等消息只带位置，这里按区域反查卡名。
+  /// MSG_CONFIRM_* 的展示归属文案（只用于战报）。
+  String _confirmZoneLabel(int func) => switch (func) {
+    MSG_CONFIRM_DECKTOP => '卡组顶部卡片',
+    MSG_CONFIRM_EXTRATOP => '额外卡组顶部卡片',
+    _ => '卡片',
+  };
+
+  /// 指示物/装备等消息只带位置：卡密反查归 board（[DuelBoardNotifier.cardCodeAt]），
+  /// 这里只把卡密翻成卡名。
   String _cardNameAt(int controller, int location, int sequence) {
-    final state = _board;
-    var code = 0;
-    if ((location & CARD_ZONE_HAND) != 0) {
-      final hand = controller == state.myController
-          ? state.selfHand
-          : state.opponentHand;
-      if (sequence >= 0 && sequence < hand.length) {
-        code = hand[sequence];
-      }
-    } else if (state.isOnFieldLocation(location)) {
-      final key = state.fieldCardKey(controller, location, sequence);
-      code = state.fieldCards[key]?.code ?? 0;
-    } else {
-      final list = state.zoneCodeListFor(controller, location);
-      if (list != null && sequence >= 0 && sequence < list.length) {
-        code = list[sequence];
-      }
-    }
+    final code = _boardN.cardCodeAt(controller, location, sequence);
     if (code <= 0) return '卡片';
     return _cardInfoN.getCardInfo(code)?.name ?? '卡片';
-  }
-
-  /// MSG_CONFIRM_* 的呈现分发：先同步卡数据与战报（对局事实），
-  /// 再按消息类型与卡所在区域选择高亮/浮动预览/确认面板。
-  void _handleConfirmCards(int func, MsgConfirmCards msg) {
-    _cardInfoN.preloadCardInfos(msg.cards.map((card) => card.code));
-    for (final card in msg.cards) {
-      _boardN.syncConfirmedCard(card);
-    }
-    // 展示归属按卡的 controller 判定：MSG_CONFIRM_* 的 player 是
-    // 「确认（查看）方」而非卡的持有方——对方效果向我展示其卡片时
-    // player 仍是我方，按 player 会把标题误写成「我方 展示的卡片」。
-    final owner =
-        (msg.cards.isNotEmpty ? msg.cards.first.controller : msg.player) ==
-            _board.myController
-        ? '我方'
-        : '对方';
-    final zoneLabel = switch (func) {
-      MSG_CONFIRM_DECKTOP => '卡组顶部卡片',
-      MSG_CONFIRM_EXTRATOP => '额外卡组顶部卡片',
-      _ => '卡片',
-    };
-    _logN.addLog('确认了 $zoneLabel 的 ${msg.count} 张卡。', player: msg.player);
-    _effectN.revealDeckToHandDraw(msg.cards);
-    if (msg.skipPanel == 1) {
-      console.log('Confirm cards: skip panel, only highlight.');
-      return;
-    }
-    console.log(
-      'Confirm cards: func=$func, count=${msg.count}, skipPanel=${msg.skipPanel}',
-    );
-    _confirmN.flushPending();
-
-    if (func == MSG_CONFIRM_DECKTOP || func == MSG_CONFIRM_EXTRATOP) {
-      final codes = msg.cards.map((card) => card.code).toList();
-      final isExtra = func == MSG_CONFIRM_EXTRATOP;
-      if (codes.length > 1) {
-        // 多张：用确认面板一次性铺开全部卡。逐张浮动轮播任一时刻只能
-        // 看到一张，玩家无法同时查看多张确认卡（如「卡组顶部 3 张」）。
-        _confirmN.showConfirmPanel(title: '$owner $zoneLabel', codes: codes);
-      } else {
-        _confirmN.showFloatPreview(codes, msg.player, isExtra: isExtra);
-      }
-      return;
-    }
-
-    final fieldSlotKeys = <String>{};
-    final handSequences = <int>{};
-    final panelCodes = <int>{};
-
-    for (final card in msg.cards) {
-      final location = card.location;
-      final controller = card.controller;
-      final sequence = card.sequence;
-
-      if ((location & (CARD_ZONE_DECK | CARD_ZONE_EXTRA)) != 0) {
-        final isDeck = (location & CARD_ZONE_DECK) != 0;
-        if (msg.count == 1) {
-          _confirmN.showFloatPreview(
-            msg.cards.map((card) => card.code).toList(),
-            msg.player,
-            isExtra: !isDeck,
-          );
-          return;
-        }
-        panelCodes.add(card.code);
-      } else if (_board.isOnFieldLocation(location)) {
-        final key = _board.fieldCardKey(controller, location, sequence);
-        final current = _board.fieldCards[key];
-        if (current != null && (current.position & POS_FACEUP) == 0) {
-          fieldSlotKeys.add(key);
-        }
-      } else if ((location & CARD_ZONE_HAND) != 0) {
-        handSequences.add(sequence);
-      }
-    }
-
-    if (fieldSlotKeys.isNotEmpty || handSequences.isNotEmpty) {
-      console.log(
-        'Confirm cards: highlight field=${fieldSlotKeys.length} hand=${handSequences.length} panel=${panelCodes.length}',
-      );
-      _confirmN.scheduleConfirmedReveal(
-        fieldSlotKeys: fieldSlotKeys,
-        handSequences: handSequences,
-        handOwner: msg.player,
-        panelCodes: panelCodes,
-        title: '$owner 展示的卡片',
-      );
-    } else if (panelCodes.isNotEmpty) {
-      console.log('Confirm cards: show panel only, count=${panelCodes.length}');
-      _confirmN.showConfirmPanel(
-        title: '$owner 展示的卡片',
-        codes: panelCodes.toList(),
-      );
-    }
   }
 }

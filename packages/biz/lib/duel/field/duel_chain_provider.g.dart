@@ -12,7 +12,7 @@ part of 'duel_chain_provider.dart';
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 chains / chainSealed；
 /// 卡名查询（CHAINING 的战报要用卡名）经 board 转发，跨 provider 的
-/// 复合消息交给 `DuelFieldOrchestrator` 编排。
+/// 复合消息交给 `DuelMessageRouter` 编排。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 
@@ -23,7 +23,7 @@ final duelChainProvider = DuelChainNotifierProvider._();
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 chains / chainSealed；
 /// 卡名查询（CHAINING 的战报要用卡名）经 board 转发，跨 provider 的
-/// 复合消息交给 `DuelFieldOrchestrator` 编排。
+/// 复合消息交给 `DuelMessageRouter` 编排。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 final class DuelChainNotifierProvider
@@ -32,7 +32,7 @@ final class DuelChainNotifierProvider
   ///
   /// 拆分自原 `DuelFieldNotifier`：只写 chains / chainSealed；
   /// 卡名查询（CHAINING 的战报要用卡名）经 board 转发，跨 provider 的
-  /// 复合消息交给 `DuelFieldOrchestrator` 编排。
+  /// 复合消息交给 `DuelMessageRouter` 编排。
   /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
   /// override 隔离。
   DuelChainNotifierProvider._()
@@ -68,7 +68,7 @@ String _$duelChainNotifierHash() => r'c178df80052db32d018233c11be360850046f6d8';
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 chains / chainSealed；
 /// 卡名查询（CHAINING 的战报要用卡名）经 board 转发，跨 provider 的
-/// 复合消息交给 `DuelFieldOrchestrator` 编排。
+/// 复合消息交给 `DuelMessageRouter` 编排。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 

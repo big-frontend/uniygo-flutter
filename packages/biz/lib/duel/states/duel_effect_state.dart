@@ -325,6 +325,24 @@ class DuelEffectState {
     this.oppExtraShuffleTick = 0,
     this.handShuffleTick = 0,
     this.handShufflePlayer = 0,
+    this.deckTopRevealTick = 0,
+    this.deckTopRevealPlayer = 0,
+    this.reverseDeckTick = 0,
+    this.reverseDeckPlayer = 0,
+    this.setCardShuffleTick = 0,
+    this.setCardShuffleKeys = const [],
+    this.swapTick = 0,
+    this.graveDeckSwapTick = 0,
+    this.graveDeckSwapPlayer = 0,
+    this.tagSwapTick = 0,
+    this.tagSwapPlayer = 0,
+    this.matchKillTick = 0,
+    this.matchKillValue = 0,
+    this.aiNameTick = 0,
+    this.aiName = '',
+    this.sibylNameTick = 0,
+    this.sibylSelfName = '',
+    this.sibylOppName = '',
     this.battlePresentation,
     this.inDamageStep = false,
     this.lastSummonKey,
@@ -349,6 +367,46 @@ class DuelEffectState {
   final int oppExtraShuffleTick;
   final int handShuffleTick;
   final int handShufflePlayer;
+
+  /// 卡组顶被公开（MSG_DECK_TOP）的动效信号：内容在确认层，
+  /// 这里只留「哪一侧、第几次」，播放层按 tick diff 播翻开脉冲。
+  final int deckTopRevealTick;
+  final int deckTopRevealPlayer;
+
+  /// 整副卡组翻开展示（MSG_REVERSE_DECK）的动效信号。
+  final int reverseDeckTick;
+  final int reverseDeckPlayer;
+
+  /// 盖放卡随机换位（MSG_SHUFFLE_SET_CARD）的动效信号。
+  ///
+  /// [setCardShuffleKeys] 是本次被换位的卡位 key：动效要按卡位逐个播，
+  /// 所以随 tick 一起带给播放层（内容仍以洗切层的卡位为准）。
+  final int setCardShuffleTick;
+  final List<String> setCardShuffleKeys;
+
+  /// MSG_SWAP：场上两张卡交换位置的动效信号（无负载，只推「该抖一下」）。
+  final int swapTick;
+
+  /// MSG_SWAP_GRAVE_DECK：墓地与卡组交换（谁的一对区域）。
+  final int graveDeckSwapTick;
+  final int graveDeckSwapPlayer;
+
+  /// MSG_TAG_SWAP：Tag 换人（手牌重排 + 卡组顶公开 + 计数变化）。
+  final int tagSwapTick;
+  final int tagSwapPlayer;
+
+  /// MSG_MATCH_KILL：对局被服务器终止（value 为原因码）。
+  final int matchKillTick;
+  final int matchKillValue;
+
+  /// MSG_AI_NAME：对手 AI 名称，落到 HUD 名牌。
+  final int aiNameTick;
+  final String aiName;
+
+  /// MSG_SIBYL_NAME：神托昵称，替换双方名牌文案。
+  final int sibylNameTick;
+  final String sibylSelfName;
+  final String sibylOppName;
 
   final BattlePresentation? battlePresentation;
   final bool inDamageStep;
@@ -408,6 +466,24 @@ class DuelEffectState {
         other.oppExtraShuffleTick == oppExtraShuffleTick &&
         other.handShuffleTick == handShuffleTick &&
         other.handShufflePlayer == handShufflePlayer &&
+        other.deckTopRevealTick == deckTopRevealTick &&
+        other.deckTopRevealPlayer == deckTopRevealPlayer &&
+        other.reverseDeckTick == reverseDeckTick &&
+        other.reverseDeckPlayer == reverseDeckPlayer &&
+        other.setCardShuffleTick == setCardShuffleTick &&
+        listEquals(other.setCardShuffleKeys, setCardShuffleKeys) &&
+        other.swapTick == swapTick &&
+        other.graveDeckSwapTick == graveDeckSwapTick &&
+        other.graveDeckSwapPlayer == graveDeckSwapPlayer &&
+        other.tagSwapTick == tagSwapTick &&
+        other.tagSwapPlayer == tagSwapPlayer &&
+        other.matchKillTick == matchKillTick &&
+        other.matchKillValue == matchKillValue &&
+        other.aiNameTick == aiNameTick &&
+        other.aiName == aiName &&
+        other.sibylNameTick == sibylNameTick &&
+        other.sibylSelfName == sibylSelfName &&
+        other.sibylOppName == sibylOppName &&
         other.battlePresentation == battlePresentation &&
         other.inDamageStep == inDamageStep &&
         other.lastSummonKey == lastSummonKey &&
@@ -432,6 +508,24 @@ class DuelEffectState {
     oppExtraShuffleTick,
     handShuffleTick,
     handShufflePlayer,
+    deckTopRevealTick,
+    deckTopRevealPlayer,
+    reverseDeckTick,
+    reverseDeckPlayer,
+    setCardShuffleTick,
+    Object.hashAll(setCardShuffleKeys),
+    swapTick,
+    graveDeckSwapTick,
+    graveDeckSwapPlayer,
+    tagSwapTick,
+    tagSwapPlayer,
+    matchKillTick,
+    matchKillValue,
+    aiNameTick,
+    aiName,
+    sibylNameTick,
+    sibylSelfName,
+    sibylOppName,
     battlePresentation,
     inDamageStep,
     lastSummonKey,
@@ -460,6 +554,24 @@ extension DuelEffectStateCopy on DuelEffectState {
     int? oppExtraShuffleTick,
     int? handShuffleTick,
     int? handShufflePlayer,
+    int? deckTopRevealTick,
+    int? deckTopRevealPlayer,
+    int? reverseDeckTick,
+    int? reverseDeckPlayer,
+    int? setCardShuffleTick,
+    List<String>? setCardShuffleKeys,
+    int? swapTick,
+    int? graveDeckSwapTick,
+    int? graveDeckSwapPlayer,
+    int? tagSwapTick,
+    int? tagSwapPlayer,
+    int? matchKillTick,
+    int? matchKillValue,
+    int? aiNameTick,
+    String? aiName,
+    int? sibylNameTick,
+    String? sibylSelfName,
+    String? sibylOppName,
     Object? battlePresentation = _undefined,
     bool? inDamageStep,
     Object? lastSummonKey = _undefined,
@@ -485,6 +597,24 @@ extension DuelEffectStateCopy on DuelEffectState {
     oppExtraShuffleTick: oppExtraShuffleTick ?? this.oppExtraShuffleTick,
     handShuffleTick: handShuffleTick ?? this.handShuffleTick,
     handShufflePlayer: handShufflePlayer ?? this.handShufflePlayer,
+    deckTopRevealTick: deckTopRevealTick ?? this.deckTopRevealTick,
+    deckTopRevealPlayer: deckTopRevealPlayer ?? this.deckTopRevealPlayer,
+    reverseDeckTick: reverseDeckTick ?? this.reverseDeckTick,
+    reverseDeckPlayer: reverseDeckPlayer ?? this.reverseDeckPlayer,
+    setCardShuffleTick: setCardShuffleTick ?? this.setCardShuffleTick,
+    setCardShuffleKeys: setCardShuffleKeys ?? this.setCardShuffleKeys,
+    swapTick: swapTick ?? this.swapTick,
+    graveDeckSwapTick: graveDeckSwapTick ?? this.graveDeckSwapTick,
+    graveDeckSwapPlayer: graveDeckSwapPlayer ?? this.graveDeckSwapPlayer,
+    tagSwapTick: tagSwapTick ?? this.tagSwapTick,
+    tagSwapPlayer: tagSwapPlayer ?? this.tagSwapPlayer,
+    matchKillTick: matchKillTick ?? this.matchKillTick,
+    matchKillValue: matchKillValue ?? this.matchKillValue,
+    aiNameTick: aiNameTick ?? this.aiNameTick,
+    aiName: aiName ?? this.aiName,
+    sibylNameTick: sibylNameTick ?? this.sibylNameTick,
+    sibylSelfName: sibylSelfName ?? this.sibylSelfName,
+    sibylOppName: sibylOppName ?? this.sibylOppName,
     battlePresentation: identical(battlePresentation, _undefined)
         ? this.battlePresentation
         : battlePresentation as BattlePresentation?,

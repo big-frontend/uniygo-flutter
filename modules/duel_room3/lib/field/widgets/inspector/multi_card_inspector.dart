@@ -133,7 +133,7 @@ class _MultiCardInspectorState extends State<MultiCardInspector>
               child: entries.isEmpty
                   ? Center(
                       child: Text(
-                        hidden > 0 ? '里侧不可见（共 $recorded 张）' : '（空）',
+                        _emptyText(zoneKey, recorded: recorded, hidden: hidden),
                         textAlign: TextAlign.center,
                         style: HudTheme.caption,
                       ),
@@ -170,16 +170,32 @@ class _MultiCardInspectorState extends State<MultiCardInspector>
     );
   }
 
+  /// 空态文案。
+  ///
+  /// 对手额外卡组是**协议层就看不到**的：服务端对「对方 EXTRA」只下发张数
+  ///（见 docs/superpowers/specs/2026-12-01-duel-protocol-driven-ui-spec.md 的
+  /// 权限条款），只有 MSG_CONFIRM_EXTRATOP 揭示时才带卡码。所以这里不能笼统
+  /// 写「里侧不可见」——那会让人以为客户端漏渲染或点坏了。
+  static String _emptyText(
+    String zoneKey, {
+    required int recorded,
+    required int hidden,
+  }) {
+    if (zoneKey == 'opp_extra') {
+      return recorded > 0 ? '对手额外卡组未公开\n服务端只下发张数（$recorded 张）' : '对手额外卡组为空';
+    }
+    if (hidden > 0) return '里侧不可见（共 $recorded 张）';
+    return '（空）';
+  }
+
   static String _zoneTitle(String zoneKey, {required bool isDuelist}) {
     final who = switch (zoneKey) {
-      'self_grave' || 'self_removed' || 'self_extra' => seatLabel(
-        0,
-        isDuelist: isDuelist,
-      ),
-      'opp_grave' || 'opp_removed' || 'opp_extra' => seatLabel(
-        1,
-        isDuelist: isDuelist,
-      ),
+      'self_grave' ||
+      'self_removed' ||
+      'self_extra' => seatLabel(0, isDuelist: isDuelist),
+      'opp_grave' ||
+      'opp_removed' ||
+      'opp_extra' => seatLabel(1, isDuelist: isDuelist),
       _ => '',
     };
     final what = switch (zoneKey) {
@@ -245,11 +261,7 @@ class _Header extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: const Padding(
             padding: EdgeInsets.all(3),
-            child: Icon(
-              Icons.close,
-              size: 15,
-              color: HudTheme.textSecondary,
-            ),
+            child: Icon(Icons.close, size: 15, color: HudTheme.textSecondary),
           ),
         ),
       ],
@@ -277,29 +289,23 @@ class _CardTile extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-          // 卡片本体交给 CardWidget：图片 / 选中描边 / 里侧卡背统一在这里。
-          // 可发动用金色呼吸环（与青色选中态区分），环色靠 borderColor 传入。
-          AnimatedBuilder(
-            animation: glow,
-            builder: (context, _) => CardWidget(
-              code: entry.code,
-              width: 78,
-              selected: selected,
-              radius: 4,
-              borderColor: activatable
-                  ? _activatableGold.withValues(
-                      alpha: 0.45 + 0.55 * glow.value,
-                    )
-                  : null,
-              onTap: onTap,
-            ),
+        // 卡片本体交给 CardWidget：图片 / 选中描边 / 里侧卡背统一在这里。
+        // 可发动用金色呼吸环（与青色选中态区分），环色靠 borderColor 传入。
+        AnimatedBuilder(
+          animation: glow,
+          builder: (context, _) => CardWidget(
+            code: entry.code,
+            width: 78,
+            selected: selected,
+            radius: 4,
+            borderColor: activatable
+                ? _activatableGold.withValues(alpha: 0.45 + 0.55 * glow.value)
+                : null,
+            onTap: onTap,
           ),
+        ),
         if (activatable)
-          const Positioned(
-            left: 2,
-            top: 2,
-            child: _GoldBadge(text: '可发动'),
-          ),
+          const Positioned(left: 2, top: 2, child: _GoldBadge(text: '可发动')),
       ],
     );
   }

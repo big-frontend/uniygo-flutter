@@ -55,7 +55,35 @@ class HandFanComponent extends Component3D {
   /// 平铺模式下整把扇形的总抬升（世界单位）：几毫米，只用于排序。
   static const double _flatStagger = 0.012;
 
+  /// 悬停「让位」：悬停那张在选中抬升（[HandFanProfile.activeLift]，18 设计
+  /// px）之外再抬这么多（世界单位）。
+  ///
+  /// 手牌换算约 0.0084 世界单位/设计 px，0.04 不到 5 设计 px——足够读出
+  /// 「指着的那张浮起来了」，又不会像选中抬升那样把卡顶出画面。
+  static const double _hoverLift = 0.04;
+
+  /// 悬停那张的宽高放大系数（1.08 = 放大 8%）。
+  static const double _hoverScale = 1.08;
+
+  /// 悬停时左右相邻牌各自向外让开的距离（世界单位）。
+  static const double _hoverNeighborShift = 0.02;
+
+  /// 点击按压反馈的总时长（1 → 0.94 → 1）。
+  static const Duration pressDuration = Duration(milliseconds: 110);
+
+  /// 按压最深处比原尺寸小多少（1 − 0.06 = 0.94）。
+  static const double _pressDepth = 0.06;
+
   List<int> _codes;
+  int? _hoveredIndex;
+
+  /// 手牌下标 → 按压进度（0..1，到 1 就移除）。没在做按压的下标不在表里，
+  /// 所以「表里有没有这个下标」就是按压态的唯一事实来源。
+  /// 按压进度（下标 → 0..1）。可空存储 + 懒初始化：热重载新增字段时老实例
+  /// 上这个字段是 null，直接 `.containsKey` 会 NPE，整个扇形更新会断。
+  Map<int, double>? _pressState;
+
+  Map<int, double> get _pressT => _pressState ??= <int, double>{};
 
   /// 当前手牌（只读）。
   List<int> get codes => List<int>.unmodifiable(_codes);
@@ -85,7 +113,11 @@ class HandFanComponent extends Component3D {
   double _shuffleT = 1;
 
   /// 洗牌抖动时长。
-  static const double _shuffleDuration = 0.28;
+  /// 洗牌交换动画：两张卡沿弧线互换位置（左右交换）。
+  static const double _swapDuration = 0.52;
+  static const double _swapLiftPx = 40;
+  double _swapT = 1;
+  final Map<int, HandFanPose> _swapFrom = {};
 
   Set<int> _lifted = const {};
   final Set<int> _entering = {};
@@ -137,14 +169,29 @@ class HandFanComponent extends Component3D {
     return true;
   }
 
-  /// 手牌洗牌演出：卡面做一次错峰左右抖动，**不改变下标与 `_codes` 的顺序**。
+  /// 手牌洗牌演出：**相邻两张卡沿弧线互换位置**（左右交换），不是原地抖。
   ///
-  /// 这一点很关键：手牌点击、`onCardTap(sequence, code)` 和连锁角标都按
-  /// 扇形下标工作；如果这里真的 shuffle `_entries`，视觉顺序就会和
-  /// 服务端 `selfHand` 下标错位，点击会派给错误的卡。因此只做视觉抖动。
+  /// 只换「目标位姿」而不重排 `_entries`：手牌点击、`onCardTap(sequence, code)`
+  /// 和连锁角标都按扇形下标（= 服务端 selfHand 下标）工作，重排会让点击
+  /// 派给错误的卡。视觉上交换后，下一次重排/发牌会自然回到下标顺序。
   void playShuffle() {
     if (_entries.length < 2) return;
-    _shuffleT = 0;
+    // 从当前位姿起步（可能正处在重排动画中间）。
+    _swapFrom
+      ..clear()
+      ..addAll({
+        for (final e in _entries) e.id: _currentPose(e.id) ?? _to[e.id]!,
+      });
+    // 相邻两张交换目标位姿：0↔1、2↔3……
+    final ids = [for (final e in _entries) e.id];
+    for (var i = 0; i + 1 < ids.length; i += 2) {
+      final a = _to[ids[i]]!;
+      final b = _to[ids[i + 1]]!;
+      _to[ids[i]] = b;
+      _to[ids[i + 1]] = a;
+    }
+    _t = 1; // 交换期间以 _to 为基准，不再跑重排插值
+    _swapT = 0;
   }
 
   /// 手牌连锁角标：手牌下标 → 连锁序号（1 起），空 Map 表示全清。
@@ -167,6 +214,66 @@ class HandFanComponent extends Component3D {
     _lifted = Set<int>.of(sequences);
     _relayout(animate: true);
   }
+
+  /// 鼠标悬停的手牌下标（null = 无）。悬停时抬卡 + 边框提亮，和「可选中」
+  /// 的青色描边区分开。
+  void setHover(int? index) {
+    if (index == _hoveredIndex) return;
+    _hoveredIndex = index;
+    _relayout(animate: true);
+  }
+
+  /// 当前悬停的手牌下标（测试 / 调试用）。
+  int? get hoveredIndex => _hoveredIndex;
+
+  /// 点下某张手牌：给一次快速按压反馈（1 → 0.94 → 1，总时长
+  /// [pressDuration]）。按下即反馈，不等服务端回包——3D 场地没有原生的
+  /// 「按下」视觉状态，只靠点击后弹菜单会显得迟钝。
+  ///
+  /// 幂等：按压还没播完时重复调用（双击、拖动过程中的重复 down）不会重启动
+  /// 画——否则连点会一直卡在「按下去」那一帧，看起来像卡死。越界下标直接
+  /// 忽略：手牌张数变化期间，调用方手里的下标可能已经过期。
+  void press(int index) {
+    if (index < 0 || index >= _entries.length) return;
+    if (_pressT.containsKey(index)) return;
+    _pressT[index] = 0;
+  }
+
+  /// 按压曲线：进度 [progress]（0..1）对应的缩放系数（1 → 0.94 → 1）。
+  ///
+  /// 前半段按下、后半段弹回，两段都走线性——短促的一下，读起来是「按下去
+  /// 又弹回来」，而不是缓慢的呼吸。两端恒为 1，所以按完不会在卡上留残影。
+  static double pressScaleFor(double progress) {
+    if (progress <= 0 || progress >= 1) return 1;
+    final k = progress < 0.5 ? progress * 2 : (1 - progress) * 2;
+    return 1 - _pressDepth * k;
+  }
+
+  /// 正在做按压反馈的手牌下标（测试 / 调试用）。
+  Set<int> get pressedSequences => Set<int>.of(_pressT.keys);
+
+  /// 某张手牌的按压进度（0 = 没在按压，0..1 = 进行中）；越界返回 0。
+  ///
+  /// 测试用它断言「重复调用不重启」：进度不会被抹回 0。
+  double pressProgress(int index) => _pressT[index] ?? 0.0;
+
+  /// 可点选手牌：与场上卡同款青色描边。
+  ///
+  /// 就地选择（[SelectPromptMode.inline]）时，可选的牌常常全在手牌里：
+  /// 旧实现只把卡「微微抬起」（[setSelection]），在俯视机位下几乎看不出来，
+  /// 玩家会以为没有提示、没有菜单。这里复用 CardComponent.selectable，
+  /// 让「这些手牌可以点」这件事和场上卡一样明确。
+  void setSelectable(Set<int> sequences) {
+    for (var i = 0; i < _entries.length; i++) {
+      _entries[i].card.selectable = sequences.contains(i);
+    }
+  }
+
+  /// 当前带青色描边的手牌下标（测试 / 调试用）。
+  Set<int> get selectableSequences => {
+    for (var i = 0; i < _entries.length; i++)
+      if (_entries[i].card.selectable) i,
+  };
 
   /// 按**下标**同步手牌：张数变化只增删尾部，不重建中间那几张。
   ///
@@ -195,25 +302,48 @@ class HandFanComponent extends Component3D {
       // 命中判定与派发都收在卡里；这里只负责把卡翻成手牌下标。
       _entries.add(entry);
     }
+    // 牌数变少时把落到界外的按压态一并清掉：否则下次同一位置来了新卡，
+    // 会冒出一个莫名其妙的按压（旧下标属于已经打出去的那张牌）。
+    _pressT.removeWhere((index, _) => index >= _entries.length);
   }
 
   void _relayout({bool animate = true}) {
     final p = profile;
     final n = _codes.length;
+    // 悬停「让位」：悬停那张额外抬升 + 放大，左右相邻各向外让开一点。
+    // 只改**目标位姿**（_to），插值仍然只走 _from/_to 那一套补间——所以
+    // 悬停从一张挪到另一张时，抬升/放大/让位都是平滑过渡，不会瞬移。
+    // 世界单位先折成设计 px：位姿的其余部分全是设计 px。
+    final wpp = worldPerDesignPx > 0 ? worldPerDesignPx : 1.0;
+    final hoverLiftPx = _hoverLift / wpp;
+    final neighborShiftPx = _hoverNeighborShift / wpp;
+    // 对方手牌是镜像的：下标 +1 在屏幕上落在左边，让位方向也要反过来。
+    final mirror = selfSide ? 1.0 : -1.0;
+    final hoverIndex = _hoveredIndex;
     for (var i = 0; i < _entries.length; i++) {
       final e = _entries[i];
+      final hovered = hoverIndex == i;
+      e.card.hovered = hovered;
       final design = p.poseAt(
         i,
         n,
-        lifted: _lifted.contains(i),
+        lifted: _lifted.contains(i) || hovered,
         mirrored: !selfSide,
       );
+      var centerX = design.centerX;
+      if (!hovered && hoverIndex != null) {
+        if (i == hoverIndex - 1) {
+          centerX -= neighborShiftPx * mirror;
+        } else if (i == hoverIndex + 1) {
+          centerX += neighborShiftPx * mirror;
+        }
+      }
       final pose = HandFanPose(
-        centerX: design.centerX,
-        top: design.top,
+        centerX: centerX,
+        top: design.top - (hovered ? hoverLiftPx : 0.0),
         angle: design.angle,
-        width: design.width,
-        height: design.height,
+        width: design.width * (hovered ? _hoverScale : 1.0),
+        height: design.height * (hovered ? _hoverScale : 1.0),
       );
       _to[e.id] = pose;
       _from[e.id] = animate ? (_currentPose(e.id) ?? pose) : pose;
@@ -260,8 +390,15 @@ class HandFanComponent extends Component3D {
       _t = (_t + dt * 1000 / HandFanProfile.rearrangeDuration.inMilliseconds)
           .clamp(0.0, 1.0);
     }
-    if (_shuffleT < 1) {
-      _shuffleT = (_shuffleT + dt / _shuffleDuration).clamp(0.0, 1.0);
+    if (_swapT < 1) {
+      _swapT = (_swapT + dt / _swapDuration).clamp(0.0, 1.0);
+      if (_swapT >= 1) _swapFrom.clear();
+    }
+    if (_pressT.isNotEmpty) {
+      // 按压反馈：按下再弹回，一条线性进度就够（总时长 [pressDuration]）。
+      final step = dt * 1000 / pressDuration.inMilliseconds;
+      _pressT.updateAll((_, t) => math.min(1.0, t + step));
+      _pressT.removeWhere((_, t) => t >= 1);
     }
     // 深度补偿依赖组件自身在 HUD 平面上的位置，而它由 _relayoutHud 每帧
     // 按相机/画幅重算，所以卡位姿也要每帧同步（state setter 有 dirty
@@ -270,11 +407,24 @@ class HandFanComponent extends Component3D {
     if (_t >= 1) _entering.clear();
   }
 
-  /// 洗牌抖动的横向偏移：两端为 0，中间错峰摆动。
-  double _shuffleOffset(int index) {
-    if (_shuffleT >= 1) return 0;
-    final envelope = math.sin(_shuffleT * math.pi);
-    return math.sin(_shuffleT * math.pi * 4 + index * 1.3) * envelope * 0.10;
+  /// 洗牌交换中的位姿：从旧位姿插值到交换后的位姿，并在中途抬起（弧线）。
+  HandFanPose? _poseFor(int id) {
+    final from = _swapFrom[id];
+    final to = _to[id];
+    if (_swapT < 1 && from != null && to != null) {
+      // smoothstep：两端慢、中间快，读起来像「抽出来再插回去」。
+      final k = 0.5 - 0.5 * math.cos(_swapT * math.pi);
+      final base = HandFanPose.lerp(from, to, k);
+      final lift = math.sin(_swapT * math.pi) * _swapLiftPx;
+      return HandFanPose(
+        centerX: base.centerX,
+        top: base.top - lift,
+        angle: base.angle,
+        width: base.width,
+        height: base.height,
+      );
+    }
+    return _currentPose(id);
   }
 
   /// 把当前（插值后的）位姿写进 3D 卡面。
@@ -283,10 +433,11 @@ class HandFanComponent extends Component3D {
     final n = _entries.length;
     for (var i = 0; i < n; i++) {
       final e = _entries[i];
-      final pose = _currentPose(e.id);
+      final pose = _poseFor(e.id);
       if (pose == null) continue;
-      final lx =
-          (pose.centerX - boxW / 2) * worldPerDesignPx + _shuffleOffset(i);
+      // 按压反馈只缩卡本身（绕卡心），位姿/朝向不动。
+      final pressScale = pressScaleFor(_pressT[i] ?? 1.0);
+      final lx = (pose.centerX - boxW / 2) * worldPerDesignPx;
       final ly = (boxH / 2 - pose.top - pose.height / 2) * worldPerDesignPx;
       final sx = pose.width * worldPerDesignPx;
       final sy = pose.height * worldPerDesignPx;
@@ -303,7 +454,7 @@ class HandFanComponent extends Component3D {
         e.card
           ..position = Vector3(lx, ly, dz)
           ..rotation = NotifyingQuaternion.euler(0, 0, pose.angle)
-          ..setSize(sx, sy)
+          ..setSize(sx * pressScale, sy * pressScale)
           ..opacity = _entering.contains(e.id) ? _t : 1;
         continue;
       }
@@ -316,7 +467,7 @@ class HandFanComponent extends Component3D {
           dz,
         )
         ..rotation = NotifyingQuaternion.euler(0, 0, pose.angle)
-        ..setSize(sx * k, sy * k)
+        ..setSize(sx * k * pressScale, sy * k * pressScale)
         ..opacity = _entering.contains(e.id) ? _t : 1;
     }
   }
@@ -353,6 +504,14 @@ class HandFanComponent extends Component3D {
   }
 
   int get cardCount => _entries.length;
+
+  /// 第 [index] 张当前提交的卡面尺寸（设计 px，不含按压缩放）；测试/调试用。
+  Vector2 cardSize(int index) {
+    if (index < 0 || index >= _entries.length) return Vector2.zero();
+    final pose = _poseFor(_entries[index].id);
+    if (pose == null) return Vector2.zero();
+    return Vector2(pose.width, pose.height);
+  }
 
   Vector3? cardCenter(int index) {
     if (index < 0 || index >= _entries.length) return null;

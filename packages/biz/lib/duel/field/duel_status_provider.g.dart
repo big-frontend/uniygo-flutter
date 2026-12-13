@@ -12,7 +12,7 @@ part of 'duel_status_provider.dart';
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
 /// （board 字段）时按 read 取，跨 provider 的复合消息交给
-/// `DuelFieldOrchestrator` 编排。战报统一经 board.addLog 落盘。
+/// `DuelMessageRouter` 编排。战报统一经 board.addLog 落盘。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 
@@ -23,7 +23,7 @@ final duelStatusProvider = DuelStatusNotifierProvider._();
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
 /// （board 字段）时按 read 取，跨 provider 的复合消息交给
-/// `DuelFieldOrchestrator` 编排。战报统一经 board.addLog 落盘。
+/// `DuelMessageRouter` 编排。战报统一经 board.addLog 落盘。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 final class DuelStatusNotifierProvider
@@ -32,7 +32,7 @@ final class DuelStatusNotifierProvider
   ///
   /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
   /// （board 字段）时按 read 取，跨 provider 的复合消息交给
-  /// `DuelFieldOrchestrator` 编排。战报统一经 board.addLog 落盘。
+  /// `DuelMessageRouter` 编排。战报统一经 board.addLog 落盘。
   /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
   /// override 隔离。
   DuelStatusNotifierProvider._()
@@ -63,13 +63,13 @@ final class DuelStatusNotifierProvider
 }
 
 String _$duelStatusNotifierHash() =>
-    r'5b56a7d2a05c68a9a7033d0fd88c5d143edc36be';
+    r'f7046d0f1f5da1e09a3d5d92eacf7a08e4b4ad22';
 
 /// 双方状态（LP/阶段/计时/胜负）的 Notifier。
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
 /// （board 字段）时按 read 取，跨 provider 的复合消息交给
-/// `DuelFieldOrchestrator` 编排。战报统一经 board.addLog 落盘。
+/// `DuelMessageRouter` 编排。战报统一经 board.addLog 落盘。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 

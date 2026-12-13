@@ -83,7 +83,7 @@ final class DuelMessageRouterProvider
   }
 }
 
-String _$duelMessageRouterHash() => r'4030913136a7db53f08a837b175c4bb8b0199535';
+String _$duelMessageRouterHash() => r'be3beec66ac3aae7325b9ce2eb720b8e3706ac32';
 
 /// 服务器消息路由器（按房间 ProviderScope 隔离）。
 ///

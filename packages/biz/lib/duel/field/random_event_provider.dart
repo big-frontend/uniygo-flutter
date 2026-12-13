@@ -5,13 +5,12 @@ import 'package:duelink/duelink.dart'
         HandType,
         IDuelService,
         MsgRandomSelected,
+        MsgStart,
         MsgToss;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../service_providers.dart';
 import '../states/random_event_state.dart';
-import 'select_provider.dart';
 
 part 'random_event_provider.g.dart';
 
@@ -33,6 +32,18 @@ part 'random_event_provider.g.dart';
 @Riverpod(keepAlive: true)
 class RandomEventNotifier extends _$RandomEventNotifier {
   IDuelService? _duelService;
+
+  /// 我方引擎玩家编号：MSG_START 时按 isPlayer0 登记。
+  ///
+  /// 本层需要「谁是我」判断哪些随机判定该弹给本机（本地 AI 房会把
+  /// 对手的猜拳题面也发下来），放在成员里就不必让调用方每次都从 board
+  /// 现取、也不用在编排层堆 if。
+  int myController = 0;
+
+  /// MSG_START：登记座位。
+  void applyStart(MsgStart msg) {
+    myController = msg.isPlayer0 ? 0 : 1;
+  }
 
   @override
   RandomEventState build() {
@@ -59,7 +70,14 @@ class RandomEventNotifier extends _$RandomEventNotifier {
   );
 
   /// 局内猜拳出题（MSG_ROCK_PAPER_SCISSORS）。
-  void showRpsChallenge(int player) => _show(RpsChallenge(player));
+  /// 局内猜拳出题。
+  ///
+  /// 归属判断收在本层：本地 AI 房会把对手的题面也发下来，非本机的
+  /// 猜拳不该弹窗（防闪窗），弹了等于替对手作答。
+  void showRpsChallenge(int player) {
+    if (player != myController) return;
+    _show(RpsChallenge(player));
+  }
 
   /// 局内猜拳结果（双方出拳揭晓）。
   void showRpsReveal({required int mine, required int theirs}) =>
@@ -90,22 +108,3 @@ class RandomEventNotifier extends _$RandomEventNotifier {
     dismiss();
   }
 }
-
-// ──────────────────────────────────────────
-// 派生判定（页面按需 watch，避免各自写模式匹配）
-// ──────────────────────────────────────────
-
-/// 是否正在等本机出拳（猜拳出题未回包）。
-final rpsChallengePendingProvider = Provider<bool>(
-  (ref) => ref.watch(randomEventProvider).event is RpsChallenge,
-  dependencies: [randomEventProvider],
-);
-
-/// 是否有「阻塞对局、等待本机操作」的东西：
-/// 任一作答槽位（题面）或猜拳出题。
-final waitingForInputProvider = Provider<bool>(
-  (ref) =>
-      ref.watch(selectProvider).currentSelect != null ||
-      ref.watch(rpsChallengePendingProvider),
-  dependencies: [selectProvider, rpsChallengePendingProvider],
-);

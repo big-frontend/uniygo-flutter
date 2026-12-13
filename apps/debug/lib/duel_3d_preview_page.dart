@@ -4,16 +4,24 @@ import 'dart:ui' as ui;
 
 import 'package:duel_room3/field/models/field_layout.dart';
 import 'package:duel_room3/field/widgets/menus/hud_action.dart';
-import 'package:duelink/duelink.dart' show DuelPhase, MsgTossCoin, MsgTossDice;
+import 'package:duelink/duelink.dart'
+    show CardLocation, CARD_ZONE_SZONE, DuelPhase, MsgDeckTop, MsgReverseDeck,
+        MsgAnnounceCard, MsgChainEnd, MsgChained, MsgChaining, MsgChainSolved,
+        MsgChainSolving, MsgRandomSelected, MsgShuffleSetCard, MsgTossCoin,
+        MsgTossDice;
 import 'package:duel_room3/field/components/phase_rail/phase_rail_geometry.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/field/duel_chain_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
+import 'package:biz/duel/field/duel_shuffle_provider.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/random_event_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/widgets/random_event_overlay.dart';
 import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/duel/states/field_card.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/states/select_state.dart';
 import 'package:duel_room3/field/components/card/card_state.dart';
@@ -163,6 +171,12 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       setState(() => _gpuReady = true);
       await _game.loaded;
       _seedMockField();
+      // 场景就绪回放可能晚于本方法（就绪前缓存的空快照），再种一次保证
+      // 演示卡一定在就绪之后落地（重复种是幂等的：同一份 mock 快照）。
+      unawaited(_game.sceneReady.then((_) {
+        if (!mounted) return;
+        _seedMockField();
+      }));
       _syncAutoDemo();
     });
   }
@@ -404,16 +418,6 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   /// 卡片效果动作：与转场共用右上角的紧凑面板。
   List<_DebugAction> _effectActions() => [
-    _DebugAction(
-      label: '卡组洗牌 280ms',
-      shortLabel: '牌堆',
-      onTap: _playDeckShuffle,
-    ),
-    _DebugAction(
-      label: '手牌洗牌',
-      shortLabel: '手牌',
-      onTap: _playHandShuffle,
-    ),
     _DebugAction(label: '召唤特效', shortLabel: '召唤', onTap: _playSummon),
     _DebugAction(label: '攻击+光束', shortLabel: '攻击', onTap: _playAttack),
     _DebugAction(
@@ -421,9 +425,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       shortLabel: 'LP',
       onTap: _playLpDemo,
     ),
-    _DebugAction(label: '连锁 CL', shortLabel: '连锁', onTap: _playChain),
-    _DebugAction(label: '抛硬币', shortLabel: '硬币', onTap: _playTossCoin),
-    _DebugAction(label: '掷骰子', shortLabel: '骰子', onTap: _playTossDice),
+
   ];
 
   /// 可召唤 / 可发动提醒：覆盖手牌、额外卡组与全部己方区域。
@@ -588,46 +590,6 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   /// 连锁标记：点一次三张卡显示 CL1/CL2/CL3，再点一次清空。
   bool _chainDemoOn = false;
 
-  void _playChain() {
-    _chainDemoOn = !_chainDemoOn;
-    const keys = ['0_4_0', '0_4_1', '1_4_0'];
-    for (var i = 0; i < keys.length; i++) {
-      // 卡面左上角同步 CL 角标（真实对局由桥接层按连锁链写入）。
-      _game.zoneGrid.setChainSequence(
-        keys[i],
-        _chainDemoOn ? i + 1 : null,
-      );
-    }
-  }
-
-  void _playDeckShuffle() {
-    // 09 行「切洗」：卡堆抖动 280ms + 粒子爆发。
-    final deck = _game.slots.firstWhere((s) => s.label == 'self_deck');
-    _game.effects.playDeckShuffle(deck.center);
-    _game.effects.particles.burst(
-      origin: deck.center + Vector3(0, 0.2, 0),
-      color: const ui.Color(0xFF9FE8FF),
-      count: 14,
-      speed: 1.6,
-      life: 0.6,
-    );
-  }
-
-  void _playHandShuffle() {
-    // 手牌洗切：让扇形里的卡沿弧线重新排位，两侧各自洗。
-    _game.handFanSelf.playShuffle();
-    _game.handFanOpp.playShuffle();
-    for (final self in [true, false]) {
-      final base = Field3DLayout.handFanBase(self: self);
-      _game.effects.particles.burst(
-        origin: base + Vector3(0, 0.12, 0),
-        color: const ui.Color(0xFF9FE8FF),
-        count: 10,
-        speed: 1.0,
-        life: 0.45,
-      );
-    }
-  }
 
   void _playDraw() {
     // 设计稿 08 行「开场 5 张飞入」：每张 400ms、阶梯 80ms，
@@ -767,6 +729,22 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                   _buildEffectPanel(),
                   const SizedBox(height: 6),
                   _buildModalPanel(),
+                  const SizedBox(height: 6),
+                  // 随机判定：硬币 / 骰子 / 猜拳 / 随机选中（原在「效果」里）。
+                  _buildRandomPanel(),
+                  const SizedBox(height: 6),
+                  // 可召唤 / 可发动提醒：紧贴「弹窗」分组下方，与右侧其它
+                  // 调试分组同一列，避免左下角 HUD 与右下角各自为政。
+                  _buildSummonPanel(),
+                  const SizedBox(height: 6),
+                  // 洗切牌：独立分组，紧贴提醒面板下方。
+                  _buildShufflePanel(),
+                  const SizedBox(height: 6),
+                  // 连锁：驱动 chain provider，CL 角标按状态渲染。
+                  _buildChainPanel(),
+                  const SizedBox(height: 6),
+                  // 决斗事件：router 里整段对局事件的逐条演示。
+                  _buildDuelEventPanel(),
                 ],
               ),
             ),
@@ -856,13 +834,6 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
               left: 24,
               top: 196,
               child: _buildCameraPanel(),
-            ),
-          // 可召唤 / 可发动提醒：右下角，避开右上角调试面板与左下角 HUD。
-          if (_gpuReady)
-            Positioned(
-              right: 22,
-              bottom: 16,
-              child: _buildSummonPanel(),
             ),
           // 随机判定揭示（抛硬币/掷骰子/随机选中/猜拳结果，只展示不拦截点击）。
           Consumer(
@@ -1085,6 +1056,578 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     onToggle: () => setState(() => _showSummonPanel = !_showSummonPanel),
     actions: _summonActions(),
   );
+  /// 连锁：独立分组，驱动 [duelChainProvider]（CL 角标由播放层按状态渲染）。
+  bool _showChainPanel = true;
+
+  Widget _buildChainPanel() => _buildCompactPanel(
+    title: '连锁',
+    icon: Icons.link,
+    expanded: _showChainPanel,
+    onToggle: () => setState(() => _showChainPanel = !_showChainPanel),
+    actions: _chainActions(),
+  );
+
+  DuelChainNotifier? _chainN() {
+    final container = _debugContainer();
+    if (container == null) return null;
+    return container.read(duelChainProvider.notifier);
+  }
+
+  DuelChainState? _chainState() {
+    final container = _debugContainer();
+    if (container == null) return null;
+    return container.read(duelChainProvider);
+  }
+
+  /// 连锁动作：入链 / 结算 / 完成 / 无效 / 封印 / 结束 / 清空。
+  ///
+  /// 卡位选在 mock 场地确实有卡的槽位（`0_8_0` 魔法、`1_8_1` 盖牌），
+  /// 这样 CL 角标能真的画出来。
+  List<_DebugAction> _chainActions() => [
+    _DebugAction(
+      label: '己方入链（0_8_0 魔法）',
+      shortLabel: '己链',
+      onTap: () => _debugChainLink(controller: 0, sequence: 0),
+    ),
+    _DebugAction(
+      label: '对方入链（1_8_1 盖牌）',
+      shortLabel: '敌链',
+      onTap: () => _debugChainLink(controller: 1, sequence: 1),
+    ),
+    _DebugAction(
+      label: '结算当前连锁（MSG_CHAIN_SOLVING）',
+      shortLabel: '结算',
+      onTap: _debugChainSolving,
+    ),
+    _DebugAction(
+      label: '完成当前连锁（MSG_CHAIN_SOLVED）',
+      shortLabel: '完成',
+      onTap: _debugChainSolved,
+    ),
+    _DebugAction(
+      label: '无效最后一条连锁（MSG_CHAIN_NEGATED）',
+      shortLabel: '无效',
+      onTap: _debugChainNegate,
+    ),
+    _DebugAction(
+      label: '封印 / 解封（MSG_CHAIN_SOLVING 后）',
+      shortLabel: '封印',
+      onTap: _debugChainSeal,
+    ),
+    _DebugAction(
+      label: '结束连锁（MSG_CHAIN_END 清栈）',
+      shortLabel: '结束',
+      onTap: _debugChainEnd,
+    ),
+    _DebugAction(
+      label: '清空连锁栈（新对局）',
+      shortLabel: '清空',
+      onTap: () => _chainN()?.clearForNewDuel(),
+    ),
+  ];
+
+  void _debugChainLink({required int controller, required int sequence}) {
+    final notifier = _chainN();
+    if (notifier == null) return;
+    final name = notifier.applyChaining(
+      MsgChaining(
+        code: 89631139,
+        location: CardLocation(
+          controller: controller,
+          location: CARD_ZONE_SZONE,
+          sequence: sequence,
+        ),
+      ),
+    );
+    final index = _chainState()?.chains.length ?? 1;
+    notifier.handleChained(MsgChained(chainIndex: index - 1));
+    _debugLog('$name 连锁发动。');
+  }
+
+  void _debugChainSolving() {
+    final chain = _chainState();
+    final notifier = _chainN();
+    if (chain == null || notifier == null || chain.chains.isEmpty) return;
+    notifier.handleChainSolving(MsgChainSolving(chainIndex: chain.chains.length - 1));
+  }
+
+  void _debugChainSolved() {
+    final chain = _chainState();
+    final notifier = _chainN();
+    if (chain == null || notifier == null || chain.chains.isEmpty) return;
+    notifier.handleChainSolved(MsgChainSolved(solvedIndex: chain.chains.length - 1));
+  }
+
+  void _debugChainNegate() {
+    final chain = _chainState();
+    final notifier = _chainN();
+    if (chain == null || notifier == null || chain.chains.isEmpty) return;
+    notifier.negateChain(chain.chains.length - 1);
+    _debugLog('连锁被无效。');
+  }
+
+  void _debugChainSeal() {
+    final chain = _chainState();
+    final notifier = _chainN();
+    if (chain == null || notifier == null) return;
+    notifier.setChainSealed(!chain.chainSealed);
+  }
+
+  void _debugChainEnd() {
+    final notifier = _chainN();
+    if (notifier == null) return;
+    notifier.handleChainEnd(null);
+  }
+
+  /// 决斗事件：router 里「决斗事件 start~end」整段消息各给一个按钮。
+  ///
+  /// 只做**视觉/战报**演示：debug 场地是 zoneGrid 静态喂的演示卡，board 里
+  /// 没有牌，走真实 board 写入会被空快照重放清空（播放层已对「前后都空」
+  /// 的情况做了跳过，这里仍以直接播视觉为主）。
+  bool _showDuelEventPanel = true;
+
+  /// 演示用的表侧/里侧开关（POS_CHANGE / SET 交替翻面）。
+  bool _fieldFaceDownDemo = false;
+
+  /// 演示用的区域禁用红点开关（FIELD_DISABLED）。
+  bool _fieldDisabledDemo = false;
+
+  Widget _buildDuelEventPanel() => _buildCompactPanel(
+    title: '决斗事件',
+    icon: Icons.bolt,
+    expanded: _showDuelEventPanel,
+    onToggle: () => setState(() => _showDuelEventPanel = !_showDuelEventPanel),
+    actions: _duelEventActions(),
+  );
+
+  List<_DebugAction> _duelEventActions() => [
+    _DebugAction(label: 'MSG_START 对局开始', shortLabel: '开局', onTap: _debugStart),
+    _DebugAction(label: 'MSG_LP_UPDATE 生命值同步', shortLabel: 'LP同', onTap: () => _debugLp(LpChangeKind.set, -300)),
+    _DebugAction(label: 'MSG_PAY_LP_COST 支付生命值', shortLabel: '付费', onTap: () => _debugLp(LpChangeKind.pay, -800)),
+    _DebugAction(label: 'MSG_BECOME_TARGET 成为效果对象', shortLabel: '取对', onTap: () => _debugTarget(true)),
+    _DebugAction(label: 'MSG_ATTACK 攻击宣言', shortLabel: '攻击', onTap: _playAttack),
+    _DebugAction(label: 'MSG_ATTACK_DISABLE 攻击被无效', shortLabel: '攻无', onTap: () => _debugLog('攻击被无效。')),
+    _DebugAction(label: 'MSG_SUMMONING 正在召唤', shortLabel: '召中', onTap: () => _debugLog('正在召唤。')),
+    _DebugAction(label: 'MSG_SUMMONED 召唤完成（特效）', shortLabel: '召唤', onTap: _playSummon),
+    _DebugAction(label: 'MSG_SP_SUMMONING 正在特殊召唤', shortLabel: '特中', onTap: () => _debugLog('正在特殊召唤。')),
+    _DebugAction(label: 'MSG_SP_SUMMONED 特殊召唤完成', shortLabel: '特召', onTap: _playSummon),
+    _DebugAction(label: 'MSG_FLIP_SUMMONING 反转召唤中', shortLabel: '反中', onTap: () => _debugLog('正在反转召唤。')),
+    _DebugAction(label: 'MSG_FLIP_SUMMONED 反转召唤完成', shortLabel: '反转', onTap: _debugFlipSummon),
+    _DebugAction(label: 'MSG_POS_CHANGE 表示形式变更', shortLabel: '表示', onTap: _debugPosChange),
+    _DebugAction(label: 'MSG_SET 盖放卡片', shortLabel: '盖放', onTap: _debugSet),
+    _DebugAction(label: 'MSG_ADD_COUNTER 放置指示物', shortLabel: '加指', onTap: () => _debugCounter(add: true)),
+    _DebugAction(label: 'MSG_REMOVE_COUNTER 移除指示物', shortLabel: '减指', onTap: () => _debugCounter(add: false)),
+    _DebugAction(label: 'MSG_BATTLE 战斗结算', shortLabel: '战斗', onTap: _debugBattle),
+    _DebugAction(label: 'MSG_WIN 决出胜负', shortLabel: '胜负', onTap: _debugWin),
+    _DebugAction(label: 'MSG_EQUIP 装备关系', shortLabel: '装备', onTap: () => _debugLog('装备关系已建立。')),
+    _DebugAction(label: 'MSG_CARD_TARGET 取对象', shortLabel: '对象', onTap: () => _debugTarget(true)),
+    _DebugAction(label: 'MSG_CANCEL_TARGET 取消取对象', shortLabel: '消对', onTap: () => _debugTarget(false)),
+    _DebugAction(label: 'MSG_FIELD_DISABLED 区域禁用', shortLabel: '禁用', onTap: _debugFieldDisabled),
+    _DebugAction(label: 'MSG_UPDATE_DATA 区域整体重建', shortLabel: '区更', onTap: _seedMockField),
+    _DebugAction(label: 'MSG_UPDATE_CARD 单卡更新（素材 +1）', shortLabel: '单卡', onTap: _debugUpdateCard),
+    _DebugAction(label: 'MSG_RELOAD_FIELD 整场快照', shortLabel: '快照', onTap: _seedMockField),
+    _DebugAction(label: 'MSG_SWAP 场上交换（闪光+轻震）', shortLabel: '交换', onTap: _debugFieldSwap),
+    _DebugAction(label: 'MSG_SWAP_GRAVE_DECK 墓地→卡组飞牌', shortLabel: '墓换', onTap: _debugGraveDeckSwap),
+    _DebugAction(label: 'MSG_SIBYL_NAME 神托昵称（换双方名牌）', shortLabel: '神托', onTap: _debugSibylName),
+    _DebugAction(label: 'MSG_TAG_SWAP Tag 换人（手牌+卡组顶）', shortLabel: '换人', onTap: _debugTagSwap),
+    _DebugAction(label: 'MSG_MATCH_KILL Match Kill（红闪+强震）', shortLabel: 'M杀', onTap: _debugMatchKill),
+    _DebugAction(label: 'MSG_AI_NAME AI 名称（换对手名牌）', shortLabel: 'AI名', onTap: _debugAiName),
+  ];
+
+  /// 新回合/开局这类「没有单独视觉」的消息：重置当前阶段 + 写战报。
+  void _debugStart() {
+    _seedMockField();
+    setState(() => _phase = DuelPhase.dp);
+    _debugLog('决斗开始。');
+  }
+
+  void _debugNewTurn() {
+    setState(() => _phase = DuelPhase.dp);
+    _debugLog('的回合。');
+  }
+
+  /// 阶段循环：dp → sp → m1 → bp → m2 → ep。
+  void _debugNewPhase() {
+    const order = [
+      DuelPhase.dp,
+      DuelPhase.sp,
+      DuelPhase.m1,
+      DuelPhase.bp,
+      DuelPhase.m2,
+      DuelPhase.ep,
+    ];
+    final next = order[(order.indexOf(_phase) + 1) % order.length];
+    setState(() => _phase = next);
+  }
+
+  /// LP 变动四类（伤害/回复/支付/直接改值）：数字牌 + 名牌闪烁 + 震屏。
+  void _debugLp(LpChangeKind kind, int delta) {
+    _game.effects.showLpChange(
+      LpChangeEvent(player: 0, delta: delta, kind: kind),
+    );
+    _game.selfPlate.flash(heal: kind == LpChangeKind.recover);
+    _game.cameraRig.shake(intensity: 0.12, duration: 0.3);
+    _debugLog('LP 变动：$delta。');
+  }
+
+  /// 取对象 / 取消取对象：卡面红点开关（BECOME_TARGET / CANCEL_TARGET）。
+  void _debugTarget(bool on) {
+    _game.zoneGrid.setAlert('0_4_0', on);
+    _debugLog(on ? '成为效果对象。' : '取消取对象。');
+  }
+
+  /// 反转召唤完成：把一张里侧卡翻到表侧。
+  void _debugFlipSummon() {
+    final card = _game.zoneGrid.at('0_4_0');
+    final code = _mockCards['0_4_0']?.code ?? 89631139;
+    card?.setFace(code: code, faceDown: false);
+    _debugLog('反转召唤成功。');
+  }
+
+  /// 战斗结算：命中爆点 + 震屏。
+  void _debugBattle() {
+    _game.effects.playImpactFx(
+      _game.zoneGrid.slotCardCenter('0_4_0') ?? Vector3(0, 0.2, 0),
+    );
+    _game.cameraRig.shake(intensity: 0.2, duration: 0.35);
+    _debugLog('战斗结算。');
+  }
+
+  /// 决出胜负：全场红光（结算页由房间层承担，这里只做场地提示）。
+  void _debugWin() {
+    _game.effects.playImpactFx(
+      Vector3(0, 0.25, 0),
+      color: const ui.Color(0xFFFFD166),
+    );
+    _game.cameraRig.shake(intensity: 0.3, duration: 0.5);
+    _debugLog('决出胜负。');
+  }
+
+  void _debugLog(String text) {
+    _debugContainer()?.read(duelLogProvider.notifier).addLog(text);
+  }
+
+  /// MSG_SWAP：中心闪光 + 镜头轻震（与播放层 `_playFieldSwap` 同观感）。
+  void _debugFieldSwap() {
+    _game.effects.particles.burst(
+      origin: Vector3(0, 0.22, 0),
+      color: const ui.Color(0xFFB7E7FF),
+      count: 20,
+      speed: 2.4,
+      life: 0.5,
+    );
+    _game.cameraRig.shake(intensity: 0.10, duration: 0.22);
+    _debugLog('场上卡片交换位置。');
+  }
+
+  /// MSG_SWAP_GRAVE_DECK：一张卡背从墓地飞回卡组。
+  void _debugGraveDeckSwap() {
+    final grave = _game.slots.firstWhere((s) => s.label == 'self_grave');
+    final deck = _game.slots.firstWhere((s) => s.label == 'self_deck');
+    _game.effects.playCardFlight(
+      from: grave.center + Vector3(0, 0.06, 0),
+      to: deck.center + Vector3(0, 0.06, 0),
+      faceDown: true,
+      duration: 0.34,
+    );
+    _debugLog('墓地与卡组交换。');
+  }
+
+  /// MSG_TAG_SWAP：手牌重排 + 卡组顶翻开 + 卡组槽位粒子。
+  void _debugTagSwap() {
+    _game.handFanSelf.playShuffle();
+    _game.zoneGrid.playDeckTopFlip('self_deck');
+    final deck = _game.slots.firstWhere((s) => s.label == 'self_deck');
+    _game.effects.playDeckTopPulse(deck.center);
+    _game.effects.particles.burst(
+      origin: deck.center + Vector3(0, 0.18, 0),
+      color: const ui.Color(0xFF9FE8FF),
+      count: 12,
+      speed: 1.5,
+      life: 0.5,
+    );
+    _debugLog('Tag 换人。');
+  }
+
+  /// MSG_MATCH_KILL：全场红闪 + 强震。
+  void _debugMatchKill() {
+    _game.effects.playImpactFx(
+      Vector3(0, 0.25, 0),
+      color: const ui.Color(0xFFFF6B6B),
+    );
+    _game.cameraRig.shake(intensity: 0.35, duration: 0.5);
+    _debugLog('Match Kill。');
+  }
+
+  /// MSG_AI_NAME：换对手名牌文案。
+  void _debugAiName() {
+    _game.oppLabel = 'AI·演示';
+    _debugLog('AI：AI·演示。');
+  }
+
+  /// MSG_SIBYL_NAME：换双方名牌文案。
+  void _debugSibylName() {
+    _game.selfLabel = '神托·我';
+    _game.oppLabel = '神托·敌';
+    _debugLog('昵称：神托·我 / 神托·敌。');
+  }
+
+  /// MSG_UPDATE_CARD：改一张卡的素材数（卡面右下角计数）。
+  void _debugUpdateCard() {
+    final card = _game.zoneGrid.at('0_4_0');
+    if (card == null) return;
+    card.overlayCount = (card.overlayCount + 1) % 4;
+    _debugLog('单卡数据更新：素材 ${card.overlayCount}。');
+  }
+
+  /// MSG_FIELD_DISABLED：区域禁用用右上角红点示意（场地没有单独的禁用贴图）。
+  void _debugFieldDisabled() {
+    _fieldDisabledDemo = !_fieldDisabledDemo;
+    _game.zoneGrid.setAlert('0_8_0', _fieldDisabledDemo);
+    _debugLog('区域禁用状态已更新。');
+  }
+
+  /// MSG_POS_CHANGE：翻转一张卡的表示形式（表侧/里侧）。
+  void _debugPosChange() {
+    final card = _game.zoneGrid.at('0_4_0');
+    final code = _mockCards['0_4_0']?.code ?? 89631139;
+    _fieldFaceDownDemo = !_fieldFaceDownDemo;
+    card?.setFace(code: code, faceDown: _fieldFaceDownDemo);
+    _debugLog('表示形式变更。');
+  }
+
+  /// MSG_SET：把魔陷区一张卡翻到背面（盖放）。
+  void _debugSet() {
+    final card = _game.zoneGrid.at('0_8_0');
+    final code = _mockCards['0_8_0']?.code ?? 46986414;
+    card?.setFace(code: code, faceDown: true);
+    _debugLog('卡片已盖放。');
+  }
+
+  /// MSG_ADD_COUNTER / MSG_REMOVE_COUNTER：指示物 +1 / -1。
+  void _debugCounter({required bool add}) {
+    final card = _game.zoneGrid.at('0_4_0');
+    if (card == null) return;
+    final next = (card.counters[1] ?? 0) + (add ? 1 : -1);
+    card.counters = {1: next < 0 ? 0 : next};
+    _debugLog(add ? '放置指示物。' : '移除指示物。');
+  }
+
+  /// 随机判定：独立一个调试分组（硬币 / 骰子 / 猜拳 / 随机选中）。
+  bool _showRandomPanel = true;
+
+  Widget _buildRandomPanel() => _buildCompactPanel(
+    title: '随机判定',
+    icon: Icons.casino_outlined,
+    expanded: _showRandomPanel,
+    onToggle: () => setState(() => _showRandomPanel = !_showRandomPanel),
+    actions: _randomActions(),
+  );
+
+  /// 随机判定动作：全部走 [RandomEventNotifier]，与真实消息同一入口。
+  List<_DebugAction> _randomActions() {
+    RandomEventNotifier? notifier() {
+      final container = _debugContainer();
+      if (container == null) return null;
+      return container.read(randomEventProvider.notifier);
+    }
+
+    return [
+      _DebugAction(label: '抛硬币（单枚/三枚交替）', shortLabel: '硬币', onTap: _playTossCoin),
+      _DebugAction(label: '掷骰子（单颗/三颗交替）', shortLabel: '骰子', onTap: _playTossDice),
+      _DebugAction(
+        label: '猜拳出题（本机作答）',
+        shortLabel: '猜拳',
+        onTap: () => notifier()?.showRpsChallenge(0),
+      ),
+      _DebugAction(
+        label: '猜拳结果（1 剪刀 / 2 石头）',
+        shortLabel: '拳果',
+        onTap: () => notifier()?.showRpsReveal(mine: 1, theirs: 2),
+      ),
+      _DebugAction(
+        label: '随机选中（2 张）',
+        shortLabel: '选中',
+        onTap: () => notifier()?.showRandomSelected(
+          const MsgRandomSelected(
+            player: 0,
+            count: 2,
+            cards: [
+              CardLocation(controller: 0, location: 0x02, sequence: 0),
+              CardLocation(controller: 0, location: 0x02, sequence: 1),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '清空随机判定浮层',
+        shortLabel: '清空',
+        onTap: () => notifier()?.dismiss(),
+      ),
+    ];
+  }
+
+  /// 洗切牌：独立一个调试分组（挂在「可召唤 / 可发动提醒」下方）。
+  bool _showShufflePanel = true;
+
+  Widget _buildShufflePanel() => _buildCompactPanel(
+    title: '洗切牌',
+    icon: Icons.shuffle,
+    expanded: _showShufflePanel,
+    onToggle: () => setState(() => _showShufflePanel = !_showShufflePanel),
+    actions: _shuffleActions(),
+  );
+
+  /// 洗切调试动作：走真实 provider 管线（内容 → shuffle，动效 tick → effect），
+  /// 与 router 的分工一致，用来验证「点一次 = 一次洗切」的完整链路。
+  List<_DebugAction> _shuffleActions() => [
+    _DebugAction(
+      label: '我方主卡组洗切',
+      shortLabel: '主·己',
+      onTap: () => _debugShuffleDeck(self: true),
+    ),
+    _DebugAction(
+      label: '对方主卡组洗切',
+      shortLabel: '主·敌',
+      onTap: () => _debugShuffleDeck(self: false),
+    ),
+    _DebugAction(
+      label: '我方额外卡组洗切',
+      shortLabel: '额外',
+      onTap: () => _debugShuffleExtra(self: true),
+    ),
+    _DebugAction(
+      label: '我方手牌洗切',
+      shortLabel: '手牌',
+      onTap: () => _debugShuffleHand(self: true),
+    ),
+    _DebugAction(
+      label: '盖放卡换位（MSG_SHUFFLE_SET_CARD）',
+      shortLabel: '盖卡',
+      onTap: _debugShuffleSetCard,
+    ),
+  ];
+
+  /// 调试按钮取容器：与抛硬币等演示一致，用游戏 key 的 context。
+  ProviderContainer? _debugContainer() {
+    final ctx = _gameWidgetKey.currentContext;
+    if (ctx == null) return null;
+    return ProviderScope.containerOf(ctx, listen: false);
+  }
+
+  /// 洗切内容：只写 shuffle provider（计数/触发方）。
+  ///
+  /// **不写 effect 的洗切 tick**：debug 页的场地是 `zoneGrid` 直接喂的静态
+  /// 演示卡（board 里没有牌），而 `Duel3DGame` 监听 effect 变化会用「空
+  /// board 快照」重放一次 diff —— 一推 tick 就会把演示卡全清空。真实房间
+  /// 里 board 有牌，那条路径才是正确的；这里只验证「内容 + 动效」的观感。
+  ///
+  /// 动效由本页直接调 `effects` 播放（与旧的直接演示一致）。
+  void _debugShuffleDeck({required bool self}) {
+    final container = _debugContainer();
+    if (container == null) return;
+    final myController = container.read(duelBoardProvider).myController;
+    final player = self ? myController : 1 - myController;
+    container.read(duelShuffleProvider.notifier).applyDeckShuffle(player);
+    _playDeckShuffleFx(self ? 'self_deck' : 'opp_deck');
+  }
+
+  void _debugShuffleExtra({required bool self}) {
+    final container = _debugContainer();
+    if (container == null) return;
+    final myController = container.read(duelBoardProvider).myController;
+    final player = self ? myController : 1 - myController;
+    container.read(duelShuffleProvider.notifier).applyExtraShuffle(player);
+    _playDeckShuffleFx(self ? 'self_extra' : 'opp_extra');
+  }
+
+  void _debugShuffleHand({required bool self}) {
+    final container = _debugContainer();
+    if (container == null) return;
+    final myController = container.read(duelBoardProvider).myController;
+    final player = self ? myController : 1 - myController;
+    container.read(duelShuffleProvider.notifier).applyHandShuffle(player);
+    // 手牌洗切：两侧扇形抖动 + 粒子（与 MSG_SHUFFLE_HAND 的观感一致）。
+    _game.handFanSelf.playShuffle();
+    _game.handFanOpp.playShuffle();
+    for (final isSelf in [true, false]) {
+      final base = Field3DLayout.handFanBase(self: isSelf);
+      _game.effects.particles.burst(
+        origin: base + Vector3(0, 0.12, 0),
+        color: const ui.Color(0xFF9FE8FF),
+        count: 10,
+        speed: 1.0,
+        life: 0.45,
+      );
+    }
+  }
+
+  /// 盖放卡换位：内容写洗切层（哪些卡位被换），动效本页直接播。
+  ///
+  /// 与其它洗切按钮同理：不推 effect 的换位 tick（debug 场地不是 board
+  /// 驱动的，推了会被空快照重放清空演示卡）。
+  void _debugShuffleSetCard() {
+    final container = _debugContainer();
+    if (container == null) return;
+    final board = container.read(duelBoardProvider);
+    final myController = board.myController;
+    final from = <CardLocation>[
+      CardLocation(
+        controller: myController,
+        location: CARD_ZONE_SZONE,
+        sequence: 0,
+      ),
+      CardLocation(
+        controller: myController,
+        location: CARD_ZONE_SZONE,
+        sequence: 1,
+      ),
+    ];
+    container.read(duelShuffleProvider.notifier).applySetCardShuffle(
+      MsgShuffleSetCard(
+        zone: CARD_ZONE_SZONE,
+        count: from.length,
+        fromLocations: from,
+        overlayLocations: const [],
+      ),
+    );
+    for (final loc in from) {
+      _playSetCardShuffleFx(
+        board.fieldCardKey(loc.controller, loc.location, loc.sequence),
+      );
+    }
+  }
+
+  /// 单张盖卡的换位动效：卡槽脉冲 + 淡紫粒子。
+  void _playSetCardShuffleFx(String zoneKey) {
+    final center = _game.zoneGrid.slotCardCenter(zoneKey);
+    if (center == null) return;
+    _game.effects.playDeckTopPulse(center);
+    _game.effects.particles.burst(
+      origin: center + Vector3(0, 0.12, 0),
+      color: const ui.Color(0xFFD9C7FF),
+      count: 8,
+      speed: 1.1,
+      life: 0.45,
+    );
+  }
+
+  /// 卡组洗切动效（09 行「切洗」）：卡堆抖动 280ms + 粒子爆发。
+  void _playDeckShuffleFx(String deckLabel) {
+    final slot = _game.slots.firstWhere(
+      (s) => s.label == deckLabel,
+      orElse: () => _game.slots.first,
+    );
+    _game.effects.playDeckShuffle(slot.center);
+    _game.effects.particles.burst(
+      origin: slot.center + Vector3(0, 0.2, 0),
+      color: const ui.Color(0xFF9FE8FF),
+      count: 14,
+      speed: 1.6,
+      life: 0.6,
+    );
+  }
+
   Widget _buildEffectPanel() => _buildCompactPanel(
     title: '效果',
     icon: Icons.auto_awesome,
@@ -1117,7 +1660,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       bool cancelable = true,
     }) {
       if (hint != null) selectN.setSelectHint(hint);
-      selectN.setSelect(prompt, 0, cancelable: cancelable);
+      selectN.setSelect(prompt, cancelable: cancelable);
     }
     return [
       _DebugAction(
@@ -1199,6 +1742,166 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         ),
       ),
       _DebugAction(
+        label: '是否执行（可以把卡放回）',
+        shortLabel: '执行',
+        onTap: () => show(const YesNoPrompt()),
+      ),
+      _DebugAction(
+        label: '连锁（选择要发动的卡）',
+        shortLabel: '连锁',
+        onTap: () => show(
+          const ChainPrompt(
+            options: [
+              SelectOption(code: 89631139),
+              SelectOption(code: 46986414),
+            ],
+          ),
+          hint: '演示：是否连锁发动？',
+        ),
+      ),
+      _DebugAction(
+        label: '放置（选择区域/槽位）',
+        shortLabel: '放置',
+        onTap: () => show(
+          const PlacePrompt(
+            options: [
+              SelectOption(
+                code: 0,
+                zone: CARD_ZONE_SZONE,
+                sequence: 0,
+              ),
+              SelectOption(
+                code: 0,
+                zone: CARD_ZONE_SZONE,
+                sequence: 1,
+              ),
+            ],
+          ),
+          hint: '演示：请选择放置位置',
+        ),
+      ),
+      _DebugAction(
+        label: '解放（选择解放的怪兽）',
+        shortLabel: '解放',
+        onTap: () => show(
+          const TributePrompt(
+            options: [
+              SelectOption(code: 89631139),
+              SelectOption(code: 46986414),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '按等级合计（sum_target）',
+        shortLabel: '合计',
+        onTap: () => show(
+          const SumPrompt(
+            options: [
+              SelectOption(code: 89631139, level: 4),
+              SelectOption(code: 46986414, level: 4),
+            ],
+            min: 1,
+            max: 2,
+            sumTarget: 8,
+          ),
+          hint: '演示：选择合计等级 8 的卡',
+        ),
+      ),
+      _DebugAction(
+        label: '解除选择（可保证完成）',
+        shortLabel: '取消',
+        onTap: () => show(
+          const UnselectPrompt(
+            options: [
+              SelectOption(code: 89631139),
+              SelectOption(code: 46986414),
+            ],
+            finishable: true,
+            initialSelectedIndices: [0],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '宣言卡名（受限：只能宣言列表里的卡）',
+        shortLabel: '宣卡',
+        onTap: _debugAnnounceCard,
+      ),
+      _DebugAction(
+        label: '宣言卡名（自由：任意卡名，列表为空）',
+        shortLabel: '自由',
+        onTap: () => _debugAnnounceCardFree(selectN),
+      ),
+      _DebugAction(
+        label: '宣言数值',
+        shortLabel: '宣数',
+        onTap: () => show(
+          const AnnounceNumberPrompt(
+            options: [
+              SelectOption(code: 1, label: '1'),
+              SelectOption(code: 2, label: '2'),
+              SelectOption(code: 3, label: '3'),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '宣言属性',
+        shortLabel: '宣属',
+        onTap: () => show(
+          const AnnounceAttribPrompt(
+            options: [
+              SelectOption(code: 1, label: '光'),
+              SelectOption(code: 2, label: '暗'),
+              SelectOption(code: 4, label: '地'),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '宣言种族',
+        shortLabel: '宣族',
+        onTap: () => show(
+          const AnnounceRacePrompt(
+            options: [
+              SelectOption(code: 1, label: '龙'),
+              SelectOption(code: 2, label: '魔法师'),
+            ],
+          ),
+        ),
+      ),
+      _DebugAction(
+        label: '空闲指令（阶段菜单）',
+        shortLabel: '指令',
+        onTap: () => show(const IdleCmdPrompt()),
+      ),
+      _DebugAction(
+        label: '战斗指令（阶段菜单）',
+        shortLabel: '战斗',
+        onTap: () => show(const BattleCmdPrompt()),
+      ),
+      _DebugAction(
+        label: '场上/手牌高亮 → 1.5s 后弹确认面板',
+        shortLabel: '揭示',
+        onTap: () => confirmN.scheduleConfirmedReveal(
+          fieldSlotKeys: const {'0_4_0'},
+          handSequences: const {0},
+          handOwner: 0,
+          panelCodes: const {89631139},
+          title: '演示：展示的卡片',
+        ),
+      ),
+      _DebugAction(
+        label: '卡组顶公开（翻面 tween）',
+        shortLabel: '顶卡',
+        onTap: () => _debugDeckTopReveal(confirmN),
+      ),
+      _DebugAction(
+        label: '卡组翻转（整副翻开）',
+        shortLabel: '翻组',
+        onTap: () => _debugReverseDeck(confirmN),
+      ),
+      _DebugAction(
         label: '多卡确认弹窗',
         shortLabel: '确认',
         onTap: () => confirmN.showConfirmPanel(
@@ -1216,6 +1919,65 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         ),
       ),
     ];
+  }
+
+  /// 受限宣言（抹杀之指名者这类）：RPN 条件 = 三个卡码各自 ISCODE 再 OR。
+  ///
+  /// 弹窗的可宣言列表来自 `SelectState.announceCardDeclarableCodes`，由
+  /// [SelectNotifier.applyAnnounceCard] 从消息的 RPN 表达式解析；直接构造
+  /// `AnnounceCardPrompt()` 不带集合会退化成「自由宣言」（搜索框 + 空列表），
+  /// 看起来就像「没有可宣言的卡」。
+  void _debugAnnounceCard() {
+    final container = _debugContainer();
+    if (container == null) return;
+    const isCode = 0x40000100;
+    const or = 0x40000005;
+    const codes = <int>[
+      89631139,
+      isCode,
+      46986414,
+      isCode,
+      or,
+      34909328,
+      isCode,
+      or,
+    ];
+    container.read(selectProvider.notifier).applyAnnounceCard(
+      MsgAnnounceCard(player: 0, count: codes.length, codes: codes),
+    );
+  }
+
+  /// 自由宣言（`Duel.AnnounceCard` 的 select_options = [1]）：列表为空是
+  /// 预期行为，靠搜索框输入卡名。
+  void _debugAnnounceCardFree(SelectNotifier selectN) {
+    selectN.applyAnnounceCard(
+      const MsgAnnounceCard(player: 0, count: 1, codes: [1]),
+    );
+  }
+
+  /// 卡组顶公开（MSG_DECK_TOP）：写确认层 + 播翻面 tween。
+  ///
+  /// 顶卡由 [ZoneGridComponent.setDeckTop] 在确认层状态变化时创建；创建后
+  /// 再调 [ZoneGridComponent.playDeckTopFlip] 播「卡背 → 卡面」。
+  void _debugDeckTopReveal(CardConfirmNotifier confirmN) {
+    confirmN.handleDeckTop(
+      const MsgDeckTop(player: 0, sequence: 0, code: 89631139, isReversed: true),
+    );
+    _game.zoneGrid.playDeckTopFlip('self_deck');
+  }
+
+  /// 卡组翻转（MSG_REVERSE_DECK）：写确认层内容 + 两侧卡组脉冲。
+  void _debugReverseDeck(CardConfirmNotifier confirmN) {
+    confirmN.handleReverseDeck(
+      const MsgReverseDeck(player: 0, count: 2, cards: [89631139, 46986414]),
+    );
+    for (final label in const ['self_deck', 'opp_deck']) {
+      final slot = _game.slots.firstWhere(
+        (s) => s.label == label,
+        orElse: () => _game.slots.first,
+      );
+      _game.effects.playDeckTopPulse(slot.center);
+    }
   }
 
   /// 右上角紧凑调试面板：转场 / 卡片效果共用同一套布局。

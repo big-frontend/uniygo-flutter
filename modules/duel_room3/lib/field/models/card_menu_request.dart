@@ -27,7 +27,7 @@ class CardMenuRequest {
 
   final List<ActionMenuEntry> entries;
 
-  /// 锚点（屏幕逻辑像素，左上角原点）。手牌菜单每帧会被重投影。
+  /// 锚点（屏幕逻辑像素，左上角原点）= 卡片**顶边中点**。手牌菜单每帧重投影。
   final Offset anchor;
 
   /// 若来自手牌：手牌下标。非空时 3D 侧每帧跟随该卡的投影位置。

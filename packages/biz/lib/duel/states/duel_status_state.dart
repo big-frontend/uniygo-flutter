@@ -51,7 +51,6 @@ class DuelStatusState {
     this.opponentLp = 8000,
     this.startLp = 8000,
     this.currentPlayer = 0,
-    this.waitingForOpponent = false,
     this.phase = DuelPhase.idle,
     this.turnCount = 0,
     this.selfTimeLeft = 0,
@@ -70,7 +69,6 @@ class DuelStatusState {
   final int opponentLp;
   final int startLp;
   final int currentPlayer;
-  final bool waitingForOpponent;
   final DuelPhase phase;
   final int turnCount;
   final int selfTimeLeft;
@@ -102,7 +100,6 @@ class DuelStatusState {
         other.opponentLp == opponentLp &&
         other.startLp == startLp &&
         other.currentPlayer == currentPlayer &&
-        other.waitingForOpponent == waitingForOpponent &&
         other.phase == phase &&
         other.turnCount == turnCount &&
         other.selfTimeLeft == selfTimeLeft &&
@@ -123,7 +120,6 @@ class DuelStatusState {
     opponentLp,
     startLp,
     currentPlayer,
-    waitingForOpponent,
     phase,
     turnCount,
     selfTimeLeft,
@@ -148,7 +144,6 @@ extension DuelStatusStateCopy on DuelStatusState {
     int? opponentLp,
     int? startLp,
     int? currentPlayer,
-    bool? waitingForOpponent,
     DuelPhase? phase,
     int? turnCount,
     int? selfTimeLeft,
@@ -166,7 +161,6 @@ extension DuelStatusStateCopy on DuelStatusState {
     opponentLp: opponentLp ?? this.opponentLp,
     startLp: startLp ?? this.startLp,
     currentPlayer: currentPlayer ?? this.currentPlayer,
-    waitingForOpponent: waitingForOpponent ?? this.waitingForOpponent,
     phase: phase ?? this.phase,
     turnCount: turnCount ?? this.turnCount,
     selfTimeLeft: selfTimeLeft ?? this.selfTimeLeft,

@@ -8,7 +8,8 @@ part of 'card_confirm_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 卡片确认的 Notifier：持有确认呈现逻辑与自动消退计时器。
+/// 卡片确认的 Notifier：持有 MSG_CONFIRM_* 的**呈现分发**（高亮 / 浮动预览 /
+/// 确认面板）与自动消退计时器。
 ///
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
@@ -20,7 +21,8 @@ part of 'card_confirm_provider.dart';
 @ProviderFor(CardConfirmNotifier)
 final cardConfirmProvider = CardConfirmNotifierProvider._();
 
-/// 卡片确认的 Notifier：持有确认呈现逻辑与自动消退计时器。
+/// 卡片确认的 Notifier：持有 MSG_CONFIRM_* 的**呈现分发**（高亮 / 浮动预览 /
+/// 确认面板）与自动消退计时器。
 ///
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
@@ -30,7 +32,8 @@ final cardConfirmProvider = CardConfirmNotifierProvider._();
 /// 不再出现「未确认的面板被最新面板直接覆盖」。
 final class CardConfirmNotifierProvider
     extends $NotifierProvider<CardConfirmNotifier, CardConfirmState> {
-  /// 卡片确认的 Notifier：持有确认呈现逻辑与自动消退计时器。
+  /// 卡片确认的 Notifier：持有 MSG_CONFIRM_* 的**呈现分发**（高亮 / 浮动预览 /
+  /// 确认面板）与自动消退计时器。
   ///
   /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
   /// override 隔离。
@@ -66,9 +69,10 @@ final class CardConfirmNotifierProvider
 }
 
 String _$cardConfirmNotifierHash() =>
-    r'025c240cf1b7aded79099141b6efe115cb18369c';
+    r'5ac15fec74d978a4ae2c059fe33b6faadb920bbd';
 
-/// 卡片确认的 Notifier：持有确认呈现逻辑与自动消退计时器。
+/// 卡片确认的 Notifier：持有 MSG_CONFIRM_* 的**呈现分发**（高亮 / 浮动预览 /
+/// 确认面板）与自动消退计时器。
 ///
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。

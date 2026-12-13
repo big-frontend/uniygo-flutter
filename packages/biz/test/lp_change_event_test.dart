@@ -5,13 +5,14 @@
 /// （lpChangeTick 自增 + lpChangeEvent 记录最新一条），供 Flame 侧
 /// LP 变动锚定 toast 按 tick diff 消费。
 library;
+
 ///
 /// 拆分后 LP 与 LP 变动事件都归 hud 子状态（同一份事实的派生观察）。
 
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:biz/duel/field/duel_field_orchestrator.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/service_providers.dart';
@@ -76,8 +77,11 @@ class _FakeDuelService implements IDuelService {
   @override
   void enterRoom(String password) {}
   @override
-  void submitDeck(Uint8List mainDeck, Uint8List extraDeck,
-      [Uint8List? sideDeck]) {}
+  void submitDeck(
+    Uint8List mainDeck,
+    Uint8List extraDeck, [
+    Uint8List? sideDeck,
+  ]) {}
   @override
   void ready() {}
   @override
@@ -111,35 +115,58 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    container = ProviderContainer(overrides: [
-      duelServiceProvider.overrideWithValue(_FakeDuelService()),
-      dataServiceProvider.overrideWithValue(
-        YgoDataService(
-          cardService: _StubCardService(),
-          deckService: _StubDeckService(),
-          banlistService: _StubBanlistService(),
+    container = ProviderContainer(
+      overrides: [
+        duelServiceProvider.overrideWithValue(_FakeDuelService()),
+        dataServiceProvider.overrideWithValue(
+          YgoDataService(
+            cardService: _StubCardService(),
+            deckService: _StubDeckService(),
+            banlistService: _StubBanlistService(),
+          ),
         ),
-      ),
-      ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
-    ]);
-    // MSG_START 是复合消息，走编排层（本文件只断言其中的 LP 变动事件）。
-    DuelFieldOrchestrator(container).handleStart(
-      const MsgStart(
-        playerType: 0,
-        life1: 8000,
-        life2: 8000,
-        deckSize1: 40,
-        extraSize1: 15,
-        deckSize2: 40,
-        extraSize2: 15,
-      ),
+        ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
+      ],
     );
+    // MSG_START 的 board → status 两段（复合消息由 router 编排，本文件只
+    // 断言其中的 LP 变动事件）。
+    container
+        .read(duelBoardProvider.notifier)
+        .applyStart(
+          const MsgStart(
+            playerType: 0,
+            life1: 8000,
+            life2: 8000,
+            deckSize1: 40,
+            extraSize1: 15,
+            deckSize2: 40,
+            extraSize2: 15,
+          ),
+        );
+    container
+        .read(duelStatusProvider.notifier)
+        .applyStart(
+          const MsgStart(
+            playerType: 0,
+            life1: 8000,
+            life2: 8000,
+            deckSize1: 40,
+            extraSize1: 15,
+            deckSize2: 40,
+            extraSize2: 15,
+          ),
+        );
   });
 
   tearDown(() => container.dispose());
 
   DuelStatusState read() => container.read(duelStatusProvider);
-  DuelStatusNotifier notifier() => container.read(duelStatusProvider.notifier);
+  DuelStatusNotifier notifier() {
+    final n = container.read(duelStatusProvider.notifier);
+    // 所属座位现在是 notifier 的成员：测试里显式登记，别依赖 applyStart。
+    n.myController = 0;
+    return n;
+  }
 
   group('LP 变动事件流', () {
     test('初始：无事件，tick 为 0', () {

@@ -85,22 +85,16 @@ final phaseMenuOpenProvider = Provider<bool>(
 );
 
 /// 当前选中的手牌下标（手牌菜单的锚点）。
-final selectedHandSequenceProvider = Provider<int?>(
-  (ref) {
-    final menu = ref.watch(actionMenuProvider);
-    return menu is HandMenu ? menu.sequence : null;
-  },
-  dependencies: [actionMenuProvider],
-);
+final selectedHandSequenceProvider = Provider<int?>((ref) {
+  final menu = ref.watch(actionMenuProvider);
+  return menu is HandMenu ? menu.sequence : null;
+}, dependencies: [actionMenuProvider]);
 
 /// 当前选中的场上卡（场上菜单的锚点）。
-final selectedFieldCardProvider = Provider<FieldCard?>(
-  (ref) {
-    final menu = ref.watch(actionMenuProvider);
-    return menu is FieldMenu ? menu.card : null;
-  },
-  dependencies: [actionMenuProvider],
-);
+final selectedFieldCardProvider = Provider<FieldCard?>((ref) {
+  final menu = ref.watch(actionMenuProvider);
+  return menu is FieldMenu ? menu.card : null;
+}, dependencies: [actionMenuProvider]);
 
 /// 是否有任何本地弹层处于打开/选中状态（用于点击穿透抑制）。
 final anyOverlayOpenProvider = Provider<bool>(
@@ -162,7 +156,9 @@ void dispatchResolvedAction(
   required ActionMenuNotifier menuN,
 }) {
   if (kDebugMode) {
-    console.log('dispatchResolvedAction: ' + action.kind.toString() + ' ' + action.label);
+    console.log(
+      'dispatchResolvedAction: ${action.kind} ${action.label}',
+    );
   }
   menuN.close();
   selectN.respondCurrentCommand(action.response);
@@ -203,21 +199,17 @@ List<ActionMenuEntry> _handActionMenu(Ref ref) {
       selectedSequence >= board.selfHand.length) {
     return const [];
   }
-  final cardInfo = _cardInfoForHandSequence(
-    selectedSequence,
-    board,
-    cardInfoN,
-  );
+  final cardInfo = _cardInfoForHandSequence(selectedSequence, board, cardInfoN);
   final actions = handActionsForSequence(selectedSequence, select, board);
   final labels = disambiguateActionLabels(actions, cardInfo);
   return [
     for (var i = 0; i < actions.length; i++)
       ActionMenuEntry(
         label: labels[i],
-        onTap: () {
-          menuN.close();
-          selectN.respondCurrentCommand(actions[i].response);
-        },
+        // 与场上菜单共用 dispatchResolvedAction：回包路径统一（含调试日志），
+        // 排查「点了手牌没反应」时能看到到底发出去了什么。
+        onTap: () =>
+            dispatchResolvedAction(actions[i], selectN: selectN, menuN: menuN),
       ),
   ];
 }
@@ -261,11 +253,8 @@ List<ActionMenuEntry> _fieldActionMenu(Ref ref) {
     for (var i = 0; i < actions.length; i++)
       ActionMenuEntry(
         label: labels[i],
-        onTap: () => dispatchResolvedAction(
-          actions[i],
-          selectN: selectN,
-          menuN: menuN,
-        ),
+        onTap: () =>
+            dispatchResolvedAction(actions[i], selectN: selectN, menuN: menuN),
       ),
   ];
 }
@@ -275,13 +264,10 @@ List<ActionMenuEntry> _fieldActionMenu(Ref ref) {
 // ──────────────────────────────────────────
 
 /// 出现更高优先级选择窗口（非阶段指令）时，本地弹层是否应当让位。
-final needsHigherPriorityDismissProvider = Provider<bool>(
-  (ref) {
-    final select = ref.watch(selectProvider);
-    final hasHigherPriorityOverlay =
-        select.currentSelect != null && !select.hasPhaseCommand;
-    if (!hasHigherPriorityOverlay) return false;
-    return ref.watch(anyOverlayOpenProvider);
-  },
-  dependencies: [selectProvider, anyOverlayOpenProvider],
-);
+final needsHigherPriorityDismissProvider = Provider<bool>((ref) {
+  final select = ref.watch(selectProvider);
+  final hasHigherPriorityOverlay =
+      select.currentSelect != null && !select.hasPhaseCommand;
+  if (!hasHigherPriorityOverlay) return false;
+  return ref.watch(anyOverlayOpenProvider);
+}, dependencies: [selectProvider, anyOverlayOpenProvider]);

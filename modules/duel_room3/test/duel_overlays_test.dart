@@ -155,7 +155,7 @@ void main() {
     // 与题面一起写入 state。
     container
         .read(selectProvider.notifier)
-        .setSelect(select, 0, cancelable: cancelable);
+        .setSelect(select, cancelable: cancelable);
   }
 
   group('是否弹窗', () {

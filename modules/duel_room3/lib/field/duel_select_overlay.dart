@@ -1,5 +1,6 @@
 import 'package:biz/duel/field/duel_card_info_provider.dart';
 import 'package:biz/duel/field/random_event_provider.dart';
+import 'package:biz/duel/states/random_event_state.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/select_state.dart';
 import 'package:biz/widgets/hint_bar.dart';
@@ -17,6 +18,7 @@ import 'widgets/selector/counter_allocator_dialog.dart';
 import 'package:duel_room3/field/util/hud.dart';
 
 import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:biz/util/idle_hint.dart';
 
 /// 选择窗口 HUD（MDPro3 风格）：顶部提示横幅 + 就地选择操作栏 +
 /// 模态对话框（是否/选项/表示形式/卡网格/指示物/排序/宣言卡名）。
@@ -34,7 +36,7 @@ class DuelSelectOverlay extends ConsumerWidget {
     final randomEventN = ref.watch(randomEventProvider.notifier);
     final selectN = ref.read(selectProvider.notifier);
     // 局内猜拳是独立必答窗口（不是 SelectPrompt），优先于普通选择窗。
-    if (ref.watch(rpsChallengePendingProvider)) {
+    if (ref.watch(randomEventProvider.select((s) => s.event is RpsChallenge))) {
       return Stack(
         children: [
           Positioned.fill(
@@ -61,8 +63,26 @@ class DuelSelectOverlay extends ConsumerWidget {
     final s = hudScaleOf(context);
     // 可放置处数：与 room1 的 place 提示同一来源（槽位 key 数量）。
     final placeCount = ref.watch(placeTargetFieldKeysProvider).length;
+    // idle 窗口（主要阶段能做召唤/盖放/发动）没有模态题面，以前画面上一点
+    // 提示都没有：玩家结算完一张卡后不知道「现在轮到我能做什么」，容易以为
+    // 客户端卡住。这里常驻一条「现在能做什么」，与放置提示同一位置。
+    final idleHint = mode == SelectPromptMode.none
+        ? idleActionHint(select)
+        : null;
     return Stack(
       children: [
+        if (idleHint != null)
+          Positioned(
+            top: kHudTopRow * s,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: HintBar(
+                key: const ValueKey('idle-action-hint'),
+                hint: idleHint,
+              ),
+            ),
+          ),
         if (mode == SelectPromptMode.place)
           Positioned(
             top: kHudTopRow * s,
@@ -71,9 +91,7 @@ class DuelSelectOverlay extends ConsumerWidget {
             child: Center(
               child: HintBar(
                 key: const ValueKey('select-place-hint'),
-                hint: placeCount == 1
-                    ? '请选择放置区域'
-                    : '请选择放置区域（可选 $placeCount 处）',
+                hint: placeCount == 1 ? '请选择放置区域' : '请选择放置区域（可选 $placeCount 处）',
               ),
             ),
           ),
@@ -126,8 +144,8 @@ class DuelSelectOverlay extends ConsumerWidget {
       primaryLabel: showFinish
           ? '完成'
           : showConfirm
-              ? '确认'
-              : null,
+          ? '确认'
+          : null,
       onPrimary: showFinish ? selectN.finishUnselect : selectN.confirmSelect,
       canPrimary: state.inlineSelectCanConfirm,
     );
@@ -241,11 +259,7 @@ class _ModalForSelect extends ConsumerWidget {
           }
         }
 
-        return DuelOptionDialog(
-          select: select,
-          hint: hint,
-          onPick: onPick,
-        );
+        return DuelOptionDialog(select: select, hint: hint, onPick: onPick);
       case PositionPrompt():
         return DuelPositionDialog(
           select: select,
@@ -269,13 +283,7 @@ class _ModalForSelect extends ConsumerWidget {
       case ChainPrompt():
       case UnselectPrompt():
       case SumPrompt():
-        return _cardGridFor(
-          select,
-          notifier,
-          generation,
-          hint,
-          cancelable,
-        );
+        return _cardGridFor(select, notifier, generation, hint, cancelable);
       case CounterPrompt():
         final cardInfoN = ref.read(duelCardInfoProvider.notifier);
         return CounterAllocatorDialog(

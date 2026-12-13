@@ -44,8 +44,6 @@ import 'package:biz/util/action_resolve.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
 import 'package:biz/duel/field/random_event_provider.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
-import 'package:biz/duel/field/zone_highlight_provider.dart';
-import 'package:biz/duel/field/duel_field_orchestrator.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
@@ -119,6 +117,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
   // 拆分后没有单体 DuelFieldState：读哪个字段就取哪个子状态
   // （board=场地事实 / hud=LP·阶段·计时 / effect=表现事件 / chain=连锁）。
   DuelBoardState get _board => ref.read(duelBoardProvider);
+  DuelBoardNotifier get _boardN => ref.read(duelBoardProvider.notifier);
   DuelStatusState get _status => ref.read(duelStatusProvider);
   DuelEffectState get _effect => ref.read(duelEffectProvider);
   DuelChainState get _chain => ref.read(duelChainProvider);
@@ -649,7 +648,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
         message: '洗切手牌',
         child: IconButton.filled(
           onPressed: canShuffle
-              ? DuelFieldOrchestrator.fromWidget(ref, context).shuffleSelfHand
+              ? _boardN.shuffleSelfHand
               : null,
           icon: const Icon(Icons.shuffle),
         ),

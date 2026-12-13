@@ -14,9 +14,10 @@ import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
-import 'package:biz/duel/field/duel_field_orchestrator.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/states/duel_log_state.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
@@ -57,8 +58,7 @@ class _StubCardService extends ICardService {
     int? attribute,
     int? race,
     int maxResults = 100,
-  }) async =>
-      const [];
+  }) async => const [];
 }
 
 class _StubDeckService extends IDeckService {
@@ -100,8 +100,11 @@ class _FakeDuelService implements IDuelService {
   @override
   void enterRoom(String password) {}
   @override
-  void submitDeck(Uint8List mainDeck, Uint8List extraDeck,
-      [Uint8List? sideDeck]) {}
+  void submitDeck(
+    Uint8List mainDeck,
+    Uint8List extraDeck, [
+    Uint8List? sideDeck,
+  ]) {}
   @override
   void ready() {}
   @override
@@ -122,6 +125,7 @@ class _FakeDuelService implements IDuelService {
   void playGameResponse(CtosGameMsgResponse response) {
     lastResponse = response;
   }
+
   @override
   void surrender() {}
   @override
@@ -154,62 +158,65 @@ class _RecordingSoundService extends YgoSoundService {
 }
 
 YgoStocMsg _startMsg() => YgoStocMsg.gameMsg(
-      const StocGameMessage(
-        func: MSG_START,
-        innerMsg: MsgStart(
-          playerType: 0,
-          life1: 8000,
-          life2: 8000,
-          deckSize1: 40,
-          extraSize1: 15,
-          deckSize2: 40,
-          extraSize2: 15,
-        ),
-      ),
-    );
+  const StocGameMessage(
+    func: MSG_START,
+    innerMsg: MsgStart(
+      playerType: 0,
+      life1: 8000,
+      life2: 8000,
+      deckSize1: 40,
+      extraSize1: 15,
+      deckSize2: 40,
+      extraSize2: 15,
+    ),
+  ),
+);
 
 /// 观战身份开局（playerType 高位 0x10 标记观战）。
 YgoStocMsg _observerStartMsg() => YgoStocMsg.gameMsg(
-      const StocGameMessage(
-        func: MSG_START,
-        innerMsg: MsgStart(
-          playerType: 0x10,
-          life1: 8000,
-          life2: 8000,
-          deckSize1: 40,
-          extraSize1: 15,
-          deckSize2: 40,
-          extraSize2: 15,
-        ),
-      ),
-    );
+  const StocGameMessage(
+    func: MSG_START,
+    innerMsg: MsgStart(
+      playerType: 0x10,
+      life1: 8000,
+      life2: 8000,
+      deckSize1: 40,
+      extraSize1: 15,
+      deckSize2: 40,
+      extraSize2: 15,
+    ),
+  ),
+);
 
 YgoStocMsg _phaseMsg(int phase) => YgoStocMsg.gameMsg(
-      StocGameMessage(
-        func: MSG_NEW_PHASE,
-        innerMsg: MsgNewPhase(phase: phase),
-      ),
-    );
+  StocGameMessage(
+    func: MSG_NEW_PHASE,
+    innerMsg: MsgNewPhase(phase: phase),
+  ),
+);
 
 YgoStocMsg _tossMsg() => YgoStocMsg.gameMsg(
-      const StocGameMessage(
-        func: MSG_TOSS_COIN,
-        innerMsg: MsgTossCoin(player: 0, results: [1]),
-      ),
-    );
+  const StocGameMessage(
+    func: MSG_TOSS_COIN,
+    innerMsg: MsgTossCoin(player: 0, results: [1]),
+  ),
+);
 
 YgoStocMsg _winMsg() => YgoStocMsg.gameMsg(
-      const StocGameMessage(
-        func: MSG_WIN,
-        innerMsg: MsgWin(winPlayer: 0, reason: 1),
-      ),
-    );
+  const StocGameMessage(
+    func: MSG_WIN,
+    innerMsg: MsgWin(winPlayer: 0, reason: 1),
+  ),
+);
 
 /// 计时消息：player / leftTime（秒）。
 YgoStocMsg _timeMsg({required int player, required int leftTime}) =>
     YgoStocMsg.timeLimit(StocTimeLimit(player: player, leftTime: leftTime));
 
-MsgIdleCmdGroup _idleGroup(IdleCmdType type, [List<MsgIdleCmdOption>? options]) =>
+MsgIdleCmdGroup _idleGroup(
+  IdleCmdType type, [
+  List<MsgIdleCmdOption>? options,
+]) =>
     MsgIdleCmdGroup(type: type, options: options ?? const <MsgIdleCmdOption>[]);
 
 /// 主要阶段指令题面：默认六组全空（= 没有可执行动作，只能推进阶段）。
@@ -219,39 +226,39 @@ YgoStocMsg _idleMsg({
   bool enableEp = true,
   bool withSummon = false,
 }) => YgoStocMsg.gameMsg(
-      StocGameMessage(
-        func: MSG_SELECT_IDLE_CMD,
-        innerMsg: MsgSelectIdleCmd(
-          player: player,
-          commandGroups: [
-            _idleGroup(
-              IdleCmdType.summon,
-              withSummon
-                  ? [
-                      MsgIdleCmdOption(
-                        cardInfo: dl.CardInfo(
-                          code: 123456,
-                          controller: 0,
-                          location: 0x02,
-                          sequence: 0,
-                        ),
-                        response: 0,
-                      ),
-                    ]
-                  : null,
-            ),
-            _idleGroup(IdleCmdType.spSummon),
-            _idleGroup(IdleCmdType.posChange),
-            _idleGroup(IdleCmdType.mset),
-            _idleGroup(IdleCmdType.sset),
-            _idleGroup(IdleCmdType.activate),
-          ],
-          enableBp: enableBp,
-          enableEp: enableEp,
-          enableShuffle: false,
+  StocGameMessage(
+    func: MSG_SELECT_IDLE_CMD,
+    innerMsg: MsgSelectIdleCmd(
+      player: player,
+      commandGroups: [
+        _idleGroup(
+          IdleCmdType.summon,
+          withSummon
+              ? [
+                  MsgIdleCmdOption(
+                    cardInfo: dl.CardInfo(
+                      code: 123456,
+                      controller: 0,
+                      location: 0x02,
+                      sequence: 0,
+                    ),
+                    response: 0,
+                  ),
+                ]
+              : null,
         ),
-      ),
-    );
+        _idleGroup(IdleCmdType.spSummon),
+        _idleGroup(IdleCmdType.posChange),
+        _idleGroup(IdleCmdType.mset),
+        _idleGroup(IdleCmdType.sset),
+        _idleGroup(IdleCmdType.activate),
+      ],
+      enableBp: enableBp,
+      enableEp: enableEp,
+      enableShuffle: false,
+    ),
+  ),
+);
 
 /// 战斗阶段指令题面：默认没有攻击/发动。
 YgoStocMsg _battleMsg({
@@ -259,58 +266,54 @@ YgoStocMsg _battleMsg({
   bool enableM2 = true,
   bool enableEp = true,
 }) => YgoStocMsg.gameMsg(
-      StocGameMessage(
-        func: MSG_SELECT_BATTLE_CMD,
-        innerMsg: MsgSelectBattleCmd(
-          player: player,
-          commandGroups: const [
-            MsgBattleCmdGroup(type: BattleCmdType.activate, options: []),
-            MsgBattleCmdGroup(type: BattleCmdType.attack, options: []),
-          ],
-          enableM2: enableM2,
-          enableEp: enableEp,
-        ),
-      ),
-    );
-
-YgoStocMsg _waitMsg() => YgoStocMsg.gameMsg(
-      const StocGameMessage(func: MSG_WAITING, innerMsg: MsgWait()),
-    );
+  StocGameMessage(
+    func: MSG_SELECT_BATTLE_CMD,
+    innerMsg: MsgSelectBattleCmd(
+      player: player,
+      commandGroups: const [
+        MsgBattleCmdGroup(type: BattleCmdType.activate, options: []),
+        MsgBattleCmdGroup(type: BattleCmdType.attack, options: []),
+      ],
+      enableM2: enableM2,
+      enableEp: enableEp,
+    ),
+  ),
+);
 
 YgoStocMsg _rpsMsg(int player) => YgoStocMsg.gameMsg(
-      StocGameMessage(
-        func: MSG_ROCK_PAPER_SCISSORS,
-        innerMsg: MsgRockPaperScissors(player: player),
-      ),
-    );
+  StocGameMessage(
+    func: MSG_ROCK_PAPER_SCISSORS,
+    innerMsg: MsgRockPaperScissors(player: player),
+  ),
+);
 
 YgoStocMsg _randomSelectedMsg() => YgoStocMsg.gameMsg(
-      StocGameMessage(
-        func: MSG_RANDOM_SELECTED,
-        innerMsg: const MsgRandomSelected(
-          player: 0,
-          count: 2,
-          cards: [
-            CardLocation(controller: 0, location: 0x02, sequence: 0),
-            CardLocation(controller: 0, location: 0x02, sequence: 3),
-          ],
-        ),
-      ),
-    );
+  StocGameMessage(
+    func: MSG_RANDOM_SELECTED,
+    innerMsg: const MsgRandomSelected(
+      player: 0,
+      count: 2,
+      cards: [
+        CardLocation(controller: 0, location: 0x02, sequence: 0),
+        CardLocation(controller: 0, location: 0x02, sequence: 3),
+      ],
+    ),
+  ),
+);
 
 YgoStocMsg _chainNegatedMsg(int chainIndex) => YgoStocMsg.gameMsg(
-      StocGameMessage(
-        func: MSG_CHAIN_NEGATED,
-        innerMsg: MsgChainNegated(chainIndex: chainIndex),
-      ),
-    );
+  StocGameMessage(
+    func: MSG_CHAIN_NEGATED,
+    innerMsg: MsgChainNegated(chainIndex: chainIndex),
+  ),
+);
 
 YgoStocMsg _missedMsg() => YgoStocMsg.gameMsg(
-      const StocGameMessage(
-        func: MSG_MISSED_EFFECT,
-        innerMsg: MsgMissedEffect(player: 0, code: 89631139),
-      ),
-    );
+  const StocGameMessage(
+    func: MSG_MISSED_EFFECT,
+    innerMsg: MsgMissedEffect(player: 0, code: 89631139),
+  ),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -323,19 +326,21 @@ void main() {
     bool jumpToCurrent = false,
     YgoSoundService? sound,
   }) {
-    return ProviderContainer(overrides: [
-      duelServiceProvider.overrideWithValue(service),
-      dataServiceProvider.overrideWithValue(
-        YgoDataService(
-          cardService: _StubCardService(),
-          deckService: _StubDeckService(),
-          banlistService: _StubBanlistService(),
+    return ProviderContainer(
+      overrides: [
+        duelServiceProvider.overrideWithValue(service),
+        dataServiceProvider.overrideWithValue(
+          YgoDataService(
+            cardService: _StubCardService(),
+            deckService: _StubDeckService(),
+            banlistService: _StubBanlistService(),
+          ),
         ),
-      ),
-      ygoSoundServiceProvider.overrideWithValue(sound ?? YgoSoundService()),
-      if (jumpToCurrent)
-        ygoSettingsProvider.overrideWith(_JumpSettingsNotifier.new),
-    ]);
+        ygoSoundServiceProvider.overrideWithValue(sound ?? YgoSoundService()),
+        if (jumpToCurrent)
+          ygoSettingsProvider.overrideWith(_JumpSettingsNotifier.new),
+      ],
+    );
   }
 
   setUp(() {
@@ -348,6 +353,7 @@ void main() {
   // 字段归属：拆分后不再有整份快照 provider，按字段读对应子 provider。
   DuelBoardState board() => container.read(duelBoardProvider);
   DuelStatusState hud() => container.read(duelStatusProvider);
+  CardConfirmState confirm() => container.read(cardConfirmProvider);
   DuelChainState chain() => container.read(duelChainProvider);
   DuelLogState log() => container.read(duelLogProvider);
 
@@ -385,8 +391,7 @@ void main() {
         async.elapse(const Duration(seconds: 10));
 
         final hudState = hud();
-        final tossLogs =
-            log().logs.where((l) => l.contains('抛硬币')).length;
+        final tossLogs = log().logs.where((l) => l.contains('抛硬币')).length;
         expect(tossLogs, 1, reason: '排队中的上局抛硬币应被 MSG_START 清队丢弃');
         expect(hudState.startLp, 8000, reason: '第二局 MSG_START 已应用');
         expect(hudState.phase, DuelPhase.idle, reason: 'handleStart 重置阶段');
@@ -410,8 +415,11 @@ void main() {
 
         expect(hud().phase, DuelPhase.bp, reason: 'jump 应同步追平到最新阶段');
         expect(sound.newPhaseSuppressStates.length, 21);
-        expect(sound.newPhaseSuppressStates.every((s) => s), isTrue,
-            reason: 'jump 清场期间的音效调用应处于 suppress');
+        expect(
+          sound.newPhaseSuppressStates.every((s) => s),
+          isTrue,
+          reason: 'jump 清场期间的音效调用应处于 suppress',
+        );
 
         // 尾部不足阈值的 9 条仍按节奏播放（不静音）。
         async.elapse(const Duration(milliseconds: 120));
@@ -432,13 +440,13 @@ void main() {
           service.emit(_phaseMsg(PHASE_BATTLE));
         }
 
-        expect(hud().phase, DuelPhase.idle,
-            reason: '玩家对局不触发 jump，阶段消息仍排队');
+        expect(hud().phase, DuelPhase.idle, reason: '玩家对局不触发 jump，阶段消息仍排队');
 
         async.elapse(const Duration(milliseconds: 120));
         expect(hud().phase, DuelPhase.bp, reason: '按节奏消费第一条');
-        expect(sound.newPhaseSuppressStates, [false],
-            reason: '玩家对局音效不 suppress');
+        expect(sound.newPhaseSuppressStates, [
+          false,
+        ], reason: '玩家对局音效不 suppress');
 
         async.elapse(const Duration(seconds: 30));
       });
@@ -493,8 +501,9 @@ void main() {
         service.emit(_startMsg()); // myController=0（直通，随后进入冷却）
         service.emit(_phaseMsg(PHASE_DRAW)); // 冷却窗口内 → 入队
         service.emit(_phaseMsg(PHASE_MAIN1)); // 入队（积压 2）
-        service.emit(YgoStocMsg.timeLimit(
-            const StocTimeLimit(player: 0, leftTime: 5)));
+        service.emit(
+          YgoStocMsg.timeLimit(const StocTimeLimit(player: 0, leftTime: 5)),
+        );
 
         // 不流逝时间：计时应立即生效（绕过队列），阶段消息仍排队未应用。
         expect(hud().selfTimeLeft, 5, reason: 'TIME_LIMIT 不入队，立即应用');
@@ -561,10 +570,12 @@ void main() {
 
         expect(hud().phase, DuelPhase.m1, reason: '静默清场仍要把状态落位');
         expect(sound.newPhaseSuppressStates, hasLength(2));
-        expect(sound.newPhaseSuppressStates.every((s) => s), isTrue,
-            reason: '闸门压着时即便清场，音效也必须静默');
-        expect(router.isConsumptionGated(), isTrue,
-            reason: '清场不能把总闸顶开');
+        expect(
+          sound.newPhaseSuppressStates.every((s) => s),
+          isTrue,
+          reason: '闸门压着时即便清场，音效也必须静默',
+        );
+        expect(router.isConsumptionGated(), isTrue, reason: '清场不能把总闸顶开');
 
         // 画面还没来：后续消息继续攒着，不出声。
         service.emit(_phaseMsg(PHASE_BATTLE));
@@ -590,8 +601,7 @@ void main() {
         service.emit(_startMsg());
         service.emit(_phaseMsg(PHASE_DRAW));
         expect(hud().phase, DuelPhase.idle, reason: '新泵默认不暂停，闸门必须补上');
-        expect(sound.newPhaseSuppressStates, isEmpty,
-            reason: '重建后不能直通出声');
+        expect(sound.newPhaseSuppressStates, isEmpty, reason: '重建后不能直通出声');
 
         router.resumeMessageConsumption();
         async.elapse(const Duration(seconds: 5));
@@ -624,9 +634,9 @@ void main() {
   group('场地状态同步', () {
     test('TAG_SWAP / DECK_TOP / 连锁无效', () {
       container = makeContainer();
-      // MSG_START 是复合消息，走编排层分发；随后逐条验证各子 provider。
+      // MSG_START 的 board 段（复合消息由 router 编排）；随后逐条验证各子 provider。
       final boardN = container.read(duelBoardProvider.notifier);
-      DuelFieldOrchestrator(container).handleStart(
+      boardN.applyStart(
         const MsgStart(
           playerType: 0,
           life1: 8000,
@@ -652,28 +662,32 @@ void main() {
       );
       expect(board().selfHand, [111, 222]);
       expect(board().selfDeck, 35);
-      expect(board().selfDeckTop?.code, 123);
+      // topCode 随 Tag 换人下发，属确认层的「公开卡组顶」（正式路径由
+      // router 在 applyTagSwap 之后调 setDeckTop，这里直接驱动同一入口）。
+      container
+          .read(cardConfirmProvider.notifier)
+          .setDeckTop(player: 0, code: 123);
+      expect(confirm().deckTops[0]?.code, 123);
 
-      boardN.handleDeckTop(
-        const MsgDeckTop(
-          player: 0,
-          sequence: 0,
-          code: 444,
-          isReversed: true,
-        ),
-      );
-      expect(board().selfDeckTop?.code, 444);
-      expect(board().selfDeckTop?.isReversed, isTrue);
+      // MSG_DECK_TOP 整条消息归确认层（状态 + 战报 + 提醒）。
+      container
+          .read(cardConfirmProvider.notifier)
+          .handleDeckTop(
+            const MsgDeckTop(
+              player: 0,
+              sequence: 0,
+              code: 444,
+              isReversed: true,
+            ),
+          );
+      expect(confirm().deckTops[0]?.code, 444);
+      expect(confirm().deckTops[0]?.isReversed, isTrue);
 
       final chainN = container.read(duelChainProvider.notifier);
       chainN.applyChaining(
         const MsgChaining(
           code: 1,
-          location: CardLocation(
-            controller: 0,
-            location: 0x04,
-            sequence: 0,
-          ),
+          location: CardLocation(controller: 0, location: 0x04, sequence: 0),
         ),
       );
       chainN.negateChain(0);
@@ -685,16 +699,18 @@ void main() {
       fakeAsync((async) {
         final router = container.read(duelMessageRouterProvider.notifier);
         router.start();
-        container.read(duelChainProvider.notifier).applyChaining(
-          const MsgChaining(
-            code: 1,
-            location: CardLocation(
-              controller: 0,
-              location: 0x04,
-              sequence: 0,
-            ),
-          ),
-        );
+        container
+            .read(duelChainProvider.notifier)
+            .applyChaining(
+              const MsgChaining(
+                code: 1,
+                location: CardLocation(
+                  controller: 0,
+                  location: 0x04,
+                  sequence: 0,
+                ),
+              ),
+            );
         service.emit(_chainNegatedMsg(1));
         expect(chain().chains.single.negated, isTrue);
         async.elapse(const Duration(seconds: 3));
@@ -710,13 +726,19 @@ void main() {
         router.start();
 
         service.emit(_rpsMsg(0));
-        expect((container.read(randomEventProvider).event as RpsChallenge?)?.player, 0);
+        expect(
+          (container.read(randomEventProvider).event as RpsChallenge?)?.player,
+          0,
+        );
 
         container
             .read(randomEventProvider.notifier)
             .respondRockPaperScissors(HandType.scissors);
         expect(service.lastResponse?.selectRpsHand, 1);
-        expect(container.read(rpsChallengePendingProvider), isFalse);
+        expect(
+          container.read(randomEventProvider).event,
+          isNot(isA<RpsChallenge>()),
+        );
 
         // 猜拳出拳即收题面，不参与 MSG_RETRY 重开（random 层只管展示+回包）。
         container.read(selectProvider.notifier).handleRetry();
@@ -725,7 +747,10 @@ void main() {
         // 对手的出题不下发给本机（AI 房防闪窗）。
         service.emit(_rpsMsg(1));
         async.elapse(const Duration(seconds: 1));
-        expect(container.read(rpsChallengePendingProvider), isFalse);
+        expect(
+          container.read(randomEventProvider).event,
+          isNot(isA<RpsChallenge>()),
+        );
         async.elapse(const Duration(seconds: 3));
       });
     });
@@ -733,24 +758,25 @@ void main() {
     test('MSG_RETRY 重开刚刚被拒的通用窗口', () {
       container = makeContainer();
       final selectN = container.read(selectProvider.notifier);
-      selectN.setSelect(const CardPrompt(), 0);
+      selectN.setSelect(const CardPrompt());
       selectN.respondSelectCard(const [0]);
       expect(container.read(selectProvider).currentSelect, isNull);
 
       selectN.handleRetry();
-      expect(
-        container.read(selectProvider).currentSelect,
-        isA<CardPrompt>(),
-      );
+      expect(container.read(selectProvider).currentSelect, isA<CardPrompt>());
     });
 
     test('对手的选择窗口不弹给本机（AI 房防闪窗）', () {
       container = makeContainer();
-      container
-          .read(selectProvider.notifier)
-          // 对手（player=1）的窗口由 setSelect 丢弃，不进本机题面。
-          .setSelect(const CardPrompt(), 1);
-      expect(container.read(selectProvider).currentSelect, isNull);
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+        // 对手（player=1）的指令题面：归属判断在 router 的调用处，不进本机题面。
+        service.emit(_idleMsg(player: 1));
+        expect(container.read(selectProvider).currentSelect, isNull);
+        expect(container.read(selectProvider).hasIdleCommand, isFalse);
+        async.elapse(const Duration(seconds: 3));
+      });
     });
 
     test('MSG_MISSED_EFFECT 进入场地提醒并自动消失', () {
@@ -759,28 +785,9 @@ void main() {
         final router = container.read(duelMessageRouterProvider.notifier);
         router.start();
         service.emit(_missedMsg());
-        expect(
-          container.read(duelLogProvider).notice?.text,
-          contains('错过时点'),
-        );
+        expect(container.read(duelLogProvider).notice?.text, contains('错过时点'));
         async.elapse(const Duration(seconds: 3));
         expect(container.read(duelLogProvider).notice, isNull);
-      });
-    });
-
-    test('MSG_WAITING 置位；自己的选择窗口打开后清除', () {
-      container = makeContainer();
-      fakeAsync((async) {
-        final router = container.read(duelMessageRouterProvider.notifier);
-        router.start();
-
-        service.emit(_waitMsg());
-        expect(hud().waitingForOpponent, isTrue);
-
-        container
-            .read(selectProvider.notifier)
-            .setSelect(const CardPrompt(), 0);
-        expect(hud().waitingForOpponent, isFalse);
       });
     });
   });

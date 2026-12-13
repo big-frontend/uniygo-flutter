@@ -25,7 +25,7 @@ part 'duel_board_provider.g.dart';
 /// 场地事实的 Notifier：MSG_* 中「牌在哪、还剩几张、牌怎么动」的写逻辑。
 ///
 /// 拆分自原 `DuelFieldNotifier`：跨 provider 的复合消息由
-/// `DuelFieldOrchestrator` 编排，本类不写 LP / 阶段 / 纯表现事件。
+/// `DuelMessageRouter` 编排，本类不写 LP / 阶段 / 纯表现事件。
 /// 卡信息缓存与战报（duelLogs）也归本类——两者都只落 board 字段，
 /// 且被其它子 notifier 以「调用」方式复用（不是共享写入）。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
@@ -136,9 +136,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       selfHand: const [],
       opponentHand: const [],
       fieldCards: const {},
-      // Match 局间重开：卡组顶与飞牌事件都是上一局的残留，必须清掉。
-      selfDeckTop: null,
-      oppDeckTop: null,
       cardMoveEvent: null,
     );
   }
@@ -159,14 +156,12 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       state = state.copyWith(
         selfHand: [...state.selfHand, ...msg.cards],
         selfDeck: state.selfDeck - msg.count,
-        selfDeckTop: null,
-      );
+        );
     } else {
       state = state.copyWith(
         opponentHand: [...state.opponentHand, ...drawnCodes],
         oppDeck: state.oppDeck - msg.count,
-        oppDeckTop: null,
-      );
+        );
     }
     return drawnCodes;
   }
@@ -398,8 +393,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       oppExtra: oppExtra,
       oppGrave: oppGrave,
       oppRemoved: oppRemoved,
-      selfDeckTop: null,
-      oppDeckTop: null,
     );
     return (selfLp: selfLp, opponentLp: opponentLp);
   }
@@ -449,11 +442,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       msg.from.location,
       msg.from.sequence,
     );
-    if (fromDeck) {
-      next = msg.from.controller == state.myController
-          ? next.copyWith(selfDeckTop: null)
-          : next.copyWith(oppDeckTop: null);
-    }
     next = _addCardToLocation(
       next,
       isOpponentDeckToHand ? 0 : msg.code,
@@ -1112,7 +1100,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
               ? msg.handCodes
               : List<int>.filled(msg.handCount, 0))
         : List<int>.filled(msg.handCount, 0);
-    final top = msg.topCode > 0 ? DeckTopInfo(code: msg.topCode) : null;
     state = isSelf
         ? state.copyWith(
             selfHand: handCodes,
@@ -1120,29 +1107,74 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
             selfExtra: msg.extraCount,
             selfExtraCodes: msg.extraCodes,
             knownSelfExtraDeckCodes: msg.extraCodes,
-            selfDeckTop: top,
           )
         : state.copyWith(
             opponentHand: handCodes,
             oppDeck: msg.mainCount,
             oppExtra: msg.extraCount,
             opponentExtraCodes: msg.extraCodes,
-            oppDeckTop: top,
           );
   }
 
-  /// MSG_DECK_TOP：同步卡组顶（公开/翻转时才会下发）。
-  void handleDeckTop(MsgDeckTop msg) {
-    final top = DeckTopInfo(code: msg.code, isReversed: msg.isReversed);
-    state = msg.player == state.myController
-        ? state.copyWith(selfDeckTop: top)
-        : state.copyWith(oppDeckTop: top);
+  /// 按「区域 + 位置」反查该位置上的卡密（0 = 未知 / 卡背 / 越界）。
+  ///
+  /// 指示物/装备等消息只带位置，不含卡密；卡名还要经卡查库解析，所以这里
+  /// 只返回**卡密**，名称解析留给调用方（router 的卡信息缓存）。
+  /// 放在本类是因为它纯粹是场地事实的反查，router 不该自己拼区域分支。
+  int cardCodeAt(int controller, int location, int sequence) {
+    if ((location & CARD_ZONE_HAND) != 0) {
+      final hand = controller == state.myController
+          ? state.selfHand
+          : state.opponentHand;
+      return sequence >= 0 && sequence < hand.length ? hand[sequence] : 0;
+    }
+    if (state.isOnFieldLocation(location)) {
+      final key = state.fieldCardKey(controller, location, sequence);
+      return state.fieldCards[key]?.code ?? 0;
+    }
+    final list = state.zoneCodeListFor(controller, location);
+    if (list == null || sequence < 0 || sequence >= list.length) return 0;
+    return list[sequence];
   }
 
-  /// 洗切后清掉该玩家的卡组顶：牌序已变，旧的顶卡信息失效。
-  void clearDeckTopFor(int player) {
-    state = player == state.myController
-        ? state.copyWith(selfDeckTop: null)
-        : state.copyWith(oppDeckTop: null);
+  /// 确认展示用：该卡位需要高亮时返回卡位 key，否则 null。
+  ///
+  /// 只有**里侧**的场上卡才需要高亮（「确认」把它翻成「展示」）；
+  /// 已表侧的卡本来就公开，不需要额外提示。
+  String? faceDownSlotKeyAt(int controller, int location, int sequence) {
+    if (!state.isOnFieldLocation(location)) return null;
+    final key = state.fieldCardKey(controller, location, sequence);
+    final card = state.fieldCards[key];
+    if (card == null) return null;
+    return (card.position & POS_FACEUP) == 0 ? key : null;
   }
+
+
+}
+
+// ──────────────────────────────────────────
+// 区域计数（派生展示值）
+// ──────────────────────────────────────────
+
+/// 区域浏览器的「隐藏数量」展示值（该区域的张数）。
+///
+/// 只依赖 board：按 zoneKey 的 switch 分支取六个计数之一，分支键是运行期
+/// 字面量，无法在 provider 层预先算出 select 表达式，所以整块 watch
+/// （[DuelBoardState] 是不可变 copyWith，未变字段复用同一实例，成本可接受）。
+final zoneHiddenCountProvider = Provider.family<int, String>(
+  (ref, zoneKey) => _zoneHiddenCount(ref, zoneKey),
+  dependencies: [duelBoardProvider],
+);
+
+int _zoneHiddenCount(Ref ref, String zoneKey) {
+  final board = ref.watch(duelBoardProvider);
+  return switch (zoneKey) {
+    'self_grave' => board.selfGrave,
+    'opp_grave' => board.oppGrave,
+    'self_removed' => board.selfRemoved,
+    'opp_removed' => board.oppRemoved,
+    'self_extra' => board.selfExtra,
+    'opp_extra' => board.oppExtra,
+    _ => 0,
+  };
 }

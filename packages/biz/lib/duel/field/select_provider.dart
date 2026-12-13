@@ -11,11 +11,8 @@ import 'package:resource_strings_mycard/ygo_strings_mycard.dart';
 
 import '../states/duel_board_state.dart';
 import 'duel_board_provider.dart';
-import 'package:biz/ygo_sound_service.dart';
-import 'duel_log_provider.dart';
-import 'duel_effect_provider.dart';
 import '../states/duel_field_helpers.dart';
-import 'duel_status_provider.dart';
+import '../../util/action_resolve.dart';
 import '../../util/field_zone_key.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -34,6 +31,7 @@ typedef _RespondedPrompt = ({
   String? hint,
   bool cancelable,
 });
+
 /// 选择题面的 Notifier：持有全部 MSG_SELECT_* / MSG_SORT_CARD /
 /// MSG_ANNOUNCE_CARD 的消息应用逻辑，以及 respond* 回包编码。
 ///
@@ -66,6 +64,12 @@ class SelectNotifier extends _$SelectNotifier {
   /// 识别连接怪兽并优先放入额外怪兽区。
   int? _pendingPlaceCardCode;
 
+  /// 我方引擎玩家编号：MSG_START 时按 isPlayer0 登记，之后本层自己判断题面归属。
+  ///
+  /// 默认 0 与 board 的默认座位一致（单测/回放可能不喂 MSG_START）；真实对局
+  /// 一定先收到 MSG_START，随后以服务端下发的座位为准。
+  int myController = 0;
+
   @override
   SelectState build() {
     _dataService = ref.watch(dataServiceProvider);
@@ -73,23 +77,17 @@ class SelectNotifier extends _$SelectNotifier {
     return const SelectState();
   }
 
-  /// 读取场地事实（myController / fieldCards / 各区卡密）：
-  /// 只读 board 子状态，LP / 计时 / 表现事件不再从这里取。
-  DuelBoardState get _board => ref.read(duelBoardProvider);
+  void applyStart(MsgStart msg) {
+    // 注意别写成「myController: ...」（那是标签语句，什么都不赋值）。
+    myController = msg.isPlayer0 ? 0 : 1;
+  }
 
-  /// 跨 provider 的只读访问器：一律集中在 [_board] 这一处，方法体内不再
-  /// 散落 `ref.read(…)`。全部用 `ref.read`（不登记依赖），随用随取。
-  ///
-  /// - [_status]：status 子状态通知器（「等待对手」提示的清除）。
-  /// - [_effect]：表现事件通知器（进入指令/战斗选择时清残留攻击动效）。
+  /// 跨 provider 的只读访问器：方法体内不再散落 `ref.read(…)`。
+  /// 全部用 `ref.read`（不登记依赖），随用随取。
   /// - [_settings]：全局设置（自动选位开关）。
   /// - [_strings]：引擎字符串表（MSG_SELECT_OPTION 的系统文案）。
-  DuelStatusNotifier get _status => ref.read(duelStatusProvider.notifier);
-  DuelEffectNotifier get _effect => ref.read(duelEffectProvider.notifier);
   YgoSettings get _settings => ref.read(ygoSettingsProvider);
   StringsService get _strings => ref.read(stringsServiceProvider);
-  DuelLogNotifier get _log => ref.read(duelLogProvider.notifier);
-  YgoSoundService get _sound => ref.read(ygoSoundServiceProvider);
 
   // ──────────────────────────────────────────
   // 选择响应
@@ -123,19 +121,9 @@ class SelectNotifier extends _$SelectNotifier {
   ///
   /// 进入作答前先过 [_tryAutoAnswer]：若该题面是「恰好一个必选项且不可
   /// 取消」的无脑选择，直接代为应答、不弹 UI，减少无意义点击。
-  void _openPrompt(
-    SelectPrompt prompt,
-    int player, {
-    bool cancelable = false,
-  }) {
-    // 正常网络对局只下发本机的题面；本地 AI 房会把 AI 的题面也发下来，
-    // 这里按消息自身的 player 丢弃对手的题面，避免弹出不该由本机作答的弹窗。
-    if (player != _board.myController) {
-      // 对手题面的提示也一并丢掉，避免泄漏给本机下一个题面。
-      _pendingSelectHint = null;
-      _pendingPlaceCardCode = null;
-      return;
-    }
+  /// 题面归属由调用方（router）判定：对手题面根本不会调进来，
+  /// 本层不再持有 myController、也不做「是不是本机」的分支。
+  void _openPrompt(SelectPrompt prompt, {bool cancelable = false}) {
     // 新题面出现 = 上一条应答已被接受，清掉重试缓存。
     _lastRespondedPrompt = null;
     final slotHint = _pendingSelectHint;
@@ -143,9 +131,6 @@ class SelectNotifier extends _$SelectNotifier {
     // 待放置卡码与提示文案同为「下一个题面消费」语义；非放置题面消费不到，
     // 在此统一清掉，避免陈旧卡码污染后续（可能跨回合的）放置题面。
     _pendingPlaceCardCode = null;
-    // 自己的题面一出现，本机就重新持有优先权：清掉「等待对手」提示。
-    // （对手题面已在上面的分支丢弃，走不到这里。）
-    _status.clearWaitingForOpponent();
     if (_tryAutoAnswer(prompt, cancelable)) {
       // 已自动应答：清掉可能残留的题面，不占用 generation。
       state = state.copyWith(
@@ -195,8 +180,9 @@ class SelectNotifier extends _$SelectNotifier {
   ///
   /// [player] 为题面所有者（msg.player），非本机玩家的题面会被丢弃。
   /// [cancelable] 为该作答槽位是否可取消（引擎 cancelable 语义）。
-  void setSelect(SelectPrompt prompt, int player, {bool cancelable = false}) {
-    _openPrompt(prompt, player, cancelable: cancelable);
+  /// 归属判断由调用方负责：本层不接收 player，也不丢弃「对手题面」。
+  void setSelect(SelectPrompt prompt, {bool cancelable = false}) {
+    _openPrompt(prompt, cancelable: cancelable);
   }
 
   /// 预热 CardSelector 中所有卡片图片到 [CardImageLoader] 全局缓存。
@@ -234,7 +220,6 @@ class SelectNotifier extends _$SelectNotifier {
     _clearSelect();
   }
 
-
   /// 处理服务端 MSG_RETRY：重开刚刚被拒绝的题面，让玩家重选。
   ///
   /// 优先使用 `_lastRespondedPrompt`（任意题面）；宣言卡名题面另留
@@ -251,11 +236,7 @@ class SelectNotifier extends _$SelectNotifier {
       // 重开的题面要恢复原提示：写回「下一个题面消费」的缓存，
       // 与首次下发时 MSG_HINT → 题面的路径完全一致。
       _pendingSelectHint = last.hint;
-      _openPrompt(
-        last.prompt,
-        _board.myController,
-        cancelable: last.cancelable,
-      );
+      _openPrompt(last.prompt, cancelable: last.cancelable);
       return;
     }
     final announce = _lastAnnounceCard;
@@ -322,7 +303,15 @@ class SelectNotifier extends _$SelectNotifier {
   /// - 战斗阶段：先进主要阶段 2（保留盖卡/发动机会），不允许时再结束回合。
   ///
   /// 返回是否真的代为应答。
-  bool autoPassIfStalled() {
+  bool autoPassIfStalled(StocTimeLimit limit) {
+
+    /// 计时只剩个位数时兜底推进题面。
+    ///
+    /// 服务器对「不响应」的处置是直接断开 socket（房间连同对局一起没了），
+    /// 比误判一次「结束阶段」代价大得多。只在指令题面且无任何卡片动作时
+    /// 生效（见 [SelectNotifier.autoPassIfStalled]），玩家在思考时不动。
+    if (limit.player != myController) return false;
+    if (limit.leftTime > 8) return false;
     final prompt = state.currentSelect;
     if (prompt is IdleCmdPrompt) {
       if (state.selectedIdleActions.isNotEmpty) return false;
@@ -602,12 +591,8 @@ class SelectNotifier extends _$SelectNotifier {
 
   /// 把手牌/场上可执行行动整理成 idle command 菜单。
   void applyIdleCmd(MsgSelectIdleCmd msg) {
-    // 进入新的选择阶段时清除残留的动效（如攻击动画被反射镜力中断，怪兽破坏后无 MSG_BATTLE 结算）。
-    // 对手的指令题面同样意味着阶段已推进，故这步表现清理在归属判断之前。
-    _effect.scheduleBattlePresentationClear();
-    // 对手（本地 AI 房）的题面只做上面的表现清理，不入本机题面：
-    // 与 [_openPrompt] 的丢弃规则一致，保证 currentSelect 恒为本机题面。
-    if (msg.player != _board.myController) return;
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     final actions = <IdleAction>[];
     for (final group in msg.commandGroups) {
       for (final option in group.options) {
@@ -624,8 +609,11 @@ class SelectNotifier extends _$SelectNotifier {
         );
       }
     }
+    // 注意：action.type 是 IdleCmdType 枚举，早先这里写成 == 5 把一个
+    // 枚举和 int 比较，永远为 false，日志里 activateActions 恒为空——
+    // 排查「手牌点了没反应」时会被误导成「没解析到可发动动作」。
     final activateDebug = actions
-        .where((action) => action.type == 5)
+        .where((action) => action.type == IdleCmdType.activate)
         .map(
           (action) =>
               '#${action.sequence} code=${action.code} c=${action.controller} z=${action.location} s=${action.locationSequence}',
@@ -653,11 +641,8 @@ class SelectNotifier extends _$SelectNotifier {
 
   /// 把战斗阶段可执行行动整理成 battle command 菜单。
   void applyBattleCmd(MsgSelectBattleCmd msg) {
-    // 进入新的战斗指令选择时，若前一击未进入伤害计算（如怪兽在伤害计算前被效果破坏，
-    // 无 MSG_BATTLE 结算），则清除残留的攻击动效。
-    _effect.scheduleBattlePresentationClear();
-    // 对手（本地 AI 房）的题面只做表现清理，不入本机题面（同 [_openPrompt]）。
-    if (msg.player != _board.myController) return;
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     final actions = <BattleAction>[];
     for (final group in msg.commandGroups) {
       final type = group.type;
@@ -676,16 +661,19 @@ class SelectNotifier extends _$SelectNotifier {
         );
       }
     }
+    // 与 applyIdleCmd 同一处坑：type 是 BattleCmdType 枚举，不能和 int 比。
     final attackDebug = actions
-        .where((action) => action.type == 1)
+        .where((action) => action.type == BattleCmdType.attack)
         .map(
           (action) =>
               '#${action.sequence} code=${action.code} c=${action.attackerController} z=${action.attackerLocation} s=${action.attackerSequence} direct=${action.directAttack}',
         )
         .join(', ');
     console.log(
-      'applyBattleCmd: player=${msg.player} activate=${actions.where((a) => a.type == 0).length} '
-      'attack=${actions.where((a) => a.type == 1).length} attackActions=[$attackDebug] '
+      'applyBattleCmd: player=${msg.player} '
+      'activate=${actions.where((a) => a.type == BattleCmdType.activate).length} '
+      'attack=${actions.where((a) => a.type == BattleCmdType.attack).length} '
+      'attackActions=[$attackDebug] '
       'enableM2=${msg.enableM2} enableEp=${msg.enableEp}',
     );
     state = state.copyWith(
@@ -701,7 +689,15 @@ class SelectNotifier extends _$SelectNotifier {
     );
   }
 
-  void applySelectCard(MsgSelectCard msg) {
+  /// [zoneCodesOf]：按「控制者 + 区域」取该区已同步卡密（board 的事实）。
+  ///
+  /// 选择层不持有 board：卡密回查需要的只是这一份列表，由调用方注入。
+  void applySelectCard(
+    MsgSelectCard msg, {
+    List<int>? Function(int controller, int zone)? zoneCodesOf,
+  }) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     final options = <SelectOption>[];
     for (int i = 0; i < msg.count; i++) {
       final loc = msg.locations[i];
@@ -711,10 +707,8 @@ class SelectNotifier extends _$SelectNotifier {
           // 用本地已同步卡密回查，否则 CardSelector 会渲染成空白占位卡。
           code: resolveSelectOptionCode(
             msg.codes[i],
-            loc.controller,
-            loc.location,
             loc.sequence,
-            _board,
+            zoneCodesOf?.call(loc.controller, loc.location),
           ),
           controller: loc.controller,
           zone: loc.location,
@@ -728,20 +722,13 @@ class SelectNotifier extends _$SelectNotifier {
     );
     _openPrompt(
       CardPrompt(options: options, min: msg.min, max: msg.max),
-      msg.player,
       cancelable: msg.cancelable != 0,
     );
   }
 
   void applySelectChain(MsgSelectChain msg) {
-    // AI 对手（player != 本机）的连锁选择题面由引擎自动应答
-    // （ML agent → 规则 AI 兜底），本机不回包也不弹窗；否则会在对方
-    // 题面与本机题面之间一闪而过地弹出连锁选择条（且本机回包会被
-    // 引擎 onResponse 因 _pendingSelectPlayer != 0 而忽略）。
-    if (msg.player != _board.myController) {
-      console.log('applySelectChain: 对手正在决定是否连锁（本机忽略）');
-      return;
-    }
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     // 官方客户端在无可连锁卡、非强制且非时点提示时直接回传 -1 放弃连锁，
     // 避免弹出空选择器阻塞对局。
     final isEmptyWindow =
@@ -768,12 +755,13 @@ class SelectNotifier extends _$SelectNotifier {
     }
     _openPrompt(
       ChainPrompt(options: options, min: msg.forced ? 1 : 0),
-      msg.player,
       cancelable: !msg.forced,
     );
   }
 
   void applySelectEffectYn(MsgSelectEffectYn msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     _openPrompt(
       EffectYnPrompt(
         options: [
@@ -785,15 +773,18 @@ class SelectNotifier extends _$SelectNotifier {
           ),
         ],
       ),
-      msg.player,
     );
   }
 
   void applySelectYesNo(MsgSelectYesNo msg) {
-    _openPrompt(const YesNoPrompt(), msg.player);
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
+    _openPrompt(const YesNoPrompt());
   }
 
   void applySelectPlace(MsgSelectPlace msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     // 待放置卡码由前一个 MSG_HINT selectMessage 缓存（_openPrompt 会统一
     // 消费清空），先取出再进入作答，供自动选位识别连接怪兽。
     final placeCardCode = _pendingPlaceCardCode;
@@ -802,10 +793,7 @@ class SelectNotifier extends _$SelectNotifier {
       selectingPlayer: msg.player,
       selectableWhenBitSet: false,
     );
-    _openPrompt(
-      PlacePrompt(options: options, min: msg.count, max: msg.count),
-      msg.player,
-    );
+    _openPrompt(PlacePrompt(options: options, min: msg.count, max: msg.count));
     _maybeAutoRespondPlace(options, msg.count, placeCardCode: placeCardCode);
   }
 
@@ -864,6 +852,8 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   void applySelectPosition(MsgSelectPosition msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     final options = <SelectOption>[];
     for (final position in msg.availablePositions) {
       String label;
@@ -887,10 +877,12 @@ class SelectNotifier extends _$SelectNotifier {
         SelectOption(code: msg.code, position: position.value, label: label),
       );
     }
-    _openPrompt(PositionPrompt(options: options), msg.player);
+    _openPrompt(PositionPrompt(options: options));
   }
 
   void applySelectTribute(MsgSelectTribute msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     final options = <SelectOption>[];
     for (int i = 0; i < msg.count; i++) {
       options.add(
@@ -905,7 +897,6 @@ class SelectNotifier extends _$SelectNotifier {
     }
     _openPrompt(
       TributePrompt(options: options, min: msg.min, max: msg.max),
-      msg.player,
       cancelable: msg.cancelable != 0,
     );
   }
@@ -914,6 +905,8 @@ class SelectNotifier extends _$SelectNotifier {
   /// counterRequired = 需移除的指示物总数（msg.min）。
   /// 响应编码见 [respondSelectCounter]（playerop.cpp:624-637）。
   void applySelectCounter(MsgSelectCounter msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     final options = <SelectOption>[];
     for (int i = 0; i < msg.count; i++) {
       options.add(
@@ -930,10 +923,7 @@ class SelectNotifier extends _$SelectNotifier {
       'applySelectCounter: player=${msg.player} required=${msg.min} '
       'cards=${msg.count} counterCounts=${msg.counterCounts}',
     );
-    _openPrompt(
-      CounterPrompt(options: options, counterRequired: msg.min),
-      msg.player,
-    );
+    _openPrompt(CounterPrompt(options: options, counterRequired: msg.min));
   }
 
   /// MSG_SELECT_SUM 题面（playerop.cpp:690-751）：
@@ -943,6 +933,8 @@ class SelectNotifier extends _$SelectNotifier {
   /// sumTarget = msg.levelSum；sumExact = msg.max == 0。
   /// 响应下标仅相对可选段，见 [respondSelectSum]。
   void applySelectSum(MsgSelectSum msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     SelectOption toOption(MsgSelectSumInfo card) {
       return SelectOption(
         code: card.code,
@@ -972,11 +964,12 @@ class SelectNotifier extends _$SelectNotifier {
         sumTarget: msg.levelSum,
         sumExact: msg.max == 0,
       ),
-      msg.player,
     );
   }
 
   void applySortCard(MsgSortCard msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     final options = <SelectOption>[];
     for (int i = 0; i < msg.count; i++) {
       options.add(
@@ -988,13 +981,12 @@ class SelectNotifier extends _$SelectNotifier {
         ),
       );
     }
-    _openPrompt(
-      SortPrompt(options: options, min: msg.count, max: msg.count),
-      msg.player,
-    );
+    _openPrompt(SortPrompt(options: options, min: msg.count, max: msg.count));
   }
 
   void applySelectOption(MsgSelectOption msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     final options = [
       for (var index = 0; index < msg.codes.length; index++)
         SelectOption(
@@ -1003,7 +995,7 @@ class SelectNotifier extends _$SelectNotifier {
           label: _resolveOptionLabel(msg.codes[index], index),
         ),
     ];
-    _openPrompt(OptionPrompt(options: options), msg.player);
+    _openPrompt(OptionPrompt(options: options));
     // 卡信息未缓存时同步解析会落空为「选项 N」；进入作答后异步补齐，
     // 到达时按 generation 门卫刷新当前题面的选项文案。
     unawaited(_refreshOptionLabelsAsync(msg.codes));
@@ -1126,10 +1118,9 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   void applyAnnounceCard(MsgAnnounceCard msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     _lastAnnounceCard = msg;
-    // 对手（本地 AI 房）的宣言题面不入本机题面：与 [_openPrompt] 的丢弃规则
-    // 一致，也避免把对手的题面记进 MSG_RETRY 的重开缓存。
-    if (msg.player != _board.myController) return;
     final declarable = _parseAnnounceDeclarableCodes(msg.codes);
     final player = msg.player;
     final rawLen = msg.codes.length;
@@ -1148,6 +1139,8 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   void applyAnnounceNumber(MsgAnnounceNumber msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     _applyAnnounceChoice(
       build: (options) => AnnounceNumberPrompt(options: options),
       player: msg.player,
@@ -1171,8 +1164,11 @@ class SelectNotifier extends _$SelectNotifier {
     }
     return options;
   }
+
   /// MSG_ANNOUNCE_ATTRIB 的属性位掩码 → 可读标签（按位值升序）。
   void applyAnnounceAttrib(MsgAnnounceAttrib msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     _applyAnnounceChoice(
       build: (options) => AnnounceAttribPrompt(options: options),
       player: msg.player,
@@ -1183,6 +1179,8 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   void applyAnnounceRace(MsgAnnounceRace msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     _applyAnnounceChoice(
       build: (options) => AnnounceRacePrompt(options: options),
       player: msg.player,
@@ -1200,7 +1198,7 @@ class SelectNotifier extends _$SelectNotifier {
     required List<SelectOption> options,
     required String log,
   }) {
-    if (player != _board.myController) return;
+    // 归属由调用方判定（对手题面不会调进来）。
     state = state.copyWith(
       currentSelect: build(options),
       // 宣言题面不消费 MSG_HINT 提示，槽位元数据与题面同一次写入。
@@ -1213,8 +1211,8 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   void applySelectUnselectCard(MsgSelectUnselectCard msg) {
-    // 对手（本地 AI 房）的题面不入本机题面（同 [_openPrompt]）。
-    if (msg.player != _board.myController) return;
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     final options = <SelectOption>[];
     for (final card in msg.selectableCards) {
       options.add(
@@ -1268,6 +1266,8 @@ class SelectNotifier extends _$SelectNotifier {
   /// （playerop.cpp:460-467）。因此与 MSG_SELECT_PLACE 相同：
   /// 仅 flag 未置位的区域可选（selectableWhenBitSet: false）。
   void applySelectDisfield(MsgSelectDisfield msg) {
+    // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
+    if (msg.player != myController) return;
     _openPrompt(
       PlacePrompt(
         options: _placeOptionsFromFieldMask(
@@ -1278,7 +1278,6 @@ class SelectNotifier extends _$SelectNotifier {
         min: msg.count,
         max: msg.count,
       ),
-      msg.player,
     );
   }
 
@@ -1407,7 +1406,6 @@ class SelectNotifier extends _$SelectNotifier {
       }
     }
   }
-
 
   /// 当前 SumPrompt 下已勾选集合是否通过引擎校验
   /// （数量约束 + select_sum_check1 / 精确合计题面判定，
@@ -1616,7 +1614,7 @@ final inlineSelectableHandSequencesProvider = Provider<Set<int>>(
   (ref) => ref.watch(selectPromptModeProvider) == SelectPromptMode.inline
       ? handSequencesOf(
           optionsOf(ref.watch(selectProvider).currentSelect),
-          _myController(ref),
+          ref.watch(duelBoardProvider.select((b) => b.myController)),
         )
       : const {},
   dependencies: [selectPromptModeProvider, selectProvider, duelBoardProvider],
@@ -1629,6 +1627,7 @@ final inlineSelectableFieldKeysProvider = Provider<Set<String>>(
       : const {},
   dependencies: [selectPromptModeProvider, selectProvider],
 );
+
 /// 已选下标 → 选项（越界下标丢弃）。
 Iterable<SelectOption> _selectedOptions(SelectState select) sync* {
   final options = optionsOf(select.currentSelect);
@@ -1636,11 +1635,12 @@ Iterable<SelectOption> _selectedOptions(SelectState select) sync* {
     if (index < options.length) yield options[index];
   }
 }
+
 /// 就地选择中已勾选的手牌下标（用于高亮样式）。
 final inlineSelectedHandSequencesProvider = Provider<Set<int>>(
   (ref) => handSequencesOf(
     _selectedOptions(ref.watch(selectProvider)),
-    _myController(ref),
+    ref.watch(duelBoardProvider.select((b) => b.myController)),
   ),
   dependencies: [selectProvider, duelBoardProvider],
 );
@@ -1650,23 +1650,19 @@ final inlineSelectedFieldKeysProvider = Provider<Set<String>>(
   (ref) => fieldKeysOf(_selectedOptions(ref.watch(selectProvider))),
   dependencies: [selectProvider],
 );
+
 /// 当前为放置选择时的可放置槽位 key 集合，供场地组件直接高亮对应槽位。
 ///
 /// 槽位推导在 PlacePrompt.placeTargetKeys（其余变体为空集），这里只做
 /// 空状态兜底的薄封装；不需要场地事实，故只依赖 selectProvider。
 final placeTargetFieldKeysProvider = Provider<Set<String>>(
-  (ref) =>
-      ref.watch(selectProvider).currentSelect?.placeTargetKeys ?? const {},
+  (ref) => ref.watch(selectProvider).currentSelect?.placeTargetKeys ?? const {},
   dependencies: [selectProvider],
 );
 
 // ──────────────────────────────────────────
 // 派生 Provider 的实现（只吃数据，不吃 Ref）
 // ──────────────────────────────────────────
-
-/// 本机控制者；Provider 闭包里用它把订阅收窄到单个字段。
-int _myController(Ref ref) =>
-    ref.watch(duelBoardProvider.select((b) => b.myController));
 
 SelectPromptMode _selectPromptMode(SelectState select, DuelBoardState board) {
   final currentSelect = select.currentSelect;
@@ -1712,16 +1708,49 @@ bool _isInlineVisibleOptionIn(SelectOption option, DuelBoardState board) {
 /// - code>0 直接返回原值；
 /// - 卡组/手牌（zoneCodeListFor 返回 null）保持 0：卡背占位；
 /// - 场上卡不在此回查（由内联点选承载）。
-int resolveSelectOptionCode(
-  int code,
-  int controller,
-  int zone,
-  int sequence,
-  DuelBoardState board,
-) {
+int resolveSelectOptionCode(int code, int sequence, List<int>? zoneCodes) {
   if (code > 0) return code;
-  final list = board.zoneCodeListFor(controller, zone);
-  if (list == null || sequence < 0 || sequence >= list.length) return code;
-  final resolved = list[sequence];
+  if (zoneCodes == null || sequence < 0 || sequence >= zoneCodes.length) {
+    return code;
+  }
+  final resolved = zoneCodes[sequence];
   return resolved > 0 ? resolved : code;
+}
+
+// ──────────────────────────────────────────
+// 场地高亮（由选择窗口派生）
+// ──────────────────────────────────────────
+
+/// 当前窗口下，墓地/除外/额外中「有可发动/可召唤卡」的区域 key 集合，
+/// 用于场地上的可发动区域高亮提醒（智能打牌反馈：墓效/额外召唤提示）。
+///
+/// 仅覆盖主阶段 idle 指令窗口：战斗指令窗口（MSG_SELECT_BATTLE_CMD）的
+/// action 是攻击，attacker 均在场上，不涉及墓地/除外/额外发动；
+/// 战斗中的快速效果走 MSG_SELECT_CHAIN，属另一套交互，不在此处理。
+///
+/// 放在本文件而不是单独的 zone_highlight_provider：它和
+/// [inlineSelectableHandSequencesProvider] / [inlineSelectableFieldKeysProvider]
+/// 是同一族「从选择窗口派生的高亮集合」，一处维护才看得出先后关系。
+final activatableZoneKeysProvider = Provider<Set<String>>(
+  (ref) => _activatableZoneKeys(ref),
+  dependencies: [duelBoardProvider, selectProvider],
+);
+
+Set<String> _activatableZoneKeys(Ref ref) {
+  // 只用到 myController，按字段收窄订阅。
+  final myController = ref.watch(
+    duelBoardProvider.select((s) => s.myController),
+  );
+  final select = ref.watch(selectProvider);
+  if (!select.hasIdleCommand || !select.hasActivePrompt) {
+    return const {};
+  }
+  final result = <String>{};
+  for (final action in select.selectedIdleActions) {
+    final prefix = locationToZonePrefix(action.location);
+    if (prefix == null) continue;
+    final owner = action.controller == myController ? 'self' : 'opp';
+    result.add('${owner}_$prefix');
+  }
+  return result;
 }

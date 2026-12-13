@@ -1,5 +1,8 @@
 import 'dart:ui' as ui;
 
+import 'package:flame_3d/camera.dart';
+import 'package:flame_3d/core.dart';
+
 import 'player_status_spec.dart';
 import '../../util/tween_3d.dart';
 import '../ground_panel_component.dart';
@@ -18,20 +21,51 @@ class PlayerStatusComponent extends GroundPanelComponent {
     required ui.Color accent,
     super.position,
     required super.worldPerDesignPx,
+    double scale = 1.0,
   }) : _painter = PlayerStatusPainter(
          label: label,
          accent: accent,
-         width: PlayerStatusSpec.plateW,
-         height: PlayerStatusSpec.plateH,
-         fontSize: PlayerStatusSpec.plateFontSize,
+         width: PlayerStatusSpec.plateW * scale,
+         height: PlayerStatusSpec.plateH * scale,
+         fontSize: PlayerStatusSpec.plateFontSize * scale,
        ),
        super(
-         designWidth: PlayerStatusSpec.plateW,
-         designHeight: PlayerStatusSpec.plateH,
-         // 名牌上有等宽小字，2 倍烘焙保清晰。
-         pixelRatio: 2,
-         // 与场地共面：平铺在额外卡组区外侧的地面上。
+         designWidth: PlayerStatusSpec.plateW * scale,
+         designHeight: PlayerStatusSpec.plateH * scale,
+         // 名牌上有等宽小字：2 倍烘焙保清晰，放大版再乘上 scale。
+         pixelRatio: 2 * scale,
        );
+
+  /// 面向相机（billboard）。
+  ///
+  /// 名牌本来是躺在场地两端地面上的：俯视机位下**远端那块**几乎是侧着看
+  /// 的，文字被压成一条、根本读不出来（「对方 LP 看不清」的根因）。这里取
+  /// 相机基把牌面摆成与屏幕平行——近端那块本来接近平行，姿态几乎不变，
+  /// 远端那块会自动立起来，两边都可读。
+  void faceCamera(CameraComponent3D camera) {
+    final forward = camera.forward;
+    if (forward.length2 < 1e-8) return;
+    forward.normalize();
+    final right = camera.right;
+    if (right.length2 < 1e-8) return;
+    right.normalize();
+    final screenUp = right.cross(forward)..normalize();
+    final normal = -forward;
+    final down = -screenUp;
+    // flame_3d 的 Matrix3/Quaternion 按列读取基向量：
+    // 第 0 列 right、第 1 列 normal、第 2 列 down。
+    final basis = Matrix3.identity()
+      ..setEntry(0, 0, right.x)
+      ..setEntry(1, 0, right.y)
+      ..setEntry(2, 0, right.z)
+      ..setEntry(0, 1, normal.x)
+      ..setEntry(1, 1, normal.y)
+      ..setEntry(2, 1, normal.z)
+      ..setEntry(0, 2, down.x)
+      ..setEntry(1, 2, down.y)
+      ..setEntry(2, 2, down.z);
+    rotation.setFrom(Quaternion.fromRotation(basis));
+  }
 
   final PlayerStatusPainter _painter;
 

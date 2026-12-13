@@ -605,38 +605,74 @@ class EffectsManager extends Component3D {
 
   // ───────────────────────── 洗牌 ─────────────────────────
 
-  /// 卡堆抖动：**280ms** 的阻尼横向抖动（设计稿 `03 动效时间轴`
-  /// 第 09 行「切洗 · 卡堆抖动 280ms」）。
+  /// 卡组洗牌：**上下交换卡片**（riffle，设计稿 `03 动效时间轴` 第 09 行「切洗」）。
   ///
-  /// 与 [playDeckTopPulse] 分开：那个是「一张卡被压回牌堆」的单次压顶，
-  /// 这个是「整摞牌被洗」的连续抖。牌堆在场地里只有一块侧区面板、没有
-  /// 实体网格，所以抖的是一张临时卡背——配合粒子爆发读起来就是洗牌。
+  /// 不再是横向抖动：把牌堆当成两摞卡——一摞抬起、两摞交错落下，读起来
+  /// 就是「顺序被打乱」。实现上生成 [_riffleCards] 张临时卡背，分成上下
+  /// 两摞：0~0.4 各自分开并抬升，0.4~1 交叉换到对面并落下，尾段淡出。
+  static const int _riffleCards = 6;
+  static const double _riffleDuration = 0.55;
+
   Future<void> playDeckShuffle(Vector3 at) async {
     final back = await CardTextureCache.instance.cardBack();
-    final mat = UnlitMaterial(albedoTexture: back);
-    // 平铺在牌堆顶：抖的是一张**躺着**的卡背，沿桌面左右搓 + 绕 Y 小幅
-    // 摆动。立牌时代那张竖片绕 X 侧倾，俯视机位看着像一块晃动的广告牌。
-    final base = at + Vector3(0, 0.05, 0);
-    final plate = MeshComponent(
-      mesh: PlaneMesh(size: Vector2(0.62, 0.90), material: mat),
-      position: base,
-    );
-    _spawnTransient(plate, ttl: 0.30);
+    final mats = <UnlitMaterial>[];
+    final plates = <MeshComponent>[];
+    final starts = <Vector3>[];
+    for (var i = 0; i < _riffleCards; i++) {
+      final mat = UnlitMaterial(albedoTexture: back);
+      mats.add(mat);
+      // 一摞牌：每张沿 +Y 错开 6mm，避免同面 z-fighting。
+      final base = at + Vector3(0, 0.045 + 0.006 * i, 0);
+      final plate = MeshComponent(
+        mesh: PlaneMesh(size: Vector2(0.62, 0.90), material: mat),
+        position: base,
+      );
+      // ttl 比动画略长：最后一帧交给淡出。
+      _spawnTransient(plate, ttl: _riffleDuration + 0.08);
+      plates.add(plate);
+      starts.add(base);
+    }
     tweens.addScalar(
       ScalarTween(
         from: 0,
         to: 1,
-        duration: 0.28,
+        duration: _riffleDuration,
         apply: (t) {
-          // 阻尼正弦：7 个半周期，振幅随进度线性衰减到 0。
-          final damp = 1 - t;
-          final dx = math.sin(t * math.pi * 7) * 0.06 * damp;
-          plate.position.setFrom(base + Vector3(dx, 0, 0));
-          plate.rotation.setFrom(Quaternion.euler(dx * 1.6, 0, 0));
-          final s = 1 + math.sin(t * math.pi) * 0.06;
-          plate.scale.setFrom(Vector3.all(s));
+          // 前半段分开成两摞，后半段交叉落下（上下互换）。
+          final split = (t / 0.4).clamp(0.0, 1.0);
+          final cross = ((t - 0.4) / 0.6).clamp(0.0, 1.0);
+          for (var i = 0; i < plates.length; i++) {
+            final plate = plates[i];
+            // 偶数张算「上摞」，先向上分开；随后交叉到下方。
+            final dir = i.isEven ? -1.0 : 1.0;
+            final dz = dir * 0.12 * split - dir * 0.26 * cross;
+            // 两次抬升：分开时轻抬，交叉时高抬（像把牌抽出来）。
+            final lift =
+                math.sin(split * math.pi) * 0.035 +
+                math.sin(cross * math.pi) * 0.10 * (i.isEven ? 1.0 : 0.75);
+            plate.position.setFrom(starts[i] + Vector3(0, lift, dz));
+            // 交叉时绕 Y 轻摆，避免两张卡完全重合像穿模。
+            plate.rotation.setFrom(
+              Quaternion.euler(0, dir * 0.16 * math.sin(t * math.pi), 0),
+            );
+          }
+          // 尾段淡出：读作「洗好的牌收回牌堆」。
+          if (t > 0.78) {
+            final a = 1 - (t - 0.78) / 0.22;
+            for (final mat in mats) {
+              mat.albedoColor = const ui.Color(0xFFFFFFFF).withValues(alpha: a);
+            }
+          }
         },
       ),
+    );
+    // 洗牌起手的粒子：与卡堆抬升同一刻。
+    particles.burst(
+      origin: at + Vector3(0, 0.16, 0),
+      color: const ui.Color(0xFF9FE8FF),
+      count: 14,
+      speed: 1.6,
+      life: 0.6,
     );
   }
 

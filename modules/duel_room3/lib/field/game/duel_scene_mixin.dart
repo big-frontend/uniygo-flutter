@@ -100,18 +100,6 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     }
   }
 
-  /// 手牌菜单跟随：扇形重排时锚点跟着卡走。
-  void followCardMenu() {
-    final request = cardMenu.value;
-    final index = request?.handIndex;
-    if (index == null) return;
-    final projected = handCardScreenCenter(index, Size(size.x, size.y));
-    if (projected == null) return;
-    final anchor = Offset(projected.x.toDouble(), projected.y.toDouble());
-    if ((anchor - request!.anchor).distance < 2) return;
-    cardMenu.value = request.copyWith(anchor: anchor);
-  }
-
   /// onLoad 里 GPU 就绪、framing 之后调用。
   Future<void> assembleScene() async {
     zoneGrid = ZoneGridComponent(slots: slots, myController: myController);
@@ -162,10 +150,14 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
       label: _oppLabel,
       accent: PlayerStatusSpec.oppAccent,
       worldPerDesignPx: plateWpp,
+      // 远端名牌放大 1.5 倍：透视下它离相机最远，原尺寸的文字在屏幕上只剩
+      // 几个像素（用户反馈「对方 LP 看不清」）。缩放按设计 px 走，纹理一起
+      // 放大，所以字仍旧清晰。
+      scale: 1.5,
       position: Vector3(
-        Field3DLayout.fieldW / 2 - plateW / 2,
+        Field3DLayout.fieldW / 2 - plateW * 1.5 / 2,
         0.012,
-        -Field3DLayout.fieldD / 2 - plateH / 2,
+        -Field3DLayout.fieldD / 2 - plateH * 1.5 / 2,
       ),
     );
     selfPlate = PlayerStatusComponent(
@@ -204,9 +196,7 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
       handFanOpp,
       handFanSelf,
       battlePanel = BattlePanelComponent(camera: camera),
-      centerTimer = CenterTimerComponent(
-        position: Vector3(0, 0.03, 0),
-      ),
+      centerTimer = CenterTimerComponent(position: Vector3(0, 0.03, 0)),
       LightComponent.ambient(color: const Color(0xFF8E9AD6), intensity: 0.54),
       LightComponent.point(
         position: Vector3(3.2, 6, 4),
@@ -221,14 +211,16 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     ]);
 
     effects.setupLpToast(
+      // 抬得比名牌高一些：伤害/回复数字是 billboard，浮在牌面上方时
+      // 会直接盖住 LP 读数（self 侧尤其明显）。0.45 → 0.95 后不再压字。
       selfAnchor: Vector3(
         selfPlate.position.x,
-        selfPlate.position.y + 0.45,
+        selfPlate.position.y + 0.95,
         selfPlate.position.z,
       ),
       oppAnchor: Vector3(
         oppPlate.position.x,
-        oppPlate.position.y + 0.45,
+        oppPlate.position.y + 0.75,
         oppPlate.position.z,
       ),
       selfPlayer: myController,

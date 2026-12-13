@@ -6,7 +6,7 @@ library;
 ///
 /// 拆分后：飞牌事件与场地事实归 board（duelBoardProvider），
 /// 抽卡动画事件归 effect（duelEffectProvider）。MSG_MOVE 是复合消息，
-/// 统一走 DuelFieldOrchestrator.applyMove（先落 board 事实、再按 board
+/// 统一按 router 的分发顺序：先落 board 事实、再按 board
 /// 返回的展示方补 effect 抽卡动画），测试因此直接经编排层驱动。
 
 import 'dart:async';
@@ -15,8 +15,8 @@ import 'dart:typed_data';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/states/duel_effect_state.dart';
-import 'package:biz/duel/field/duel_field_orchestrator.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -130,8 +130,8 @@ void main() {
       ),
       ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
     ]);
-    // 锚定己方 controller=0：MSG_START 是复合消息，走编排层分发。
-    DuelFieldOrchestrator(container).handleStart(
+    // 锚定己方 controller=0：MSG_START 的 board 段（复合消息由 router 编排）。
+    container.read(duelBoardProvider.notifier).applyStart(
       const MsgStart(
         playerType: 0,
         life1: 8000,
@@ -148,10 +148,17 @@ void main() {
   DuelBoardState board() => container.read(duelBoardProvider);
   DuelEffectState effect() => container.read(duelEffectProvider);
 
-  /// MSG_MOVE 是复合消息（board 事实 + 抽卡动画），走编排层分发。
+  /// MSG_MOVE 的两段（与 router 的分发顺序一致）：board 合成场地事实并
+  /// 返回抽卡展示方，非空时再补 effect 的抽卡动画事件。
   void move(int code, CardLocation from, CardLocation to) {
-    DuelFieldOrchestrator(container).applyMove(
-      MsgMove(code: code, from: from, to: to, reason: 0),
+    final drawPlayer = container
+        .read(duelBoardProvider.notifier)
+        .applyMove(MsgMove(code: code, from: from, to: to, reason: 0));
+    if (drawPlayer == null) return;
+    container.read(duelEffectProvider.notifier).emitDrawAnimation(
+      player: drawPlayer,
+      codes: const [0],
+      turnCount: container.read(duelStatusProvider).turnCount,
     );
   }
 

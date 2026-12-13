@@ -13,7 +13,6 @@ import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_effect_provider.dart';
 import 'package:biz/duel/states/duel_effect_state.dart';
-import 'package:biz/duel/field/duel_field_orchestrator.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
@@ -210,8 +209,8 @@ void main() {
       notifier().handleAttack(_attack());
       expect(read().lastAttackFrom, isNotNull);
 
-      // MSG_START 是复合消息，走编排层（effect 段清掉上一局的战斗演出残留）。
-      DuelFieldOrchestrator(container).handleStart(_start());
+      // MSG_START 的 effect 段：清掉上一局的战斗演出残留（复合消息由 router 编排）。
+      container.read(duelEffectProvider.notifier).clearForNewDuel();
       expect(read().lastAttackFrom, isNull);
       expect(read().lastAttackTo, isNull);
       // attackEventId 不归零也无妨（单调递增语义），但残留 key 必须清掉

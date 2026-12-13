@@ -88,6 +88,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     board: ref.read(duelBoardProvider),
     hud: ref.read(duelStatusProvider),
     effect: ref.read(duelEffectProvider),
+    confirm: ref.read(cardConfirmProvider),
     chain: ref.read(duelChainProvider),
   );
 
@@ -112,6 +113,9 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
       ref.listenManual(duelChainProvider, (_, _) => onSubChanged()),
       ref.listenManual(selectProvider, (_, _) => _syncHighlights()),
       ref.listenManual(cardConfirmProvider, (_, _) => _syncHighlights()),
+      // 连锁栈变化也要重算 CL 角标：MSG_CHAIN_END 清空时没有选择题面，
+      // 不补这一条的话角标会停在上一次连锁上（等下一次 MSG_SELECT_* 才消失）。
+      ref.listenManual(duelChainProvider, (_, _) => _syncHighlights()),
     ]);
     _playbackSubscribed = true;
     // B2：listenManual 不推存量——主动回放初始快照与高亮。
@@ -202,6 +206,10 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     super.update(dt);
     if (!isSceneReady) return;
     tickCamera(dt);
+    // 名牌 billboard：远端那块躺着看几乎是侧边，文字读不出来。
+    // 每帧跟相机（环视/运镜时也要跟着转）。
+    selfPlate.faceCamera(camera);
+    oppPlate.faceCamera(camera);
   }
 
   /// Flutter 热重载：先失效全局烘焙缓存，再让组件树重烘焙。

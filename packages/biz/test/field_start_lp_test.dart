@@ -13,7 +13,6 @@ import 'dart:typed_data';
 
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:biz/duel/field/duel_field_orchestrator.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/service_providers.dart';
@@ -142,9 +141,12 @@ void main() {
   DuelStatusState hud() => container.read(duelStatusProvider);
   DuelBoardState board() => container.read(duelBoardProvider);
 
-  /// MSG_START 是复合消息，走编排层按「board 事实 → hud 事实」分发。
-  void start(MsgStart msg) =>
-      DuelFieldOrchestrator(container).handleStart(msg);
+  /// MSG_START 的 board → status 两段（复合消息由 router 编排，测试直连）。
+  void start(MsgStart msg) {
+    container.read(duelBoardProvider.notifier).applyStart(msg);
+    container.read(duelStatusProvider.notifier).applyStart(msg);
+  }
+
 
   group('handleStart 记录初始 LP', () {
     test('默认兜底：未开局时 startLp=8000', () {

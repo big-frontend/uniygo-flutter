@@ -8,6 +8,31 @@
 /// - DECKTOP/EXTRATOP：卡片在卡组/额外原位偏移+旋转动画，自动结束。
 /// - CONFIRM_CARDS：先高亮场上/手牌卡 (field_confirm, 1.5s auto)，
 ///   再弹窗展示卡组/额外多张卡 (panel_confirm, 用户点击关闭)。
+/// 公开的卡组顶（MSG_DECK_TOP / MSG_TAG_SWAP 的 topCode）。
+///
+/// 从 `DuelBoardState` 搬来：卡组顶是一张「被公开给你看的卡」，
+/// 与确认/展示同属披露语义，生命周期（洗切/抽卡/移动即失效）也由披露层管。
+class DeckTopInfo {
+  const DeckTopInfo({required this.code, this.isReversed = false});
+
+  final int code;
+
+  /// 是否里侧公开（`isReversed = true` 表示卡面朝下翻开展示）。
+  final bool isReversed;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DeckTopInfo &&
+      other.code == code &&
+      other.isReversed == isReversed;
+
+  @override
+  int get hashCode => Object.hash(code, isReversed);
+
+  @override
+  String toString() => 'DeckTopInfo(code:$code reversed:$isReversed)';
+}
+
 /// 卡牌确认弹窗的内容（标题 + 卡号列表）。
 class ConfirmPanel {
   final String title;
@@ -40,6 +65,9 @@ class CardConfirmState {
     this.confirmedFieldSlotKeys = const {},
     this.confirmedHandSequences = const {},
     this.confirmedHandOwner = 0,
+    this.deckTops = const {},
+    this.revealedDeckPlayer,
+    this.revealedDeckCards = const [],
   });
 
   /// MSG_CONFIRM_CARDS 多张卡组/额外卡的弹窗（panel_confirm）。
@@ -69,6 +97,16 @@ class CardConfirmState {
   /// （tag 模式下 controller 与座位号的对应关系由对局状态维护）。
   final int confirmedHandOwner;
 
+  /// 被公开的卡组顶，按**引擎玩家号**（0/1）索引。
+  ///
+  /// 存引擎编号而不是 self/opp：本层不读 board 的 myController，
+  /// 谁是我方由消费方（3D 播放层）对照 board.myController 决定。
+  final Map<int, DeckTopInfo> deckTops;
+
+  /// MSG_REVERSE_DECK：整副卡组被翻开展示的内容（null = 当前没有翻开）。
+  final int? revealedDeckPlayer;
+  final List<int> revealedDeckCards;
+
   /// 是否处于 decktop/extratop 浮动预览阶段（区别于 field_confirm）。
   bool get isFloatPreview => floatPreviewCodes.isNotEmpty;
 
@@ -81,6 +119,9 @@ class CardConfirmState {
     Set<String>? confirmedFieldSlotKeys,
     Set<int>? confirmedHandSequences,
     int? confirmedHandOwner,
+    Map<int, DeckTopInfo>? deckTops,
+    Object? revealedDeckPlayer = _undefined,
+    List<int>? revealedDeckCards,
   }) {
     return CardConfirmState(
       confirmPanel: identical(confirmPanel, _undefined)
@@ -95,6 +136,11 @@ class CardConfirmState {
       confirmedHandSequences:
           confirmedHandSequences ?? this.confirmedHandSequences,
       confirmedHandOwner: confirmedHandOwner ?? this.confirmedHandOwner,
+      deckTops: deckTops ?? this.deckTops,
+      revealedDeckPlayer: identical(revealedDeckPlayer, _undefined)
+          ? this.revealedDeckPlayer
+          : revealedDeckPlayer as int?,
+      revealedDeckCards: revealedDeckCards ?? this.revealedDeckCards,
     );
   }
 }

@@ -8,20 +8,6 @@ import '../../util/field_zone_key.dart';
 // Dart 允许 import 环，双方都只在方法体内引用。
 import 'duel_field_helpers.dart';
 
-/// 卡组顶信息（MSG_DECK_TOP）。
-///
-/// isReversed 表示这张顶卡处于翻转/公开状态；卡组通常里侧，只有
-/// 被效果公开/翻转时才会有可见顶卡。
-class DeckTopInfo {
-  const DeckTopInfo({required this.code, this.isReversed = false});
-
-  final int code;
-  final bool isReversed;
-
-  @override
-  String toString() => 'DeckTopInfo(code:$code reversed:$isReversed)';
-}
-
 /// 卡片移动事件（MSG_MOVE 的表现层信号）。
 ///
 /// 与 SummonEffectEvent / DrawAnimationEvent 同构：applyMove 时生成，
@@ -78,8 +64,6 @@ class DuelBoardState {
     this.selfRemoved = 0,
     this.oppDeck = 0,
     this.oppExtra = 0,
-    this.selfDeckTop,
-    this.oppDeckTop,
     this.oppGrave = 0,
     this.oppRemoved = 0,
     this.myController = 0,
@@ -105,8 +89,6 @@ class DuelBoardState {
   final int selfRemoved;
   final int oppDeck;
   final int oppExtra;
-  final DeckTopInfo? selfDeckTop;
-  final DeckTopInfo? oppDeckTop;
   final int oppGrave;
   final int oppRemoved;
   final int myController;
@@ -299,8 +281,6 @@ class DuelBoardState {
         other.selfRemoved == selfRemoved &&
         other.oppDeck == oppDeck &&
         other.oppExtra == oppExtra &&
-        other.selfDeckTop == selfDeckTop &&
-        other.oppDeckTop == oppDeckTop &&
         other.oppGrave == oppGrave &&
         other.oppRemoved == oppRemoved &&
         other.myController == myController &&
@@ -329,8 +309,6 @@ class DuelBoardState {
     selfRemoved,
     oppDeck,
     oppExtra,
-    selfDeckTop,
-    oppDeckTop,
     oppGrave,
     oppRemoved,
     myController,
@@ -362,8 +340,6 @@ extension DuelBoardStateCopy on DuelBoardState {
     int? selfRemoved,
     int? oppDeck,
     int? oppExtra,
-    Object? selfDeckTop = _undefined,
-    Object? oppDeckTop = _undefined,
     int? oppGrave,
     int? oppRemoved,
     int? myController,
@@ -389,12 +365,6 @@ extension DuelBoardStateCopy on DuelBoardState {
     selfRemoved: selfRemoved ?? this.selfRemoved,
     oppDeck: oppDeck ?? this.oppDeck,
     oppExtra: oppExtra ?? this.oppExtra,
-    selfDeckTop: identical(selfDeckTop, _undefined)
-        ? this.selfDeckTop
-        : selfDeckTop as DeckTopInfo?,
-    oppDeckTop: identical(oppDeckTop, _undefined)
-        ? this.oppDeckTop
-        : oppDeckTop as DeckTopInfo?,
     oppGrave: oppGrave ?? this.oppGrave,
     oppRemoved: oppRemoved ?? this.oppRemoved,
     myController: myController ?? this.myController,

@@ -16,7 +16,7 @@ part 'duel_chain_provider.g.dart';
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 chains / chainSealed；
 /// 卡名查询（CHAINING 的战报要用卡名）经 board 转发，跨 provider 的
-/// 复合消息交给 `DuelFieldOrchestrator` 编排。
+/// 复合消息交给 `DuelMessageRouter` 编排。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
 /// override 隔离。
 @Riverpod(keepAlive: true)
@@ -30,8 +30,6 @@ class DuelChainNotifier extends _$DuelChainNotifier {
   /// 卡名/战报都归 board：这里只做调用转发。
   DuelCardInfoNotifier get _cardInfo =>
       ref.read(duelCardInfoProvider.notifier);
-
-  DuelBoardNotifier get _board => ref.read(duelBoardProvider.notifier);
 
   /// 新对局开始：清空上一局残留的连锁栈。
   void clearForNewDuel() {

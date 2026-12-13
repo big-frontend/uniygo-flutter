@@ -8,8 +8,8 @@
 /// applySelectCard 承担，依赖 Riverpod/IDuelService，不在本单测范围。
 library;
 ///
-/// 拆分后回查只读 board 字段（各区域卡密列表 + myController），
-/// 纯函数签名因此收窄为 DuelBoardState。
+/// 回查只依赖「该区域的卡密列表」这一份数据：选择层不持有 board，
+/// 由调用方按需注入（见 applySelectCard 的 zoneCodesOf）。
 
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/select_provider.dart';
@@ -41,7 +41,7 @@ void main() {
     test('code>0 原样返回，不回查', () {
       final board = _board(oppGrave: [11111111]);
       expect(
-        resolveSelectOptionCode(89631139, 1, CARD_ZONE_GRAVE, 0, board),
+        resolveSelectOptionCode(89631139, 0, board.zoneCodeListFor(1, CARD_ZONE_GRAVE)),
         89631139,
       );
     });
@@ -49,11 +49,11 @@ void main() {
     test('墓地 code=0 → 按对方墓地下标回查', () {
       final board = _board(oppGrave: [11111111, 0, 0, 14558127]);
       expect(
-        resolveSelectOptionCode(0, 1, CARD_ZONE_GRAVE, 0, board),
+        resolveSelectOptionCode(0, 0, board.zoneCodeListFor(1, CARD_ZONE_GRAVE)),
         11111111,
       );
       expect(
-        resolveSelectOptionCode(0, 1, CARD_ZONE_GRAVE, 3, board),
+        resolveSelectOptionCode(0, 3, board.zoneCodeListFor(1, CARD_ZONE_GRAVE)),
         14558127,
       );
     });
@@ -61,7 +61,7 @@ void main() {
     test('墓地 code=0 → 按己方墓地下标回查', () {
       final board = _board(selfGrave: [22222222, 33333333]);
       expect(
-        resolveSelectOptionCode(0, 0, CARD_ZONE_GRAVE, 1, board),
+        resolveSelectOptionCode(0, 1, board.zoneCodeListFor(0, CARD_ZONE_GRAVE)),
         33333333,
       );
     });
@@ -72,35 +72,35 @@ void main() {
         oppExtra: [55555555, 66666666],
       );
       expect(
-        resolveSelectOptionCode(0, 1, CARD_ZONE_REMOVED, 0, board),
+        resolveSelectOptionCode(0, 0, board.zoneCodeListFor(1, CARD_ZONE_REMOVED)),
         44444444,
       );
       expect(
-        resolveSelectOptionCode(0, 1, CARD_ZONE_EXTRA, 1, board),
+        resolveSelectOptionCode(0, 1, board.zoneCodeListFor(1, CARD_ZONE_EXTRA)),
         66666666,
       );
     });
 
     test('卡组/手牌（隐私区）不回查，保持 0', () {
       final board = _board();
-      expect(resolveSelectOptionCode(0, 1, CARD_ZONE_DECK, 0, board), 0);
-      expect(resolveSelectOptionCode(0, 1, CARD_ZONE_HAND, 0, board), 0);
+      expect(resolveSelectOptionCode(0, 0, board.zoneCodeListFor(1, CARD_ZONE_DECK)), 0);
+      expect(resolveSelectOptionCode(0, 0, board.zoneCodeListFor(1, CARD_ZONE_HAND)), 0);
     });
 
     test('场上怪兽区不在回查范围（内联点选承载），保持 0', () {
       final board = _board();
-      expect(resolveSelectOptionCode(0, 1, CARD_ZONE_MZONE, 0, board), 0);
+      expect(resolveSelectOptionCode(0, 0, board.zoneCodeListFor(1, CARD_ZONE_MZONE)), 0);
     });
 
     test('序列越界 → 保持 0', () {
       final board = _board(oppGrave: [11111111]);
-      expect(resolveSelectOptionCode(0, 1, CARD_ZONE_GRAVE, 5, board), 0);
-      expect(resolveSelectOptionCode(0, 1, CARD_ZONE_GRAVE, -1, board), 0);
+      expect(resolveSelectOptionCode(0, 5, board.zoneCodeListFor(1, CARD_ZONE_GRAVE)), 0);
+      expect(resolveSelectOptionCode(0, -1, board.zoneCodeListFor(1, CARD_ZONE_GRAVE)), 0);
     });
 
     test('本地快照该位置也是 0（占位）→ 保持 0', () {
       final board = _board(oppGrave: [0, 11111111]);
-      expect(resolveSelectOptionCode(0, 1, CARD_ZONE_GRAVE, 0, board), 0);
+      expect(resolveSelectOptionCode(0, 0, board.zoneCodeListFor(1, CARD_ZONE_GRAVE)), 0);
     });
   });
 }

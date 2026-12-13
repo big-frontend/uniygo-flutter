@@ -27,11 +27,13 @@ class MsgUpdateData {
     required this.rawData,
   });
 
-  /// 是否固定槽位快照区域（MZONE/SZONE）：记录按槽位顺序书写，
-  /// 空槽 len=4、里侧卡为全零 payload 记录，槽位序号可安全对应 sequence。
-  /// 手牌/墓地等动态区域无空槽记录，不适用序号占位。
-  static bool _isFixedSlotSnapshotZone(int zone) =>
-      zone == CARD_ZONE_MZONE || zone == CARD_ZONE_SZONE;
+  /// 是否「按槽位序号书写」的区域：MZONE / SZONE 固定快照，以及 EXTRA
+  ///（额外卡组也是定长槽位，服务端对对手下发全零隐藏段，槽位序号仍有效）。
+  /// 手牌/墓地等动态区域没有空槽语义，不补占位。
+  static bool _isSlotSnapshotZone(int zone) =>
+      zone == CARD_ZONE_MZONE ||
+      zone == CARD_ZONE_SZONE ||
+      zone == CARD_ZONE_EXTRA;
 
   /// 原始协议中的区域数字值。
   int get rawZone => zone;
@@ -84,13 +86,15 @@ class MsgUpdateData {
       final action = MsgUpdateAction.decode(payload);
       if (action != null) {
         actions.add(action);
-      } else if (_isFixedSlotSnapshotZone(zone)) {
-        // ygopro 服务端向对方/观战隐藏里侧卡的方式：保留记录长度、
-        // 整个 payload 置零（flag=0，见 single_duel.cpp RefreshMzone/
-        // RefreshSzone 的 hidden_segments memset）。这不是空槽——
-        // 按槽位序号生成占位 action（code=null、里侧守备），让上层
-        // 占槽渲染卡背；否则整区重建会把里侧卡抹掉（攻击里侧怪兽时
-        // 选择目标在场上找不到卡，退化为模态弹窗）。
+      } else if (_isSlotSnapshotZone(zone)) {
+        // ygopro 服务端向对方/观战隐藏卡的方式：保留记录长度、整个 payload
+        // 置零（flag=0，见 single_duel.cpp 的 hidden_segments memset）。
+        //
+        // 以前只对固定快照区（MZONE/SZONE）补占位，于是「对手额外卡组」
+        // 15 张全部隐藏时 actions 为空、张数也丢了：区域浏览器显示（空），
+        // 看起来像客户端不支持查看，其实卡码根本没下发。现在**任何区域**
+        // 都按槽位序号补一条未知占位（code=null、里侧守备），上层据此把
+        // 张数数出来（对手额外/墓地/除外都可以显示「共 N 张」）。
         actions.add(
           MsgUpdateAction(
             flag: 0,
@@ -115,7 +119,8 @@ class MsgUpdateData {
   }
 
   @override
-  String toString() => 'MsgUpdateData(player:$player zone:$zone '
+  String toString() =>
+      'MsgUpdateData(player:$player zone:$zone '
       'actions:[${actions.map((a) => a.toString()).join(' | ')}] '
       'rawDataLen:${rawData.length})';
 }
@@ -363,7 +368,9 @@ class MsgUpdateAction {
   /// 里侧卡（code=0/null）、攻守缺失等协议问题。
   @override
   String toString() {
-    final buf = StringBuffer('MsgUpdateAction(flag=0x${flag.toRadixString(16)}');
+    final buf = StringBuffer(
+      'MsgUpdateAction(flag=0x${flag.toRadixString(16)}',
+    );
     if (code != null) buf.write(' code=$code');
     if (location != null) buf.write(' loc=$location');
     if (attack != null) buf.write(' atk=$attack');
