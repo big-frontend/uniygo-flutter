@@ -4,7 +4,7 @@
 /// 正上方 / 对方手牌栏正下方）必须保持同一镜像口径。
 library;
 
-import 'package:duel_room1/field/fx/lp_change_toast_component.dart';
+import 'package:duel_room1/field/components/lp/lp_component.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,11 +16,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
 
-    final toasts = game.camera.viewport.children
-        .query<LpChangeToastComponent>()
-        .toList();
-    final selfToast = toasts.singleWhere((t) => t.isSelf);
-    final oppToast = toasts.singleWhere((t) => !t.isSelf);
+    final selfToast = game.selfLpComponent!;
+    final oppToast = game.oppoLpComponent!;
+    expect(game.camera.viewport.children.query<LpComponent>(), hasLength(2));
+    expect(oppToast.position.x, closeTo(selfToast.position.x, 1e-9));
 
     // 我方 toast 在手牌栏正上方、对方在正下方，且镜像：
     // y_opp = 画布高 - y_self（画布即视口屏幕空间）。

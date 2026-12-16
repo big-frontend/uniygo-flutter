@@ -6,11 +6,12 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:account_mycard/account_mycard.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
+import 'package:biz/route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../config/route.dart';
 import '../config/servers.dart';
@@ -22,18 +23,17 @@ import '../util/start_util.dart';
 import '../util/snack_bar_util.dart';
 import '../create_room/models/mode_models.dart';
 import 'home_models.dart';
-import 'package:ygo_settings/ygo_settings.dart';
 
 import 'watch_sheet.dart';
 
-class HomePage extends StatefulWidget {
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends ConsumerState<HomePage> {
   bool _watchOpen = false;
   final FocusNode _escapeFocus = FocusNode(debugLabel: 'home-escape');
 
@@ -90,19 +90,7 @@ class _HomePageState extends State<HomePage> {
 
   void _openSettings() {
     DuelSounds.dialogOpen();
-    final account = context.read<MyCardAccountApi>().account;
-    showGlobalSettingsDialog(
-      context,
-      account: YgoSettingsAccount(
-        isLoggedIn: account != null,
-        name: account?.displayName,
-        username: account?.username,
-        onSignOut: () => context.read<MyCardAccountApi>().signOut(),
-        onGoLogin: () => context.go(Routes.login),
-      ),
-      onOpenPreview: (is3d) =>
-          context.push(is3d ? Routes.duelRoom3Preview : Routes.duelRoomPreview),
-    );
+    context.push(Routes.settings);
   }
 
   void _openDeckHub() {
@@ -117,7 +105,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final account = context.watch<MyCardAccountApi>().account;
+    final account = ref.watch(myCardAccountProvider);
 
     return Scaffold(
       backgroundColor: DuelColors.base,

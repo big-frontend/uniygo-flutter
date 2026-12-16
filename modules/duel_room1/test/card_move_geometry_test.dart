@@ -5,7 +5,7 @@
 library;
 
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:duel_room1/field/fx/card_move_geometry.dart';
+import 'package:duel_room1/field/vfx/card_move_geometry.dart';
 import 'package:duel_room1/field/util/duel_field_layout.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -4,9 +4,11 @@ import 'dart:ui' show Color;
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
-import 'package:biz/duel/field/duel_effect_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
+import 'package:biz/duel/field/duel_shuffle_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
@@ -19,7 +21,7 @@ import 'game/duel_camera_mixin.dart';
 import 'game/duel_input_mixin.dart';
 import 'game/duel_scene_mixin.dart';
 import 'game/duel_3d_state_playback.dart';
-import 'fx/digit_atlas.dart';
+import 'vfx/digit_atlas.dart';
 import 'models/field_layout.dart';
 import 'util/card_texture_cache.dart';
 
@@ -37,22 +39,32 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
         DuelCameraMixin,
         DuelInputMixin,
         DuelStatePlayback {
-  Duel3DGame({required this.myController, this.enableCameraDebug = false})
-    : slots = Field3DLayout.buildSlots(myController),
-      super(
-        world: World3D(),
-        camera: CameraComponent3D(
-          position: Field3DLayout.defaultCameraPosition.clone(),
-          target: Field3DLayout.defaultCameraTarget.clone(),
-          fovY: Field3DLayout.defaultFovY,
-        ),
-      );
+  Duel3DGame({
+    required this.myController,
+    this.enableCameraDebug = false,
+    this.listenShuffle = true,
+    this.listenConfirm = true,
+  }) : slots = Field3DLayout.buildSlots(myController),
+       super(
+         world: World3D(),
+         camera: CameraComponent3D(
+           position: Field3DLayout.defaultCameraPosition.clone(),
+           target: Field3DLayout.defaultCameraTarget.clone(),
+           fovY: Field3DLayout.defaultFovY,
+         ),
+       );
 
   @override
   final int myController;
 
   @override
   final bool enableCameraDebug;
+
+  /// 是否监听洗切状态；调试预览页自行播洗切动效，不需要监听。
+  final bool listenShuffle;
+
+  /// 是否监听确认层动效；调试预览页自行播确认动效，不需要监听。
+  final bool listenConfirm;
 
   @override
   final List<ZoneSlot3D> slots;
@@ -87,7 +99,8 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
   FieldSnapshot _readField() => (
     board: ref.read(duelBoardProvider),
     hud: ref.read(duelStatusProvider),
-    effect: ref.read(duelEffectProvider),
+    lp: ref.read(duelLpProvider),
+    shuffle: ref.read(duelShuffleProvider),
     confirm: ref.read(cardConfirmProvider),
     chain: ref.read(duelChainProvider),
   );
@@ -109,10 +122,17 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     _playbackSubs.addAll([
       ref.listenManual(duelBoardProvider, (_, _) => onSubChanged()),
       ref.listenManual(duelStatusProvider, (_, _) => onSubChanged()),
-      ref.listenManual(duelEffectProvider, (_, _) => onSubChanged()),
+      ref.listenManual(duelLpProvider, (_, _) => onSubChanged()),
+      if (listenShuffle)
+        ref.listenManual(duelShuffleProvider, (_, _) => onSubChanged()),
       ref.listenManual(duelChainProvider, (_, _) => onSubChanged()),
       ref.listenManual(selectProvider, (_, _) => _syncHighlights()),
-      ref.listenManual(cardConfirmProvider, (_, _) => _syncHighlights()),
+      ref.listenManual(cardConfirmProvider, (prev, next) {
+        if (listenConfirm && _confirmAffectsPlayback(prev, next)) {
+          onSubChanged();
+        }
+        _syncHighlights();
+      }),
       // 连锁栈变化也要重算 CL 角标：MSG_CHAIN_END 清空时没有选择题面，
       // 不补这一条的话角标会停在上一次连锁上（等下一次 MSG_SELECT_* 才消失）。
       ref.listenManual(duelChainProvider, (_, _) => _syncHighlights()),
@@ -142,12 +162,19 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
       placeTargetFieldKeys: ref.read(placeTargetFieldKeysProvider),
       selectableFieldKeys: ref.read(inlineSelectableFieldKeysProvider),
       selectedFieldKeys: ref.read(inlineSelectedFieldKeysProvider),
-      selectableHandSequences: ref.read(
-        inlineSelectableHandSequencesProvider,
-      ),
+      selectableHandSequences: ref.read(inlineSelectableHandSequencesProvider),
       selectedHandSequences: ref.read(inlineSelectedHandSequencesProvider),
       confirm: ref.read(cardConfirmProvider),
     );
+  }
+
+  bool _confirmAffectsPlayback(CardConfirmState? prev, CardConfirmState next) {
+    if (prev == null) return true;
+    return prev.deckTops != next.deckTops ||
+        prev.deckTopRevealTick != next.deckTopRevealTick ||
+        prev.reverseDeckTick != next.reverseDeckTick ||
+        prev.revealedDeckPlayer != next.revealedDeckPlayer ||
+        prev.revealedDeckCards != next.revealedDeckCards;
   }
 
   void _onSceneReady() {
@@ -157,9 +184,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
       placeTargetFieldKeys: ref.read(placeTargetFieldKeysProvider),
       selectableFieldKeys: ref.read(inlineSelectableFieldKeysProvider),
       selectedFieldKeys: ref.read(inlineSelectedFieldKeysProvider),
-      selectableHandSequences: ref.read(
-        inlineSelectableHandSequencesProvider,
-      ),
+      selectableHandSequences: ref.read(inlineSelectableHandSequencesProvider),
       selectedHandSequences: ref.read(inlineSelectedHandSequencesProvider),
       confirm: ref.read(cardConfirmProvider),
     );

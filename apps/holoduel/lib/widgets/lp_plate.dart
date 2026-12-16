@@ -28,7 +28,7 @@ class _LpPlateState extends State<LpPlate> with SingleTickerProviderStateMixin {
       if (!mounted) return;
       final box = context.findRenderObject();
       if (box is RenderBox && box.hasSize) {
-        widget.state.fx.registerAnchor(
+        widget.state.vfx.registerAnchor(
             'plate_${widget.side.name}', box.localToGlobal(box.size.center(Offset.zero)));
       }
     });

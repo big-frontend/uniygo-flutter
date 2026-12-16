@@ -11,8 +11,6 @@ import 'dart:typed_data';
 
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:biz/duel/field/duel_effect_provider.dart';
-import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
@@ -74,8 +72,11 @@ class _FakeDuelService implements IDuelService {
   @override
   void enterRoom(String password) {}
   @override
-  void submitDeck(Uint8List mainDeck, Uint8List extraDeck,
-      [Uint8List? sideDeck]) {}
+  void submitDeck(
+    Uint8List mainDeck,
+    Uint8List extraDeck, [
+    Uint8List? sideDeck,
+  ]) {}
   @override
   void ready() {}
   @override
@@ -134,22 +135,24 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    container = ProviderContainer(overrides: [
-      duelServiceProvider.overrideWithValue(_FakeDuelService()),
-      dataServiceProvider.overrideWithValue(
-        YgoDataService(
-          cardService: _StubCardService(),
-          deckService: _StubDeckService(),
-          banlistService: _StubBanlistService(),
+    container = ProviderContainer(
+      overrides: [
+        duelServiceProvider.overrideWithValue(_FakeDuelService()),
+        dataServiceProvider.overrideWithValue(
+          YgoDataService(
+            cardService: _StubCardService(),
+            deckService: _StubDeckService(),
+            banlistService: _StubBanlistService(),
+          ),
         ),
-      ),
-      ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
-    ]);
+        ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
+      ],
+    );
   });
   tearDown(() => container.dispose());
 
-  DuelEffectState read() => container.read(duelEffectProvider);
-  DuelEffectNotifier notifier() => container.read(duelEffectProvider.notifier);
+  DuelBoardState read() => container.read(duelBoardProvider);
+  DuelBoardNotifier notifier() => container.read(duelBoardProvider.notifier);
 
   group('attackEventId', () {
     test('默认 0', () {
@@ -209,8 +212,8 @@ void main() {
       notifier().handleAttack(_attack());
       expect(read().lastAttackFrom, isNotNull);
 
-      // MSG_START 的 effect 段：清掉上一局的战斗演出残留（复合消息由 router 编排）。
-      container.read(duelEffectProvider.notifier).clearForNewDuel();
+      // 清掉上一局的战斗演出残留（复合消息由 router 编排）。
+      container.read(duelBoardProvider.notifier).clearForNewDuel();
       expect(read().lastAttackFrom, isNull);
       expect(read().lastAttackTo, isNull);
       // attackEventId 不归零也无妨（单调递增语义），但残留 key 必须清掉

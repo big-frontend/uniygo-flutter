@@ -17,6 +17,7 @@ workspace:
   - packages/resource_card_yugipedia
   - packages/resource_banlist_mycard
   - packages/account_mycard
+  - packages/qr_code
   - packages/duelink
   - packages/duelink_websocket
   - packages/duelink_socket
@@ -42,4 +43,5 @@ workspace:
   - modules/duel_room2
   - modules/duel_room3
   - modules/ygo_settings
+  - modules/account
   - modules/cardlive

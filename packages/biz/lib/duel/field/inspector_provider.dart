@@ -1,3 +1,4 @@
+import 'package:duelink/duelink.dart';
 import 'package:resource_data/card_info.dart' as pkg;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +34,9 @@ class InspectorNotifier extends _$InspectorNotifier {
   @override
   InspectorState build() => const InspectorState();
 
-  // ── 卡片详情检查器 ──
+  void applyStart(MsgStart msg) {
+    clearLocalUi();
+  }
 
   /// 打开/切换卡片检视。卡信息的异步加载由协调器负责。
   void applyInspect(

@@ -6,13 +6,14 @@ library;
 import 'dart:async';
 import 'dart:developer' as console;
 
-import 'package:account_mycard/account_mycard.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
+import 'package:biz/route.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../../config/route.dart';
-import '../../login/mycard_gate.dart';
+import 'package:account/account.dart' show requireMyCardAccount;
 import 'package:ygo_settings/theme/duel_sound.dart';
 import '../../util/snack_bar_util.dart';
 import '../services/match_service.dart';
@@ -39,7 +40,10 @@ class MatchController extends ChangeNotifier {
     if (_matching) return;
     // await 之后页面/弹层可能已卸载，先把路由与 API 取出来。
     final router = GoRouter.of(context);
-    final api = context.read<MyCardAccountApi>();
+    final api = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(myCardAccountProvider.notifier);
     final token = ++_token;
 
     _beginMatching();
@@ -71,12 +75,15 @@ class MatchController extends ChangeNotifier {
       } else {
         port = 7912;
       }
-      router.go(Routes.duelRoom, extra: <String, Object?>{
-        'uri': Uri.tryParse('wss://${result.address}:$port'),
-        'serverPassword': result.password,
-        'username': account.username,
-        'roomName': '匹配房',
-      });
+      router.go(
+        Routes.duelRoom,
+        extra: <String, Object?>{
+          'uri': Uri.tryParse('wss://${result.address}:$port'),
+          'serverPassword': result.password,
+          'username': account.username,
+          'roomName': '匹配房',
+        },
+      );
     } catch (e) {
       if (token != _token) return;
       _service?.dispose();

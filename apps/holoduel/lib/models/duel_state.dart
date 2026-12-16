@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../fx/fx_engine.dart';
+import '../vfx/vfx_engine.dart';
 import '../theme/duel_theme.dart';
 import 'duel_card.dart';
 
@@ -71,11 +71,11 @@ class RebirthRequest {
 }
 
 class DuelState extends ChangeNotifier {
-  DuelState({FxEngine? fx, Random? rng})
-      : fx = fx ?? FxEngine(),
+  DuelState({VfxEngine? vfx, Random? rng})
+      : vfx = vfx ?? VfxEngine(),
         _rng = rng ?? Random();
 
-  final FxEngine fx;
+  final VfxEngine vfx;
   final Random _rng;
 
   GameMode mode = GameMode.ai;
@@ -305,7 +305,7 @@ class DuelState extends ChangeNotifier {
     side(s).mon[i] = card;
     if (!special) side(s).summoned = true;
     final key = zoneKey(s, 'mon', i);
-    fx
+    vfx
       ..burstAt(key, [DuelTheme.goldHi, DuelTheme.gold], n: 20, pow: 5)
       ..ringAt(key, DuelTheme.goldHi, max: 90);
     notifyListeners();
@@ -314,13 +314,13 @@ class DuelState extends ChangeNotifier {
   void setTrap(Side s, int i, DuelCard card) {
     card.faceDown = true;
     side(s).st[i] = card;
-    fx.ringAt(zoneKey(s, 'st', i), DuelTheme.cyan, max: 70);
+    vfx.ringAt(zoneKey(s, 'st', i), DuelTheme.cyan, max: 70);
     notifyListeners();
   }
 
   Future<void> castSpell(Side s, DuelCard card, {bool ai = false}) async {
     popup('⛓ 连锁发动 ${card.name}');
-    fx
+    vfx
       ..ringAt('field_center', DuelTheme.spell, max: 120)
       ..flash(const Color(0x142EE8A0));
     notifyListeners();
@@ -330,7 +330,7 @@ class DuelState extends ChangeNotifier {
       case 'solar':
         st.lp += 1500;
         popup('+1500', side: s, good: true);
-        fx.pillarAt('plate_${s.name}', [const Color(0xFF5CFFB0), const Color(0xFFB6FFE3)]);
+        vfx.pillarAt('plate_${s.name}', [const Color(0xFF5CFFB0), const Color(0xFFB6FFE3)]);
       case 'time':
         await drawCard(s);
         await _sleep(180);
@@ -340,11 +340,11 @@ class DuelState extends ChangeNotifier {
         popup('全场 ATK +800');
         for (var i = 0; i < 5; i++) {
           if (st.mon[i] != null) {
-            fx.pillarAt(zoneKey(s, 'mon', i), [DuelTheme.goldHi, DuelTheme.gold]);
+            vfx.pillarAt(zoneKey(s, 'mon', i), [DuelTheme.goldHi, DuelTheme.gold]);
           }
         }
       case 'voidhole':
-        fx
+        vfx
           ..flash(const Color(0x4D783CC8))
           ..ringAt('field_center', const Color(0xFFB45AFF), max: 260);
         popup('◉ 湮灭黑洞 !');
@@ -395,7 +395,7 @@ class DuelState extends ChangeNotifier {
     side(otherSide(s)).kills++;
     st.grave.add(card);
     final key = zoneKey(s, 'mon', i);
-    fx
+    vfx
       ..burstAt(key, [DuelTheme.goldHi, const Color(0xFFFF9A2E), Colors.white], n: 36, pow: 8)
       ..ringAt(key, DuelTheme.goldHi, max: 130)
       ..flash(const Color(0x24FFE9A8));
@@ -407,7 +407,7 @@ class DuelState extends ChangeNotifier {
     side(target).lp = (side(target).lp - amt).clamp(0, 99999);
     side(attacker).damageDealt += amt;
     popup('-$amt', side: target);
-    if (amt >= 2000) fx.shake();
+    if (amt >= 2000) vfx.shake();
     notifyListeners();
   }
 
@@ -454,7 +454,7 @@ class DuelState extends ChangeNotifier {
         trapCard.faceDown = false;
         notifyListeners();
         popup('⛓ ${trapCard.name} 发动 !');
-        fx
+        vfx
           ..burstAt(zoneKey(dSide, 'st', ti), [DuelTheme.trap, const Color(0xFFFFB6EF)], n: 24, pow: 6)
           ..flash(const Color(0x29E84BD8));
         await _sleep(700);
@@ -480,11 +480,11 @@ class DuelState extends ChangeNotifier {
     final fromKey = zoneKey(aSide, 'mon', aIdx);
     if (dIdx == null) {
       final toKey = 'plate_${dSide.name}';
-      fx.beam(fromKey, toKey, _beamColor(a.id));
+      vfx.beam(fromKey, toKey, _beamColor(a.id));
       await _sleep(220);
       dealDamage(aSide, dSide, effAtk(aSide, a));
-      final p = fx.anchor(toKey);
-      if (p != null) fx.ring(p, DuelTheme.crimson, max: 120);
+      final p = vfx.anchor(toKey);
+      if (p != null) vfx.ring(p, DuelTheme.crimson, max: 120);
     } else {
       final d = dst.mon[dIdx];
       if (d == null) {
@@ -492,7 +492,7 @@ class DuelState extends ChangeNotifier {
         return;
       }
       final toKey = zoneKey(dSide, 'mon', dIdx);
-      fx.beam(fromKey, toKey, _beamColor(a.id));
+      vfx.beam(fromKey, toKey, _beamColor(a.id));
       await _sleep(220);
       var aDead = false;
       var dDead = false;
@@ -701,7 +701,7 @@ class DuelState extends ChangeNotifier {
 
   @override
   void dispose() {
-    fx.dispose();
+    vfx.dispose();
     super.dispose();
   }
 }

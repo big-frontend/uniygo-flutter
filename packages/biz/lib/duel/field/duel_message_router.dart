@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:applog/console.dart' as console;
-import 'package:biz/duel_service.dart';
 
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -9,13 +8,12 @@ import 'package:duelink/duelink.dart';
 
 import '../states/duel_notice.dart';
 import '../states/random_event_state.dart';
-import '../states/select_state.dart';
 import 'card_confirm_provider.dart';
 import '../states/duel_board_state.dart';
 import 'duel_board_provider.dart';
 import 'duel_card_info_provider.dart';
 import 'duel_chain_provider.dart';
-import 'duel_effect_provider.dart';
+import 'duel_lp_provider.dart';
 import 'duel_shuffle_provider.dart';
 import '../states/duel_field_helpers.dart';
 import '../states/duel_status_state.dart';
@@ -46,7 +44,6 @@ part 'duel_message_router.g.dart';
 @Riverpod(keepAlive: true)
 class DuelMessageRouter extends _$DuelMessageRouter {
   StreamSubscription<YgoStocMsg>? _msgSub;
-  String? Function(DuelPhase phase)? _phaseLabel;
 
   /// 消息节奏泵：观战追赶/开局爆发时把消息摊平成自适应节奏逐条消费；
   /// 空闲时 0ms 直通。start() 重建，随订阅一起回收。
@@ -133,8 +130,8 @@ class DuelMessageRouter extends _$DuelMessageRouter {
   /// 只读 status 事实（status 子状态）：胜负结果是 status 字段。
   DuelStatusState get _status => ref.read(duelStatusProvider);
 
-  /// 四个子 notifier：只写自己那部分字段的 handler 直接落在对应子 notifier，
-  /// 跨 provider 的复合消息交给 [_orchestrator] 按顺序分发。
+  /// 各子 notifier：只写自己那部分字段的 handler 直接落在对应子 notifier，
+  /// 跨 provider 的复合消息交给本编排层按顺序分发。
   DuelBoardNotifier get _boardN => ref.read(duelBoardProvider.notifier);
 
   /// 卡信息加载/缓存另立 provider。
@@ -143,7 +140,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
 
   DuelStatusNotifier get _statusN => ref.read(duelStatusProvider.notifier);
 
-  DuelEffectNotifier get _effectN => ref.read(duelEffectProvider.notifier);
+  DuelLpNotifier get _lpN => ref.read(duelLpProvider.notifier);
 
   /// 洗切动效信号（纯表现 tick）：主卡组 / 额外卡组 / 手牌。
   DuelShuffleNotifier get _shuffleN => ref.read(duelShuffleProvider.notifier);
@@ -168,7 +165,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
   StringsService get _strings => ref.read(stringsServiceProvider);
   YgoSoundService get _sound => ref.read(ygoSoundServiceProvider);
   YgoSettingsNotifier get _settingsN => ref.read(ygoSettingsProvider.notifier);
-  YgoSettings get _settings => ref.read(ygoSettingsProvider);
+  YgoSettingsState get _settings => ref.read(ygoSettingsProvider);
   IDuelService get _service => ref.read(duelServiceProvider);
 
   @override
@@ -192,8 +189,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
   /// 用于「xx 开始。」的战报文案；不传则跳过阶段日志。
   ///
   /// 可重入：重复调用先取消旧订阅再重建，避免同一消息被分发两次。
-  void start({String? Function(DuelPhase phase)? phaseLabel}) {
-    _phaseLabel = phaseLabel;
+  void start() {
     _cancelSubscriptions();
     _isObserverDuel = false;
 
@@ -279,11 +275,6 @@ class DuelMessageRouter extends _$DuelMessageRouter {
     pump.enqueue(msg);
   }
 
-  void _passIfStalling() {
-
-
-  }
-
   /// 泵消费入口：silent（观战「跳到当前局面」清场）时压掉音效。
   /// suppress 置位/复位在同一同步代码段内完成，无 await 交错，
   /// 不会影响共享实例上的其它音效。
@@ -329,34 +320,26 @@ class DuelMessageRouter extends _$DuelMessageRouter {
       return;
     }
     switch (gameMsg.func) {
-      // 决斗事件 start
+      // 决斗生命周期 start
       case MSG_START: // 对局开始（首局或 Match 局间）
         console.log(
           'handleServerMessage: MSG_START（对局开始） innerMsg=${gameMsg.innerMsg}',
         );
-        // 新对局开始（首局或 Match 局间）：先清空上一局的作答/展示/浮层，
-        // 避免 Match 局间状态串台，再由 handleStart 写入新局初始事实。
-        _selectN.resetForNewDuel();
-        _confirmN.resetForNewDuel();
-        // 战报**不**清：复盘与结算页要看得到本局全部记录，跨局由
-        // [maxDuelLogs] 上限兜底（房间内累积）。
-        // 随机判定层是一次性揭示，跨局残留会飘进新一局，这里收掉。
-        _randomN.dismiss();
-        _inspectorN.clearLocalUi();
 
         /// MSG_START（首局或 Match 局间）：事实(state)全部重置后清表现残留。
         ///
-        /// 顺序：board（身份/卡组/场地）→ status（LP/回合/结果）→ effect（动画
-        /// 队列信号）→ chain（连锁栈）→ 战报。先写事实再清表现，避免表现层
+        /// 顺序：board（身份/卡组/场地及场地表现）→ status（回合/结果）→ lp（LP）
+        /// → chain（连锁栈）→ 战报。先写事实再清表现，避免表现层
         /// 在新快照到达前先收到一个「空表现 + 旧事实」的中间态。
         final msg = innerMsg as MsgStart;
         _boardN.applyStart(msg);
+        _inspectorN.applyStart(msg);
         _selectN.applyStart(msg);
         _shuffleN.applyStart(msg);
         _confirmN.applyStart(msg);
         _statusN.applyStart(msg);
+        _lpN.applyStart(msg);
         _randomN.applyStart(msg);
-        _effectN.applyStart(msg);
         _chainN.clearForNewDuel();
         _logN.addLog('决斗开始。');
         _sound.playDuelStart();
@@ -366,16 +349,14 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           'handleServerMessage: MSG_WIN（决出胜负） innerMsg=${gameMsg.innerMsg}',
         );
 
-        /// MSG_WIN：先停表（hud 计时 / effect 战斗演出），再落胜负结果。
+        /// MSG_WIN：先停表（hud 计时 / board 战斗演出），再落胜负结果。
         ///
         /// 定时器分属两个 notifier，必须由本层统一回收：任何一方继续跑，
         /// 都会在胜负已分后继续写状态（倒计时数字还在跳 / 900ms 后清演出）。
         final msg = innerMsg as MsgWin;
         _statusN.cancelTimeLimitTimer();
-        _effectN.cancelBattlePresentationTimer();
+        _boardN.cancelBattlePresentationTimer();
         _statusN.applyWin(msg);
-        final didWin = msg.winPlayer == _statusN.myController;
-        _logN.addLog(didWin ? '决斗胜利。' : '决斗失败。');
         // 只有本机真正获胜时才播放胜利音效（失败/投降不播）。
         if (_status.duelResult?['didWin'] == true) {
           _sound.playDuelWin();
@@ -400,18 +381,45 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         // MSG_SELECT_IDLE_CMD / MSG_SELECT_BATTLE_CMD 驱动，这里不做本地推断。
         final phaseMsg = innerMsg as MsgNewPhase;
         final phase = DuelPhase.of(phaseMsg.rawPhase);
-        final phaseName = _phaseLabel?.call(phase);
-        if (phaseName?.isNotEmpty == true) _logN.addLog('$phaseName 开始。');
-        _statusN.setPhaseFromStream(phase, phaseName);
+        _logN.addLog('${phase.desc} 开始。');
+        _statusN.setPhaseFromStream(phase);
         _sound.playNewPhase();
         break;
+      case MSG_TAG_SWAP: // Tag 换人
+        console.log(
+          'handleServerMessage: MSG_TAG_SWAP（Tag 换人） innerMsg=${gameMsg.innerMsg}',
+        );
+        {
+          final msg = innerMsg as MsgTagSwap;
+          _boardN.applyTagSwap(msg);
+          // topCode 是「换人后公开的卡组顶」，披露语义归确认层。
+          _confirmN.setDeckTop(player: msg.player, code: msg.topCode);
+          // 换人：手牌重排 + 卡组顶公开 + 计数变化一起演出。
+          _statusN.handleTagSwap(msg.player);
+          _logN.addLog('Tag 换人。', player: msg.player);
+          _logN.showNotice('Tag 换人：队友上场', kind: DuelNoticeKind.info);
+        }
+        break;
+      case MSG_MATCH_KILL: // Match Kill 直接赢得整场 Match（三局两胜制比赛）的特殊效果，如胜利龙
+        console.log(
+          'handleServerMessage: MSG_MATCH_KILL（Match Kill） innerMsg=${gameMsg.innerMsg}',
+        );
+        final matchKillValue = (innerMsg as MsgMatchKill).value;
+        _logN.showNotice(
+          '比赛结束标记：$matchKillValue',
+          kind: DuelNoticeKind.warning,
+        );
+        _statusN.handleMatchKill(matchKillValue);
+        break;
+      // 决斗生命周期 end
+      // 卡片操作事件 start
       case MSG_DRAW: // 抽牌
         {
           console.log(
             'handleServerMessage: MSG_DRAW（抽牌） innerMsg=${gameMsg.innerMsg}',
           );
 
-          /// MSG_DRAW：手牌/卡组计数归 board，抽卡动画事件归 effect。
+          /// MSG_DRAW：手牌/卡组计数与抽卡动画事件都归 board。
           ///
           /// 动画事件的卡密由 board 算好（对方抽卡为 0 占位，隐私边界在 board），
           /// turnCount 取自 hud。
@@ -419,7 +427,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           final codes = _boardN.applyDraw(msg);
           // 抽走的可能就是公开的卡组顶：该侧顶卡信息作废。
           _confirmN.clearDeckTopFor(msg.player);
-          _effectN.emitDrawAnimation(
+          _boardN.emitDrawAnimation(
             player: msg.player,
             codes: codes,
             // turnCount 是 hud 字段：read 取值（不 watch、不碰 notifier 的
@@ -430,32 +438,92 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         }
         _sound.playCardDraw();
         break;
+      case MSG_BATTLE: // 战斗结算
+        console.log(
+          'handleServerMessage: MSG_BATTLE（战斗结算） innerMsg=${gameMsg.innerMsg}',
+        );
+
+        /// MSG_BATTLE：攻守写回 board，演出信息牌也由 board 持有。
+        ///
+        /// 顺序不能反：演出牌的名字/攻守是照场上（board）最新卡面算的。
+        final msg = innerMsg as MsgBattle;
+        _boardN.applyBattle(msg);
+        console.log(
+          'MSG_BATTLE: atk=${msg.attacker.controller}/${msg.attacker.location}/${msg.attacker.sequence} '
+          'A=${msg.attackerAttack} D=${msg.attackerDefense} P=${msg.attackerPosition}; '
+          'def=${msg.defender.controller}/${msg.defender.location}/${msg.defender.sequence} '
+          'A=${msg.defenderAttack} D=${msg.defenderDefense} P=${msg.defenderPosition}; '
+          'hasDefender=${msg.hasDefender}',
+        );
+        _boardN.applyBattlePresentation(msg);
+        final presentation = _board.battlePresentation;
+        final attackerZoneKey = _board.battlePresentation?.attackerZoneKey;
+        // 攻击方归属：由攻击方槽位的控制者解析玩家名前缀。
+        final attackerController = ref
+            .read(duelBoardProvider)
+            .fieldCards[attackerZoneKey]
+            ?.controller;
+        if (msg.hasDefender) {
+          _logN.addLog(
+            '${presentation?.attackerName} ${_battleValueLabel(msg.attackerAttack, msg.attackerDefense, msg.attackerPosition)} '
+            'VS '
+            '${presentation?.defenderName} ${_battleValueLabel(msg.defenderAttack, msg.defenderDefense, msg.defenderPosition)}。',
+            player: attackerController,
+          );
+        } else {
+          _logN.addLog(
+            '${presentation?.attackerName} 进行直接攻击结算。',
+            player: attackerController,
+          );
+        }
+        _sound.playBattle();
+        break;
 
       case MSG_BECOME_TARGET: // 成为效果对象
+        final msg = innerMsg as MsgBecomeTarget;
         console.log(
-          'handleServerMessage: MSG_BECOME_TARGET（成为效果对象） innerMsg=${gameMsg.innerMsg}',
+          'handleServerMessage: MSG_BECOME_TARGET（成为效果对象） innerMsg=${msg}',
         );
-        _effectN.handleBecomeTarget(innerMsg as MsgBecomeTarget);
+        _logN.addLog('${msg.count} 张卡成为效果对象。');
         break;
       case MSG_ATTACK: // 攻击宣言
         console.log(
           'handleServerMessage: MSG_ATTACK（攻击宣言） innerMsg=${gameMsg.innerMsg}',
         );
-        _effectN.handleAttack(innerMsg);
+        final msg = gameMsg.innerMsg as MsgAttack;
+        _boardN.handleAttack(innerMsg);
+        final to = _board.lastAttackTo;
+        final attackerName = _board.battlePresentation?.attackerName;
+        if (to != null) {
+          final targetName = _boardN.fieldCardName(to);
+          _logN.addLog(
+            '$attackerName 攻击 $targetName。',
+            player: msg.attacker.controller,
+          );
+        } else {
+          _logN.addLog(
+            '$attackerName 发动直接攻击。',
+            player: msg.attacker.controller,
+          );
+        }
         _sound.playAttack();
         break;
       case MSG_ATTACK_DISABLE: // 攻击被无效
         console.log(
           'handleServerMessage: MSG_ATTACK_DISABLE（攻击被无效） innerMsg=${gameMsg.innerMsg}',
         );
-        _effectN.handleAttackDisabled();
+        _logN.addLog('此次攻击无效。');
+        _lpN.handleDamageStepEnd();
+        _boardN.scheduleBattlePresentationClear(
+          delay: const Duration(milliseconds: 600),
+        );
         break;
       case MSG_SUMMONING: // 正在召唤
         console.log(
           'handleServerMessage: MSG_SUMMONING（正在召唤） innerMsg=${gameMsg.innerMsg}',
         );
         final summonMsg = innerMsg as MsgSummoning;
-        final name = _effectN.handleSummoning(summonMsg);
+        final name = _boardN.handleSummoning(summonMsg);
         _logN.addLog('正在召唤 $name。', player: summonMsg.location.controller);
         _sound.playSummon();
         break;
@@ -463,43 +531,65 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         console.log(
           'handleServerMessage: MSG_SUMMONED（召唤完成） innerMsg=${gameMsg.innerMsg}',
         );
-        _effectN.handleSummonFinished('召唤');
+        _boardN.handleSummonFinished('召唤');
+        final key = _board.lastSummonKey;
+        final name = key != null
+            ? ref.read(duelBoardProvider).fieldCards[key]?.name ?? '怪兽'
+            : '怪兽';
+        final player = key != null ? _board.fieldCards[key]?.controller : null;
+        _logN.addLog('$name 召唤成功。', player: player);
         break;
       case MSG_SP_SUMMONING: // 正在特殊召唤
         console.log(
           'handleServerMessage: MSG_SP_SUMMONING（正在特殊召唤） innerMsg=${gameMsg.innerMsg}',
         );
         final msg = innerMsg as MsgSpSummoning;
-        _effectN.handleSummonPreparing(
+        _boardN.handleSummonPreparing(
           msg.code,
           msg.location,
           actionLabel: '特殊召唤',
         );
         _sound.playSpecialSummon();
+        final name = _cardInfoN.getCardInfo(msg.code)?.name ?? '怪兽';
+        _logN.addLog('正在特殊召唤 $name。', player: msg.location.controller);
         break;
       case MSG_SP_SUMMONED: // 特殊召唤完成
         console.log(
           'handleServerMessage: MSG_SP_SUMMONED（特殊召唤完成） innerMsg=${gameMsg.innerMsg}',
         );
-        _effectN.handleSummonFinished('特殊召唤');
+        _boardN.handleSummonFinished('特殊召唤');
+        final key = _board.lastSummonKey;
+        final name = key != null
+            ? ref.read(duelBoardProvider).fieldCards[key]?.name ?? '怪兽'
+            : '怪兽';
+        final player = key != null ? _board.fieldCards[key]?.controller : null;
+        _logN.addLog('$name 特殊召唤。', player: player);
         break;
       case MSG_FLIP_SUMMONING: // 正在反转召唤
         console.log(
           'handleServerMessage: MSG_FLIP_SUMMONING（正在反转召唤） innerMsg=${gameMsg.innerMsg}',
         );
         final msg = innerMsg as MsgFlipSummoning;
-        _effectN.handleSummonPreparing(
+        _boardN.handleSummonPreparing(
           msg.code,
           msg.location,
           actionLabel: '反转召唤',
         );
         _sound.playFlipSummon();
+        final name = _cardInfoN.getCardInfo(msg.code)?.name ?? '怪兽';
+        _logN.addLog('正在反转召唤 $name。', player: msg.location.controller);
         break;
       case MSG_FLIP_SUMMONED: // 反转召唤完成
         console.log(
           'handleServerMessage: MSG_FLIP_SUMMONED（反转召唤完成） innerMsg=${gameMsg.innerMsg}',
         );
-        _effectN.handleSummonFinished('反转召唤');
+        _boardN.handleSummonFinished('反转召唤');
+        final key = _board.lastSummonKey;
+        final name = key != null
+            ? ref.read(duelBoardProvider).fieldCards[key]?.name ?? '怪兽'
+            : '怪兽';
+        final player = key != null ? _board.fieldCards[key]?.controller : null;
+        _logN.addLog('$name 反转召唤。', player: player);
         break;
       case MSG_POS_CHANGE: // 表示形式变更
         console.log(
@@ -516,10 +606,11 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         break;
 
       case MSG_SET: // 盖放卡片
-        console.log(
-          'handleServerMessage: MSG_SET（盖放卡片） innerMsg=${gameMsg.innerMsg}',
-        );
-        _effectN.handleSet(innerMsg as MsgSet);
+        final msg = innerMsg as MsgSet;
+        console.log('handleServerMessage: MSG_SET（盖放卡片） innerMsg=${msg}');
+        final name = _cardInfoN.getCardInfo(msg.code)?.name ?? '卡片';
+        _logN.addLog('$name 已盖放。', player: msg.location.controller);
+        _boardN.handleSet(msg);
         _sound.playSetCard();
         break;
       case MSG_ADD_COUNTER: // 放置指示物
@@ -556,21 +647,6 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           _logN.showNotice(text);
         }
         break;
-
-      case MSG_BATTLE: // 战斗结算
-        console.log(
-          'handleServerMessage: MSG_BATTLE（战斗结算） innerMsg=${gameMsg.innerMsg}',
-        );
-
-        /// MSG_BATTLE：攻守写回 board，演出信息牌 + 战报走 effect。
-        ///
-        /// 顺序不能反：演出牌的名字/攻守是照场上（board）最新卡面算的。
-        final msg = innerMsg as MsgBattle;
-        _boardN.applyBattle(msg);
-        _effectN.applyBattlePresentation(msg);
-        _sound.playBattle();
-        break;
-
       case MSG_EQUIP: // 装备关系
         console.log(
           'handleServerMessage: MSG_EQUIP（装备关系） innerMsg=${gameMsg.innerMsg}',
@@ -586,11 +662,28 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         }
         break;
       case MSG_CARD_TARGET: // 建立取对象关系（如「奈落的落穴」取对象）
-        // 取对象关系（source→target）当前不驱动 UI 高亮，仅记录日志，
+        // 取对象关系（source→target）当前不驱动 UI 高亮，记录到战报与调试日志，
         // 避免落入 default 的 Unhandled 日志刷屏。
         console.log(
           'handleServerMessage: MSG_CARD_TARGET（建立取对象关系） innerMsg=${gameMsg.innerMsg}',
         );
+        {
+          final msg = innerMsg as MsgCardTarget;
+          final sourceName = _cardNameAt(
+            msg.source.controller,
+            msg.source.location,
+            msg.source.sequence,
+          );
+          final targetName = _cardNameAt(
+            msg.target.controller,
+            msg.target.location,
+            msg.target.sequence,
+          );
+          _logN.addLog(
+            '取对象关系：$sourceName → $targetName。',
+            player: msg.source.controller,
+          );
+        }
         break;
       case MSG_CANCEL_TARGET: // 取消取对象
         console.log(
@@ -636,8 +729,23 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         final lp = _boardN.applyReloadField(msg);
         _confirmN.clearDeckTops();
         // 快照里没有该侧时传 null，hud 侧保持现有 LP（与旧的「缺失即保留」一致）。
-        _statusN.applyReloadLp(selfLp: lp.selfLp, opponentLp: lp.opponentLp);
+        _lpN.applyReloadLp(selfLp: lp.selfLp, opponentLp: lp.opponentLp);
         break;
+      case MSG_SWAP: // 场上交换（位置变化由后续 MOVE 体现）
+        console.log(
+          'handleServerMessage: MSG_SWAP（场上交换（位置变化由后续 MOVE 体现）） innerMsg=${gameMsg.innerMsg}',
+        );
+        _logN.addLog('场上卡片交换位置。');
+        _boardN.emitSwap();
+        break;
+      case MSG_SWAP_GRAVE_DECK: // 墓地/卡组交换
+        console.log(
+          'handleServerMessage: MSG_SWAP_GRAVE_DECK（墓地/卡组交换） innerMsg=${gameMsg.innerMsg}',
+        );
+        _logN.addLog('墓地与卡组交换。');
+        _boardN.emitSwapGraveDeck((innerMsg as MsgSwapGraveDeck).player);
+        break;
+
       case MSG_MOVE: // 卡片移动
         console.log(
           'handleServerMessage: MSG_MOVE（卡片移动） innerMsg=${gameMsg.innerMsg}',
@@ -646,7 +754,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         /// MSG_MOVE：场地/区域事实全部由 board 一次合成，随后补抽卡动画。
         ///
         /// 对方「卡组→手牌」走抽卡动画管线（board 返回展示方），其余移动已在
-        /// board 内生成 CardMoveEvent，effect 不再重复发事件。
+        /// board 内生成 CardMoveEvent，抽卡动画事件也由 board 补发。
         final msg = innerMsg as MsgMove;
         final drawPlayer = _boardN.applyMove(msg);
         if ((msg.from.location & CARD_ZONE_DECK) != 0) {
@@ -654,7 +762,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           _confirmN.clearDeckTopFor(msg.from.controller);
         }
         if (drawPlayer != null) {
-          _effectN.emitDrawAnimation(
+          _boardN.emitDrawAnimation(
             player: drawPlayer,
             codes: const [0],
             turnCount: _status.turnCount,
@@ -662,21 +770,6 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         }
         _sound.playCardDestroy();
         break;
-      case MSG_SWAP: // 场上交换（位置变化由后续 MOVE 体现）
-        console.log(
-          'handleServerMessage: MSG_SWAP（场上交换（位置变化由后续 MOVE 体现）） innerMsg=${gameMsg.innerMsg}',
-        );
-        _logN.addLog('场上卡片交换位置。');
-        _effectN.emitSwap();
-        break;
-      case MSG_SWAP_GRAVE_DECK: // 墓地/卡组交换
-        console.log(
-          'handleServerMessage: MSG_SWAP_GRAVE_DECK（墓地/卡组交换） innerMsg=${gameMsg.innerMsg}',
-        );
-        _logN.addLog('墓地与卡组交换。');
-        _effectN.emitSwapGraveDeck((innerMsg as MsgSwapGraveDeck).player);
-        break;
-
       case MSG_SIBYL_NAME: // 神托/回放昵称
         console.log(
           'handleServerMessage: MSG_SIBYL_NAME（神托/回放昵称） innerMsg=${gameMsg.innerMsg}',
@@ -684,48 +777,26 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         {
           final msg = innerMsg as MsgSibylName;
           _logN.addLog('昵称：${msg.name0} / ${msg.name1}。');
-          _effectN.emitSibylName(self: msg.name0, opp: msg.name1);
+          _boardN.emitSibylName(self: msg.name0, opp: msg.name1);
         }
         break;
+      // 卡片操作事件 start
 
-      case MSG_TAG_SWAP: // Tag 换人
-        console.log(
-          'handleServerMessage: MSG_TAG_SWAP（Tag 换人） innerMsg=${gameMsg.innerMsg}',
-        );
-        {
-          final msg = innerMsg as MsgTagSwap;
-          _boardN.applyTagSwap(msg);
-          // topCode 是「换人后公开的卡组顶」，披露语义归确认层。
-          _confirmN.setDeckTop(player: msg.player, code: msg.topCode);
-          // 换人：手牌重排 + 卡组顶公开 + 计数变化一起演出。
-          _effectN.emitTagSwap(msg.player);
-          _logN.addLog('Tag 换人。', player: msg.player);
-          _logN.showNotice('Tag 换人：队友上场', kind: DuelNoticeKind.info);
-        }
-        break;
-      case MSG_MATCH_KILL: // Match Kill
-        console.log(
-          'handleServerMessage: MSG_MATCH_KILL（Match Kill） innerMsg=${gameMsg.innerMsg}',
-        );
-        final matchKillValue = (innerMsg as MsgMatchKill).value;
-        _logN.showNotice(
-          '比赛结束标记：$matchKillValue',
-          kind: DuelNoticeKind.warning,
-        );
-        _effectN.emitMatchKill(matchKillValue);
-        break;
       case MSG_AI_NAME: // AI 名称
         final aiName = (innerMsg as MsgAiName).name;
         _logN.addLog('AI：$aiName。');
-        _effectN.emitAiName(aiName);
+        _boardN.emitAiName(aiName);
         break;
-      // 决斗事件 end
+
       // lp 变化 start
       case MSG_DAMAGE_STEP_START: // 伤害步骤开始
+        final msg = innerMsg as MsgDamageStepStart;
         console.log(
-          'handleServerMessage: MSG_DAMAGE_STEP_START（伤害步骤开始） innerMsg=${gameMsg.innerMsg}',
+          'handleServerMessage: MSG_DAMAGE_STEP_START（伤害步骤开始） innerMsg=${msg}',
         );
-        _effectN.handleDamageStepStart();
+        _logN.addLog('进入伤害步骤。');
+        _boardN.cancelBattlePresentationTimer();
+        _lpN.handleDamageStepStart();
         _sound.playDamageStep();
         break;
       case MSG_DAMAGE: // 受到伤害
@@ -734,14 +805,17 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         );
         final msg = innerMsg as MsgDamage;
         _logN.addLog('受到 ${msg.value} 点伤害。', player: msg.player);
-        _statusN.handleDamage(innerMsg);
+        _lpN.handleDamage(innerMsg);
         _sound.playDamage();
         break;
       case MSG_DAMAGE_STEP_END: // 伤害步骤结束
+        final msg = innerMsg as MsgDamageStepEnd;
         console.log(
-          'handleServerMessage: MSG_DAMAGE_STEP_END（伤害步骤结束） innerMsg=${gameMsg.innerMsg}',
+          'handleServerMessage: MSG_DAMAGE_STEP_END（伤害步骤结束） innerMsg=${msg}',
         );
-        _effectN.handleDamageStepEnd();
+        _logN.addLog('伤害步骤结束。');
+        _lpN.handleDamageStepEnd();
+        _boardN.scheduleBattlePresentationClear();
         break;
       case MSG_RECOVER: // 生命回复
         console.log(
@@ -749,14 +823,14 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         );
         final msg = innerMsg as MsgRecover;
         _logN.addLog('回复了 ${msg.value} 点生命值。', player: msg.player);
-        _statusN.handleRecover(innerMsg);
+        _lpN.handleRecover(innerMsg);
         _sound.playRecover();
         break;
       case MSG_LP_UPDATE: // 生命值同步
         console.log(
           'handleServerMessage: MSG_LP_UPDATE（生命值同步） innerMsg=${gameMsg.innerMsg}',
         );
-        _statusN.handleLpUpdate(innerMsg);
+        _lpN.handleLpUpdate(innerMsg);
         break;
       case MSG_PAY_LP_COST: // 支付生命值费用
         console.log(
@@ -764,7 +838,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         );
         final msg = innerMsg as MsgPayLpCost;
         _logN.addLog('支付了 ${msg.value} 点生命值。', player: msg.player);
-        _statusN.handlePayLife(innerMsg);
+        _lpN.handlePayLife(innerMsg);
         _sound.playDamage();
         break;
       // lp 变化 end
@@ -785,9 +859,10 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         );
         final msg = innerMsg as MsgShuffleDeck;
         _logN.addLog('洗切了卡组。', player: msg.player);
-        // 内容归洗切层，粒子动效 tick 归 effect（与 MSG_DRAW 的分工一致）。
-        _shuffleN.applyDeckShuffle(msg.player);
-        _effectN.applyDeckShuffle(msg.player);
+        _shuffleN.applyDeckShuffle(
+          msg.player,
+          myController: _board.myController,
+        );
         _confirmN.clearDeckTopFor(msg.player);
         _sound.playShuffleDeck();
         break;
@@ -796,19 +871,20 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           'handleServerMessage: MSG_SHUFFLE_HAND（洗切手牌） innerMsg=${gameMsg.innerMsg}',
         );
         MsgShuffleHand msg = innerMsg as MsgShuffleHand;
-        // 手牌内容归 board（事实），洗切记录归 shuffle，抖动动效归 effect。
+        // 手牌内容归 board（事实），洗切状态与抖动信号归 shuffle。
         _boardN.applyShuffleHand(msg);
         _shuffleN.applyHandShuffle(msg.player);
-        _effectN.emitHandShuffle(msg.player);
         break;
       case MSG_SHUFFLE_EXTRA: // 洗额外卡组
         console.log(
           'handleServerMessage: MSG_SHUFFLE_EXTRA（洗额外卡组） innerMsg=${gameMsg.innerMsg}',
         );
         final msg = innerMsg as MsgShuffleExtra;
-        // 内容归洗切层；战报与动效 tick 仍在 effect（本消息由 effect 记战报）。
-        _shuffleN.applyExtraShuffle(msg.player);
-        _effectN.handleShuffleExtra(msg);
+        _logN.addLog('洗切了额外卡组（${msg.count} 张）。', player: msg.player);
+        _shuffleN.applyExtraShuffle(
+          msg.player,
+          myController: _board.myController,
+        );
         break;
       case MSG_SHUFFLE_SET_CARD: // 盖卡洗切
         console.log(
@@ -825,12 +901,8 @@ class DuelMessageRouter extends _$DuelMessageRouter {
             'overlay=${msg.overlayLocations.length}',
           );
         }
-        // 内容（哪些盖卡换了位置、属于哪个区域）归洗切层，动效 tick 归 effect。
+        // 内容与换位信号（哪些盖卡换了位置、属于哪个区域）归洗切层。
         _shuffleN.applySetCardShuffle(msg);
-        _effectN.emitSetCardShuffle([
-          ...msg.fromLocations,
-          ...msg.overlayLocations,
-        ]);
         // count 是「洗了几张」，直接进战报。
         _logN.addLog('盖放卡片被洗切（${msg.count} 张）。');
         break;
@@ -841,10 +913,8 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         console.log(
           'handleServerMessage: MSG_REVERSE_DECK（卡组翻转） innerMsg=${msg}',
         );
-        // 翻开展示 = 一次卡片披露：内容与战报归确认层。
-        // 内容归确认层、动效归 effect、战报归 router。
+        // 翻开展示 = 一次卡片披露：内容与动效归确认层，战报归 router。
         _confirmN.handleReverseDeck(msg);
-        _effectN.emitReverseDeck(msg.player);
         _logN.addLog('`${msg.player}` 的卡组翻转展示 ${msg.count} 张。');
         _logN.showNotice('卡组翻开展示 ${msg.count} 张');
         break;
@@ -852,10 +922,9 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         console.log(
           'handleServerMessage: MSG_DECK_TOP（卡组顶变化） innerMsg=${gameMsg.innerMsg}',
         );
-        // 卡组顶被公开 = 一次卡片披露：状态归确认层、动效归 effect、战报归 router。
+        // 卡组顶被公开 = 一次卡片披露：状态与动效归确认层，战报归 router。
         final deckTopMsg = innerMsg as MsgDeckTop;
         _confirmN.handleDeckTop(deckTopMsg);
-        _effectN.emitDeckTopReveal(deckTopMsg.player);
         final deckTopName = _cardInfoN.getCardInfo(deckTopMsg.code)?.name;
         if (deckTopName != null && deckTopName.isNotEmpty) {
           _logN.addLog('卡组顶变为 $deckTopName。', player: deckTopMsg.player);
@@ -904,7 +973,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         final msg = innerMsg as MsgSelectIdleCmd;
         // 进入新的选择阶段时清除残留的动效（如攻击动画被反射镜力中断，怪兽破坏后无 MSG_BATTLE 结算）。
         // 对手的指令题面同样意味着阶段已推进，故这步表现清理放在归属判断之前。
-        _effectN.scheduleBattlePresentationClear();
+        _boardN.scheduleBattlePresentationClear();
         // 归属判断已下沉到 select 层（applyIdleCmd 自己核对 myController）。
         _selectN.applyIdleCmd(msg);
         break;
@@ -915,7 +984,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         final msg = innerMsg as MsgSelectBattleCmd;
         // 进入新的战斗指令选择时，若前一击未进入伤害计算（如怪兽在伤害计算前被效果破坏，
         // 无 MSG_BATTLE 结算），则清除残留的攻击动效。
-        _effectN.scheduleBattlePresentationClear();
+        _boardN.scheduleBattlePresentationClear();
         // 归属判断已下沉到 select 层（applyBattleCmd 自己核对 myController）。
         _selectN.applyBattleCmd(msg);
         break;
@@ -1267,5 +1336,10 @@ class DuelMessageRouter extends _$DuelMessageRouter {
     final code = _boardN.cardCodeAt(controller, location, sequence);
     if (code <= 0) return '卡片';
     return _cardInfoN.getCardInfo(code)?.name ?? '卡片';
+  }
+
+  String _battleValueLabel(int attack, int defense, int? position) {
+    final isDefense = position != null && (position & 0x0c) != 0;
+    return isDefense ? 'DEF $defense' : 'ATK $attack';
   }
 }

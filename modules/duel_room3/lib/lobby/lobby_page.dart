@@ -1,11 +1,10 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:biz/duel/states/duel_field_helpers.dart' show teamOfSeat;
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
-import 'package:biz/service_providers.dart';
+import 'package:biz/route.dart';
 import 'package:biz/widgets/banlist_detail_dialog.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
 import 'package:resource_data/lf_table.dart';
@@ -404,24 +403,7 @@ class _WaitingTopBar extends ConsumerWidget {
             icon: Icons.settings_outlined,
             color: duelMuted,
             onTap: () {
-              final open = ref.read(showYgoSettingsDialogProvider);
-              if (open == null) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('设置功能不可用')));
-                return;
-              }
-              final notifier = ref.read(duelRoomProvider.notifier);
-              // 传当前房间值 + 即时回调：改完立刻作用到本局等候厅。
-              open(
-                context,
-                autoHand: room.autoHandEnabled,
-                autoTurnOrder: room.autoTurnOrderEnabled,
-                onAutoHandChanged: (v) =>
-                    unawaited(notifier.setAutoHandEnabled(v)),
-                onAutoTurnOrderChanged: (v) =>
-                    unawaited(notifier.setAutoTurnOrderEnabled(v)),
-              );
+              context.push(Routes.settings);
             },
           ),
         ],

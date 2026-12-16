@@ -1,20 +1,27 @@
-import 'package:flutter/widgets.dart';
+import 'ai_settings.dart';
+import 'duel_room_renderer.dart';
 
 /// 决斗相关的全局设置项（跨对局持久化）。
 ///
-/// 契约定义在 biz（共享层）而非 duel_room2，使「设置 UI / 持久化包」
-/// 与「对局包」能双向消费而不产生包间依赖：
-/// - duel_room2 只依赖 biz 里的 provider 契约，不依赖设置包；
-/// - 具体持久化与设置弹窗由宿主 app（uniygopro）经
-///   registerAppLevelOverrides（见 service_providers.dart）注入
-///   modules/ygo_settings 的实现。
-class YgoSettings {
-  const YgoSettings({
+/// 定义与 SharedPreferences 持久化都在 biz（共享层），使「设置 UI」
+/// 与「对局包」能消费而不产生包间依赖：
+/// - 各模块只依赖 biz 里的 provider，不依赖设置包；
+/// - 设置页面由宿主在路由表注册到 Routes.settings，其他模块通过
+///   `context.push(Routes.settings)` 打开。
+class YgoSettingsState {
+  const YgoSettingsState({
     this.showChain1Animation = false,
     this.autoMonsterPosition = false,
     this.autoSpellTrapPosition = false,
     this.spectateJumpToCurrent = false,
     this.replaySpeedFactor = 1.0,
+    this.autoHand = false,
+    this.autoTurnOrder = false,
+    this.fullscreen = true,
+    this.soundEnabled = true,
+    this.aiServer233 = false,
+    this.aiModel = AiModel.onDevice,
+    this.duelRoomRenderer = DuelRoomRenderer.room2d,
   });
 
   /// 连锁 1 也显示连锁叠层动画（默认只显示 2 张及以上）。
@@ -34,16 +41,47 @@ class YgoSettings {
   /// 「跳到当前局面」模式下无效。
   final double replaySpeedFactor;
 
-  static const defaults = YgoSettings();
+  /// 等候厅：自动猜拳（开启后快速随机出拳）。
+  final bool autoHand;
 
-  YgoSettings copyWith({
+  /// 等候厅：自动选择先后手（开启后立即随机选择）。
+  final bool autoTurnOrder;
+
+  /// 全屏（沉浸式）显示。
+  final bool fullscreen;
+
+  /// 音效总开关。
+  final bool soundEnabled;
+
+  /// AI 来源：是否使用 233 服 AI（false = 本地 AI）。
+  final bool aiServer233;
+
+  /// 本地 AI 推理模型。
+  final AiModel aiModel;
+
+  /// 决斗房渲染实现（2D / 3D）。
+  final DuelRoomRenderer duelRoomRenderer;
+
+  AiSettings get aiSettings =>
+      AiSettings(useServer233: aiServer233, model: aiModel);
+
+  static const defaults = YgoSettingsState();
+
+  YgoSettingsState copyWith({
     bool? showChain1Animation,
     bool? autoMonsterPosition,
     bool? autoSpellTrapPosition,
     bool? spectateJumpToCurrent,
     double? replaySpeedFactor,
+    bool? autoHand,
+    bool? autoTurnOrder,
+    bool? fullscreen,
+    bool? soundEnabled,
+    bool? aiServer233,
+    AiModel? aiModel,
+    DuelRoomRenderer? duelRoomRenderer,
   }) {
-    return YgoSettings(
+    return YgoSettingsState(
       showChain1Animation: showChain1Animation ?? this.showChain1Animation,
       autoMonsterPosition: autoMonsterPosition ?? this.autoMonsterPosition,
       autoSpellTrapPosition:
@@ -51,17 +89,31 @@ class YgoSettings {
       spectateJumpToCurrent:
           spectateJumpToCurrent ?? this.spectateJumpToCurrent,
       replaySpeedFactor: replaySpeedFactor ?? this.replaySpeedFactor,
+      autoHand: autoHand ?? this.autoHand,
+      autoTurnOrder: autoTurnOrder ?? this.autoTurnOrder,
+      fullscreen: fullscreen ?? this.fullscreen,
+      soundEnabled: soundEnabled ?? this.soundEnabled,
+      aiServer233: aiServer233 ?? this.aiServer233,
+      aiModel: aiModel ?? this.aiModel,
+      duelRoomRenderer: duelRoomRenderer ?? this.duelRoomRenderer,
     );
   }
 
   @override
   bool operator ==(Object other) =>
-      other is YgoSettings &&
+      other is YgoSettingsState &&
       other.showChain1Animation == showChain1Animation &&
       other.autoMonsterPosition == autoMonsterPosition &&
       other.autoSpellTrapPosition == autoSpellTrapPosition &&
       other.spectateJumpToCurrent == spectateJumpToCurrent &&
-      other.replaySpeedFactor == replaySpeedFactor;
+      other.replaySpeedFactor == replaySpeedFactor &&
+      other.autoHand == autoHand &&
+      other.autoTurnOrder == autoTurnOrder &&
+      other.fullscreen == fullscreen &&
+      other.soundEnabled == soundEnabled &&
+      other.aiServer233 == aiServer233 &&
+      other.aiModel == aiModel &&
+      other.duelRoomRenderer == duelRoomRenderer;
 
   @override
   int get hashCode => Object.hash(
@@ -70,20 +122,12 @@ class YgoSettings {
     autoSpellTrapPosition,
     spectateJumpToCurrent,
     replaySpeedFactor,
+    autoHand,
+    autoTurnOrder,
+    fullscreen,
+    soundEnabled,
+    aiServer233,
+    aiModel,
+    duelRoomRenderer,
   );
 }
-
-/// 打开全局设置弹窗的函数指针。默认 null（对局包不感知设置 UI 的具体实现），
-/// 由宿主 app 注入 apps/duel_settings 的弹窗。
-typedef ShowYgoSettingsDialog =
-    void Function(
-      BuildContext context, {
-
-      /// 等候厅三项开关的当前房间值（不传则读本机偏好）。
-      bool? autoHand,
-      bool? autoTurnOrder,
-
-      /// 等候厅三项开关的即时回调（传了就对当前房间立即生效）。
-      ValueChanged<bool>? onAutoHandChanged,
-      ValueChanged<bool>? onAutoTurnOrderChanged,
-    });

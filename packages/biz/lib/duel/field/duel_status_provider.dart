@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:applog/console.dart' as console;
-
 import 'package:duelink/duelink.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'duel_board_provider.dart';
+import 'duel_lp_provider.dart';
 import 'duel_log_provider.dart';
 import '../states/duel_status_state.dart';
 
@@ -15,7 +14,7 @@ part 'duel_status_provider.g.dart';
 // Notifier：只写 DuelStatusState
 // ──────────────────────────────────────────
 
-/// 双方状态（LP/阶段/计时/胜负）的 Notifier。
+/// 双方状态（阶段/计时/胜负）的 Notifier；LP 归 `DuelLpNotifier`。
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
 /// （board 字段）时按 read 取，跨 provider 的复合消息交给
@@ -55,12 +54,7 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
   /// 卡组数量 / 场地清空属 board，由编排层另行写入。
   void applyStart(MsgStart msg) {
     myController = msg.isPlayer0 ? 0 : 1;
-    final isPlayer0 = msg.isPlayer0;
     state = state.copyWith(
-      selfLp: isPlayer0 ? msg.life1 : msg.life2,
-      opponentLp: isPlayer0 ? msg.life2 : msg.life1,
-      // 初始 LP 是 LP 条的满格基准：取双方最大值兜底（标准规则双方相等）。
-      startLp: msg.life1 > msg.life2 ? msg.life1 : msg.life2,
       turnCount: 1,
       // Match 局间重开：清掉上一局残留的胜负结果与阶段/回合玩家
       // （MSG_NEW_TURN / MSG_NEW_PHASE 随后即会刷新）。
@@ -78,86 +72,19 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
     );
   }
 
-  // ──────────────────────────────────────────
-  // LP
-  // ──────────────────────────────────────────
-
-  void handleDamage(dynamic data) {
-    final msg = data as MsgDamage;
-    _applyLpChange(msg.player, -msg.value);
-    _pushLpChange(msg.player, -msg.value, LpChangeKind.damage);
-  }
-
-  void handleRecover(dynamic data) {
-    final msg = data as MsgRecover;
-    _applyLpChange(msg.player, msg.value);
-    _pushLpChange(msg.player, msg.value, LpChangeKind.recover);
-  }
-
-  void handleLpUpdate(dynamic data) {
-    final msg = data as MsgLpUpdate;
-    final isSelf = msg.player == myController;
-    final oldLp = isSelf ? state.selfLp : state.opponentLp;
-    final delta = msg.newLp - oldLp;
-    // 差值为 0 的 LP_UPDATE（刷新同步）不产生事件，避免无效 toast。
-    if (delta != 0) {
-      _pushLpChange(msg.player, delta, LpChangeKind.set);
-    }
-    if (isSelf) {
-      state = state.copyWith(
-        selfLp: msg.newLp,
-        selfLpDelta: delta,
-        selfLpEventId: state.selfLpEventId + 1,
-      );
-    } else {
-      state = state.copyWith(
-        opponentLp: msg.newLp,
-        opponentLpDelta: delta,
-        opponentLpEventId: state.opponentLpEventId + 1,
-      );
-    }
-    console.log(
-      'MSG_LP_UPDATE: player=${msg.player} old=$oldLp new=${msg.newLp} delta=$delta',
+  /// MSG_TAG_SWAP：Tag 换人生命周期动效（手牌重排 + 卡组顶公开）。
+  void handleTagSwap(int player) {
+    state = state.copyWith(
+      tagSwapPlayer: player,
+      tagSwapTick: state.tagSwapTick + 1,
     );
   }
 
-  void handlePayLife(dynamic data) {
-    final msg = data as MsgPayLpCost;
-    _applyLpChange(msg.player, -msg.value);
-    _pushLpChange(msg.player, -msg.value, LpChangeKind.pay);
-  }
-
-  /// MSG_RELOAD_FIELD 的 LP 部分：整包快照直接覆盖，不产生 LP 变动事件
-  /// （那是「刷新同步」而非实际增减，弹 toast 会误导）。
-  void applyReloadLp({int? selfLp, int? opponentLp}) {
+  /// MSG_MATCH_KILL：对局被服务器终止的生命周期动效。
+  void handleMatchKill(int value) {
     state = state.copyWith(
-      selfLp: selfLp ?? state.selfLp,
-      opponentLp: opponentLp ?? state.opponentLp,
-    );
-  }
-
-  /// 推入一条 LP 变动事件：tick 自增 + 记录最新一条，供表现层按
-  /// tick diff 消费（锚定 toast）。
-  void _pushLpChange(int player, int delta, LpChangeKind kind) {
-    state = state.copyWith(
-      lpChangeEvent: LpChangeEvent(player: player, delta: delta, kind: kind),
-      lpChangeTick: state.lpChangeTick + 1,
-    );
-  }
-
-  void _applyLpChange(int player, int delta) {
-    if (player == myController) {
-      state = state.copyWith(
-        selfLp: state.selfLp + delta,
-        selfLpDelta: delta,
-        selfLpEventId: state.selfLpEventId + 1,
-      );
-      return;
-    }
-    state = state.copyWith(
-      opponentLp: state.opponentLp + delta,
-      opponentLpDelta: delta,
-      opponentLpEventId: state.opponentLpEventId + 1,
+      matchKillValue: value,
+      matchKillTick: state.matchKillTick + 1,
     );
   }
 
@@ -169,7 +96,7 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
   ///
   /// 阶段合法性（enableBp/enableM2/enableEp）只由服务端下发的
   /// MSG_SELECT_IDLE_CMD / MSG_SELECT_BATTLE_CMD 驱动，这里不做本地推断。
-  void setPhaseFromStream(DuelPhase phase, String? phaseName) {
+  void setPhaseFromStream(DuelPhase phase) {
     state = state.copyWith(phase: phase);
   }
 
@@ -179,6 +106,7 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
   /// 由编排层统一调用。
   void applyWin(MsgWin msg) {
     final didWin = msg.winPlayer == myController;
+    final lp = ref.read(duelLpProvider);
     state = state.copyWith(
       duelResult: <String, Object?>{
         'didWin': didWin,
@@ -198,8 +126,8 @@ class DuelStatusNotifier extends _$DuelStatusNotifier {
               state.players,
               turnCount: state.turnCount,
             ),
-        'selfLp': state.selfLp,
-        'opponentLp': state.opponentLp,
+        'selfLp': lp.selfLp,
+        'opponentLp': lp.opponentLp,
       },
     );
   }

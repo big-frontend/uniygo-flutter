@@ -19,7 +19,7 @@ apps/uniygopro/lib/widgets 其他通用组件
   画布与背景装饰：`ui/duel_canvas.dart`（844×390 设计坐标按可用空间铺满）；
   交互件与音效：`ui/duel_controls.dart` / `ui/duel_sound.dart`。
 - 页面：`splash/`、`login/`、`home/`。
-- 登录：`MyCardAccountApi.signIn`（account_mycard），「记住账号」只持久化用户名；
+- 登录：`MyCardAccountNotifier.signIn`（account_mycard），「记住账号」只持久化用户名；
   游客可直接进入主页，竞技/休闲匹配会要求登录。
 - 设置弹窗底部提供「退出账号」（仅登录态显示）：清除本地登录态并回到游客态，
   需要重新登录时点击左上玩家条。

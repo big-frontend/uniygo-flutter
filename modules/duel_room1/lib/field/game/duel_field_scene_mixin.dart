@@ -6,9 +6,8 @@ import '../components/board_component.dart';
 import '../components/center_timer_component.dart';
 import '../components/phase_rail/phase_rail_component.dart';
 import '../components/zone/zone_grid_component.dart';
-import '../fx/battle_presentation_component.dart';
-import '../fx/card_move_animator.dart';
-import '../fx/summon_effect_adapter.dart';
+import '../vfx/battle_presentation_component.dart';
+import '../vfx/battle_presentation_component.dart';
 
 /// 世界层组件装配：棋盘、卡槽、阶段轨道、中央计时与特效层。
 mixin DuelFieldSceneMixin on FlameGame {
@@ -19,7 +18,9 @@ mixin DuelFieldSceneMixin on FlameGame {
   PhaseRailComponent? phaseRailLayer;
 
   SummonQueueDriver? get summonDriver;
-  SummonEffectAdapter? get summonAdapter;
+
+  /// 被动战斗表现组件：由 EffectMixin 的回放层显式推入状态。
+  BattlePresentationComponent? battlePresentation;
 
   void Function(FieldCard? card, int? code)? get onCardSelectTyped;
   void Function(String zoneKey)? get onZoneInspect;
@@ -42,7 +43,7 @@ mixin DuelFieldSceneMixin on FlameGame {
     fieldCardsLayer = cards;
     world.add(cards);
     cards.rebuild();
-    initWorldFx();
+    initWorldVfx();
     final rail = PhaseRailComponent(
       onTap: onPhaseLampTap,
       enabledGetter: isPhaseLampEnabled,
@@ -54,13 +55,11 @@ mixin DuelFieldSceneMixin on FlameGame {
     world.add(CenterTimerComponent());
   }
 
-  void initWorldFx() {
-    world.add(BattlePresentationComponent());
+  void initWorldVfx() {
+    battlePresentation = BattlePresentationComponent();
+    world.add(battlePresentation!);
     final driver = summonDriver;
-    final adapter = summonAdapter;
     if (driver != null) world.add(driver);
-    if (adapter != null) world.add(adapter);
-    world.add(CardMoveAnimator());
   }
 
   void reloadWorld() {

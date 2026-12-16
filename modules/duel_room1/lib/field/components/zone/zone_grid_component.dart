@@ -9,7 +9,7 @@ import 'package:duel_room1/field/components/card/card_component.dart';
 import 'package:duel_room1/field/components/zone/slot_component.dart';
 import 'package:duel_room1/field/components/zone/zone_slot_spec.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
-import 'package:duel_room1/field/fx/deck_shuffle_effect.dart';
+import 'package:duel_room1/field/vfx/deck_shuffle_effect.dart';
 import 'package:duel_room1/field/models/flame_field_snapshot.dart';
 
 /// 场上卡组件层：**场地相关的一切**都在这里，卡片本体（[CardComponent]）
@@ -19,7 +19,7 @@ import 'package:duel_room1/field/models/flame_field_snapshot.dart';
 /// - 摆放：卡槽规格 → 卡槽世界坐标；守备横置由 [CardComponent.rotated]
 ///   负责（r1 没有 3D yaw / 对方 180° 点对称，场地朝向由卡槽规格烘焙）。
 /// - 生命周期：快照 → 为每个卡槽创建 / 原地更新 / 回收 [CardComponent]。
-/// - 动画：场地卡本身不做位移演出（登场/送墓/移动飞行在 field/fx/），
+/// - 动画：场地卡本身不做位移演出（登场/送墓/移动飞行在 field/vfx/），
 ///   这一层维护卡片状态切换与连锁角标计时等视觉状态。
 /// - 交互：主点击 / hover / 右键都收敛在 [CardComponent]；空槽位没有卡
 ///   主点击时由卡体让出、冒泡到本组件的 44px 最近卡槽路由（放置/检视），

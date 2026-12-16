@@ -1,6 +1,5 @@
 import 'dart:ui';
 
-import 'package:biz/settings/ygo_settings_state.dart' show ShowYgoSettingsDialog;
 import 'package:duelink/duelink.dart' show PlayerInfo;
 import 'package:flutter/material.dart';
 
@@ -8,6 +7,7 @@ import 'package:biz/duel/states/duel_board_state.dart';
 // 只为 teamDisplayName / seatsOfTeam 等顶层纯函数。
 import 'package:biz/duel/states/duel_field_helpers.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
+import 'package:biz/duel/states/duel_lp_state.dart';
 import 'phase_bar.dart';
 import 'player_status_card.dart';
 
@@ -27,6 +27,7 @@ class DuelFieldHud extends StatelessWidget {
     required this.isMyTurn,
     required this.board,
     required this.hud,
+    required this.lp,
     required this.onOpenMultiCardInspector,
     required this.onBack,
     required this.onSurrender,
@@ -42,6 +43,9 @@ class DuelFieldHud extends StatelessWidget {
   /// 双方状态快照（duelStatusProvider）：LP/LP 增量/回合数/计时/座位。
   final DuelStatusState hud;
 
+  /// LP 快照（duelLpProvider）：生命值 / 增量 / 事件 id。
+  final DuelLpState lp;
+
   final void Function(String zoneKey) onOpenMultiCardInspector;
 
   /// 返回按钮：页面注入退出确认（backHomeDialog）。
@@ -50,8 +54,8 @@ class DuelFieldHud extends StatelessWidget {
   /// 投降按钮：页面注入投降确认（surrenderDialog）。
   final VoidCallback onSurrender;
 
-  /// 设置弹窗入口（showYgoSettingsDialogProvider）；null 时提示不可用。
-  final ShowYgoSettingsDialog? openSettings;
+  /// 设置页入口（通常由页面注入路由跳转 Routes.settings）。
+  final void Function(BuildContext context)? openSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -100,9 +104,9 @@ class DuelFieldHud extends StatelessWidget {
                   children: [
                     PlayerStatusCard(
                       name: oppName,
-                      lp: hud.opponentLp,
-                      lpDelta: hud.opponentLpDelta,
-                      lpEventId: hud.opponentLpEventId,
+                      lp: lp.opponentLp,
+                      lpDelta: lp.opponentLpDelta,
+                      lpEventId: lp.opponentLpEventId,
                       isSelf: false,
                       isActiveTurn: !isMyTurn,
                       handCount: board.opponentHand.length,
@@ -112,7 +116,8 @@ class DuelFieldHud extends StatelessWidget {
                       removedCount: board.oppRemoved,
                       onExtraTap: () => onOpenMultiCardInspector('opp_extra'),
                       onGraveTap: () => onOpenMultiCardInspector('opp_grave'),
-                      onRemovedTap: () => onOpenMultiCardInspector('opp_removed'),
+                      onRemovedTap: () =>
+                          onOpenMultiCardInspector('opp_removed'),
                     ),
                     const SizedBox(width: 16),
                     PhaseBar(
@@ -123,9 +128,9 @@ class DuelFieldHud extends StatelessWidget {
                     const SizedBox(width: 16),
                     PlayerStatusCard(
                       name: selfName,
-                      lp: hud.selfLp,
-                      lpDelta: hud.selfLpDelta,
-                      lpEventId: hud.selfLpEventId,
+                      lp: lp.selfLp,
+                      lpDelta: lp.selfLpDelta,
+                      lpEventId: lp.selfLpEventId,
                       isSelf: true,
                       isActiveTurn: isMyTurn,
                       handCount: board.selfHand.length,
@@ -135,7 +140,8 @@ class DuelFieldHud extends StatelessWidget {
                       removedCount: board.selfRemoved,
                       onExtraTap: () => onOpenMultiCardInspector('self_extra'),
                       onGraveTap: () => onOpenMultiCardInspector('self_grave'),
-                      onRemovedTap: () => onOpenMultiCardInspector('self_removed'),
+                      onRemovedTap: () =>
+                          onOpenMultiCardInspector('self_removed'),
                     ),
                   ],
                 ),

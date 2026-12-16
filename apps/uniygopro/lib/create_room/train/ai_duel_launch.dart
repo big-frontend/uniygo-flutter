@@ -1,43 +1,48 @@
 /// 人机对决：按规则面板生成 AI 对局参数并直接开局。
 library;
 
-import 'package:account_mycard/account_mycard.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
+import 'package:biz/route.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:duelink/duelink.dart' show Room233Password;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../../config/route.dart';
 import '../../config/servers.dart';
-import 'package:ygo_settings/ai_settings.dart';
 import '../util/banlist_util.dart';
 import '../models/room_rule_config.dart';
 
 /// 本地 AI 引擎的连接查询参数（规则经 URI 传给本地引擎）。
 Map<String, String> aiQueryOf(RoomRuleConfig config, {int agent = 0}) => {
-      'lp': config.startLpValue.toString(),
-      'hand': config.startHandValue.toString(),
-      'draw': config.drawCountValue.toString(),
-      'rule': config.rule.toString(),
-      'mode': config.mode.toString(),
-      'mr': config.duelRuleValue.toString(),
-      'nc': config.noCheck ? '1' : '0',
-      'ns': config.noShuffle ? '1' : '0',
-      'tl': config.timeLimitValue.toString(),
-      'agent': agent.toString(),
-    };
+  'lp': config.startLpValue.toString(),
+  'hand': config.startHandValue.toString(),
+  'draw': config.drawCountValue.toString(),
+  'rule': config.rule.toString(),
+  'mode': config.mode.toString(),
+  'mr': config.duelRuleValue.toString(),
+  'nc': config.noCheck ? '1' : '0',
+  'ns': config.noShuffle ? '1' : '0',
+  'tl': config.timeLimitValue.toString(),
+  'agent': agent.toString(),
+};
 
 /// 人机对决：按设置页的 AI 偏好开局（本地引擎 / 233 服 AI）。
 Future<void> startAiDuel(BuildContext context, RoomRuleConfig config) async {
-  final ai = await loadAiSettings();
-  // 233 服 AI 的推理模型由服务端决定，agent 固定 -1。
-  final agent = ai.useServer233 ? -1 : ai.agent;
-  final env = ai.useServer233 ? DuelEnvironment.mercury233 : DuelEnvironment.ai;
-  final base = Uri.tryParse('${env.schema}://${env.host}:${env.port}');
+  final container = ProviderScope.containerOf(context, listen: false);
+  await container.read(ygoSettingsProvider.notifier).ensureLoaded();
   if (!context.mounted) return;
-  final api = context.read<MyCardAccountApi>();
-  final username = api.account?.username.isNotEmpty == true
-      ? api.account?.username
+  final settings = container.read(ygoSettingsProvider);
+  final useServer233 = settings.aiServer233;
+  final ai = settings.aiSettings;
+  // 233 服 AI 的推理模型由服务端决定，agent 固定 -1。
+  final agent = useServer233 ? -1 : ai.agent;
+  final env = useServer233 ? DuelEnvironment.mercury233 : DuelEnvironment.ai;
+  final base = Uri.tryParse('${env.schema}://${env.host}:${env.port}');
+  final account = container.read(myCardAccountProvider);
+  final username = account?.username.isNotEmpty == true
+      ? account?.username
       : "Guest";
   context.go(
     Routes.duelRoom,

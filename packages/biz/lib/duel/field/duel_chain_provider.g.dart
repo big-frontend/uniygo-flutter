@@ -62,7 +62,7 @@ final class DuelChainNotifierProvider
   }
 }
 
-String _$duelChainNotifierHash() => r'c178df80052db32d018233c11be360850046f6d8';
+String _$duelChainNotifierHash() => r'1f336fdde9d1392e3c56fbecd1916bf4a484163b';
 
 /// 连锁链的 Notifier。
 ///

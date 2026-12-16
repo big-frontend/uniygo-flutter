@@ -10,7 +10,7 @@ import 'dart:ui' as ui;
 import 'package:biz/duel/states/field_card.dart';
 import 'package:duel_room1/field/components/card/card_component.dart';
 import 'package:duel_room1/field/components/zone/zone_grid_component.dart';
-import 'package:duel_room1/field/components/hand_bar/hand.dart';
+import 'package:duel_room1/field/components/hand_fan/hand.dart';
 import 'package:duel_room1/field/components/zone/slot_component.dart';
 import 'package:duel_room1/field/components/zone/zone_slot_spec.dart';
 import 'package:duel_room1/field/duel_field_game.dart';

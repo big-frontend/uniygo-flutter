@@ -5,7 +5,7 @@ import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
-import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/field/duel_shuffle_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
@@ -65,7 +65,7 @@ class DuelRoomPage3D extends StatelessWidget {
           // parent 容器变成跨房间单例）。
           duelBoardProvider.overrideWith(DuelBoardNotifier.new),
           duelStatusProvider.overrideWith(DuelStatusNotifier.new),
-          duelEffectProvider.overrideWith(DuelEffectNotifier.new),
+          duelLpProvider.overrideWith(DuelLpNotifier.new),
           duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
           duelChainProvider.overrideWith(DuelChainNotifier.new),
           duelLogProvider.overrideWith(DuelLogNotifier.new),
@@ -190,9 +190,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     // 房间邀码：建房/进房链路带入（没有的房间类型为 null）。
     ref.read(duelRoomProvider.notifier).setRoomId(roomId);
     ref.read(duelChatProvider.notifier).start();
-    ref
-        .read(duelMessageRouterProvider.notifier)
-        .start(phaseLabel: (phase) => getDuelPhaseText(phase));
+    ref.read(duelMessageRouterProvider.notifier).start();
     // 入场演出还没开始放，先压住决斗消息：否则玩家会在加载页就听到
     // 对方召唤怪兽、发动卡片的音效（服务器在 MSG_START 后立刻推消息）。
     // 消息只入队不消费，演出结束由 _onIntroFinished 放开。

@@ -1,4 +1,4 @@
-import 'package:duel_room1/field/components/hand_bar/hand.dart';
+import 'package:duel_room1/field/components/hand_fan/hand.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/gestures.dart';
@@ -17,7 +17,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     game.setHandBarsVisible(true);
-    game.selfHandBar!.applySnapshot(
+    game.handFanSelf!.applySnapshot(
       const HandSnapshot(
         codes: [1001, 1002, 1003],
         faceUp: false,
@@ -30,8 +30,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 50));
 
-    final first = game.selfHandBar!.cardSlotRect(0).center;
-    final second = game.selfHandBar!.cardSlotRect(1).center;
+    final first = game.handFanSelf!.cardSlotRect(0).center;
+    final second = game.handFanSelf!.cardSlotRect(1).center;
     await tester.tapAt(first);
     await tester.pump(const Duration(milliseconds: 50));
     expect(taps, [0]);
@@ -63,7 +63,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     game.setHandBarsVisible(true);
-    final bar = game.selfHandBar!;
+    final bar = game.handFanSelf!;
     bar.applySnapshot(
       const HandSnapshot(
         codes: [1001],
@@ -99,7 +99,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     game.setHandBarsVisible(true);
-    final bar = game.selfHandBar!;
+    final bar = game.handFanSelf!;
     bar.applySnapshot(
       const HandSnapshot(
         codes: [1001],

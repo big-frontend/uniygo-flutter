@@ -4,13 +4,13 @@
 /// 调用方在拿到 [SpectateWatchRequest] 后自行 pop/go，并 reset 匹配状态。
 library;
 
-import 'package:account_mycard/account_mycard.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:duelink/duelink.dart' show MyCardRoomPassword;
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/servers.dart';
-import '../login/mycard_gate.dart';
+import 'package:account/account.dart' show requireMyCardAccount;
 import 'services/spectate_service.dart';
 
 /// 准备进入观战；用户取消登录或失败返回 null（错误已提示）。
@@ -23,7 +23,10 @@ Future<Map<String, Object?>?> prepareSpectateWatch(
   if (account == null || !context.mounted) return null;
 
   try {
-    final u16Secret = await context.read<MyCardAccountApi>().fetchU16Secret();
+    final u16Secret = await ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(myCardAccountProvider.notifier).fetchU16Secret();
     if (!context.mounted) return null;
     final password = MyCardRoomPassword.encodeJoin(
       roomId: room.id,

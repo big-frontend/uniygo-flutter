@@ -1,4 +1,4 @@
-import 'package:duel_room3/field/fx/digit_atlas.dart';
+import 'package:duel_room3/field/vfx/digit_atlas.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -3,16 +3,19 @@ library;
 
 import 'dart:convert';
 
-import 'package:account_mycard/account_mycard.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
+import 'package:biz/route.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uniygopro/home/home_page.dart';
 import 'package:uniygopro/create_room/create_room_page.dart';
-import 'package:uniygopro/login/login_page.dart';
+import 'package:account/account.dart' show LoginPage;
 import 'package:uniygopro/splash/splash_page.dart';
+import 'package:ygo_settings/ygo_settings.dart';
 
 void _useDesktopSurface(WidgetTester tester) {
   tester.view.physicalSize = const Size(1280, 800);
@@ -23,18 +26,12 @@ void _useDesktopSurface(WidgetTester tester) {
   });
 }
 
-Widget _app(Widget page, {MyCardAccountApi? api}) {
-  return MultiProvider(
-    providers: [
-      if (api == null)
-        ChangeNotifierProvider<MyCardAccountApi>(
-          create: (_) => MyCardAccountApi(),
-        )
-      else
-        ChangeNotifierProvider<MyCardAccountApi>.value(value: api),
-    ],
-    child: MaterialApp(home: page),
-  );
+Widget _app(Widget page, {ProviderContainer? container}) {
+  final app = MaterialApp(home: page);
+  if (container != null) {
+    return UncontrolledProviderScope(container: container, child: app);
+  }
+  return ProviderScope(child: app);
 }
 
 void main() {
@@ -80,10 +77,8 @@ void main() {
   });
 
   testWidgets('主页：新版页签 / 匹配条 / 设置弹窗与退出账号', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    _useDesktopSurface(tester);
-    final api = MyCardAccountApi(
-      persistedJson: jsonEncode({
+    SharedPreferences.setMockInitialValues({
+      'mycard_account': jsonEncode({
         'id': 42,
         'username': 'kaiba',
         'name': '海马濑人',
@@ -92,10 +87,36 @@ void main() {
         'external_id': 42,
         'avatar_url': '',
       }),
-    );
-    addTearDown(api.dispose);
+    });
+    _useDesktopSurface(tester);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
 
-    await tester.pumpWidget(_app(const HomePage(), api: api));
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const HomePage()),
+        GoRoute(
+          path: Routes.settings,
+          pageBuilder: (context, state) => CustomTransitionPage<void>(
+            key: state.pageKey,
+            opaque: false,
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) => child,
+            child: const YgoSettingsPage(),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('公告'), findsOneWidget);
@@ -153,7 +174,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-secondary')));
     await tester.pumpAndSettle();
-    expect(api.isLoggedIn, isFalse);
+    expect(container.read(myCardAccountProvider), isNull);
     expect(find.text('游客'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

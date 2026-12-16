@@ -1,9 +1,8 @@
-import 'package:account_mycard/account_mycard.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:provider/provider.dart' as provider;
 import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
@@ -274,9 +273,8 @@ class _DeckListTile extends ConsumerWidget {
 
   /// 发布到 MDPro3 卡组市场（二期）：需 MyCard 登录态。
   Future<void> _publish(BuildContext context, WidgetRef ref) async {
-    final accountApi = context.read<MyCardAccountApi>();
-    final account = accountApi.account;
-    if (!accountApi.isLoggedIn || account == null) {
+    final account = ref.read(myCardAccountProvider);
+    if (account == null) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('请先在首页登录 MyCard 账号再发布')));

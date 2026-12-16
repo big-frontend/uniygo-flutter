@@ -42,6 +42,10 @@ class RandomEventNotifier extends _$RandomEventNotifier {
 
   /// MSG_START：登记座位。
   void applyStart(MsgStart msg) {
+    // 战报**不**清：复盘与结算页要看得到本局全部记录，跨局由
+    // [maxDuelLogs] 上限兜底（房间内累积）。
+    // 随机判定层是一次性揭示，跨局残留会飘进新一局，这里收掉。
+    dismiss();
     myController = msg.isPlayer0 ? 0 : 1;
   }
 

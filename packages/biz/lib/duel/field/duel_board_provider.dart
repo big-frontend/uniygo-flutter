@@ -25,7 +25,8 @@ part 'duel_board_provider.g.dart';
 /// 场地事实的 Notifier：MSG_* 中「牌在哪、还剩几张、牌怎么动」的写逻辑。
 ///
 /// 拆分自原 `DuelFieldNotifier`：跨 provider 的复合消息由
-/// `DuelMessageRouter` 编排，本类不写 LP / 阶段 / 纯表现事件。
+/// `DuelMessageRouter` 编排；场地卡派生出的召唤、抽卡、战斗、洗切与
+/// 昵称表现事件也统一归本类，本类不写 LP / 阶段。
 /// 卡信息缓存与战报（duelLogs）也归本类——两者都只落 board 字段，
 /// 且被其它子 notifier 以「调用」方式复用（不是共享写入）。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
@@ -38,6 +39,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   /// 卡信息加载/缓存另立 provider：本类只把回填结果写回场地。
   DuelCardInfoNotifier get _cardInfo => ref.read(duelCardInfoProvider.notifier);
   bool _disposed = false;
+  Timer? _battlePresentationTimer;
 
   @override
   DuelBoardState build() {
@@ -64,7 +66,11 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
         state = state.copyWith(mySeat: seat);
       }
     });
-    ref.onDispose(() => _disposed = true);
+    ref.onDispose(() {
+      _disposed = true;
+      _battlePresentationTimer?.cancel();
+      _battlePresentationTimer = null;
+    });
     return DuelBoardState(
       roomMode: roomMode,
       mySeat: selfType.isDuelist ? selfType.slot : -1,
@@ -119,10 +125,9 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     return card?.name ?? _cardInfo.getCardInfo(card?.code ?? 0)?.name ?? '怪兽';
   }
 
-  /// MSG_START 的 board 部分：身份、卡组数量、手牌与场地清空。
+  /// MSG_START 的 board 部分：身份、卡组数量、手牌、场地与场地表现事件清空。
   ///
-  /// LP/回合/胜负属 status，动画队列信号属 effect，连锁栈属 chain，
-  /// 由编排层分别写入；这里只重置「牌在哪」的事实。
+  /// LP/回合/胜负属 status，连锁栈属 chain，由编排层分别写入。
   void applyStart(MsgStart msg) {
     // MSG_START 首字节是服务端按客户端单独下发的引擎玩家编号
     // （0x00 = 引擎 0 号玩家，0x01 = 引擎 1 号玩家），不是房间座位号。
@@ -137,6 +142,22 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       opponentHand: const [],
       fieldCards: const {},
       cardMoveEvent: null,
+      drawAnimationEvent: null,
+      drawAnimationTick: 0,
+      battlePresentation: null,
+      lastAttackFrom: null,
+      lastAttackTo: null,
+    );
+  }
+
+  /// 新对局清理：清空上一局残留的抽卡动画、战斗演出与攻击残留。
+  void clearForNewDuel() {
+    state = state.copyWith(
+      drawAnimationEvent: null,
+      drawAnimationTick: 0,
+      battlePresentation: null,
+      lastAttackFrom: null,
+      lastAttackTo: null,
     );
   }
 
@@ -146,7 +167,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   /// 不落地明文卡密；UI 对方手牌只渲染卡背（cardsVisible: false）。
   ///
   /// 返回值是本次抽卡动画要展示的卡密（对方抽卡为 0 占位），
-  /// 由编排层交给 effect 发事件——事件 tick 属于 effect 的字段。
+  /// 由编排层交给 [emitDrawAnimation] 发事件。
   List<int> applyDraw(MsgDraw msg) {
     final isMyDraw = msg.player == state.myController;
     final drawnCodes = isMyDraw
@@ -156,12 +177,12 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       state = state.copyWith(
         selfHand: [...state.selfHand, ...msg.cards],
         selfDeck: state.selfDeck - msg.count,
-        );
+      );
     } else {
       state = state.copyWith(
         opponentHand: [...state.opponentHand, ...drawnCodes],
         oppDeck: state.oppDeck - msg.count,
-        );
+      );
     }
     return drawnCodes;
   }
@@ -453,7 +474,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     if (msg.code > 0 && !isOpponentDeckToHand) {
       unawaited(_cardInfo.ensureCardInfo(msg.code));
     }
-    // 飞牌事件：抽卡（卡组→手牌）保持走 effect 的抽卡动画管线，
+    // 飞牌事件：抽卡（卡组→手牌）走抽卡动画事件，
     // 不重复生成 CardMoveEvent。
     if (!(fromDeck && toHand)) {
       final event = CardMoveEvent(
@@ -515,6 +536,256 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     state = state.copyWith(fieldCards: cards);
   }
 
+  // ──────────────────────────────────────────
+  // 表现事件（由场地事实派生，统一归 board）
+  // ──────────────────────────────────────────
+
+  /// 对局结束或阶段推进时，延迟清掉残留的战斗演出。
+  void scheduleBattlePresentationClear({
+    Duration delay = const Duration(milliseconds: 900),
+  }) {
+    _battlePresentationTimer?.cancel();
+    _battlePresentationTimer = Timer(delay, () {
+      _battlePresentationTimer = null;
+      if (_disposed) return;
+      state = state.copyWith(
+        battlePresentation: null,
+        lastAttackFrom: null,
+        lastAttackTo: null,
+      );
+    });
+  }
+
+  /// 对局结束：停掉战斗演出的清理计时器。
+  void cancelBattlePresentationTimer() {
+    _battlePresentationTimer?.cancel();
+    _battlePresentationTimer = null;
+  }
+
+  /// 抽卡动画事件：id 取单调 tick，展示层按 tick diff 或队列消费。
+  void emitDrawAnimation({
+    required int player,
+    required List<int> codes,
+    required int turnCount,
+  }) {
+    final event = DrawAnimationEvent(
+      id: state.drawAnimationTick + 1,
+      player: player,
+      codes: codes,
+      turnCount: turnCount,
+    );
+    state = state.copyWith(
+      drawAnimationEvent: event,
+      drawAnimationTick: event.id,
+    );
+  }
+
+  /// MSG_CONFIRM_CARDS 揭示对手刚检索到手牌的卡时，更新当前动画事件为可见。
+  void revealDeckToHandDraw(List<CardInfo> cards) {
+    final current = state.drawAnimationEvent;
+    if (current == null || current.player == state.myController) return;
+    for (final card in cards) {
+      if (card.controller == current.player &&
+          (card.location & CARD_ZONE_HAND) != 0 &&
+          card.code > 0) {
+        state = state.copyWith(
+          drawAnimationEvent: current.copyWith(
+            codes: [card.code],
+            revealCard: true,
+          ),
+        );
+        return;
+      }
+    }
+  }
+
+  /// MSG_SWAP：场上交换（位置变化由后续 MOVE 体现，这里只推「抖一下」）。
+  void emitSwap() {
+    state = state.copyWith(swapTick: state.swapTick + 1);
+  }
+
+  /// MSG_SWAP_GRAVE_DECK：墓地与卡组交换（[player] 的一对区域之间飞牌）。
+  void emitSwapGraveDeck(int player) {
+    state = state.copyWith(
+      graveDeckSwapPlayer: player,
+      graveDeckSwapTick: state.graveDeckSwapTick + 1,
+    );
+  }
+
+  /// MSG_AI_NAME：对手 AI 名称（落到 HUD 名牌）。
+  void emitAiName(String name) {
+    state = state.copyWith(aiName: name, aiNameTick: state.aiNameTick + 1);
+  }
+
+  /// MSG_SIBYL_NAME：神托昵称（替换双方名牌文案）。
+  void emitSibylName({required String self, required String opp}) {
+    state = state.copyWith(
+      sibylSelfName: self,
+      sibylOppName: opp,
+      sibylNameTick: state.sibylNameTick + 1,
+    );
+  }
+
+  /// 召唤中（MSG_SUMMONING 等）：只记待完成的槽位，完成后才播特效。
+  String? handleSummoning(dynamic data) {
+    final msg = data as MsgSummoning;
+    state = state.copyWith(
+      lastSummonKey: zoneKeyOf(
+        msg.location.controller,
+        msg.location.location,
+        msg.location.sequence,
+      ),
+    );
+    unawaited(_cardInfo.ensureCardInfo(msg.code));
+    final name = _cardInfo.getCardInfo(msg.code)?.name ?? '怪兽';
+    return name;
+  }
+
+  void handleSummonPreparing(
+    int code,
+    CardLocation location, {
+    required String actionLabel,
+  }) {
+    state = state.copyWith(
+      lastSummonKey: zoneKeyOf(
+        location.controller,
+        location.location,
+        location.sequence,
+      ),
+    );
+    if (code > 0) {
+      unawaited(_cardInfo.ensureCardInfo(code));
+    }
+  }
+
+  void handleSummonFinished(String actionLabel) {
+    final key = state.lastSummonKey;
+    if (key != null) {
+      _emitSummonEffect(key, actionLabel);
+    }
+    state = state.copyWith(lastSummonKey: null);
+  }
+
+  /// 依据完成消息与卡数据推断特效类型并发事件（SUMMONED 时机播放）。
+  void _emitSummonEffect(String slotId, String actionLabel) {
+    final code = state.fieldCards[slotId]?.code ?? 0;
+    final type = resolveSummonEffectType(
+      actionLabel,
+      code > 0 ? _cardInfo.getCardInfo(code) : null,
+    );
+    state = state.copyWith(
+      summonEffectEvent: SummonEffectEvent(
+        id: state.summonEffectTick + 1,
+        code: code,
+        zoneKey: slotId,
+        type: type,
+      ),
+      summonEffectTick: state.summonEffectTick + 1,
+    );
+  }
+
+  void handleSet(MsgSet msg) {
+    if (msg.code > 0) {
+      unawaited(_cardInfo.ensureCardInfo(msg.code));
+    }
+    // 盖放尘雾特效（背面放置不升卡图；对手盖放 code 未知为 0）。
+    state = state.copyWith(
+      summonEffectEvent: SummonEffectEvent(
+        id: state.summonEffectTick + 1,
+        code: msg.code,
+        zoneKey: zoneKeyOf(
+          msg.location.controller,
+          msg.location.location,
+          msg.location.sequence,
+        ),
+        type: SummonEffectType.set,
+      ),
+      summonEffectTick: state.summonEffectTick + 1,
+    );
+  }
+
+  /// MSG_ATTACK（攻击宣言）：记录攻击起止与攻击事件序号。
+  void handleAttack(dynamic data) {
+    final msg = data as MsgAttack;
+    final from = zoneKeyOf(
+      msg.attacker.controller,
+      msg.attacker.location,
+      msg.attacker.sequence,
+    );
+    final to = msg.target != null
+        ? zoneKeyOf(
+            msg.target!.controller,
+            msg.target!.location,
+            msg.target!.sequence,
+          )
+        : null;
+    final attackerCard = state.fieldCards[from];
+    final defenderCard = to == null ? null : state.fieldCards[to];
+    final attackerName = fieldCardName(from);
+    _battlePresentationTimer?.cancel();
+    state = state.copyWith(
+      lastAttackFrom: from,
+      lastAttackTo: to,
+      attackEventId: state.attackEventId + 1,
+      battlePresentation: BattlePresentation(
+        attackerZoneKey: from,
+        defenderZoneKey: to,
+        attackerName: attackerName,
+        defenderName: to == null ? null : fieldCardName(to),
+        // 宣言阶段即带上场上已知攻防（MSG_BATTLE 到达后以服务端数值
+        // 覆盖）：信息牌不再经过「ATK ?」占位期；里侧守备攻防本身
+        // 未知（null），维持 '?' 语义。
+        attackerAttack: attackerCard?.attack,
+        attackerDefense: attackerCard?.defense,
+        attackerPosition: attackerCard?.position,
+        defenderAttack: defenderCard?.attack,
+        defenderDefense: defenderCard?.defense,
+        defenderPosition: defenderCard?.position,
+      ),
+    );
+  }
+
+  /// MSG_BATTLE 的表现部分：用服务端结算值覆盖战斗信息牌。
+  void applyBattlePresentation(MsgBattle msg) {
+    final attackerZoneKey = zoneKeyOf(
+      msg.attacker.controller,
+      msg.attacker.location,
+      msg.attacker.sequence,
+    );
+    final defenderZoneKey = msg.hasDefender
+        ? zoneKeyOf(
+            msg.defender.controller,
+            msg.defender.location,
+            msg.defender.sequence,
+          )
+        : null;
+    final base =
+        state.battlePresentation ??
+        BattlePresentation(
+          attackerZoneKey: attackerZoneKey,
+          defenderZoneKey: defenderZoneKey,
+          attackerName: fieldCardName(attackerZoneKey),
+          defenderName: defenderZoneKey == null
+              ? null
+              : fieldCardName(defenderZoneKey),
+        );
+    final presentation = base.copyWith(
+      attackerZoneKey: attackerZoneKey,
+      defenderZoneKey: defenderZoneKey,
+      attackerName: fieldCardName(attackerZoneKey),
+      defenderName: defenderZoneKey == null
+          ? null
+          : fieldCardName(defenderZoneKey),
+      attackerAttack: msg.attackerAttack,
+      attackerDefense: msg.attackerDefense,
+      attackerPosition: msg.attackerPosition,
+      defenderAttack: msg.hasDefender ? msg.defenderAttack : null,
+      defenderDefense: msg.hasDefender ? msg.defenderDefense : null,
+      defenderPosition: msg.hasDefender ? msg.defenderPosition : null,
+    );
+    state = state.copyWith(battlePresentation: presentation);
+  }
+
   void _writeBattleCardStats(
     Map<String, FieldCard> cards,
     CardLocation location,
@@ -553,7 +824,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     );
   }
 
-  /// 处理洗手牌消息（手牌内容归 board，洗牌动效信号归 effect）。
+  /// 处理洗手牌消息（手牌内容归 board，洗牌状态与信号归 shuffle）。
   void applyShuffleHand(MsgShuffleHand msg) {
     if (msg.player == state.myController) {
       state = state.copyWith(selfHand: [...msg.cards]);
@@ -565,7 +836,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   /// 本地洗切自己的手牌（纯展示层：重排本地手牌顺序，不发服务端协议——
   /// 牌序由服务端维护，本地重排仅影响己方显示）。
   ///
-  /// 洗牌抖动信号（handShuffleTick）属 effect，由编排层在返回 true 后补发。
+  /// 洗牌抖动信号（handShuffleCount/Player）属 shuffle，由编排层补发。
   bool shuffleSelfHand() {
     if (state.selfHand.length < 2) return false;
     final shuffled = [...state.selfHand]..shuffle();
@@ -1149,32 +1420,20 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     return (card.position & POS_FACEUP) == 0 ? key : null;
   }
 
-
-}
-
-// ──────────────────────────────────────────
-// 区域计数（派生展示值）
-// ──────────────────────────────────────────
-
-/// 区域浏览器的「隐藏数量」展示值（该区域的张数）。
-///
-/// 只依赖 board：按 zoneKey 的 switch 分支取六个计数之一，分支键是运行期
-/// 字面量，无法在 provider 层预先算出 select 表达式，所以整块 watch
-/// （[DuelBoardState] 是不可变 copyWith，未变字段复用同一实例，成本可接受）。
-final zoneHiddenCountProvider = Provider.family<int, String>(
-  (ref, zoneKey) => _zoneHiddenCount(ref, zoneKey),
-  dependencies: [duelBoardProvider],
-);
-
-int _zoneHiddenCount(Ref ref, String zoneKey) {
-  final board = ref.watch(duelBoardProvider);
-  return switch (zoneKey) {
-    'self_grave' => board.selfGrave,
-    'opp_grave' => board.oppGrave,
-    'self_removed' => board.selfRemoved,
-    'opp_removed' => board.oppRemoved,
-    'self_extra' => board.selfExtra,
-    'opp_extra' => board.oppExtra,
-    _ => 0,
-  };
+  /// 区域浏览器的「隐藏数量」展示值（该区域的张数）。
+  ///
+  /// 只依赖 board：按 zoneKey 的 switch 分支取六个计数之一，分支键是运行期
+  /// 字面量，无法在 provider 层预先算出 select 表达式，所以整块 watch
+  /// （[DuelBoardState] 是不可变 copyWith，未变字段复用同一实例，成本可接受）。
+  int zoneHiddenCount(String zoneKey) {
+    return switch (zoneKey) {
+      'self_grave' => state.selfGrave,
+      'opp_grave' => state.oppGrave,
+      'self_removed' => state.selfRemoved,
+      'opp_removed' => state.oppRemoved,
+      'self_extra' => state.selfExtra,
+      'opp_extra' => state.oppExtra,
+      _ => 0,
+    };
+  }
 }

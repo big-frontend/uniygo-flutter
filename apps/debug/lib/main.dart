@@ -4,35 +4,21 @@
 //   flutter run -t lib/main_duel1.dart        (duel_room1 2D 场地)
 //   flutter run -t lib/main_preview3d.dart    (duel_room3 3D 场景)
 //   flutter run -t lib/main_deck3.dart        (deck_editor3 卡组中心)
-import 'package:account_mycard/account_mycard.dart';
 import 'package:biz/card_image_loader.dart';
-import 'package:biz/service_providers.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:debug/duel_1_preview_page.dart';
 import 'package:debug/duel_3d_preview_page.dart';
 import 'package:deck_editor3/deck_editor3.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:biz/service_loader.registrations.g.dart';
-import 'package:ygo_settings/ygo_settings.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerAllServices();
-  registerAppLevelOverrides(ygoSettingsOverrides);
   CardImageLoader.I.urlResolver = (int code) =>
       ServiceSingleton.instance.dataService.getCardImageUrl(code);
-  final prefs = await SharedPreferences.getInstance();
-  final accountApi = MyCardAccountApi(
-    persistedJson: prefs.getString('mycard_account'),
-  );
-  runApp(
-    MultiProvider(
-      providers: [ChangeNotifierProvider.value(value: accountApi)],
-      child: const _DebugApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: _DebugApp()));
 }
 
 class _DebugApp extends StatelessWidget {

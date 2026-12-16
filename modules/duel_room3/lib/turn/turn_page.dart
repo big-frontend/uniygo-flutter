@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:duel_room3/util/util.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
 import 'package:flutter/material.dart';
@@ -23,6 +24,9 @@ class TurnPage3D extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final room = ref.watch(duelRoomProvider);
     final stage = room.stage;
+    final autoTurnOrder = ref.watch(
+      ygoSettingsProvider.select((s) => s.autoTurnOrder),
+    );
     final inTurn = stage is RoomSelectingTurn;
     // 进度条只在「轮到我选」时出现：它表达的是 10s 兜底倒计时，
     // 等对手时毫无意义（对手超时也轮不到我动），反而误导玩家。
@@ -35,7 +39,7 @@ class TurnPage3D extends ConsumerWidget {
         room.selfType.isDuelist &&
         inTurn &&
         !iLost &&
-        !room.autoTurnOrderEnabled;
+        !autoTurnOrder;
     final content = inTurn ? _buildTurn(room, ref) : const SizedBox.shrink();
     final seats = PlayerSeats.of(room);
     final size = MediaQuery.sizeOf(context);

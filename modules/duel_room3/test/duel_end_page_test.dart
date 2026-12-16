@@ -8,6 +8,7 @@
 library;
 
 import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/states/duel_log_state.dart';
@@ -36,12 +37,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         duelStatusProvider.overrideWithValue(
-          DuelStatusState(
-            duelResult: result,
-            turnCount: turnCount,
-            startLp: startLp,
-          ),
+          DuelStatusState(duelResult: result, turnCount: turnCount),
         ),
+        duelLpProvider.overrideWithValue(DuelLpState(startLp: startLp)),
         duelLogProvider.overrideWithValue(DuelLogState(logs: duelLogs)),
         duelRoomProvider.overrideWithValue(room),
       ],

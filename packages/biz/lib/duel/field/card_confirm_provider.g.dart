@@ -69,7 +69,7 @@ final class CardConfirmNotifierProvider
 }
 
 String _$cardConfirmNotifierHash() =>
-    r'5ac15fec74d978a4ae2c059fe33b6faadb920bbd';
+    r'd169d9bbdbdc026cdbf429269f3f4bee4a4ffe37';
 
 /// 卡片确认的 Notifier：持有 MSG_CONFIRM_* 的**呈现分发**（高亮 / 浮动预览 /
 /// 确认面板）与自动消退计时器。

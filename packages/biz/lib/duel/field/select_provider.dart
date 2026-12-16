@@ -78,6 +78,9 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   void applyStart(MsgStart msg) {
+    // 新对局开始（首局或 Match 局间）：先清空上一局的作答/展示/浮层，
+    // 避免 Match 局间状态串台，再由 handleStart 写入新局初始事实。
+    resetForNewDuel();
     // 注意别写成「myController: ...」（那是标签语句，什么都不赋值）。
     myController = msg.isPlayer0 ? 0 : 1;
   }
@@ -86,7 +89,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// 全部用 `ref.read`（不登记依赖），随用随取。
   /// - [_settings]：全局设置（自动选位开关）。
   /// - [_strings]：引擎字符串表（MSG_SELECT_OPTION 的系统文案）。
-  YgoSettings get _settings => ref.read(ygoSettingsProvider);
+  YgoSettingsState get _settings => ref.read(ygoSettingsProvider);
   StringsService get _strings => ref.read(stringsServiceProvider);
 
   // ──────────────────────────────────────────

@@ -3,20 +3,19 @@
 /// 断言矩阵：各方向移动生成事件 / 涉及对方手牌隐私 code=0 /
 /// 抽卡（卡组→手牌）不生成（走 drawAnimationEvent 管线）/ tick 单调。
 library;
+
 ///
 /// 拆分后：飞牌事件与场地事实归 board（duelBoardProvider），
-/// 抽卡动画事件归 effect（duelEffectProvider）。MSG_MOVE 是复合消息，
+/// 抽卡动画事件与场地事实都归 board（duelBoardProvider）。MSG_MOVE 是复合消息，
 /// 统一按 router 的分发顺序：先落 board 事实、再按 board
-/// 返回的展示方补 effect 抽卡动画），测试因此直接经编排层驱动。
+/// 返回的展示方补抽卡动画），测试因此直接经编排层驱动。
 
 import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:biz/duel/field/duel_effect_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
-import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -77,8 +76,11 @@ class _FakeDuelService implements IDuelService {
   @override
   void enterRoom(String password) {}
   @override
-  void submitDeck(Uint8List mainDeck, Uint8List extraDeck,
-      [Uint8List? sideDeck]) {}
+  void submitDeck(
+    Uint8List mainDeck,
+    Uint8List extraDeck, [
+    Uint8List? sideDeck,
+  ]) {}
   @override
   void ready() {}
   @override
@@ -119,47 +121,53 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    container = ProviderContainer(overrides: [
-      duelServiceProvider.overrideWithValue(_FakeDuelService()),
-      dataServiceProvider.overrideWithValue(
-        YgoDataService(
-          cardService: _StubCardService(),
-          deckService: _StubDeckService(),
-          banlistService: _StubBanlistService(),
+    container = ProviderContainer(
+      overrides: [
+        duelServiceProvider.overrideWithValue(_FakeDuelService()),
+        dataServiceProvider.overrideWithValue(
+          YgoDataService(
+            cardService: _StubCardService(),
+            deckService: _StubDeckService(),
+            banlistService: _StubBanlistService(),
+          ),
         ),
-      ),
-      ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
-    ]);
-    // 锚定己方 controller=0：MSG_START 的 board 段（复合消息由 router 编排）。
-    container.read(duelBoardProvider.notifier).applyStart(
-      const MsgStart(
-        playerType: 0,
-        life1: 8000,
-        life2: 8000,
-        deckSize1: 40,
-        extraSize1: 15,
-        deckSize2: 40,
-        extraSize2: 15,
-      ),
+        ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
+      ],
     );
+    // 锚定己方 controller=0：MSG_START 的 board 段（复合消息由 router 编排）。
+    container
+        .read(duelBoardProvider.notifier)
+        .applyStart(
+          const MsgStart(
+            playerType: 0,
+            life1: 8000,
+            life2: 8000,
+            deckSize1: 40,
+            extraSize1: 15,
+            deckSize2: 40,
+            extraSize2: 15,
+          ),
+        );
   });
   tearDown(() => container.dispose());
 
   DuelBoardState board() => container.read(duelBoardProvider);
-  DuelEffectState effect() => container.read(duelEffectProvider);
+  DuelBoardState effect() => container.read(duelBoardProvider);
 
   /// MSG_MOVE 的两段（与 router 的分发顺序一致）：board 合成场地事实并
-  /// 返回抽卡展示方，非空时再补 effect 的抽卡动画事件。
+  /// 返回抽卡展示方，非空时再补 board 的抽卡动画事件。
   void move(int code, CardLocation from, CardLocation to) {
     final drawPlayer = container
         .read(duelBoardProvider.notifier)
         .applyMove(MsgMove(code: code, from: from, to: to, reason: 0));
     if (drawPlayer == null) return;
-    container.read(duelEffectProvider.notifier).emitDrawAnimation(
-      player: drawPlayer,
-      codes: const [0],
-      turnCount: container.read(duelStatusProvider).turnCount,
-    );
+    container
+        .read(duelBoardProvider.notifier)
+        .emitDrawAnimation(
+          player: drawPlayer,
+          codes: const [0],
+          turnCount: container.read(duelStatusProvider).turnCount,
+        );
   }
 
   group('CardMoveEvent 生成矩阵', () {

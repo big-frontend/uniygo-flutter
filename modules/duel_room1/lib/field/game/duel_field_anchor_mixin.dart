@@ -18,12 +18,16 @@ mixin DuelFieldAnchorMixin on FlameGame {
   String? get anchorSignature;
   set anchorSignature(String? value);
 
+  /// 视口/相机变化时同步 LP toast 等屏幕空间组件的锚点与倍率。
+  void syncLpComponents();
+
   static final Size _phaseRailSize = Size(
     PhaseRailLayout.turnBadgeWidth + 20,
     PhaseRailLayout.heightWithSurrenderBadgeAndButton + 20,
   );
 
   void emitAnchors() {
+    syncLpComponents();
     final callback = onAnchorsChanged;
     if (callback == null || !hasLayout || size.x <= 0 || size.y <= 0) {
       return;

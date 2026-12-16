@@ -65,7 +65,7 @@ final class InspectorNotifierProvider
   }
 }
 
-String _$inspectorNotifierHash() => r'065d4ff3e88ccdffdbef32899713edd50af0c560';
+String _$inspectorNotifierHash() => r'5f90c8652826845a6e2dbb70b875fb1ef8b13e17';
 
 /// 检视面板的 Notifier（卡片详情 + 多卡检查器）。
 ///

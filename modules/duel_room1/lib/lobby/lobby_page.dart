@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:biz/service_providers.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/route.dart';
 import 'package:biz/widgets/automation_switch.dart';
 import 'package:duel_room1/lobby/widgets/deck_selector.dart';
 import 'package:duel_room1/lobby/widgets/playerslot.dart';
@@ -120,21 +121,14 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
     }
   }
 
-  /// 打开全局设置弹窗（由 biz 的 provider 注入，缺省时提示不可用）。
-  void _openSettings(BuildContext context) {
-    final open = ref.read(showYgoSettingsDialogProvider);
-    if (open == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('设置功能不可用')));
-      return;
-    }
-    open(context);
-  }
-
   @override
   Widget build(BuildContext context) {
     final room = ref.watch(duelRoomProvider);
+    final autoSettings = ref.watch(
+      ygoSettingsProvider.select(
+        (s) => (autoHand: s.autoHand, autoTurnOrder: s.autoTurnOrder),
+      ),
+    );
     final roomCtl = ref.read(duelRoomProvider.notifier);
     final dataService = ref.watch(dataServiceProvider);
     final opts = room.roomOptions;
@@ -154,25 +148,21 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
           controlBar: KeyedSubtree(
             key: const ValueKey('waiting-room-controls'),
             child: _buildControlBar(
-                    isHost: room.isHost,
-                    selfType: room.selfType,
-                    isSelfReady: room.isSelfReady,
-                    isAllReady: room.isAllReady,
-                    autoHandEnabled: room.autoHandEnabled,
-                    autoTurnOrderEnabled: room.autoTurnOrderEnabled,
-                    toggleReady: (context) => _onToggleReady(context, ref),
-                    onToggleAutoHand: (v) => unawaited(
-                      _onToggleAutomation(ref, v, roomCtl.setAutoHandEnabled),
-                    ),
-                    onToggleAutoTurnOrder: (v) => unawaited(
-                      _onToggleAutomation(
-                        ref,
-                        v,
-                        roomCtl.setAutoTurnOrderEnabled,
-                      ),
-                    ),
-                    onBecomeDuelist: roomCtl.becomeDuelist,
-                    onBecomeObserver: roomCtl.becomeObserver,
+              isHost: room.isHost,
+              selfType: room.selfType,
+              isSelfReady: room.isSelfReady,
+              isAllReady: room.isAllReady,
+              autoHandEnabled: autoSettings.autoHand,
+              autoTurnOrderEnabled: autoSettings.autoTurnOrder,
+              toggleReady: (context) => _onToggleReady(context, ref),
+              onToggleAutoHand: (v) => unawaited(
+                _onToggleAutomation(ref, v, roomCtl.setAutoHandEnabled),
+              ),
+              onToggleAutoTurnOrder: (v) => unawaited(
+                _onToggleAutomation(ref, v, roomCtl.setAutoTurnOrderEnabled),
+              ),
+              onBecomeDuelist: roomCtl.becomeDuelist,
+              onBecomeObserver: roomCtl.becomeObserver,
             ),
           ),
         ),
@@ -243,7 +233,7 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
                       size: 18,
                       color: Colors.blueGrey.shade300,
                     ),
-                    onPressed: () => _openSettings(context),
+                    onPressed: () => context.push(Routes.settings),
                   ),
                 ],
               ),
@@ -366,9 +356,7 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
                       // 自动开局只在房主端生效（notifier 内按 isHost
                       // 门控），非房主即使开过偏好也不会自动开始，
                       // 标签同步隐藏避免误导。
-                      label: isSelfReady
-                          ? '取消准备'
-                          : '准备',
+                      label: isSelfReady ? '取消准备' : '准备',
                       icon: isSelfReady ? Icons.cancel : Icons.check_circle,
                       accent: _accentReady,
                       active: isSelfReady,

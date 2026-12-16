@@ -11,7 +11,6 @@ import 'dart:typed_data';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
-import 'package:biz/duel/field/duel_effect_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
@@ -158,7 +157,6 @@ const _code = 12345678;
       // 单体 duelFieldProvider 已拆成四个子 provider，房间 scope 逐个 override。
       duelBoardProvider.overrideWith(DuelBoardNotifier.new),
       duelStatusProvider.overrideWith(DuelStatusNotifier.new),
-      duelEffectProvider.overrideWith(DuelEffectNotifier.new),
       duelChainProvider.overrideWith(DuelChainNotifier.new),
       selectProvider.overrideWith(SelectNotifier.new),
       cardConfirmProvider.overrideWith(CardConfirmNotifier.new),

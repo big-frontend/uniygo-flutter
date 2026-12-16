@@ -7,6 +7,9 @@ import '../../util/field_zone_key.dart';
 // seatsOfTeam）与提示卡码解析按拆分约定仍留在聚合文件，board 侧按需引用。
 // Dart 允许 import 环，双方都只在方法体内引用。
 import 'duel_field_helpers.dart';
+import 'duel_effect_events.dart';
+
+export 'duel_effect_events.dart';
 
 /// 卡片移动事件（MSG_MOVE 的表现层信号）。
 ///
@@ -71,6 +74,23 @@ class DuelBoardState {
     this.roomMode,
     this.cardMoveEvent,
     this.cardMoveTick = 0,
+    this.summonEffectEvent,
+    this.summonEffectTick = 0,
+    this.drawAnimationEvent,
+    this.drawAnimationTick = 0,
+    this.swapTick = 0,
+    this.graveDeckSwapTick = 0,
+    this.graveDeckSwapPlayer = 0,
+    this.aiNameTick = 0,
+    this.aiName = '',
+    this.sibylNameTick = 0,
+    this.sibylSelfName = '',
+    this.sibylOppName = '',
+    this.battlePresentation,
+    this.lastSummonKey,
+    this.lastAttackFrom,
+    this.lastAttackTo,
+    this.attackEventId = 0,
   });
 
   final Map<String, FieldCard> fieldCards;
@@ -99,6 +119,26 @@ class DuelBoardState {
   /// 表现层按 tick diff 播放飞牌动画。
   final CardMoveEvent? cardMoveEvent;
   final int cardMoveTick;
+
+  /// 召唤 / 抽卡 / 战斗 / 洗切等场地表现事件。
+  /// 这些事件由场地事实（card/position/zone）派生，统一由 board 持有。
+  final SummonEffectEvent? summonEffectEvent;
+  final int summonEffectTick;
+  final DrawAnimationEvent? drawAnimationEvent;
+  final int drawAnimationTick;
+  final int swapTick;
+  final int graveDeckSwapTick;
+  final int graveDeckSwapPlayer;
+  final int aiNameTick;
+  final String aiName;
+  final int sibylNameTick;
+  final String sibylSelfName;
+  final String sibylOppName;
+  final BattlePresentation? battlePresentation;
+  final String? lastSummonKey;
+  final String? lastAttackFrom;
+  final String? lastAttackTo;
+  final int attackEventId;
 
   // ──────────────────────────────────────────
   // 场地槽位/区域派生（只依赖 board 字段，因此归 board）
@@ -288,6 +328,23 @@ class DuelBoardState {
         other.roomMode == roomMode &&
         other.cardMoveEvent == cardMoveEvent &&
         other.cardMoveTick == cardMoveTick &&
+        other.summonEffectEvent == summonEffectEvent &&
+        other.summonEffectTick == summonEffectTick &&
+        other.drawAnimationEvent == drawAnimationEvent &&
+        other.drawAnimationTick == drawAnimationTick &&
+        other.swapTick == swapTick &&
+        other.graveDeckSwapTick == graveDeckSwapTick &&
+        other.graveDeckSwapPlayer == graveDeckSwapPlayer &&
+        other.aiNameTick == aiNameTick &&
+        other.aiName == aiName &&
+        other.sibylNameTick == sibylNameTick &&
+        other.sibylSelfName == sibylSelfName &&
+        other.sibylOppName == sibylOppName &&
+        other.battlePresentation == battlePresentation &&
+        other.lastSummonKey == lastSummonKey &&
+        other.lastAttackFrom == lastAttackFrom &&
+        other.lastAttackTo == lastAttackTo &&
+        other.attackEventId == attackEventId &&
         true;
   }
 
@@ -316,6 +373,23 @@ class DuelBoardState {
     roomMode,
     cardMoveEvent,
     cardMoveTick,
+    summonEffectEvent,
+    summonEffectTick,
+    drawAnimationEvent,
+    drawAnimationTick,
+    swapTick,
+    graveDeckSwapTick,
+    graveDeckSwapPlayer,
+    aiNameTick,
+    aiName,
+    sibylNameTick,
+    sibylSelfName,
+    sibylOppName,
+    battlePresentation,
+    lastSummonKey,
+    lastAttackFrom,
+    lastAttackTo,
+    attackEventId,
   ]);
 }
 
@@ -347,6 +421,23 @@ extension DuelBoardStateCopy on DuelBoardState {
     Object? roomMode = _undefined,
     Object? cardMoveEvent = _undefined,
     int? cardMoveTick,
+    Object? summonEffectEvent = _undefined,
+    int? summonEffectTick,
+    Object? drawAnimationEvent = _undefined,
+    int? drawAnimationTick,
+    int? swapTick,
+    int? graveDeckSwapTick,
+    int? graveDeckSwapPlayer,
+    int? aiNameTick,
+    String? aiName,
+    int? sibylNameTick,
+    String? sibylSelfName,
+    String? sibylOppName,
+    Object? battlePresentation = _undefined,
+    Object? lastSummonKey = _undefined,
+    Object? lastAttackFrom = _undefined,
+    Object? lastAttackTo = _undefined,
+    int? attackEventId,
   }) => DuelBoardState(
     fieldCards: fieldCards ?? this.fieldCards,
     selfHand: selfHand ?? this.selfHand,
@@ -376,5 +467,34 @@ extension DuelBoardStateCopy on DuelBoardState {
         ? this.cardMoveEvent
         : cardMoveEvent as CardMoveEvent?,
     cardMoveTick: cardMoveTick ?? this.cardMoveTick,
+    summonEffectEvent: identical(summonEffectEvent, _undefined)
+        ? this.summonEffectEvent
+        : summonEffectEvent as SummonEffectEvent?,
+    summonEffectTick: summonEffectTick ?? this.summonEffectTick,
+    drawAnimationEvent: identical(drawAnimationEvent, _undefined)
+        ? this.drawAnimationEvent
+        : drawAnimationEvent as DrawAnimationEvent?,
+    drawAnimationTick: drawAnimationTick ?? this.drawAnimationTick,
+    swapTick: swapTick ?? this.swapTick,
+    graveDeckSwapTick: graveDeckSwapTick ?? this.graveDeckSwapTick,
+    graveDeckSwapPlayer: graveDeckSwapPlayer ?? this.graveDeckSwapPlayer,
+    aiNameTick: aiNameTick ?? this.aiNameTick,
+    aiName: aiName ?? this.aiName,
+    sibylNameTick: sibylNameTick ?? this.sibylNameTick,
+    sibylSelfName: sibylSelfName ?? this.sibylSelfName,
+    sibylOppName: sibylOppName ?? this.sibylOppName,
+    battlePresentation: identical(battlePresentation, _undefined)
+        ? this.battlePresentation
+        : battlePresentation as BattlePresentation?,
+    lastSummonKey: identical(lastSummonKey, _undefined)
+        ? this.lastSummonKey
+        : lastSummonKey as String?,
+    lastAttackFrom: identical(lastAttackFrom, _undefined)
+        ? this.lastAttackFrom
+        : lastAttackFrom as String?,
+    lastAttackTo: identical(lastAttackTo, _undefined)
+        ? this.lastAttackTo
+        : lastAttackTo as String?,
+    attackEventId: attackEventId ?? this.attackEventId,
   );
 }

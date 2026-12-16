@@ -1,44 +1,35 @@
+import 'package:biz/route.dart';
+export 'package:biz/route.dart';
 import 'package:cardlive/cardlive.dart' show CardLivePage;
+import 'package:account/account.dart' show LoginPage;
+import 'package:biz/service_providers.dart';
+import 'package:biz/settings/system_ui.dart';
+import 'package:biz/ygo_sound_service.dart';
 import 'package:duel_room1/duel_room_page.dart';
 import 'package:duel_room3/duel_room_page.dart';
 import 'package:debug/duel_3d_preview_page.dart';
 import 'package:debug/duel_1_preview_page.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:ygo_settings/system_ui.dart';
 import '../home/home_page.dart';
 import '../create_room/create_room_page.dart';
-import '../login/login_page.dart';
 import '../splash/splash_page.dart';
 import 'package:deck_editor1/deck_editor1.dart' show DeckEditorPage;
 import 'package:deck_editor3/deck_editor3.dart';
 import 'package:ygo_settings/ygo_settings.dart';
 
-abstract final class Routes {
-  /// 开屏（启动入口）。
-  static const splash = '/splash';
-
-  /// 登录（MyCard 账号密码 / 游客分流）。
-  static const login = '/login';
-
-  /// 主页（登录后的主入口）。
-  static const home = '/home';
-
-  /// 建房（匹配 / 好友对战 / 练习 / 自由房间）。
-  static const createRoom = '/create-room';
-  static const duelRoom = '/duel-room';
-  static const duelRoomPreview = '/duel-room-preview';
-  static const duelRoom3Preview = '/duel-room3-preview';
-  static const cardLive = '/card-live';
-  static const deckHub = '/deck-hub';
-  static const deckEditor = '/deck-editor';
+/// 启动时恢复偏好（main.dart 初始化期调用）。
+Future<void> restore() async {
+  final container = duelRoomServiceContainer;
+  await container.read(ygoSettingsProvider.notifier).ensureLoaded();
+  final settings = container.read(ygoSettingsProvider);
+  await applyFullscreenSetting(settings.fullscreen);
+  YgoSoundService.enabled = settings.soundEnabled;
 }
 
-/// 启动时恢复偏好（main.dart 初始化期调用）。
-Future<void> restore() => DuelRoomRendererPreference.restore();
-
 bool get _is3D =>
-    DuelRoomRendererPreference.current.value == DuelRoomRenderer.room3d;
+    duelRoomServiceContainer.read(ygoSettingsProvider).duelRoomRenderer ==
+    DuelRoomRenderer.room3d;
 
 final router = GoRouter(
   initialLocation: Routes.splash,
@@ -50,6 +41,18 @@ final router = GoRouter(
     // 根路径统一进入主页（主页自身用 /home，便于直接分享/深链）。
     GoRoute(path: '/', redirect: (_, _) => Routes.home),
     GoRoute(path: Routes.home, builder: (_, _) => const HomePage()),
+    GoRoute(
+      path: Routes.settings,
+      pageBuilder: (context, state) => CustomTransitionPage<void>(
+        key: state.pageKey,
+        opaque: false,
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+            child,
+        child: const YgoSettingsPage(),
+      ),
+    ),
     GoRoute(
       path: Routes.createRoom,
       builder: (_, state) => CreateRoomPage(autoStart: state.extra == 'start'),

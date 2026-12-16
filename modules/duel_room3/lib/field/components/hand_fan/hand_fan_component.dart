@@ -1,11 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/game.dart';
 
 import '../../util/raycast_3d.dart';
-import '../card/card_component.dart';
+import 'hand_fan_entry.dart';
 import 'hand_fan_geometry.dart';
 
 /// 3D 手牌扇形（设计稿 648:253「C/HandFan/Front · 6 张」）。
@@ -54,7 +53,6 @@ class HandFanComponent extends Component3D {
   /// 展开排布：卡心间距 = 卡宽 + 6，相邻卡不再互相遮住效果文字。
   /// 设计稿的 54.4 叠法只保留给 [HandFanProfile.forCount]（测试/回退）。
   final bool spread;
-
 
   /// 手牌点击回调：(下标, 卡号)。
   void Function(int sequence, int code)? onCardTap;
@@ -105,7 +103,7 @@ class HandFanComponent extends Component3D {
   double get boxW => profile.boxW;
   double get boxH => profile.boxH;
 
-  final List<_FanEntry> _entries = [];
+  final List<HandFanEntry> _entries = [];
 
   int _nextId = 0;
 
@@ -159,11 +157,11 @@ class HandFanComponent extends Component3D {
     }
     if (remaining.values.any((count) => count != 0)) return false;
 
-    final byCode = <int, List<_FanEntry>>{};
+    final byCode = <int, List<HandFanEntry>>{};
     for (final entry in _entries) {
       byCode.putIfAbsent(entry.code, () => []).add(entry);
     }
-    final reordered = <_FanEntry>[];
+    final reordered = <HandFanEntry>[];
     for (final code in codes) {
       reordered.add(byCode[code]!.removeLast());
     }
@@ -228,7 +226,7 @@ class HandFanComponent extends Component3D {
   ///
   /// 手牌内容在 board 上随 MSG_DRAW 立刻更新，飞牌动画还在空中；不藏的话
   /// 扇形里会先冒出一张卡、空中又飞一张，读起来像抽了两张（room1 的
-  /// HandBarComponent 用 concealTrailing/reveal 解决同一个问题）。
+  /// room1 的 HandFanComponent 用 concealTrailing/reveal 解决同一个问题）。
   final Set<int> _concealed = <int>{};
 
   /// 藏住这些下标（飞行中的落点槽位）。
@@ -334,7 +332,11 @@ class HandFanComponent extends Component3D {
         }
         continue;
       }
-      final entry = _FanEntry(id: _nextId++, code: code, faceDown: !selfSide);
+      final entry = HandFanEntry(
+        id: _nextId++,
+        code: code,
+        faceDown: !selfSide,
+      );
       // 命中判定与派发都收在卡里；这里只负责把卡翻成手牌下标。
       _entries.add(entry);
     }
@@ -574,12 +576,7 @@ class HandFanComponent extends Component3D {
       return position + rotation.rotated(center + Vector3(rx, ry, 0));
     }
 
-    return [
-      corner(-hw, -hh),
-      corner(hw, -hh),
-      corner(hw, hh),
-      corner(-hw, hh),
-    ];
+    return [corner(-hw, -hh), corner(hw, -hh), corner(hw, hh), corner(-hw, hh)];
   }
 
   Vector3? cardCenter(int index) {
@@ -602,13 +599,4 @@ class HandFanComponent extends Component3D {
     }
     return true;
   }
-}
-
-class _FanEntry {
-  _FanEntry({required this.id, required this.code, required bool faceDown})
-    : card = CardComponent(code: code, faceDown: faceDown, upright: true);
-
-  final int id;
-  int code;
-  final CardComponent card;
 }

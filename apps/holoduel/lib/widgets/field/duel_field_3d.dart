@@ -61,14 +61,14 @@ class _DuelField3dState extends State<DuelField3d> with TickerProviderStateMixin
         if (ctx == null) continue;
         final box = ctx.findRenderObject();
         if (box is RenderBox && box.hasSize) {
-          state.fx.registerAnchor(e.key, box.localToGlobal(box.size.center(Offset.zero)));
+          state.vfx.registerAnchor(e.key, box.localToGlobal(box.size.center(Offset.zero)));
         }
       }
       final pctx = _planeKey.currentContext;
       if (pctx != null) {
         final box = pctx.findRenderObject();
         if (box is RenderBox && box.hasSize) {
-          state.fx.registerAnchor('field_center', box.localToGlobal(box.size.center(Offset.zero)));
+          state.vfx.registerAnchor('field_center', box.localToGlobal(box.size.center(Offset.zero)));
         }
       }
     });

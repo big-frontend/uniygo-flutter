@@ -136,7 +136,7 @@ final class DuelRoomNotifierProvider
   }
 }
 
-String _$duelRoomNotifierHash() => r'5176517eea859aa70a04340a01de33c3bc2d874a';
+String _$duelRoomNotifierHash() => r'4e87d61977eacd37d0c4ff8901727ce8f3101568';
 
 /// 决斗房间控制器（Riverpod 版 DuelRoomStore）。
 ///

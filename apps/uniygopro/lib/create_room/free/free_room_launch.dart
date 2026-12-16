@@ -4,18 +4,18 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:account_mycard/account_mycard.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
+import 'package:biz/route.dart';
 import 'package:duelink/duelink.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
-import 'package:provider/provider.dart';
 
-import '../../login/mycard_gate.dart';
+import 'package:account/account.dart' show requireMyCardAccount;
 import '../../config/route.dart';
 import '../../config/servers.dart';
 import '../../util/snack_bar_util.dart';
 import '../util/banlist_util.dart';
 import '../widgets/room_rule_panel.dart';
-
 
 /// 6 位随机邀码：服务端不提供房间号时用于本地邀请展示。
 String randomRoomCode() {
@@ -36,7 +36,10 @@ Future<void> createFreeRoom(
     );
     if (account == null) return;
     if (!context.mounted) return;
-    final u16 = await context.read<MyCardAccountApi>().fetchU16Secret();
+    final u16 = await ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(myCardAccountProvider.notifier).fetchU16Secret();
     final externalId = account.externalId != 0
         ? account.externalId
         : account.id;
@@ -96,19 +99,32 @@ Future<void> createFreeRoom(
     final effectiveName = hashIndex >= 0
         ? roomString.substring(hashIndex + 1)
         : roomString;
-    final api = context.read<MyCardAccountApi>();
-    final username = api.account?.username.isNotEmpty == true
-        ? api.account?.username
+    final account = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(myCardAccountProvider);
+    final username = account?.username.isNotEmpty == true
+        ? account?.username
         : "Guest";
     // 房间串就是进房凭证：邀码直接用它，好友复制后粘贴到「加入房间」即可。
-    _enter(context, env, effectiveName, roomString, username, roomId: roomString);
+    _enter(
+      context,
+      env,
+      effectiveName,
+      roomString,
+      username,
+      roomId: roomString,
+    );
     return;
   }
 
   if (env == DuelEnvironment.env408) {
-    final api = context.read<MyCardAccountApi>();
-    final username = api.account?.username.isNotEmpty == true
-        ? api.account?.username
+    final account = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(myCardAccountProvider);
+    final username = account?.username.isNotEmpty == true
+        ? account?.username
         : "Guest";
     final code = randomRoomCode();
     _enter(context, env, '408 房间 $code', code, username, roomId: code);
@@ -136,7 +152,10 @@ Future<void> joinFreeRoom(
     );
     if (account == null) return;
     if (!context.mounted) return;
-    final u16 = await context.read<MyCardAccountApi>().fetchU16Secret();
+    final u16 = await ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(myCardAccountProvider.notifier).fetchU16Secret();
     username = account.username;
     pass = MyCardRoomPassword.encodeJoin(
       roomId: roomId,
@@ -169,11 +188,14 @@ void _enter(
   String? roomId,
 }) {
   if (!context.mounted) return;
-  router.go(Routes.duelRoom, extra: <String, Object?>{
-    'uri': Uri.tryParse('${env.schema}://${env.host}:${env.port}'),
-    'serverPassword': password,
-    'username': username,
-    'roomName': roomName,
-    'roomId': roomId,
-  });
+  router.go(
+    Routes.duelRoom,
+    extra: <String, Object?>{
+      'uri': Uri.tryParse('${env.schema}://${env.host}:${env.port}'),
+      'serverPassword': password,
+      'username': username,
+      'roomName': roomName,
+      'roomId': roomId,
+    },
+  );
 }

@@ -1,8 +1,7 @@
 /// 洗切内容（[DuelShuffleState]）测试。
 ///
-/// 分工约定：洗切「内容」归 shuffle provider（谁洗了哪个卡组、第几次、
-/// 翻开了哪些卡）；粒子/抖动的「动效」tick 归 effect provider。
-/// 本文件只测内容状态迁移，动效 tick 见 deck_shuffle_tick_test.dart。
+/// 洗切内容与按侧 tick 统一归 duelShuffleProvider（DuelShuffleState），
+/// 本文件测内容状态迁移，动效 tick 回归见 deck_shuffle_tick_test.dart。
 library;
 
 import 'package:biz/duel/states/duel_shuffle_state.dart';

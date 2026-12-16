@@ -13,8 +13,8 @@ import 'dart:typed_data';
 
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:biz/duel/field/duel_status_provider.dart';
-import 'package:biz/duel/states/duel_status_state.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
+import 'package:biz/duel/states/duel_lp_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -77,8 +77,11 @@ class _FakeDuelService implements IDuelService {
   @override
   void enterRoom(String password) {}
   @override
-  void submitDeck(Uint8List mainDeck, Uint8List extraDeck,
-      [Uint8List? sideDeck]) {}
+  void submitDeck(
+    Uint8List mainDeck,
+    Uint8List extraDeck, [
+    Uint8List? sideDeck,
+  ]) {}
   @override
   void ready() {}
   @override
@@ -123,30 +126,31 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    container = ProviderContainer(overrides: [
-      duelServiceProvider.overrideWithValue(_FakeDuelService()),
-      dataServiceProvider.overrideWithValue(
-        YgoDataService(
-          cardService: _StubCardService(),
-          deckService: _StubDeckService(),
-          banlistService: _StubBanlistService(),
+    container = ProviderContainer(
+      overrides: [
+        duelServiceProvider.overrideWithValue(_FakeDuelService()),
+        dataServiceProvider.overrideWithValue(
+          YgoDataService(
+            cardService: _StubCardService(),
+            deckService: _StubDeckService(),
+            banlistService: _StubBanlistService(),
+          ),
         ),
-      ),
-      ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
-    ]);
+        ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
+      ],
+    );
   });
 
   tearDown(() => container.dispose());
 
-  DuelStatusState hud() => container.read(duelStatusProvider);
+  DuelLpState hud() => container.read(duelLpProvider);
   DuelBoardState board() => container.read(duelBoardProvider);
 
-  /// MSG_START 的 board → status 两段（复合消息由 router 编排，测试直连）。
+  /// MSG_START 的 board → lp 两段（复合消息由 router 编排，测试直连）。
   void start(MsgStart msg) {
     container.read(duelBoardProvider.notifier).applyStart(msg);
-    container.read(duelStatusProvider.notifier).applyStart(msg);
+    container.read(duelLpProvider.notifier).applyStart(msg);
   }
-
 
   group('handleStart 记录初始 LP', () {
     test('默认兜底：未开局时 startLp=8000', () {

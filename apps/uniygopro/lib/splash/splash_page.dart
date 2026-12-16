@@ -5,10 +5,11 @@
 /// 任意点击可立即跳过。
 library;
 
-import 'package:account_mycard/account_mycard.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
+import 'package:biz/route.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../config/route.dart';
 import '../ui/duel_canvas.dart';
@@ -21,14 +22,14 @@ const String kClientVersion = 'v2.4.1 · CN-1';
 /// 资源校验的总数（卡表 + 卡图条目数，设计稿给的是 20114）。
 const int kResourceTotal = 20114;
 
-class SplashPage extends StatefulWidget {
+class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
 
   @override
-  State<SplashPage> createState() => _SplashPageState();
+  ConsumerState<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashPageState extends State<SplashPage>
+class _SplashPageState extends ConsumerState<SplashPage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   bool _leaving = false;
@@ -60,7 +61,7 @@ class _SplashPageState extends State<SplashPage>
       await Future<void>.delayed(after);
     }
     if (!mounted) return;
-    final loggedIn = context.read<MyCardAccountApi>().isLoggedIn;
+    final loggedIn = ref.read(myCardAccountProvider) != null;
     context.go(loggedIn ? Routes.home : Routes.login);
   }
 

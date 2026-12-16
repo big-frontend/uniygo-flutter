@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:biz/service_providers.dart';
+import 'package:biz/route.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:biz/widgets/card_image.dart';
 import 'package:biz/duel/states/playmat_anchor_data.dart';
@@ -25,10 +26,12 @@ import 'package:duel_room2/field/widgets/overlay/confirm_cards_dialog.dart';
 import 'package:duel_room2/field/widgets/overlay/confirm_floating_card.dart';
 import 'package:duel_room2/field/duel_select_overlay.dart';
 import 'package:duel_room2/field/widgets/overlay/turn_order_hint.dart';
-import 'package:duelink/duelink.dart' show PlayerInfo, PlayerType, CARD_ZONE_HAND;
+import 'package:duelink/duelink.dart'
+    show PlayerInfo, PlayerType, CARD_ZONE_HAND;
 import 'package:flutter/material.dart';
 import 'package:flutter_portal/flutter_portal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
@@ -38,13 +41,14 @@ import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_card_info_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
-import 'package:biz/duel/field/duel_effect_provider.dart';
-import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:biz/util/action_resolve.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
 import 'package:biz/duel/field/random_event_provider.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
+import 'package:biz/duel/field/duel_shuffle_provider.dart';
+import 'package:biz/duel/states/duel_shuffle_state.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
@@ -119,11 +123,12 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
   DuelBoardState get _board => ref.read(duelBoardProvider);
   DuelBoardNotifier get _boardN => ref.read(duelBoardProvider.notifier);
   DuelStatusState get _status => ref.read(duelStatusProvider);
-  DuelEffectState get _effect => ref.read(duelEffectProvider);
+  DuelShuffleState get _shuffle => ref.read(duelShuffleProvider);
   DuelChainState get _chain => ref.read(duelChainProvider);
   SelectState get _select => ref.read(selectProvider);
   CardConfirmState get _confirm => ref.read(cardConfirmProvider);
   InspectorState get _overlay => ref.read(inspectorProvider);
+
   /// 卡信息缓存（getCardInfo / ensureCardInfo）归 cardInfo 子 notifier。
   DuelCardInfoNotifier get _cardInfoN =>
       ref.read(duelCardInfoProvider.notifier);
@@ -156,7 +161,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
     // （更早的已被覆盖），与 listener 的重复由队列同 id patch 去重。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final pending = ref.read(duelEffectProvider).drawAnimationEvent;
+      final pending = ref.read(duelBoardProvider).drawAnimationEvent;
       if (pending == null) return;
       if (_drawQueue.submit(pending) == DrawQueueSubmitResult.started) {
         _playActiveDrawAnimation();
@@ -330,8 +335,8 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
       if (ref.read(duelRoomProvider).selfType == PlayerType.observer) return;
       _revealTurnOrderHint(next);
     });
-    // 抽卡动画事件只落 effect 子状态，单字段订阅到该子 provider。
-    ref.listen(duelEffectProvider.select((s) => s.drawAnimationEvent), (
+    // 抽卡动画事件归 board 子状态，单字段订阅到该子 provider。
+    ref.listen(duelBoardProvider.select((s) => s.drawAnimationEvent), (
       prev,
       next,
     ) {
@@ -360,8 +365,8 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
     });
     // 攻击宣言（MSG_ATTACK）时播放怪兽攻击动画；MSG_BATTLE 只是回填
     // 攻守数值，不重播。用 attackerAttack 是否为 null 区分两阶段。
-    // 战斗演出快照同样只落 effect 子状态。
-    ref.listen(duelEffectProvider.select((s) => s.battlePresentation), (
+    // 战斗演出快照也归 board 子状态。
+    ref.listen(duelBoardProvider.select((s) => s.battlePresentation), (
       prev,
       next,
     ) {
@@ -370,13 +375,13 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
     });
 
     // 任一子状态变更都触发重建（等价原 ChangeNotifier 全量通知），
-    // 读取经上方的 _board/_status/_effect/_chain/_select/... getter。
+    // 读取经上方的 _board/_status/_chain/_select/... getter。
     //
     // 本页同时渲染场地、HUD、手牌、连锁叠层、战报与两条动画层，四个子
     // 状态都要跟着变：分别订阅四个子 provider（不再订阅整份快照）。
     ref.watch(duelBoardProvider);
     ref.watch(duelStatusProvider);
-    ref.watch(duelEffectProvider);
+    ref.watch(duelShuffleProvider);
     ref.watch(duelChainProvider);
     ref.watch(selectProvider);
     ref.watch(cardConfirmProvider);
@@ -450,10 +455,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
               placeTargetSlotIds: ref.read(placeTargetFieldKeysProvider),
               confirmedSlotIds: _confirm.confirmedFieldSlotKeys,
               activatableZoneKeys: ref.watch(activatableZoneKeysProvider),
-              deckShuffleTick: _effect.deckShuffleTick,
-              deckShufflePlayer: _effect.deckShufflePlayer,
-              extraShuffleTick: _effect.extraShuffleTick,
-              extraShufflePlayer: _effect.extraShufflePlayer,
+              deckShuffleTick: _shuffle.deckShuffleCount,
+              deckShufflePlayer: _shuffle.deckShufflePlayer,
+              extraShuffleTick: _shuffle.extraShuffleCount,
+              extraShufflePlayer: _shuffle.extraShufflePlayer,
               onPlaceSlotTap: _selectN.respondSelectPlaceKey,
             ),
             _buildOpponentHandBar(bodyStackAncestor, opponentHandTop),
@@ -520,8 +525,8 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
         cardsVisible: false,
         handCodes: _board.opponentHand,
         cardRectsAncestor: bodyStackAncestor,
-        shuffleTick: _effect.handShufflePlayer == 1 - _board.myController
-            ? _effect.handShuffleTick
+        shuffleTick: _shuffle.handShufflePlayer == 1 - _board.myController
+            ? _shuffle.handShuffleCount
             : 0,
         onCardRectsChanged: (rects) => _oppHandCardRects = rects,
         isCardConcealed: _drawQueue.isNotEmpty
@@ -591,8 +596,8 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
         cardsVisible: isDuelist,
         handCodes: _board.selfHand,
         cardRectsAncestor: bodyStackAncestor,
-        shuffleTick: _effect.handShufflePlayer == _board.myController
-            ? _effect.handShuffleTick
+        shuffleTick: _shuffle.handShufflePlayer == _board.myController
+            ? _shuffle.handShuffleCount
             : 0,
         onCardRectsChanged: (rects) => _selfHandCardRects = rects,
         isCardConcealed: _drawQueue.isNotEmpty
@@ -647,9 +652,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
       child: Tooltip(
         message: '洗切手牌',
         child: IconButton.filled(
-          onPressed: canShuffle
-              ? _boardN.shuffleSelfHand
-              : null,
+          onPressed: canShuffle ? _boardN.shuffleSelfHand : null,
           icon: const Icon(Icons.shuffle),
         ),
       ),
@@ -663,6 +666,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
       // HUD 只吃快照：两个子状态在这里订阅（本页是 ConsumerState）。
       board: ref.watch(duelBoardProvider),
       hud: ref.watch(duelStatusProvider),
+      lp: ref.watch(duelLpProvider),
       onOpenMultiCardInspector: openMultiCardInspector,
       onBack: () => backHomeDialog(
         context: context,
@@ -671,7 +675,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
         content: '是否确认退出当前决斗？',
       ),
       onSurrender: () => surrenderDialog(context: context, ref: ref),
-      openSettings: ref.watch(showYgoSettingsDialogProvider),
+      openSettings: (context) => context.push(Routes.settings),
     );
   }
 
@@ -687,7 +691,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
       onCardTap: inspectMultiCardCard,
       onClose: closeMultiCardInspector,
       selectedActions: multiCardActions,
-      hiddenCount: ref.watch(zoneHiddenCountProvider(multiCardKey)),
+      hiddenCount: _boardN.zoneHiddenCount(multiCardKey),
       cardNameBuilder: (code) =>
           _cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
     );
@@ -697,23 +701,24 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
     return Positioned.fill(
       child: Stack(
         children: [
-          DuelSelectOverlay(
-            mode: selectPromptMode,
-            onInspectCard: inspectCard,
-          ),
+          DuelSelectOverlay(mode: selectPromptMode, onInspectCard: inspectCard),
           // 随机判定揭示（抛硬币/掷骰子/随机选中/猜拳结果，只展示不拦截点击）。
           Consumer(
             builder: (context, ref, _) {
               // 揭示层是纯组件：事件/序号/归属在这里订阅后注入。
               // 抛硬币/掷骰子归 random 层（一次性展示事件），不参与作答槽位。
-              final event = ref.watch(randomEventProvider.select((s) => s.event));
+              final event = ref.watch(
+                randomEventProvider.select((s) => s.event),
+              );
               return RandomEventOverlay(
                 event: event,
                 tick: ref.watch(randomEventProvider.select((s) => s.tick)),
                 isSelf:
                     event != null &&
                     event.player ==
-                        ref.watch(duelBoardProvider.select((b) => b.myController)),
+                        ref.watch(
+                          duelBoardProvider.select((b) => b.myController),
+                        ),
               );
             },
           ),
@@ -762,7 +767,8 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
     final inspectedCardCode = _overlay.inspectedCardCode;
     final inspectedCardInfo = inspectedCardCode == null
         ? _overlay.inspectedCardInfo
-        : _cardInfoN.getCardInfo(inspectedCardCode) ?? _overlay.inspectedCardInfo;
+        : _cardInfoN.getCardInfo(inspectedCardCode) ??
+              _overlay.inspectedCardInfo;
     return Positioned(
       left: 18,
       top: _inspectorTop,
@@ -1003,10 +1009,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
   /// 检视卡片：触发卡信息加载并打开详情抽屉。
   /// 主动加载避免非常规路径（连锁确认等）得知 code 的卡
   /// 一直停留在 Card #xxxx 占位。
-  void _inspectCardMut(
-    int? code, {
-    bool preserveMultiCardInspector = false,
-  }) {
+  void _inspectCardMut(int? code, {bool preserveMultiCardInspector = false}) {
     if (code == null || code <= 0) return;
     unawaited(_cardInfoN.ensureCardInfo(code));
     _overlayN.applyInspect(
@@ -1048,8 +1051,9 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
 
   void handleFieldCardTap(FieldCard? fieldCard, int? code) {
     // 就地选择窗口优先：高亮卡点击即选择/连锁，其余卡仅检视。
-    if (fieldCard != null && ref.read(selectPromptModeProvider) == SelectPromptMode.inline) {
-/// 就地选择模式下点击场上卡：作答交给 [SelectNotifier.respondInlineTap]，
+    if (fieldCard != null &&
+        ref.read(selectPromptModeProvider) == SelectPromptMode.inline) {
+      /// 就地选择模式下点击场上卡：作答交给 [SelectNotifier.respondInlineTap]，
       /// 未命中候选项时仍检视卡片。
       _selectN.respondSelect(fieldCard.zoneKey);
       _inspectCardMut(fieldCard.code);

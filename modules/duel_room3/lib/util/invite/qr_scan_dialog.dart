@@ -1,22 +1,19 @@
 /// 扫一扫：相机扫码加入房间；桌面退化为粘贴邀请码。
+///
+/// 扫码基础能力来自 qr_code 包，本文件仅保留业务弹窗与样式 UI。
 library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:qr_code/qr_code.dart';
 
 import 'duel_invite.dart';
 
+const QrCodeScanner _defaultScanner = MobileQrCodeScanner();
+
 /// 当前平台是否支持实时取景扫码（仅移动端；桌面走粘贴兜底）。
-///
-/// 不判断 `kIsWeb`：本组件服务于 duel_room3，而 duel_room3 只在原生平台
-/// 使用，Web 那条分支永远不会命中。真正的「Web 用哪个页面」由宿主的
-/// 降级路由决定。
-bool get isRoomQrScanCameraSupported =>
-    defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS;
+bool get isRoomQrScanCameraSupported => _defaultScanner.isCameraSupported;
 
 /// 打开扫码弹窗，返回扫到 / 粘贴到的原始文本。
 ///
@@ -25,22 +22,27 @@ bool get isRoomQrScanCameraSupported =>
 Future<String?> showRoomQrScanDialog(
   BuildContext context, {
   bool? cameraSupported,
+  QrCodeScanner? scanner,
 }) {
   return showDialog<String>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.88),
-    builder: (_) => RoomQrScanDialog(cameraSupported: cameraSupported),
+    builder: (_) =>
+        RoomQrScanDialog(cameraSupported: cameraSupported, scanner: scanner),
   );
 }
 
 /// 扫码弹窗：相机取景（移动端）或粘贴输入（桌面/Web、相机不可用时）。
 class RoomQrScanDialog extends StatefulWidget {
-  const RoomQrScanDialog({super.key, this.cameraSupported});
+  const RoomQrScanDialog({super.key, this.cameraSupported, this.scanner});
 
-  /// 覆盖「当前平台是否取景扫码」；为空时按 [isRoomQrScanCameraSupported] 判断。
+  /// 覆盖「当前平台是否取景扫码」；为空时按平台能力判断。
   ///
   /// 宿主在明确知道拿不到相机（如 Web/桌面构建）或测试里固定走粘贴兜底时传入。
   final bool? cameraSupported;
+
+  /// 可注入的扫码能力实现；默认使用 qr_code 包的平台实现。
+  final QrCodeScanner? scanner;
 
   @override
   State<RoomQrScanDialog> createState() => _RoomQrScanDialogState();
@@ -52,26 +54,42 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
   static const Color _accent = Color(0xFF22D3EE);
 
   final TextEditingController _text = TextEditingController();
-  MobileScannerController? _controller;
-  late bool _camera = widget.cameraSupported ?? isRoomQrScanCameraSupported;
+  late final QrCodeScanner _scanner = widget.scanner ?? _defaultScanner;
+  QrScanSession? _session;
+  StreamSubscription<String>? _payloadSub;
+  late bool _camera = widget.cameraSupported ?? _scanner.isCameraSupported;
   bool _finished = false;
 
   @override
   void initState() {
     super.initState();
-    if (_camera) _controller = _createController();
+    if (_camera) _openSession();
   }
 
-  MobileScannerController _createController() => MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
-    detectionSpeed: DetectionSpeed.noDuplicates,
-  );
+  void _openSession() {
+    if (_session != null) return;
+    final session = _scanner.createSession();
+    _session = session;
+    _payloadSub = session.payloads.listen(_finish);
+  }
+
+  Future<void> _disposeSession() async {
+    final sub = _payloadSub;
+    _payloadSub = null;
+    await sub?.cancel();
+    final session = _session;
+    _session = null;
+    if (session != null) await session.dispose();
+  }
 
   @override
   void dispose() {
-    final controller = _controller;
-    _controller = null;
-    if (controller != null) unawaited(controller.dispose());
+    final sub = _payloadSub;
+    _payloadSub = null;
+    if (sub != null) unawaited(sub.cancel());
+    final session = _session;
+    _session = null;
+    if (session != null) unawaited(session.dispose());
     _text.dispose();
     super.dispose();
   }
@@ -83,25 +101,14 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
     Navigator.of(context).pop(value);
   }
 
-  void _onDetect(BarcodeCapture capture) {
-    for (final barcode in capture.barcodes) {
-      final value = barcode.rawValue;
-      if (value != null && value.trim().isNotEmpty) {
-        _finish(value);
-        return;
-      }
-    }
-  }
-
   void _toCamera() {
-    setState(() {
-      _camera = true;
-      _controller ??= _createController();
-    });
+    _openSession();
+    setState(() => _camera = true);
   }
 
   void _toManual() {
     setState(() => _camera = false);
+    unawaited(_disposeSession());
   }
 
   @override
@@ -166,6 +173,10 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
   }
 
   Widget _cameraView() {
+    final session = _session;
+    if (session == null) {
+      return const SizedBox.shrink();
+    }
     return AspectRatio(
       aspectRatio: 1,
       child: ClipRRect(
@@ -173,10 +184,7 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            MobileScanner(
-              controller: _controller,
-              onDetect: _onDetect,
-              errorBuilder: (context, error) => _cameraError(error),
+            session.buildPreview(
               placeholderBuilder: (context) => const ColoredBox(
                 color: Colors.black,
                 child: Center(
@@ -186,6 +194,7 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
                   ),
                 ),
               ),
+              errorBuilder: (context, failure) => _cameraError(failure),
             ),
             IgnorePointer(
               child: Center(
@@ -205,7 +214,7 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
     );
   }
 
-  Widget _cameraError(MobileScannerException error) {
+  Widget _cameraError(QrScanFailure failure) {
     return ColoredBox(
       color: Colors.black,
       child: Center(
@@ -222,7 +231,7 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
               ),
               const SizedBox(height: 4),
               Text(
-                error.errorCode.name,
+                failure.code,
                 style: const TextStyle(color: Colors.white38, fontSize: 10),
               ),
               const SizedBox(height: 8),

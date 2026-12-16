@@ -15,6 +15,7 @@ import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/states/card_confirm_state.dart';
@@ -137,7 +138,8 @@ class _FakeDuelService implements IDuelService {
 /// 开启「跳到当前局面」的设置桩。
 class _JumpSettingsNotifier extends YgoSettingsNotifier {
   @override
-  YgoSettings build() => const YgoSettings(spectateJumpToCurrent: true);
+  YgoSettingsState build() =>
+      const YgoSettingsState(spectateJumpToCurrent: true);
 }
 
 /// 记录音效调用时刻 suppress 状态的音效服务：router 的静音包装
@@ -353,6 +355,7 @@ void main() {
   // 字段归属：拆分后不再有整份快照 provider，按字段读对应子 provider。
   DuelBoardState board() => container.read(duelBoardProvider);
   DuelStatusState hud() => container.read(duelStatusProvider);
+  DuelLpState lp() => container.read(duelLpProvider);
   CardConfirmState confirm() => container.read(cardConfirmProvider);
   DuelChainState chain() => container.read(duelChainProvider);
   DuelLogState log() => container.read(duelLogProvider);
@@ -393,7 +396,7 @@ void main() {
         final hudState = hud();
         final tossLogs = log().logs.where((l) => l.contains('抛硬币')).length;
         expect(tossLogs, 1, reason: '排队中的上局抛硬币应被 MSG_START 清队丢弃');
-        expect(hudState.startLp, 8000, reason: '第二局 MSG_START 已应用');
+        expect(lp().startLp, 8000, reason: '第二局 MSG_START 已应用');
         expect(hudState.phase, DuelPhase.idle, reason: 'handleStart 重置阶段');
       });
     });
@@ -545,7 +548,7 @@ void main() {
         router.resumeMessageConsumption();
         expect(router.isConsumptionGated(), isFalse);
         async.elapse(Duration.zero);
-        expect(hud().startLp, 8000, reason: 'MSG_START 补齐，初始事实不丢');
+        expect(lp().startLp, 8000, reason: 'MSG_START 补齐，初始事实不丢');
         async.elapse(const Duration(milliseconds: 120));
         expect(hud().phase, DuelPhase.dp, reason: '阶段消息按原顺序补齐');
         async.elapse(const Duration(seconds: 10));
@@ -625,7 +628,7 @@ void main() {
         router.resumeMessageConsumption();
         router.resumeMessageConsumption();
         async.elapse(const Duration(seconds: 5));
-        expect(hud().startLp, 8000);
+        expect(lp().startLp, 8000);
         expect(hud().phase, DuelPhase.dp);
       });
     });

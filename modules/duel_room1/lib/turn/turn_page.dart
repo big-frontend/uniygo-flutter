@@ -1,4 +1,5 @@
 import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:duel_room1/turn/widgets/select_turn.dart';
 import 'package:duel_room1/widgets/stage_selection_panel_host.dart';
 import 'package:flutter/material.dart';
@@ -22,8 +23,10 @@ class _TurnPageState extends ConsumerState<TurnPage> {
 
   @override
   Widget build(BuildContext context) {
-    final room = ref.watch(duelRoomProvider);
-    final enabled = !room.autoTurnOrderEnabled;
+    ref.watch(duelRoomProvider);
+    final enabled = !ref.watch(
+      ygoSettingsProvider.select((s) => s.autoTurnOrder),
+    );
     return ColoredBox(
       color: const Color(0xFF0D1721),
       child: StageSelectionPanelHost(

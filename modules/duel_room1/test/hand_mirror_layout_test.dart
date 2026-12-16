@@ -5,20 +5,20 @@
 /// 不再避让顶部 HUD）。
 library;
 
-import 'package:duel_room1/field/components/hand_bar/hand_bar_component.dart';
+import 'package:duel_room1/field/components/hand_fan/hand_fan_component.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('HandBarComponent.baseLineYFor 双方手牌垂直镜像', () {
+  group('HandFanComponent.baseLineYFor 双方手牌垂直镜像', () {
     for (final edgeInset in [0.0, 16.0]) {
       test('edgeInset=$edgeInset 时顶/底间距严格相等', () {
         const viewportHeight = 800.0;
-        final selfY = HandBarComponent.baseLineYFor(
+        final selfY = HandFanComponent.baseLineYFor(
           isSelfSide: true,
           viewportHeight: viewportHeight,
           edgeInset: edgeInset,
         );
-        final oppY = HandBarComponent.baseLineYFor(
+        final oppY = HandFanComponent.baseLineYFor(
           isSelfSide: false,
           viewportHeight: viewportHeight,
           edgeInset: edgeInset,

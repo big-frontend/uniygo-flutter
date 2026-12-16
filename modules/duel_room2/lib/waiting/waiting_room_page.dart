@@ -109,6 +109,7 @@ class WaitingRoomPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final room = ref.watch(duelRoomProvider);
+    final autoSettings = ref.watch(ygoSettingsProvider);
     final roomCtl = ref.read(duelRoomProvider.notifier);
     final chatMessages = ref.watch(
       duelChatProvider.select((s) => s.messages),
@@ -215,12 +216,12 @@ class WaitingRoomPage extends ConsumerWidget {
                         const SizedBox(height: 12),
                         if (stage is RoomSelectingHand)
                           HandSelect(
-                            enabled: !room.autoHandEnabled,
+                            enabled: !autoSettings.autoHand,
                             onSendHand: roomCtl.sendHand,
                           ),
                         if (stage is RoomSelectingTurn)
                           TpSelect(
-                            enabled: !room.autoTurnOrderEnabled,
+                            enabled: !autoSettings.autoTurnOrder,
                             onSendTp: roomCtl.sendTp,
                           ),
                         const SizedBox(height: 12),
@@ -276,8 +277,8 @@ class WaitingRoomPage extends ConsumerWidget {
           selfType: room.selfType,
           isSelfReady: room.isSelfReady,
           isAllReady: room.isAllReady,
-          autoHandEnabled: room.autoHandEnabled,
-          autoTurnOrderEnabled: room.autoTurnOrderEnabled,
+          autoHandEnabled: autoSettings.autoHand,
+          autoTurnOrderEnabled: autoSettings.autoTurnOrder,
           toggleReady: (ctx) => _onToggleReady(ctx, ref),
           // setAuto* 的 Future 在此有意不 await（开关回调是同步签名）：
           // 错误已在 notifier/`_onToggleAutomation` 内处理，用 unawaited 表明意图。

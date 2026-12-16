@@ -9,11 +9,8 @@ part 'duel_shuffle_provider.g.dart';
 // Notifier：只写 DuelShuffleState（洗切内容）
 // ──────────────────────────────────────────
 
-/// 洗切**内容**的 Notifier：谁洗了哪个卡组、第几次、翻开了哪些卡。
-///
-/// 与动效分工：粒子/抖动的 tick 仍在 [DuelEffectNotifier]（纯表现），
-/// 本类只记事实——与 MSG_DRAW「卡内容归 board、抽卡动画归 effect」同构。
-/// 因此本类不读 board，也不需要 myController，天然无跨层依赖。
+/// 洗切状态 Notifier：谁洗了哪个卡组、第几次、换过哪些卡位，并推进播放层
+/// 用于 diff 的计数/触发方。
 /// keepAlive: true；按房间 ProviderScope override 隔离。
 @Riverpod(keepAlive: true)
 class DuelShuffleNotifier extends _$DuelShuffleNotifier {
@@ -29,19 +26,19 @@ class DuelShuffleNotifier extends _$DuelShuffleNotifier {
     state = const DuelShuffleState();
   }
 
-  /// MSG_SHUFFLE_DECK：主卡组洗切（内容段）。
-  void applyDeckShuffle(int player) {
-    state = state.withDeckShuffle(player);
+  /// MSG_SHUFFLE_DECK：主卡组洗切。
+  void applyDeckShuffle(int player, {int myController = 0}) {
+    state = state.withDeckShuffle(player, myController: myController);
   }
 
-  /// MSG_SHUFFLE_EXTRA：额外卡组洗切（内容段）。
-  void applyExtraShuffle(int player) {
-    state = state.withExtraShuffle(player);
+  /// MSG_SHUFFLE_EXTRA：额外卡组洗切。
+  void applyExtraShuffle(int player, {int myController = 0}) {
+    state = state.withExtraShuffle(player, myController: myController);
   }
 
-  /// MSG_SHUFFLE_SET_CARD：盖放卡位置随机交换（内容段）。
+  /// MSG_SHUFFLE_SET_CARD：盖放卡位置随机交换。
   ///
-  /// 记录「交换前卡位 + 叠放素材位」，动效由 effect 的 tick 驱动。
+  /// 记录「交换前卡位 + 叠放素材位」，播放层按计数与卡位播放换位动效。
   void applySetCardShuffle(MsgShuffleSetCard msg) {
     state = state.withSetCardShuffle(
       zone: msg.zone,
@@ -50,7 +47,7 @@ class DuelShuffleNotifier extends _$DuelShuffleNotifier {
     );
   }
 
-  /// MSG_SHUFFLE_HAND：手牌重排（内容段；手牌内容本身归 board）。
+  /// MSG_SHUFFLE_HAND：手牌重排（手牌内容本身归 board）。
   void applyHandShuffle(int player) {
     state = state.withHandShuffle(player);
   }

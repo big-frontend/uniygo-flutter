@@ -87,8 +87,6 @@ class DuelRoomState {
     this.roomName,
     this.selectedDeckName,
     this.availableDecks = const [],
-    this.autoHandEnabled = false,
-    this.autoTurnOrderEnabled = false,
     this.invalidationDeckResult,
     this.submittedDeck,
     this.sidingDeck,
@@ -120,9 +118,6 @@ class DuelRoomState {
 
   /// 建房/进房携带的房间名（等待室顶栏展示）。
   final String? roomName;
-
-  final bool autoHandEnabled;
-  final bool autoTurnOrderEnabled;
 
   final List<DeckInfo> availableDecks;
 
@@ -207,8 +202,6 @@ class DuelRoomState {
     Object? roomName = _sentinel,
     Object? selectedDeckName = _sentinel,
     List<DeckInfo>? availableDecks,
-    bool? autoHandEnabled,
-    bool? autoTurnOrderEnabled,
     Object? invalidationDeckResult = _sentinel,
     Object? submittedDeck = _sentinel,
     Object? sidingDeck = _sentinel,
@@ -244,8 +237,6 @@ class DuelRoomState {
           ? this.selectedDeckName
           : selectedDeckName as String?,
       availableDecks: availableDecks ?? this.availableDecks,
-      autoHandEnabled: autoHandEnabled ?? this.autoHandEnabled,
-      autoTurnOrderEnabled: autoTurnOrderEnabled ?? this.autoTurnOrderEnabled,
       invalidationDeckResult: identical(invalidationDeckResult, _sentinel)
           ? this.invalidationDeckResult
           : invalidationDeckResult as List<String>?,

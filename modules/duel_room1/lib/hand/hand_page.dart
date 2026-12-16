@@ -1,5 +1,6 @@
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:duel_room1/hand/widgets/select_hand.dart';
 import 'package:duel_room1/widgets/stage_selection_panel_host.dart';
 import 'package:duelink/duelink.dart';
@@ -43,6 +44,9 @@ class _HandPageState extends ConsumerState<HandPage> {
   @override
   Widget build(BuildContext context) {
     final room = ref.watch(duelRoomProvider);
+    final autoHand = ref.watch(
+      ygoSettingsProvider.select((s) => s.autoHand),
+    );
     final isResult = room.stage is RoomHandResult;
     if (_wasResult && !isResult) _sent = null;
     _wasResult = isResult;
@@ -66,7 +70,10 @@ class _HandPageState extends ConsumerState<HandPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              if (isResult) _buildResult(room) else _buildSelecting(room),
+              if (isResult)
+                _buildResult(room)
+              else
+                _buildSelecting(room, autoHand),
             ],
           ),
         ),
@@ -74,9 +81,9 @@ class _HandPageState extends ConsumerState<HandPage> {
     );
   }
 
-  Widget _buildSelecting(DuelRoomState room) {
+  Widget _buildSelecting(DuelRoomState room, bool autoHand) {
     final sent = _sent;
-    final enabled = !room.autoHandEnabled;
+    final enabled = !autoHand;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

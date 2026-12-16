@@ -1,9 +1,9 @@
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/hud_theme.dart';
 import '../../util/invite/duel_invite.dart';
+import 'qr_code_view.dart';
 
 /// 选手卡：头像 / 昵称 / 段位 / 出战卡组（可切换）/ 卡组校验 / LP / 准备态。
 
@@ -47,18 +47,10 @@ void showInviteDialog(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: QrImageView(
+              child: QrCodeView(
                 data: link,
                 size: 150,
                 backgroundColor: Colors.white,
-                eyeStyle: const QrEyeStyle(
-                  eyeShape: QrEyeShape.square,
-                  color: Color(0xFF05070F),
-                ),
-                dataModuleStyle: const QrDataModuleStyle(
-                  dataModuleShape: QrDataModuleShape.square,
-                  color: Color(0xFF05070F),
-                ),
               ),
             ),
             const SizedBox(height: 10),

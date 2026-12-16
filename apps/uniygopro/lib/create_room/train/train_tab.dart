@@ -1,11 +1,12 @@
 /// 练习页签：人机对决 / 残局挑战 / 新手引导 + 规则面板 + 残局选择层。
 library;
 
-import 'package:account_mycard/account_mycard.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
+import 'package:biz/route.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:duelink_ai_edo/duelink_puzzle.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ygo_settings/theme/duel_sound.dart';
 import '../../config/route.dart';
@@ -88,7 +89,11 @@ class _TrainTabState extends State<TrainTab> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        ModeRail(entries: _tab.entries, selected: _selected, onSelect: _selectEntry),
+        ModeRail(
+          entries: _tab.entries,
+          selected: _selected,
+          onSelect: _selectEntry,
+        ),
         ...floatingCards(),
         MatchDial(
           title: switch (_entry.id) {
@@ -112,10 +117,7 @@ class _TrainTabState extends State<TrainTab> {
           title: '规则设置',
           rows: [
             modeRow(_config, (v) => setState(() => _config = v)),
-            ...baseRuleRows(
-              _config,
-              (v) => setState(() => _config = v),
-            ),
+            ...baseRuleRows(_config, (v) => setState(() => _config = v)),
             banlistRow(
               _config,
               (v) => setState(() => _config = v),
@@ -157,6 +159,7 @@ class _TrainTabState extends State<TrainTab> {
     );
   }
 }
+
 void startPuzzle(BuildContext context, PuzzleInfo info) {
   final script = info.scriptName;
   if (script.isEmpty) {
@@ -168,12 +171,20 @@ void startPuzzle(BuildContext context, PuzzleInfo info) {
   final rel = script.startsWith('puzzle/') ? script.substring(7) : script;
   final encoded = rel.split('/').map(Uri.encodeComponent).join('/');
   Uri? uri = Uri.tryParse('${puzzle.schema}://${puzzle.host}/$encoded');
-  final api = context.read<MyCardAccountApi>();
-  final username = api.account?.username.isNotEmpty == true ? api.account?.username : "Guest";
-  router.go(Routes.duelRoom, extra: <String, Object?>{
-    'uri': uri,
-    'serverPassword': '',
-    'username': username,
-    'roomName': '残局',
-  });
+  final account = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(myCardAccountProvider);
+  final username = account?.username.isNotEmpty == true
+      ? account?.username
+      : "Guest";
+  router.go(
+    Routes.duelRoom,
+    extra: <String, Object?>{
+      'uri': uri,
+      'serverPassword': '',
+      'username': username,
+      'roomName': '残局',
+    },
+  );
 }

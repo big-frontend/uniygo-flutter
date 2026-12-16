@@ -9,7 +9,7 @@ import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
-import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/field/duel_shuffle_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
@@ -80,7 +80,7 @@ class DuelRoomPage extends StatelessWidget {
             // scope 覆盖，等价原单体 duelFieldProvider 的一次覆盖。
             duelBoardProvider.overrideWith(DuelBoardNotifier.new),
             duelStatusProvider.overrideWith(DuelStatusNotifier.new),
-            duelEffectProvider.overrideWith(DuelEffectNotifier.new),
+            duelLpProvider.overrideWith(DuelLpNotifier.new),
             duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
             duelChainProvider.overrideWith(DuelChainNotifier.new),
             // 战报是独立的纯展示状态，同样按房间 scope 重建。
@@ -257,10 +257,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     ref.read(duelRoomProvider.notifier).setRoomId(roomId);
     ref.read(duelChatProvider.notifier).start();
     final router = ref.read(duelMessageRouterProvider.notifier);
-    router.start(
-      // l10n 依赖 BuildContext，以闭包形式注入给 router。
-      phaseLabel: (phase) => getDuelPhaseText(context, phase),
-    );
+    router.start();
     // 场地加载页完成前，决斗消息只入队不消费，避免召唤/抽卡表现抢跑。
     router.pauseMessageConsumption();
 
@@ -413,9 +410,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
         tab == DuelRoomTab.lobby
             ? const ColoredBox(
                 color: Color(0xFF0D1721),
-                child: LobbyPage(
-                  key: PageStorageKey('duel-room1-lobby'),
-                ),
+                child: LobbyPage(key: PageStorageKey('duel-room1-lobby')),
               )
             : const SizedBox.shrink(),
         tab == DuelRoomTab.hand

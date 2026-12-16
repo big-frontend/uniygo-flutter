@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:duel_room3/util/util.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
 import 'package:flutter/material.dart';
@@ -24,11 +25,14 @@ class HandPage3D extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final room = ref.watch(duelRoomProvider);
     final stage = room.stage;
+    final autoHand = ref.watch(
+      ygoSettingsProvider.select((s) => s.autoHand),
+    );
     // 观战者没有出拳动作，进度条暗示的「到点自动出拳」对他不成立。
     final showProgress =
         room.selfType.isDuelist &&
         stage is RoomSelectingHand &&
-        !room.autoHandEnabled;
+        !autoHand;
     Widget content = const SizedBox.shrink();
     if (stage is RoomSelectingHand) {
       content = _buildRps(room, ref);

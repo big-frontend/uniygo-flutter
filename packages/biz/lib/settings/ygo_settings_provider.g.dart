@@ -8,25 +8,28 @@ part of 'ygo_settings_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 设置状态的 Notifier 基类：默认纯内存、无持久化。
-/// 宿主 app 通过 [ygoSettingsProvider.overrideWith] 注入带
-/// SharedPreferences 持久化的实现（见 modules/ygo_settings）。
+/// 全局设置状态，带 SharedPreferences 持久化。
+///
+/// build() 先返回内存默认值，随后异步读盘并覆盖 state；
+/// 读盘落定前的用户改动通过 copyWith 保留。
 ///
 /// keepAlive: true 保持手写 NotifierProvider 语义（全局设置常驻）。
 
 @ProviderFor(YgoSettingsNotifier)
 final ygoSettingsProvider = YgoSettingsNotifierProvider._();
 
-/// 设置状态的 Notifier 基类：默认纯内存、无持久化。
-/// 宿主 app 通过 [ygoSettingsProvider.overrideWith] 注入带
-/// SharedPreferences 持久化的实现（见 modules/ygo_settings）。
+/// 全局设置状态，带 SharedPreferences 持久化。
+///
+/// build() 先返回内存默认值，随后异步读盘并覆盖 state；
+/// 读盘落定前的用户改动通过 copyWith 保留。
 ///
 /// keepAlive: true 保持手写 NotifierProvider 语义（全局设置常驻）。
 final class YgoSettingsNotifierProvider
-    extends $NotifierProvider<YgoSettingsNotifier, YgoSettings> {
-  /// 设置状态的 Notifier 基类：默认纯内存、无持久化。
-  /// 宿主 app 通过 [ygoSettingsProvider.overrideWith] 注入带
-  /// SharedPreferences 持久化的实现（见 modules/ygo_settings）。
+    extends $NotifierProvider<YgoSettingsNotifier, YgoSettingsState> {
+  /// 全局设置状态，带 SharedPreferences 持久化。
+  ///
+  /// build() 先返回内存默认值，随后异步读盘并覆盖 state；
+  /// 读盘落定前的用户改动通过 copyWith 保留。
   ///
   /// keepAlive: true 保持手写 NotifierProvider 语义（全局设置常驻）。
   YgoSettingsNotifierProvider._()
@@ -48,90 +51,38 @@ final class YgoSettingsNotifierProvider
   YgoSettingsNotifier create() => YgoSettingsNotifier();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(YgoSettings value) {
+  Override overrideWithValue(YgoSettingsState value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<YgoSettings>(value),
+      providerOverride: $SyncValueProvider<YgoSettingsState>(value),
     );
   }
 }
 
 String _$ygoSettingsNotifierHash() =>
-    r'4823243b7d7e03a601872c25540fd85acd9226b1';
+    r'62c2384e3c432b09d55e777a2a5019a5ed78aac0';
 
-/// 设置状态的 Notifier 基类：默认纯内存、无持久化。
-/// 宿主 app 通过 [ygoSettingsProvider.overrideWith] 注入带
-/// SharedPreferences 持久化的实现（见 modules/ygo_settings）。
+/// 全局设置状态，带 SharedPreferences 持久化。
+///
+/// build() 先返回内存默认值，随后异步读盘并覆盖 state；
+/// 读盘落定前的用户改动通过 copyWith 保留。
 ///
 /// keepAlive: true 保持手写 NotifierProvider 语义（全局设置常驻）。
 
-abstract class _$YgoSettingsNotifier extends $Notifier<YgoSettings> {
-  YgoSettings build();
+abstract class _$YgoSettingsNotifier extends $Notifier<YgoSettingsState> {
+  YgoSettingsState build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<YgoSettings, YgoSettings>;
+    final ref = this.ref as $Ref<YgoSettingsState, YgoSettingsState>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<YgoSettings, YgoSettings>,
-              YgoSettings,
+              AnyNotifier<YgoSettingsState, YgoSettingsState>,
+              YgoSettingsState,
               Object?,
               Object?
             >;
     return element.handleCreate(ref, build);
   }
 }
-
-/// 打开全局设置弹窗的函数指针 provider。默认 null，由宿主 app override 注入。
-
-@ProviderFor(showYgoSettingsDialog)
-final showYgoSettingsDialogProvider = ShowYgoSettingsDialogProvider._();
-
-/// 打开全局设置弹窗的函数指针 provider。默认 null，由宿主 app override 注入。
-
-final class ShowYgoSettingsDialogProvider
-    extends
-        $FunctionalProvider<
-          ShowYgoSettingsDialog?,
-          ShowYgoSettingsDialog?,
-          ShowYgoSettingsDialog?
-        >
-    with $Provider<ShowYgoSettingsDialog?> {
-  /// 打开全局设置弹窗的函数指针 provider。默认 null，由宿主 app override 注入。
-  ShowYgoSettingsDialogProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'showYgoSettingsDialogProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$showYgoSettingsDialogHash();
-
-  @$internal
-  @override
-  $ProviderElement<ShowYgoSettingsDialog?> $createElement(
-    $ProviderPointer pointer,
-  ) => $ProviderElement(pointer);
-
-  @override
-  ShowYgoSettingsDialog? create(Ref ref) {
-    return showYgoSettingsDialog(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(ShowYgoSettingsDialog? value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<ShowYgoSettingsDialog?>(value),
-    );
-  }
-}
-
-String _$showYgoSettingsDialogHash() =>
-    r'5019cf8a4a49bd7a27192c6ec0987b37adc7153c';

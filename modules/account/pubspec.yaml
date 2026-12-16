@@ -1,0 +1,30 @@
+name: account
+description: "账号模块：MyCard 登录页、登录门控与账号密码登录对话框；后续承载分享、支持等账号相关能力。"
+publish_to: 'none'
+version: 0.0.1
+
+environment:
+  sdk: ^3.12.2
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.4.2
+  go_router: ^14.0.0
+  shared_preferences: ^2.5.3
+  account_mycard:
+    path: ../../packages/account_mycard
+  biz:
+    path: ../../packages/biz
+  ygo_settings:
+    path: ../ygo_settings
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

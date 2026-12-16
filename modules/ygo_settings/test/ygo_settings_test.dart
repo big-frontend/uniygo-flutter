@@ -1,56 +1,59 @@
+import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/settings/ygo_settings_provider.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ygo_settings/ygo_settings.dart';
-import 'package:ygo_settings/ygo_settings_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('DuelRoomRendererPreference', () {
-    test('默认值 2D；set 后持久化并通知', () async {
+  group('DuelRoomRenderer 设置', () {
+    test('默认值 2D；set 后持久化并可由 provider 恢复', () async {
       SharedPreferences.setMockInitialValues({});
-      await DuelRoomRendererPreference.restore();
-      expect(DuelRoomRendererPreference.current.value, DuelRoomRenderer.room2d);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await container.read(ygoSettingsProvider.notifier).ensureLoaded();
+      expect(
+        container.read(ygoSettingsProvider).duelRoomRenderer,
+        DuelRoomRenderer.room2d,
+      );
 
-      await DuelRoomRendererPreference.set(DuelRoomRenderer.room3d);
-      expect(DuelRoomRendererPreference.current.value, DuelRoomRenderer.room3d);
+      container
+          .read(ygoSettingsProvider.notifier)
+          .setDuelRoomRenderer(DuelRoomRenderer.room3d);
+      await pumpEventQueue();
+      expect(
+        container.read(ygoSettingsProvider).duelRoomRenderer,
+        DuelRoomRenderer.room3d,
+      );
 
       // 模拟重启恢复
-      DuelRoomRendererPreference.current.value = DuelRoomRenderer.room2d;
-      await DuelRoomRendererPreference.restore();
-      expect(DuelRoomRendererPreference.current.value, DuelRoomRenderer.room3d);
-
-      // 复位，避免影响其它用例
-      await DuelRoomRendererPreference.set(DuelRoomRenderer.room2d);
+      final restarted = ProviderContainer();
+      addTearDown(restarted.dispose);
+      await restarted.read(ygoSettingsProvider.notifier).ensureLoaded();
+      expect(
+        restarted.read(ygoSettingsProvider).duelRoomRenderer,
+        DuelRoomRenderer.room3d,
+      );
     });
   });
 
   group('YgoSettingsDialog', () {
-    Widget buildDialog({
-      bool isLoggedIn = false,
-      VoidCallback? onClose,
-      VoidCallback? onSignOut,
-      bool? autoHand,
-      ValueChanged<bool>? onAutoHandChanged,
-    }) {
-      return MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 844,
-              height: 390,
-              child: YgoSettingsDialog(
-                isLoggedIn: isLoggedIn,
-                accountName: isLoggedIn ? '海马濑人' : null,
-                accountUsername: isLoggedIn ? 'kaiba' : null,
-                onClose: onClose,
-                onSignOut: onSignOut,
-                autoHand: autoHand,
-                onAutoHandChanged: onAutoHandChanged,
-                onGoLogin: () {},
-                onOpenPreview: (_) {},
+    Widget buildDialog({VoidCallback? onClose}) {
+      return ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 844,
+                height: 390,
+                child: YgoSettingsDialog(
+                  onClose: onClose,
+                  onOpenPreview: (_) {},
+                ),
               ),
             ),
           ),
@@ -87,13 +90,40 @@ void main() {
       expect(find.text('选择「233 服 AI」时无需选择推理模型，模型由服务端决定'), findsOneWidget);
     });
 
-    testWidgets('账号页：登录态显示退出账号并回调宿主', (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      var signedOut = false;
-      await tester.pumpWidget(
-        buildDialog(isLoggedIn: true, onSignOut: () => signedOut = true),
+    testWidgets('账号页：登录态显示退出账号并写回 provider', (tester) async {
+      const account = MyCardAccount(
+        id: 42,
+        username: 'kaiba',
+        name: '海马濑人',
+        email: '',
+        token: 'tok',
+        externalId: 42,
       );
-      await tester.pump();
+      SharedPreferences.setMockInitialValues({
+        'mycard_account': jsonEncode(account.toJson()),
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 844,
+                  height: 390,
+                  child: YgoSettingsDialog(
+                    onClose: () {},
+                    onOpenPreview: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('账号'));
       await tester.pumpAndSettle();
@@ -102,7 +132,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('settings-secondary')));
       await tester.pump();
-      expect(signedOut, isTrue);
+      expect(container.read(myCardAccountProvider), isNull);
     });
 
     testWidgets('对局页按等候厅/决斗场地分组', (tester) async {
@@ -155,7 +185,7 @@ void main() {
       expect(prefs.getInt('home_settings.fps'), isNull);
     });
 
-    testWidgets('保存：注入等候厅回调时音效开关依然落盘', (tester) async {
+    testWidgets('保存：音效开关落盘', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(buildDialog(onClose: () {}));
       await tester.pump();
@@ -172,7 +202,7 @@ void main() {
       expect(
         prefs.getBool('home_settings.sound_enabled'),
         isFalse,
-        reason: '音效是纯偏好，与房间无关，不该被「有即时回调就不写」的分支吞掉',
+        reason: '音效是纯偏好，保存时应无条件落盘',
       );
     });
 
@@ -183,6 +213,8 @@ void main() {
         'home_settings.ai_server_233': true,
         'home_settings.ai_model': 2,
         'duel.auto_hand_enabled': true,
+        'duel.auto_turn_order_enabled': true,
+        'duel_room_renderer': 'room3d',
       });
       await tester.pumpWidget(buildDialog(onClose: () {}));
       await tester.pumpAndSettle();
@@ -196,9 +228,11 @@ void main() {
       expect(prefs.getBool('home_settings.ai_server_233'), isFalse);
       expect(prefs.getInt('home_settings.ai_model'), 0);
       expect(prefs.getBool('duel.auto_hand_enabled'), isFalse);
+      expect(prefs.getBool('duel.auto_turn_order_enabled'), isFalse);
+      expect(prefs.getString('duel_room_renderer'), 'room2d');
     });
 
-    testWidgets('恢复默认：注入了房间回调时同时作用到当前房间', (tester) async {
+    testWidgets('恢复默认：重置全局自动开关', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(buildDialog(onClose: () {}));
       await tester.pumpAndSettle();
@@ -214,49 +248,74 @@ void main() {
       );
     });
 
-    testWidgets('等候厅开关：初值来自当前房间并即时回调', (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      bool? changed;
+    testWidgets('等候厅开关：初值来自全局设置，切换写入 provider 并持久化', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'duel.auto_hand_enabled': true,
+        'duel.auto_turn_order_enabled': true,
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
       await tester.pumpWidget(
-        buildDialog(autoHand: true, onAutoHandChanged: (v) => changed = v),
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 844,
+                  height: 390,
+                  child: YgoSettingsDialog(
+                    onClose: () {},
+                    onOpenPreview: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(container.read(ygoSettingsProvider).autoHand, isTrue);
+      expect(container.read(ygoSettingsProvider).autoTurnOrder, isTrue);
 
       await tester.tap(find.text('对局'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('自动猜拳'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
-      expect(changed, isFalse, reason: '关闭应立即回调当前房间');
+      expect(container.read(ygoSettingsProvider).autoHand, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('duel.auto_hand_enabled'), isFalse);
+
+      await tester.tap(find.text('自动选先后手'));
+      await tester.pumpAndSettle();
+      expect(container.read(ygoSettingsProvider).autoTurnOrder, isFalse);
+      expect(prefs.getBool('duel.auto_turn_order_enabled'), isFalse);
     });
 
-    testWidgets('兼容旧调用方式：initialSettings + 五个回调 + extraActions', (
-      tester,
-    ) async {
+    testWidgets('直接通过 provider 操作对局设置，并保留 extraActions', (tester) async {
       SharedPreferences.setMockInitialValues({});
-      var monster = false;
       var actionTapped = false;
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 844,
-                height: 390,
-                child: YgoSettingsDialog(
-                  initialSettings: YgoSettings.defaults,
-                  onShowChain1Changed: (_) {},
-                  onAutoMonsterChanged: (v) => monster = v,
-                  onAutoSpellTrapChanged: (_) {},
-                  onSpectateJumpChanged: (_) {},
-                  onReplaySpeedFactorChanged: (_) {},
-                  extraActions: [
-                    SettingsExtraAction(
-                      label: '自定义入口',
-                      icon: Icons.view_in_ar,
-                      onTap: (_) => actionTapped = true,
-                    ),
-                  ],
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 844,
+                  height: 390,
+                  child: YgoSettingsDialog(
+                    extraActions: [
+                      SettingsExtraAction(
+                        label: '自定义入口',
+                        icon: Icons.view_in_ar,
+                        onTap: (_) => actionTapped = true,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -272,7 +331,12 @@ void main() {
       await tester.ensureVisible(monsterSwitch);
       await tester.pumpAndSettle();
       await tester.tap(monsterSwitch);
-      expect(monster, isTrue, reason: '旧回调 onAutoMonsterChanged 未触发');
+      await tester.pump();
+      expect(
+        container.read(ygoSettingsProvider).autoMonsterPosition,
+        isTrue,
+        reason: '开关应直接写入 ygoSettingsProvider',
+      );
 
       final action = find.text('自定义入口');
       await tester.ensureVisible(action);

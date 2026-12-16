@@ -8,7 +8,7 @@ import 'theme/duel_theme.dart';
 import 'widgets/cosmos_background.dart';
 import 'widgets/field/duel_field_3d.dart';
 import 'widgets/end_screen.dart';
-import 'widgets/fx_layer.dart';
+import 'widgets/vfx_layer.dart';
 import 'widgets/hand_area.dart';
 import 'widgets/lp_plate.dart';
 import 'widgets/mode_screen.dart';
@@ -81,9 +81,9 @@ class _DuelPageState extends State<DuelPage> {
     final size = MediaQuery.of(context).size;
     final narrow = size.width < 760;
     return AnimatedBuilder(
-      animation: state.fx,
+      animation: state.vfx,
       builder: (context, _) => Transform.translate(
-        offset: state.fx.shakeOffset,
+        offset: state.vfx.shakeOffset,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -168,7 +168,7 @@ class _DuelPageState extends State<DuelPage> {
                 ),
               ),
             Positioned(left: 0, right: 0, bottom: -6, child: Center(child: HandArea(state: state))),
-            FxLayer(engine: state.fx),
+            VfxLayer(engine: state.vfx),
             PopupsLayer(state: state),
             TurnBanner(data: state.banner),
             PreviewPanel(state: state),
@@ -194,5 +194,4 @@ class _DuelPageState extends State<DuelPage> {
         ),
       );
 }
-
 

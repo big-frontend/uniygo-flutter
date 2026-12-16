@@ -42,6 +42,15 @@ void main() {
       expect(read().deckTops[0], isNull);
     });
 
+    test('handleDeckTop 同步推进确认层翻开动效 tick 与触发方', () {
+      notifier().handleDeckTop(
+        const MsgDeckTop(player: 1, sequence: 0, code: 444, isReversed: true),
+      );
+      expect(read().deckTops[1]?.code, 444);
+      expect(read().deckTopRevealPlayer, 1);
+      expect(read().deckTopRevealTick, 1);
+    });
+
     test('clearDeckTopFor 只清指定玩家；clearDeckTops 清全部', () {
       notifier().setDeckTop(player: 0, code: 1);
       notifier().setDeckTop(player: 1, code: 2);
@@ -62,6 +71,8 @@ void main() {
       );
       expect(read().revealedDeckPlayer, 1);
       expect(read().revealedDeckCards, const [11, 22]);
+      expect(read().reverseDeckPlayer, 1);
+      expect(read().reverseDeckTick, 1);
       expect(container.read(duelLogProvider).logs, isEmpty);
     });
 

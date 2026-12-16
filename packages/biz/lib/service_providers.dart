@@ -21,8 +21,8 @@ export 'settings/ygo_settings_provider.dart';
 part 'service_providers.g.dart';
 
 /// 应用级 provider override 注册表：宿主 app（uniygopro）在启动时调用
-/// [registerAppLevelOverrides] 注入跨包实现（如 duel_settings 的持久化设置
-/// 与设置弹窗）。duel_room2 不依赖设置包，只消费 biz 里的 provider 契约。
+/// [registerAppLevelOverrides] 注入跨包实现。设置属性已下沉 biz，设置页通过
+/// 路由表注册，不依赖这里的 override。
 ///
 /// 必须在首次访问 [duelRoomServiceContainer] 之前注册（late final 懒初始化），
 /// 而容器在首个 DuelRoomPage 构建时才被触碰，故 main() 里注册即可。

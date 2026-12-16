@@ -54,7 +54,7 @@ final class RandomEventNotifierProvider
 }
 
 String _$randomEventNotifierHash() =>
-    r'15a229a2933083b5753af1f27571ab077f528b96';
+    r'3b2fe23e188fcd49d316f4b4059d0521ebd0ee4a';
 
 /// 随机判定事件的 Notifier。
 ///

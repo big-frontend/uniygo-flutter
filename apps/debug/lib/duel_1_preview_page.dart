@@ -4,8 +4,8 @@
 // 用途：1) 无服务器验收 2D 场地渲染与沉浸式相机；2) 表现层调参。
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
-import 'package:biz/duel/states/duel_effect_state.dart';
-import 'package:duel_room1/field/components/hand_bar/hand.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:duel_room1/field/components/hand_fan/hand.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:duel_room1/field/models/flame_field_snapshot.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;

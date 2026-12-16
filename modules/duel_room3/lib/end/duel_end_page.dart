@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
@@ -35,6 +36,7 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
     // 结算页只需要双方状态（胜负/回合数/初始 LP）与战报：
     // 分别订阅 hud 与 log 子 provider，不订阅场地事实。
     final hud = ref.watch(duelStatusProvider);
+    final lp = ref.watch(duelLpProvider);
     final logs = ref.watch(duelLogProvider.select((s) => s.logs));
     final result = hud.duelResult;
     if (result == null || identical(_dismissed, result)) {
@@ -63,7 +65,7 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
         : (didWin ? '$selfName 获胜' : '$opponentName 获胜');
     final history = _DuelHistory.from(
       turnCount: hud.turnCount,
-      startLp: hud.startLp,
+      startLp: lp.startLp,
       logs: logs,
       selfName: selfName,
       opponentName: opponentName,
@@ -109,7 +111,7 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
                               opponentLp: opponentLp,
                               didWin: didWin,
                               room: room,
-                              startLp: hud.startLp,
+                              startLp: lp.startLp,
                             ),
                           ),
                           const SizedBox(width: 30),
@@ -121,7 +123,7 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
                           Expanded(
                             child: _StatsPanel(
                               turnCount: hud.turnCount,
-                              startLp: hud.startLp,
+                              startLp: lp.startLp,
                               room: room,
                               selfLp: selfLp,
                               onYdk: () => _unavailable(' YDK 导出'),
@@ -441,11 +443,7 @@ class _StatsPanel extends StatelessWidget {
         const SizedBox(height: 15),
         Row(
           children: [
-            _Stat(
-              'TAKEN',
-              '${math.max(0, startLp - selfLp)}',
-              gold: true,
-            ),
+            _Stat('TAKEN', '${math.max(0, startLp - selfLp)}', gold: true),
             const SizedBox(width: 35),
             _Stat(
               'SEEN',

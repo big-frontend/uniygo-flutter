@@ -143,30 +143,18 @@ class CardComponent extends Component3D {
   final List<MeshComponent> _overlaySlabs = [];
   final List<UnlitMaterial> _overlayMaterials = [];
 
-  /// 该格「一共叠了几张卡」（卡组/墓地/除外/额外卡组这类牌堆）。
-  ///
-  /// 1 = 只有一张，不画堆叠；>1 时在卡下面铺几张错开的卡背，
-  /// 俯视看过去就是一小摞。只影响外观，上限 3 张（再多也看不出来，
-  /// 反而会和相邻格子的卡抢深度）。
-  int _stackCount = 1;
-
-  /// 右下角数量（牌堆剩余张数 / 超量素材数）；null = 不显示。
+  /// 右下角数量（超量素材数）；null = 不显示。牌堆张数由 PileComponent 自己画。
   int? _count;
 
   /// 当前卡上的指示物（counterType -> count）；空 = 不显示徽章。
   Map<int, int> _counters = const {};
-  final List<MeshComponent> _stackSlabs = [];
 
-  /// 超量素材薄片材质（与牌堆叠放共用卡背贴图）。
+  /// 超量素材薄片材质（卡背贴图）。
   ///
   /// 颜色刻意调成**亮青**：素材薄片本身是卡背（深蓝），压在深色场地上
   /// 完全看不出来；乘一层青色后既保留卡背纹理，又能在暗底上读出边缘。
   final UnlitMaterial _overlayMaterial = UnlitMaterial(
     albedoColor: const ui.Color(0xFFA8ECFF),
-  );
-
-  final UnlitMaterial _stackMaterial = UnlitMaterial(
-    albedoColor: const ui.Color(0xFFFFFFFF),
   );
 
   static const ui.Color _frameIdle = ui.Color(0xFF161B28);
@@ -405,7 +393,6 @@ class CardComponent extends Component3D {
     _applySize();
     _loadFace();
     _syncOverlays();
-    if (_stackCount > 1) _syncStack();
   }
 
   void _loadFace() {
@@ -432,44 +419,12 @@ class CardComponent extends Component3D {
     }
   }
 
-  /// 牌堆叠放张数（1 = 不堆叠）。
-  set stackCount(int value) {
-    final v = value < 1 ? 1 : value;
-    if (v == _stackCount) return;
-    _stackCount = v;
-    if (isLoaded) _syncStack();
-  }
-
-  int get stackCount => _stackCount;
-
-  void _syncStack() {
-    // 底下最多铺 3 张卡背，每张向外（+Z）、向下错开一点点。
-    final want = _stackCount <= 1 ? 0 : math.min(_stackCount - 1, 3);
-    while (_stackSlabs.length < want) {
-      final i = _stackSlabs.length;
-      final slab = MeshComponent(
-        mesh: PlaneMesh(
-          size: Vector2(Field3DLayout.cardW * 0.98, Field3DLayout.cardH * 0.98),
-          material: _stackMaterial,
-        ),
-        position: Vector3(0, -0.004 - 0.004 * i, 0.012 * (i + 1)),
-      );
-      _stackSlabs.add(slab);
-      add(slab);
-    }
-    while (_stackSlabs.length > want) {
-      _stackSlabs.removeLast().removeFromParent();
-    }
-    if (want > 0) _loadStackFace();
-  }
-
-  /// 牌堆叠放 / 超量素材共用卡背纹理（懒加载一次）。
-  void _loadStackFace() {
-    if (_stackMaterial.albedoTexture != null) return;
+  /// 超量素材薄片用卡背纹理（懒加载一次）。
+  void _loadOverlayFace() {
+    if (_overlayMaterial.albedoTexture != null) return;
     // 不判 isLoaded：cardBack() 命中缓存时是同步回调，而本方法在 onLoad
     // 里就会调，判了会让素材薄片永远停在占位色。
     CardTextureCache.instance.cardBack().then((texture) {
-      _stackMaterial.albedoTexture = texture;
       _overlayMaterial.albedoTexture = texture;
     });
   }
@@ -478,7 +433,7 @@ class CardComponent extends Component3D {
     // XYZ 素材：真卡是**垫在超量怪兽底下**的一摞卡，俯视机位只看得到从
     // 卡沿探出来的一条边。这里就用卡背薄片（比卡略小、逐张向外错开）来
     // 表达——既有「一摞卡」的观感，也不依赖额外烘焙的资源。
-    _loadStackFace(); // 素材与牌堆共用卡背纹理
+    _loadOverlayFace();
     while (_overlaySlabs.length < _overlayCount) {
       final i = _overlaySlabs.length;
       final side = i.isEven ? -1.0 : 1.0;
@@ -561,10 +516,9 @@ class CardComponent extends Component3D {
   void update(double dt) {
     super.update(dt);
     _advanceFlip(dt);
-    // 卡背纹理（素材/牌堆共用）：万一首次异步加载没贴上，下一帧继续补。
-    if (_stackMaterial.albedoTexture == null &&
-        (_overlayCount > 0 || _stackCount > 1)) {
-      _loadStackFace();
+    // 素材卡背纹理：万一首次异步加载没贴上，下一帧继续补。
+    if (_overlayMaterial.albedoTexture == null && _overlayCount > 0) {
+      _loadOverlayFace();
     }
   }
 

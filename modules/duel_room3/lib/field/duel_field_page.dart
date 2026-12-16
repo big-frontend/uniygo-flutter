@@ -524,7 +524,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     final game = _gameOrThrow;
     // 本页浮层同时消费场地事实（控制者/连锁）、双方状态（回合/计时）与
     // 连锁栈：分别订阅对应子 provider（不再订阅整份快照）。
-    // effect 子状态只被 3D 播放层消费，页面不订阅。
     final board = ref.watch(duelBoardProvider);
     // 只订阅本页真正渲染的字段（当前行动方 / 双方计时）：
     // LP、阶段、胜负都由 3D HUD 与结算层各自消费，页面级整订阅会让

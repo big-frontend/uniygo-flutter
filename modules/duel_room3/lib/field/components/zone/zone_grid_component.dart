@@ -1,6 +1,6 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
-import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/util/field_zone_key.dart' show parseZoneKey;
 import 'package:duelink/duelink.dart'
@@ -13,15 +13,20 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import '../../models/field_layout.dart';
 import '../../util/raycast_3d.dart';
 import '../../util/tween_3d.dart';
+import '../../vfx/vfx_runtime.dart';
+import '../../vfx/ring_mesh.dart';
 import '../card/card_component.dart';
 import '../card/card_diff.dart';
 import '../card/card_motion.dart';
 import '../card/card_state.dart';
+import '../pile/pile_component.dart';
 import '../slot/slot_component.dart';
 import 'zone_paint.dart';
 
 /// 场地区域组件：**整块地板 + 32 个卡槽 + 场上卡层**都在这里。
 /// 卡片本体（[CardComponent]）只管画成什么样。
+/// 主卡组/额外卡组/墓地/除外四类牌堆的自身绘制与顶牌翻转归 [PileComponent]；
+/// 跨区飞牌、回卡组/送墓/除外等联动动效仍由本组件编排。
 ///
 /// 槽位部分：
 /// - 地板：深蓝渐变底 + 列分隔 + 行色带 + 前亮后暗外框；
@@ -40,12 +45,40 @@ import 'zone_paint.dart';
 /// 静态地板/卡位贴图烘焙在 [zone_paint.dart]，单卡运动状态在 [CardMotion]；
 /// 本组件只保留场景装配、快照编排与对外 API，避免再拆出第二个场上组件。
 class ZoneGridComponent extends Component3D {
-  ZoneGridComponent({required this.slots, this.myController = 0})
+  ZoneGridComponent({required this.slots, this.myController = 0, this.runtime})
     : _slotByKey = {
         for (final slot in slots)
           for (final key in slot.slotKeys) key: slot,
       },
-      _slotByLabel = {for (final slot in slots) slot.label: slot};
+      _slotByLabel = {for (final slot in slots) slot.label: slot} {
+    for (final slot in slots) {
+      if (!isPileSlot(slot)) continue;
+      final pile = PileComponent(
+        slot: slot,
+        myController: myController,
+        runtime: runtime,
+      );
+      _pilesByLabel[slot.label] = pile;
+      for (final key in slot.slotKeys) {
+        _pilesByKey[key] = pile;
+      }
+      add(pile);
+    }
+  }
+
+  /// 主卡组 / 额外卡组 / 墓地 / 除外是「牌堆」，由 [PileComponent] 负责自身表现。
+  static bool isPileSlot(ZoneSlot3D slot) => switch (slot.role) {
+    ZoneRole.deck ||
+    ZoneRole.extra ||
+    ZoneRole.grave ||
+    ZoneRole.banish => true,
+    _ => false,
+  };
+
+  bool _isFieldCardKey(String key) {
+    final slot = _slotByKey[key];
+    return slot != null && !isPileSlot(slot);
+  }
 
   final List<ZoneSlot3D> slots;
 
@@ -55,18 +88,17 @@ class ZoneGridComponent extends Component3D {
 
   /// 己方 controller（0/1）。离场落点 / 牌堆归属按它区分。
   final int myController;
+  final VfxRuntime? runtime;
 
   /// 卡槽 label → 槽位（侧区只有 label）。
   final Map<String, ZoneSlot3D> _slotByLabel;
 
   final Map<String, CardMotion> _byKey = {};
 
-  /// 公开的卡组顶卡（MSG_DECK_TOP isReversed=true 时显示），按 deck label 索引。
-  final Map<String, CardComponent> _deckTopCards = {};
+  /// 牌堆实例：label（self_deck / opp_grave …）及槽位 key 反查。
+  final Map<String, PileComponent> _pilesByLabel = {};
+  final Map<String, PileComponent> _pilesByKey = {};
   String? _hoveredKey;
-
-  /// 等待「卡组顶卡出现后再翻」的标签：播放层先到 tick、卡片后建时用。
-  final Set<String> _pendingDeckTopFlip = <String>{};
   Map<String, FieldCard> _snapshot = {};
 
   /// 场上卡动画补间引擎（所有卡共用一条 tick）。
@@ -133,6 +165,9 @@ class ZoneGridComponent extends Component3D {
   void onHotReload() {
     super.onHotReload();
     if (!isLoaded) return;
+    for (final pile in _pilesByLabel.values) {
+      pile.onHotReload();
+    }
     unawaited(_rebakeStaticTextures().catchError((Object _) {}));
   }
 
@@ -247,14 +282,21 @@ class ZoneGridComponent extends Component3D {
   // ───────────────────────── 查询 ─────────────────────────
 
   /// 某卡槽上的卡片可视化组件（未知 key 返回 null）。
-  CardComponent? at(String zoneKey) => _byKey[zoneKey]?.card;
+  CardComponent? at(String zoneKey) =>
+      _byKey[zoneKey]?.card ?? _pilesByKey[zoneKey]?.topCard;
 
   /// 当前场地上实际挂着的卡位 key（含正在播离场补间的卡）。
   ///
   /// 高亮/连锁角标/红点的同步必须按它遍历，而不是按 board 的卡表：
   /// 演示页（debug）的卡是直接喂 zoneGrid 的，board 里没有，按 board
   /// 遍历会让 CL 角标、描边、红点全部静默不生效。
-  Iterable<String> get occupiedKeys => _byKey.keys;
+  Iterable<String> get occupiedKeys sync* {
+    yield* _byKey.keys;
+    for (final pile in _pilesByLabel.values) {
+      if (pile.topCard == null) continue;
+      yield pile.primaryKey;
+    }
+  }
 
   /// 卡槽的世界坐标（卡中心）。未知 key 返回 null。
   Vector3? slotCardCenter(String zoneKey) {
@@ -269,6 +311,11 @@ class ZoneGridComponent extends Component3D {
 
   /// 整卡描边高亮：可点选的卡。
   void setSelectable(String zoneKey, bool value) {
+    final pile = _pilesByKey[zoneKey];
+    if (pile != null) {
+      pile.setSelectable(value);
+      return;
+    }
     _byKey[zoneKey]?.card.selectable = value;
   }
 
@@ -282,6 +329,11 @@ class ZoneGridComponent extends Component3D {
     for (final entry in _byKey.entries) {
       entry.value.card.hovered = entry.key == _hoveredKey;
     }
+    for (final pile in _pilesByLabel.values) {
+      pile.setHovered(
+        _hoveredKey != null && pile.slot.slotKeys.contains(_hoveredKey),
+      );
+    }
   }
 
   /// 当前悬停的卡槽 key（测试 / 调试用）。
@@ -289,6 +341,11 @@ class ZoneGridComponent extends Component3D {
 
   /// 左上角连锁序列（null 清除）；negated 时画无效样式。
   void setChainSequence(String zoneKey, int? sequence, {bool negated = false}) {
+    final pile = _pilesByKey[zoneKey];
+    if (pile != null) {
+      pile.setChainSequence(sequence, negated: negated);
+      return;
+    }
     final card = _byKey[zoneKey]?.card;
     if (card == null) return;
     card.chainNegated = negated;
@@ -304,6 +361,11 @@ class ZoneGridComponent extends Component3D {
     int? sequence, {
     bool negated = false,
   }) {
+    final pile = _pilesByLabel[label];
+    if (pile != null) {
+      pile.setChainSequence(sequence, negated: negated);
+      return;
+    }
     for (final motion in _byKey.values) {
       if (motion.slot.label != label) continue;
       motion.card.chainNegated = negated;
@@ -312,71 +374,16 @@ class ZoneGridComponent extends Component3D {
     }
   }
 
-  /// 卡组顶公开卡：top 为 null / 未翻转 / code<=0 时移除。
-  void setDeckTop(
-    String label,
-    DeckTopInfo? top, {
-    required bool faceOpponent,
-  }) {
-    final existing = _deckTopCards[label];
-    if (top == null || !top.isReversed || top.code <= 0) {
-      if (existing != null) {
-        existing.removeFromParent();
-        _deckTopCards.remove(label);
-      }
-      return;
-    }
-    if (existing != null) {
-      // 翻面 tween 进行中：卡面/卡背由 tween 自己切换，状态同步让路。
-      if (!existing.isFlipping) {
-        existing.setFace(code: top.code, faceDown: false);
-      }
-      if (_pendingDeckTopFlip.remove(label)) existing.playFlip();
-      return;
-    }
-    ZoneSlot3D? slot;
-    for (final candidate in _slotByKey.values) {
-      if (candidate.label == label) {
-        slot = candidate;
-        break;
-      }
-    }
-    if (slot == null) return;
-    final card = CardComponent(code: top.code, faceDown: false);
-    final center = Field3DLayout.cardCenter(slot);
-    card.position.setFrom(Vector3(center.x, center.y + 0.03, center.z));
-    card.rotation.setFrom(
-      Quaternion.euler(
-        Field3DLayout.orientedCardYaw(
-          0,
-          isMonsterZone: false,
-          faceOpponent: faceOpponent,
-        ),
-        0,
-        0,
-      ),
-    );
-    add(card);
-    _deckTopCards[label] = card;
-    // 播放层可能先收到 tick（这张卡本帧才建出来）：补播翻面。
-    if (_pendingDeckTopFlip.remove(label)) card.playFlip();
-  }
-
-  /// 卡组顶公开的 3D 翻面（卡背 → 卡面 280ms）。
-  ///
-  /// 顶卡尚未建出来时挂起，等 [setDeckTop] 创建后立刻补播——
-  /// 保证「动效 tick 先到、卡片后建」的顺序也能翻。
-  void playDeckTopFlip(String label) {
-    final card = _deckTopCards[label];
-    if (card == null) {
-      _pendingDeckTopFlip.add(label);
-      return;
-    }
-    card.playFlip();
-  }
+  /// 按 label（self_deck / opp_extra …）直接取牌堆组件操作其自身表现。
+  PileComponent? pileOf(String label) => _pilesByLabel[label];
 
   /// 右上角红点提醒。
   void setAlert(String zoneKey, bool value) {
+    final pile = _pilesByKey[zoneKey];
+    if (pile != null) {
+      pile.setAlert(value);
+      return;
+    }
     _byKey[zoneKey]?.card.alert = value;
   }
 
@@ -389,6 +396,8 @@ class ZoneGridComponent extends Component3D {
     Map<String, int> stackCounts = const {},
     Set<String> skipEntranceFor = const {},
   }) {
+    // 牌堆只吃张数与顶牌状态；即使场上卡没有 diff，牌堆计数也必须更新。
+    _syncPiles(next, stackCounts);
     final diff = diffFieldCards(_snapshot, next);
     // 离场以「卡层实际持有的卡」为准，而不是只信 prev→next 的 diff：
     // _snapshot 一旦在某一帧被推进却没把卡摘掉（异常中断、热重载、竞态），
@@ -405,9 +414,10 @@ class ZoneGridComponent extends Component3D {
     // 若在 added 处理前中断，_snapshot 已认为它在场，added 不再触发）。
     // 只收有槽位的 key：手牌区等不立牌，否则每帧都会空转补一次。
     final spawning = <String>{
-      ...diff.added.keys,
+      for (final key in diff.added.keys)
+        if (_isFieldCardKey(key)) key,
       for (final key in next.keys)
-        if (!_byKey.containsKey(key) && _slotByKey.containsKey(key)) key,
+        if (!_byKey.containsKey(key) && _isFieldCardKey(key)) key,
     };
     if (diff.isEmpty && leaving.isEmpty && spawning.isEmpty) return;
     final staleLeaving = leaving.any((key) => !diff.removed.containsKey(key));
@@ -459,7 +469,6 @@ class ZoneGridComponent extends Component3D {
       }
       motion.updatePose(entry.value.position);
     }
-    _syncStackCounts(next, stackCounts);
   }
 
   /// 摘掉一张已经离场的卡：能给出落点就飞过去，否则原地倒地。
@@ -490,18 +499,21 @@ class ZoneGridComponent extends Component3D {
       exit,
       target,
       onDone: () {
+        if (exit == CardExit.grave) {
+          playGraveLanding(Vector3(target.x, 0, target.z));
+        } else if (exit == CardExit.deck) {
+          final prefix = key.startsWith('${myController}_') ? 'self' : 'opp';
+          _pilesByLabel['${prefix}_deck']?.playDeckTopPulse();
+        }
         onExitLanded?.call(exit, Vector3(target.x, 0, target.z));
         finish();
       },
     );
   }
 
-  /// 牌堆叠放张数：墓地/除外/额外卡组可以按快照自己数（每个 sequence
-  /// 都是一张卡），卡组不在快照里，只能由调用方显式给（[stackCounts]）。
-  void _syncStackCounts(
-    Map<String, FieldCard> next,
-    Map<String, int> explicit,
-  ) {
+  /// 同步四类牌堆的张数与顶牌：计数可来自快照条数，也可由调用方显式
+  /// 传入 [explicit]（主卡组不在快照里，必须显式给）。
+  void _syncPiles(Map<String, FieldCard> next, Map<String, int> explicit) {
     final counts = <String, int>{};
     for (final key in next.keys) {
       final parsed = parseZoneKey(key);
@@ -520,21 +532,129 @@ class ZoneGridComponent extends Component3D {
     for (final entry in explicit.entries) {
       counts[entry.key] = entry.value;
     }
-    for (final motion in _byKey.values) {
-      final slot = motion.slot;
-      final n = counts[slot.label] ?? 1;
-      // 牌堆区（卡组/额外/墓地/除外）：有叠放感 + 右下角显示剩余张数。
-      motion.card.stackCount = n;
-      motion.card.count = switch (slot.role) {
-        ZoneRole.deck ||
-        ZoneRole.extra ||
-        ZoneRole.grave ||
-        ZoneRole.banish => n,
-        // 额外怪兽区不显示张数，而是**素材数**（超量叠放素材）。
-        ZoneRole.extraMonster => motion.card.overlayCount,
-        _ => null,
-      };
+    for (final pile in _pilesByLabel.values) {
+      pile.applyState(
+        count: counts[pile.slot.label] ?? 0,
+        top: next[pile.primaryKey],
+      );
     }
+  }
+
+  /// 盖放卡换位：单槽压顶脉冲 + 淡紫粒子（场地区域内的卡牌状态反馈）。
+  void playSetCardShuffle(String zoneKey) {
+    final vfx = runtime;
+    final at = slotCardCenter(zoneKey);
+    if (vfx == null || at == null) return;
+    final mat = UnlitMaterial(albedoColor: const ui.Color(0xFFE9FBFF));
+    final plate = MeshComponent(
+      mesh: PlaneMesh(size: Vector2(0.62, 0.90), material: mat),
+      position: at + Vector3(0, 0.05, 0),
+    );
+    vfx.spawnTransient(plate, ttl: 0.28);
+    vfx.tweens.addScalar(
+      ScalarTween(
+        from: 0.0,
+        to: 1.0,
+        duration: 0.28 * 0.4,
+        ease: easeOutCubic,
+        apply: (a) => mat.albedoColor = const ui.Color(
+          0xFFE9FBFF,
+        ).withValues(alpha: a * 0.85),
+        onComplete: () {
+          vfx.tweens.addScalar(
+            ScalarTween(
+              from: 1.0,
+              to: 0.0,
+              duration: 0.28 * 0.6,
+              apply: (a) => mat.albedoColor = const ui.Color(
+                0xFFE9FBFF,
+              ).withValues(alpha: a * 0.85),
+            ),
+          );
+        },
+      ),
+    );
+    vfx.tweens.addVector(
+      Vector3Tween(
+        from: at + Vector3(0, 0.06, 0),
+        to: at + Vector3(0, 0.032, 0),
+        duration: 0.28,
+        ease: easeOutCubic,
+        apply: (v) => plate.position.setFrom(v),
+      ),
+    );
+    vfx.particles.burst(
+      origin: at + Vector3(0, 0.12, 0),
+      color: const ui.Color(0xFFD9C7FF),
+      count: 8,
+      speed: 1.1,
+      life: 0.45,
+    );
+  }
+
+  /// 送墓落地：清白闪亮（贴地扩散白环 + 竖直白光片 + 白色粒子）。
+  void playGraveLanding(Vector3 at) {
+    final vfx = runtime;
+    if (vfx == null) return;
+    final ringMat = UnlitMaterial(albedoColor: const ui.Color(0xFFFFFFFF));
+    final ring = MeshComponent(
+      mesh: RingMesh(innerRadius: 0.16, outerRadius: 0.24, material: ringMat),
+      position: at + Vector3(0, 0.03, 0),
+    );
+    vfx.spawnTransient(ring, ttl: 0.34);
+    vfx.tweens.addVector(
+      Vector3Tween(
+        from: Vector3.all(0.4),
+        to: Vector3.all(2.6),
+        duration: 0.34,
+        ease: easeOutCubic,
+        apply: (v) => ring.scale.setFrom(v),
+      ),
+    );
+    vfx.tweens.addScalar(
+      ScalarTween(
+        from: 0.95,
+        to: 0.0,
+        duration: 0.34,
+        apply: (a) => ringMat.albedoColor = const ui.Color(
+          0xFFFFFFFF,
+        ).withValues(alpha: a),
+      ),
+    );
+    final flashMat = UnlitMaterial(albedoColor: const ui.Color(0xFFFFFFFF));
+    final flash = MeshComponent(
+      mesh: PlaneMesh(size: Vector2(1, 1), material: flashMat),
+      position: at + Vector3(0, 0.12, 0),
+      rotation: Quaternion.euler(0, 1.5707963, 0),
+    );
+    vfx.spawnTransient(flash, ttl: 0.22);
+    vfx.tweens.addVector(
+      Vector3Tween(
+        from: Vector3.all(0.25),
+        to: Vector3.all(1.5),
+        duration: 0.22,
+        ease: easeOutCubic,
+        apply: (v) => flash.scale.setFrom(v),
+      ),
+    );
+    vfx.tweens.addScalar(
+      ScalarTween(
+        from: 0.9,
+        to: 0.0,
+        duration: 0.22,
+        apply: (a) => flashMat.albedoColor = const ui.Color(
+          0xFFFFFFFF,
+        ).withValues(alpha: a),
+      ),
+    );
+    vfx.particles.burst(
+      origin: at + Vector3(0, 0.1, 0),
+      color: const ui.Color(0xFFE9FBFF),
+      count: 18,
+      speed: 2.4,
+      life: 0.45,
+      size: 0.08,
+    );
   }
 
   /// 直接清场（新对局/离房）。
@@ -543,17 +663,17 @@ class ZoneGridComponent extends Component3D {
     for (final motion in _byKey.values) {
       motion.card.removeFromParent();
     }
-    for (final card in _deckTopCards.values) {
-      card.removeFromParent();
+    for (final pile in _pilesByLabel.values) {
+      pile.clear();
     }
     _byKey.clear();
-    _deckTopCards.clear();
     _tweens.clear();
   }
 
   void _spawn(String key, FieldCard card, {bool animate = true}) {
     final slot = _slotByKey[key];
     if (slot == null) return; // 手牌/额外等区域不立卡
+    if (isPileSlot(slot)) return; // 牌堆由 PileComponent 负责，不立场卡
     // 同一槽位可能在上一次离场演出还没收尾时又来了新卡（回手再上场、
     // 素材被重新放置）：旧立牌立刻摘掉，别留在场上变成第二张。
     _byKey.remove(key)?.card.removeFromParent();
@@ -564,6 +684,9 @@ class ZoneGridComponent extends Component3D {
       overlayCount: card.overlayCount,
     );
     component.counters = card.counters;
+    if (slot.role == ZoneRole.extraMonster) {
+      component.count = card.overlayCount;
+    }
 
     component.hovered = key == _hoveredKey;
     final motion = CardMotion(
@@ -639,6 +762,13 @@ class ZoneGridComponent extends Component3D {
       if (t != null && t < bestT) {
         bestT = t;
         bestKey = entry.key;
+      }
+    }
+    for (final pile in _pilesByLabel.values) {
+      final t = pile.hitDistance(ray);
+      if (t != null && t < bestT) {
+        bestT = t;
+        bestKey = pile.primaryKey;
       }
     }
     return bestKey;

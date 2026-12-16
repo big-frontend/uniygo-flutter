@@ -7,7 +7,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../states/card_confirm_state.dart';
 import 'duel_board_provider.dart';
 import 'duel_card_info_provider.dart';
-import 'duel_effect_provider.dart';
 
 part 'card_confirm_provider.g.dart';
 
@@ -42,6 +41,7 @@ class CardConfirmNotifier extends _$CardConfirmNotifier {
 
   /// MSG_START：登记座位（确认队列/浮动卡由编排层另行清理）。
   void applyStart(MsgStart msg) {
+    resetForNewDuel();
     myController = msg.isPlayer0 ? 0 : 1;
   }
 
@@ -80,7 +80,7 @@ class CardConfirmNotifier extends _$CardConfirmNotifier {
       MSG_CONFIRM_EXTRATOP => '额外卡组顶部卡片',
       _ => '卡片',
     };
-    ref.read(duelEffectProvider.notifier).revealDeckToHandDraw(msg.cards);
+    ref.read(duelBoardProvider.notifier).revealDeckToHandDraw(msg.cards);
     if (msg.skipPanel == 1) {
       console.log('Confirm cards: skip panel, only highlight.');
       return;
@@ -305,7 +305,20 @@ class CardConfirmNotifier extends _$CardConfirmNotifier {
   /// 卡组顶这份状态归本层：披露语义、失效时机（洗切/抽卡/移动）都在这里，
   /// 不再由 board 持有、再由本层去写它。
   void handleDeckTop(MsgDeckTop msg) {
-    setDeckTop(player: msg.player, code: msg.code, isReversed: msg.isReversed);
+    final tops = Map<int, DeckTopInfo>.of(state.deckTops);
+    if (msg.code > 0) {
+      tops[msg.player] = DeckTopInfo(
+        code: msg.code,
+        isReversed: msg.isReversed,
+      );
+    } else {
+      tops.remove(msg.player);
+    }
+    state = state.copyWith(
+      deckTops: tops,
+      deckTopRevealPlayer: msg.player,
+      deckTopRevealTick: state.deckTopRevealTick + 1,
+    );
   }
 
   /// MSG_REVERSE_DECK：整副卡组翻开展示。
@@ -316,6 +329,8 @@ class CardConfirmNotifier extends _$CardConfirmNotifier {
     state = state.copyWith(
       revealedDeckPlayer: msg.player,
       revealedDeckCards: msg.cards,
+      reverseDeckPlayer: msg.player,
+      reverseDeckTick: state.reverseDeckTick + 1,
     );
   }
 

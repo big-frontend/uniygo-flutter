@@ -4,7 +4,6 @@ import 'dart:math';
 
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart';
 
@@ -54,9 +53,6 @@ void roomConnectionLifetime(Ref ref) {
 /// ProviderScope 的 overrideWith 提供。
 @Riverpod(keepAlive: true)
 class DuelRoomNotifier extends _$DuelRoomNotifier {
-  static const _autoHandPrefKey = 'duel.auto_hand_enabled';
-  static const _autoTurnOrderPrefKey = 'duel.auto_turn_order_enabled';
-
   IDuelService get _duelService => ref.read(duelServiceProvider);
   YgoDataService get _dataService => ref.read(dataServiceProvider);
   final Random random = Random();
@@ -114,26 +110,9 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
       _handResultHoldTimer?.cancel();
     });
     loadDecks();
-    unawaited(_loadPreferences());
+    // 触发全局设置加载；自动猜拳/先后手开关统一由 ygoSettingsProvider 持有。
+    ref.read(ygoSettingsProvider);
     return const DuelRoomState();
-  }
-
-  /// 从本地偏好中恢复自动操作开关。
-  ///
-  /// 失败时经由 [DuelRoomState.errorMessage] 渠道提示，
-  /// 不让异步异常变成未处理异常。
-  Future<void> _loadPreferences() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (_disposed) return;
-      state = state.copyWith(
-        autoHandEnabled: prefs.getBool(_autoHandPrefKey) ?? false,
-        autoTurnOrderEnabled: prefs.getBool(_autoTurnOrderPrefKey) ?? false,
-      );
-    } catch (e) {
-      if (_disposed) return;
-      state = state.copyWith(errorMessage: '读取自动操作设置失败: $e');
-    }
   }
 
   /// 设置自动猜拳开关。
@@ -141,35 +120,21 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
   /// 返回是否被接受：已准备时禁止变更（返回 false），
   /// 页面据此决定是否播放提示音，避免被拒绝的操作也响音。
   Future<bool> setAutoHandEnabled(bool value) async {
-    if (state.isSelfReady && value != state.autoHandEnabled) {
+    if (state.isSelfReady && value != ref.read(ygoSettingsProvider).autoHand) {
       return false;
     }
-    state = state.copyWith(autoHandEnabled: value);
-    await _persistAutoPref(_autoHandPrefKey, value);
+    ref.read(ygoSettingsProvider.notifier).setAutoHand(value);
     return true;
   }
 
   /// 设置自动随机先后手开关。语义同 [setAutoHandEnabled]。
   Future<bool> setAutoTurnOrderEnabled(bool value) async {
-    if (state.isSelfReady && value != state.autoTurnOrderEnabled) {
+    if (state.isSelfReady &&
+        value != ref.read(ygoSettingsProvider).autoTurnOrder) {
       return false;
     }
-    state = state.copyWith(autoTurnOrderEnabled: value);
-    await _persistAutoPref(_autoTurnOrderPrefKey, value);
+    ref.read(ygoSettingsProvider.notifier).setAutoTurnOrder(value);
     return true;
-  }
-
-  /// 设置自动加入决斗开关。语义同 [setAutoHandEnabled]。
-  /// 持久化自动操作开关；失败走 errorMessage 渠道，不抛未处理异常。
-  Future<void> _persistAutoPref(String key, bool value) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (_disposed) return;
-      await prefs.setBool(key, value);
-    } catch (e) {
-      if (_disposed) return;
-      state = state.copyWith(errorMessage: '保存自动操作设置失败: $e');
-    }
   }
 
   void sendHand(HandType hand) {
@@ -578,7 +543,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
         // 都会取消，避免过期回调重复出拳。
         _autoHandTimer?.cancel();
         _autoHandTimer = Timer(
-          state.autoHandEnabled
+          ref.read(ygoSettingsProvider).autoHand
               ? const Duration(milliseconds: 700)
               : const Duration(seconds: 5),
           () {
@@ -608,7 +573,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
         next = next.copyWith(isFirstTurn: null);
         // 开关打开立即随机；否则按界面倒计时 10 秒兜底自动选。
         _autoTurnTimer?.cancel();
-        if (state.autoTurnOrderEnabled) {
+        if (ref.read(ygoSettingsProvider).autoTurnOrder) {
           sendTp(random.nextBool());
         } else {
           _autoTurnTimer = Timer(const Duration(seconds: 10), () {

@@ -8,29 +8,20 @@ part of 'duel_shuffle_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 洗切**内容**的 Notifier：谁洗了哪个卡组、第几次、翻开了哪些卡。
-///
-/// 与动效分工：粒子/抖动的 tick 仍在 [DuelEffectNotifier]（纯表现），
-/// 本类只记事实——与 MSG_DRAW「卡内容归 board、抽卡动画归 effect」同构。
-/// 因此本类不读 board，也不需要 myController，天然无跨层依赖。
+/// 洗切状态 Notifier：谁洗了哪个卡组、第几次、换过哪些卡位，并推进播放层
+/// 用于 diff 的计数/触发方。
 /// keepAlive: true；按房间 ProviderScope override 隔离。
 
 @ProviderFor(DuelShuffleNotifier)
 final duelShuffleProvider = DuelShuffleNotifierProvider._();
 
-/// 洗切**内容**的 Notifier：谁洗了哪个卡组、第几次、翻开了哪些卡。
-///
-/// 与动效分工：粒子/抖动的 tick 仍在 [DuelEffectNotifier]（纯表现），
-/// 本类只记事实——与 MSG_DRAW「卡内容归 board、抽卡动画归 effect」同构。
-/// 因此本类不读 board，也不需要 myController，天然无跨层依赖。
+/// 洗切状态 Notifier：谁洗了哪个卡组、第几次、换过哪些卡位，并推进播放层
+/// 用于 diff 的计数/触发方。
 /// keepAlive: true；按房间 ProviderScope override 隔离。
 final class DuelShuffleNotifierProvider
     extends $NotifierProvider<DuelShuffleNotifier, DuelShuffleState> {
-  /// 洗切**内容**的 Notifier：谁洗了哪个卡组、第几次、翻开了哪些卡。
-  ///
-  /// 与动效分工：粒子/抖动的 tick 仍在 [DuelEffectNotifier]（纯表现），
-  /// 本类只记事实——与 MSG_DRAW「卡内容归 board、抽卡动画归 effect」同构。
-  /// 因此本类不读 board，也不需要 myController，天然无跨层依赖。
+  /// 洗切状态 Notifier：谁洗了哪个卡组、第几次、换过哪些卡位，并推进播放层
+  /// 用于 diff 的计数/触发方。
   /// keepAlive: true；按房间 ProviderScope override 隔离。
   DuelShuffleNotifierProvider._()
     : super(
@@ -60,13 +51,10 @@ final class DuelShuffleNotifierProvider
 }
 
 String _$duelShuffleNotifierHash() =>
-    r'455e019bf74e2fa2d5d2b1fd6ec4e9de5fbae0b7';
+    r'f673254035338067d95c381e2877bf753a3ef9af';
 
-/// 洗切**内容**的 Notifier：谁洗了哪个卡组、第几次、翻开了哪些卡。
-///
-/// 与动效分工：粒子/抖动的 tick 仍在 [DuelEffectNotifier]（纯表现），
-/// 本类只记事实——与 MSG_DRAW「卡内容归 board、抽卡动画归 effect」同构。
-/// 因此本类不读 board，也不需要 myController，天然无跨层依赖。
+/// 洗切状态 Notifier：谁洗了哪个卡组、第几次、换过哪些卡位，并推进播放层
+/// 用于 diff 的计数/触发方。
 /// keepAlive: true；按房间 ProviderScope override 隔离。
 
 abstract class _$DuelShuffleNotifier extends $Notifier<DuelShuffleState> {

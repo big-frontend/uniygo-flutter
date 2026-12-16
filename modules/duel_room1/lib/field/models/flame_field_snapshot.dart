@@ -1,11 +1,10 @@
-import 'package:biz/duel/states/duel_effect_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:collection/collection.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;
 
-import '../components/hand_bar/hand.dart';
+import '../components/hand_fan/hand.dart';
 
 
 /// 推入 Flame 场地的不可变状态快照。
@@ -128,7 +127,7 @@ class FlameFieldSnapshot {
   final SummonEffectEvent? summonEffectEvent;
 
   /// 卡片移动信号（tick 自增触发一次飞牌动画；抽卡不走此管线）。
-  /// CardMoveAnimator 按 tick diff 消费（同 summonEffectTick 语义：
+  /// DuelFieldEffectMixin 的 VFX 回放按 tick diff 消费（同 summonEffectTick 语义：
   /// 同帧多条移动只见最新一条）。
   final int cardMoveTick;
   final CardMoveEvent? cardMoveEvent;

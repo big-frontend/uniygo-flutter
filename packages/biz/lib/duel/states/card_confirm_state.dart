@@ -1,6 +1,3 @@
-
-
-
 /// 服务端要求展示的卡牌（MSG_CONFIRM_CARDS / MSG_CONFIRM_DECKTOP /
 /// MSG_CONFIRM_EXTRATOP）。
 ///
@@ -41,8 +38,6 @@ class ConfirmPanel {
   const ConfirmPanel({required this.title, required this.codes});
 }
 
-
-
 const Object _undefined = Object();
 
 /// 卡片确认状态：服务端要求「展示给玩家看」的确认，只展示、不回包，不可变快照。
@@ -68,6 +63,10 @@ class CardConfirmState {
     this.deckTops = const {},
     this.revealedDeckPlayer,
     this.revealedDeckCards = const [],
+    this.deckTopRevealTick = 0,
+    this.deckTopRevealPlayer = 0,
+    this.reverseDeckTick = 0,
+    this.reverseDeckPlayer = 0,
   });
 
   /// MSG_CONFIRM_CARDS 多张卡组/额外卡的弹窗（panel_confirm）。
@@ -107,6 +106,15 @@ class CardConfirmState {
   final int? revealedDeckPlayer;
   final List<int> revealedDeckCards;
 
+  /// 卡组顶被公开（MSG_DECK_TOP）的翻开动效信号：确认层同时持有内容与
+  /// 计数/触发方，播放层按 tick diff 播翻开脉冲。
+  final int deckTopRevealTick;
+  final int deckTopRevealPlayer;
+
+  /// 整副卡组翻开展示（MSG_REVERSE_DECK）的动效信号。
+  final int reverseDeckTick;
+  final int reverseDeckPlayer;
+
   /// 是否处于 decktop/extratop 浮动预览阶段（区别于 field_confirm）。
   bool get isFloatPreview => floatPreviewCodes.isNotEmpty;
 
@@ -122,6 +130,10 @@ class CardConfirmState {
     Map<int, DeckTopInfo>? deckTops,
     Object? revealedDeckPlayer = _undefined,
     List<int>? revealedDeckCards,
+    int? deckTopRevealTick,
+    int? deckTopRevealPlayer,
+    int? reverseDeckTick,
+    int? reverseDeckPlayer,
   }) {
     return CardConfirmState(
       confirmPanel: identical(confirmPanel, _undefined)
@@ -141,6 +153,10 @@ class CardConfirmState {
           ? this.revealedDeckPlayer
           : revealedDeckPlayer as int?,
       revealedDeckCards: revealedDeckCards ?? this.revealedDeckCards,
+      deckTopRevealTick: deckTopRevealTick ?? this.deckTopRevealTick,
+      deckTopRevealPlayer: deckTopRevealPlayer ?? this.deckTopRevealPlayer,
+      reverseDeckTick: reverseDeckTick ?? this.reverseDeckTick,
+      reverseDeckPlayer: reverseDeckPlayer ?? this.reverseDeckPlayer,
     );
   }
 }

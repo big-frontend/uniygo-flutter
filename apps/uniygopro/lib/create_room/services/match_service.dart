@@ -26,7 +26,7 @@ class MatchService {
   final http.Client _client = http.Client();
 
   /// [secret] 为 MyCard 认证密钥：登录态下传 u16Secret（时间轮换密钥，
-  /// 见 account_mycard），其值即 [MyCardAccountApi.fetchU16Secret] 的
+  /// 见 account_mycard），其值即 [MyCardAccountNotifier.fetchU16Secret] 的
   /// 返回值字符串化。
   Future<MatchResult> match({
     required String arena,

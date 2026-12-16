@@ -11,8 +11,9 @@ import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
-import 'package:biz/duel/field/duel_effect_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
+import 'package:biz/duel/field/duel_shuffle_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
@@ -47,13 +48,13 @@ class _StubCardService extends ICardService {
   Future<List<CardInfo>> searchCards(String keyword) async => const [];
 
   @override
-  Future<List<CardInfo>> searchCombined(
-          {String? query,
-          int? cardType,
-          int? attribute,
-          int? race,
-          int maxResults = 100}) async =>
-      const [];
+  Future<List<CardInfo>> searchCombined({
+    String? query,
+    int? cardType,
+    int? attribute,
+    int? race,
+    int maxResults = 100,
+  }) async => const [];
 }
 
 class _StubDeckService extends IDeckService {
@@ -98,8 +99,11 @@ class _FakeDuelService implements IDuelService {
   void enterRoom(String password) {}
 
   @override
-  void submitDeck(Uint8List mainDeck, Uint8List extraDeck,
-      [Uint8List? sideDeck]) {}
+  void submitDeck(
+    Uint8List mainDeck,
+    Uint8List extraDeck, [
+    Uint8List? sideDeck,
+  ]) {}
 
   @override
   void ready() {}
@@ -145,36 +149,44 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     // 模拟 DuelRoomPage 的容器结构：服务在应用级父容器（保持单例），
     // 房间级子状态在子容器 override（每次进房重建）。
-    final appContainer = ProviderContainer(overrides: [
-      duelServiceProvider.overrideWithValue(_FakeDuelService()),
-      dataServiceProvider.overrideWithValue(
-        YgoDataService(
-          cardService: _StubCardService(),
-          deckService: _StubDeckService(),
-          banlistService: _StubBanlistService(),
+    final appContainer = ProviderContainer(
+      overrides: [
+        duelServiceProvider.overrideWithValue(_FakeDuelService()),
+        dataServiceProvider.overrideWithValue(
+          YgoDataService(
+            cardService: _StubCardService(),
+            deckService: _StubDeckService(),
+            banlistService: _StubBanlistService(),
+          ),
         ),
-      ),
-      ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
-    ]);
-    final roomContainer = ProviderContainer(parent: appContainer, overrides: [
-      duelRoomProvider.overrideWith(DuelRoomNotifier.new),
-      // 单体 duelFieldProvider 已拆成四个子 provider（战报另立 duelLogProvider），
-      // 房间 scope 逐个 override。
-      duelBoardProvider.overrideWith(DuelBoardNotifier.new),
-      duelStatusProvider.overrideWith(DuelStatusNotifier.new),
-      duelEffectProvider.overrideWith(DuelEffectNotifier.new),
-      duelChainProvider.overrideWith(DuelChainNotifier.new),
-      duelLogProvider.overrideWith(DuelLogNotifier.new),
-      selectProvider.overrideWith(SelectNotifier.new),
-      cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
-      inspectorProvider.overrideWith(InspectorNotifier.new),
-    ]);
+        ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
+      ],
+    );
+    final roomContainer = ProviderContainer(
+      parent: appContainer,
+      overrides: [
+        duelRoomProvider.overrideWith(DuelRoomNotifier.new),
+        // 单体 duelFieldProvider 已拆成四个子 provider（战报另立 duelLogProvider），
+        // 房间 scope 逐个 override。
+        duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+        duelStatusProvider.overrideWith(DuelStatusNotifier.new),
+        duelLpProvider.overrideWith(DuelLpNotifier.new),
+        duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
+        duelChainProvider.overrideWith(DuelChainNotifier.new),
+        duelLogProvider.overrideWith(DuelLogNotifier.new),
+        selectProvider.overrideWith(SelectNotifier.new),
+        cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
+        inspectorProvider.overrideWith(InspectorNotifier.new),
+      ],
+    );
     addTearDown(() {
       roomContainer.dispose();
       appContainer.dispose();
     });
 
-    roomContainer.read(selectProvider.notifier).applyAnnounceCard(
+    roomContainer
+        .read(selectProvider.notifier)
+        .applyAnnounceCard(
           const MsgAnnounceCard(player: 0, count: 0, codes: []),
         );
 
@@ -183,73 +195,82 @@ void main() {
       isA<AnnounceCardPrompt>(),
       reason: '宣言窗口应已开在房间 scope 的 selectProvider 上',
     );
-
   });
 
   test('手写 dependencies 的派生 provider 在房间 scope 内正确重解析', () {
     SharedPreferences.setMockInitialValues({});
-    final appContainer = ProviderContainer(overrides: [
-      duelServiceProvider.overrideWithValue(_FakeDuelService()),
-      dataServiceProvider.overrideWithValue(
-        YgoDataService(
-          cardService: _StubCardService(),
-          deckService: _StubDeckService(),
-          banlistService: _StubBanlistService(),
+    final appContainer = ProviderContainer(
+      overrides: [
+        duelServiceProvider.overrideWithValue(_FakeDuelService()),
+        dataServiceProvider.overrideWithValue(
+          YgoDataService(
+            cardService: _StubCardService(),
+            deckService: _StubDeckService(),
+            banlistService: _StubBanlistService(),
+          ),
         ),
-      ),
-      ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
-    ]);
-    final roomContainer = ProviderContainer(parent: appContainer, overrides: [
-      duelRoomProvider.overrideWith(DuelRoomNotifier.new),
-      // 单体 duelFieldProvider 已拆成四个子 provider（战报另立 duelLogProvider），
-      // 房间 scope 逐个 override。
-      duelBoardProvider.overrideWith(DuelBoardNotifier.new),
-      duelStatusProvider.overrideWith(DuelStatusNotifier.new),
-      duelEffectProvider.overrideWith(DuelEffectNotifier.new),
-      duelChainProvider.overrideWith(DuelChainNotifier.new),
-      duelLogProvider.overrideWith(DuelLogNotifier.new),
-      selectProvider.overrideWith(SelectNotifier.new),
-      cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
-      inspectorProvider.overrideWith(InspectorNotifier.new),
-    ]);
+        ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
+      ],
+    );
+    final roomContainer = ProviderContainer(
+      parent: appContainer,
+      overrides: [
+        duelRoomProvider.overrideWith(DuelRoomNotifier.new),
+        // 单体 duelFieldProvider 已拆成四个子 provider（战报另立 duelLogProvider），
+        // 房间 scope 逐个 override。
+        duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+        duelStatusProvider.overrideWith(DuelStatusNotifier.new),
+        duelLpProvider.overrideWith(DuelLpNotifier.new),
+        duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
+        duelChainProvider.overrideWith(DuelChainNotifier.new),
+        duelLogProvider.overrideWith(DuelLogNotifier.new),
+        selectProvider.overrideWith(SelectNotifier.new),
+        cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
+        inspectorProvider.overrideWith(InspectorNotifier.new),
+      ],
+    );
     addTearDown(() {
       roomContainer.dispose();
       appContainer.dispose();
     });
 
-
     // 每个新子 provider（含独立出来的战报）一条独立探针：任一漏了
     // 房间 scope override，或派生 provider 漏声明对应 dependencies，
     // 这里都会读到根容器默认值而不是房间 scope 的写入。
-    final scopedSubStateProvider = Provider<
-        ({
-          int logs,
-          int boardSelfDeck,
-          int hudSelfLp,
-          int effectShuffleTick,
-          int chains,
-        })>(
-      (ref) => (
-        logs: ref.watch(duelLogProvider).logs.length,
-        boardSelfDeck: ref.watch(duelBoardProvider).selfDeck,
-        hudSelfLp: ref.watch(duelStatusProvider).selfLp,
-        effectShuffleTick: ref.watch(duelEffectProvider).handShuffleTick,
-        chains: ref.watch(duelChainProvider).chains.length,
-      ),
-      dependencies: [
-        duelLogProvider,
-        duelBoardProvider,
-        duelStatusProvider,
-        duelEffectProvider,
-        duelChainProvider,
-      ],
-    );
+    final scopedSubStateProvider =
+        Provider<
+          ({
+            int logs,
+            int boardSelfDeck,
+            int hudSelfLp,
+            int shuffleHandCount,
+            int chains,
+          })
+        >(
+          (ref) => (
+            logs: ref.watch(duelLogProvider).logs.length,
+            boardSelfDeck: ref.watch(duelBoardProvider).selfDeck,
+            hudSelfLp: ref.watch(duelLpProvider).selfLp,
+            shuffleHandCount: ref.watch(duelShuffleProvider).handShuffleCount,
+            chains: ref.watch(duelChainProvider).chains.length,
+          ),
+          dependencies: [
+            duelLogProvider,
+            duelBoardProvider,
+            duelStatusProvider,
+            duelLpProvider,
+            duelShuffleProvider,
+            duelChainProvider,
+          ],
+        );
 
     // 房间 scope 内分别写各子状态（各选一条不牵连其它 provider 的路径：
-    // addLog 只落战报、board.applyStart 只落场地事实、applyReloadLp 只落 hud、
-    // emitHandShuffle 只落 effect、applyChaining 只落 chain）。
+    // addLog 只落战报、board.applyStart 只落场地事实、applyReloadLp 只落 lp、
+    // applyHandShuffle 只落 shuffle、applyChaining 只落 chain）。
     roomContainer.read(duelLogProvider.notifier).addLog('scope');
-    roomContainer.read(duelBoardProvider.notifier).applyStart(
+    roomContainer
+        .read(duelBoardProvider.notifier)
+        .applyStart(
           const MsgStart(
             playerType: 0,
             life1: 8000,
@@ -260,42 +281,37 @@ void main() {
             extraSize2: 15,
           ),
         );
-    roomContainer.read(duelStatusProvider.notifier).applyReloadLp(selfLp: 4321);
-    roomContainer.read(duelEffectProvider.notifier).emitHandShuffle(1);
-    roomContainer.read(duelChainProvider.notifier).applyChaining(
+    roomContainer.read(duelLpProvider.notifier).applyReloadLp(selfLp: 4321);
+    roomContainer.read(duelShuffleProvider.notifier).applyHandShuffle(1);
+    roomContainer
+        .read(duelChainProvider.notifier)
+        .applyChaining(
           const MsgChaining(
             code: 1,
             location: CardLocation(controller: 0, location: 0x04, sequence: 0),
           ),
         );
 
-    expect(
-      roomContainer.read(scopedSubStateProvider),
-      (
-        logs: 1,
-        boardSelfDeck: 40,
-        hudSelfLp: 4321,
-        effectShuffleTick: 1,
-        chains: 1,
-      ),
-      reason: '各子 provider 都必须解析到房间 scope 的实例',
-    );
-    expect(
-      appContainer.read(scopedSubStateProvider),
-      (
-        logs: 0,
-        boardSelfDeck: 0,
-        hudSelfLp: 8000,
-        effectShuffleTick: 0,
-        chains: 0,
-      ),
-      reason: '同一组 provider 在根容器读到根状态（互不影响）',
-    );
+    expect(roomContainer.read(scopedSubStateProvider), (
+      logs: 1,
+      boardSelfDeck: 40,
+      hudSelfLp: 4321,
+      shuffleHandCount: 1,
+      chains: 1,
+    ), reason: '各子 provider 都必须解析到房间 scope 的实例');
+    expect(appContainer.read(scopedSubStateProvider), (
+      logs: 0,
+      boardSelfDeck: 0,
+      hudSelfLp: 8000,
+      shuffleHandCount: 0,
+      chains: 0,
+    ), reason: '同一组 provider 在根容器读到根状态（互不影响）');
 
-    roomContainer.read(selectProvider.notifier).applyAnnounceCard(
+    roomContainer
+        .read(selectProvider.notifier)
+        .applyAnnounceCard(
           const MsgAnnounceCard(player: 0, count: 0, codes: []),
         );
-
   });
 
   // ── 攻击对象选择应走就地选择（不弹窗）的回归 ──
@@ -331,13 +347,13 @@ void main() {
             code: 46986414,
             controller: 1,
             zone: CARD_ZONE_MZONE,
-            sequence: 0
+            sequence: 0,
           ),
           SelectOption(
             code: 70781052,
             controller: 1,
             zone: CARD_ZONE_MZONE,
-            sequence: 1
+            sequence: 1,
           ),
         ],
       ),

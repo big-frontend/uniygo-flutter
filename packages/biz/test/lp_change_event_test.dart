@@ -1,20 +1,20 @@
 /// LP 变动事件流测试。
 ///
-/// DuelStatusNotifier 在 handleDamage / handleRecover / handlePayLife /
+/// DuelLpNotifier 在 handleDamage / handleRecover / handlePayLife /
 /// handleLpUpdate 时除更新 LP 数值外，还要推一条 LpChangeEvent
 /// （lpChangeTick 自增 + lpChangeEvent 记录最新一条），供 Flame 侧
 /// LP 变动锚定 toast 按 tick diff 消费。
 library;
 
 ///
-/// 拆分后 LP 与 LP 变动事件都归 hud 子状态（同一份事实的派生观察）。
+/// LP 与 LP 变动事件统一归新的 duelLpProvider（从 duelStatusProvider 抽离）。
 
 import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:biz/duel/field/duel_board_provider.dart';
-import 'package:biz/duel/field/duel_status_provider.dart';
-import 'package:biz/duel/states/duel_status_state.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
+import 'package:biz/duel/states/duel_lp_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -144,7 +144,7 @@ void main() {
           ),
         );
     container
-        .read(duelStatusProvider.notifier)
+        .read(duelLpProvider.notifier)
         .applyStart(
           const MsgStart(
             playerType: 0,
@@ -160,15 +160,23 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  DuelStatusState read() => container.read(duelStatusProvider);
-  DuelStatusNotifier notifier() {
-    final n = container.read(duelStatusProvider.notifier);
+  DuelLpState read() => container.read(duelLpProvider);
+  DuelLpNotifier notifier() {
+    final n = container.read(duelLpProvider.notifier);
     // 所属座位现在是 notifier 的成员：测试里显式登记，别依赖 applyStart。
     n.myController = 0;
     return n;
   }
 
   group('LP 变动事件流', () {
+    test('伤害步骤动效开关由 LP provider 持有', () {
+      expect(read().inDamageStep, isFalse);
+      notifier().handleDamageStepStart();
+      expect(read().inDamageStep, isTrue);
+      notifier().handleDamageStepEnd();
+      expect(read().inDamageStep, isFalse);
+    });
+
     test('初始：无事件，tick 为 0', () {
       expect(read().lpChangeTick, 0);
       expect(read().lpChangeEvent, isNull);

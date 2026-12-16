@@ -9,13 +9,13 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
-import 'components/hand_bar/hand_bar_component.dart';
+import 'components/hand_fan/hand_fan_component.dart';
+import 'components/lp/lp_component.dart';
 
 import 'components/phase_rail/phase_rail_component.dart';
 import 'components/player_status/player_status_card_component.dart';
 import 'components/zone/zone_grid_component.dart';
-import 'fx/lp_change_toast_component.dart';
-import 'fx/summon_effect_adapter.dart';
+import 'models/flame_field_snapshot.dart';
 import 'util/camera_viewport_layout.dart';
 import 'game/duel_field_anchor_mixin.dart';
 import 'game/duel_field_camera_mixin.dart';
@@ -76,8 +76,12 @@ class DuelFieldGame extends FlameGame
   final bool contextMenuEnabled;
   final ValueChanged<PlaymatAnchorData>? onAnchorsChanged;
 
-  HandBarComponent? selfHandBar;
-  HandBarComponent? oppHandBar;
+  HandFanComponent? handFanSelf;
+  HandFanComponent? handFanOpp;
+
+  LpComponent? selfLpComponent;
+  LpComponent? oppoLpComponent;
+  int _lastLpChangeTick = 0;
 
   String? anchorSignature;
 
@@ -102,22 +106,80 @@ class DuelFieldGame extends FlameGame
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    oppHandBar = HandBarComponent(isSelfSide: false);
-    selfHandBar = HandBarComponent(
+    handFanOpp = HandFanComponent(isSelfSide: false);
+    handFanSelf = HandFanComponent(
       isSelfSide: true,
       onCardTap: onHandCardTap,
       onCardSecondaryTap: onHandCardSecondaryTap,
+      contextMenuEnabled: contextMenuEnabled,
     );
-    camera.viewport.addAll([oppHandBar!, selfHandBar!]);
+    selfLpComponent = LpComponent(anchor: Vector2.zero());
+    oppoLpComponent = LpComponent(anchor: Vector2.zero());
+    camera.viewport.addAll([handFanOpp!, handFanSelf!]);
     camera.viewport.addAll([
       PlayerStatusCardComponent(isSelf: false),
       PlayerStatusCardComponent(isSelf: true),
-      LpChangeToastComponent(isSelf: false),
-      LpChangeToastComponent(isSelf: true),
+      selfLpComponent!,
+      oppoLpComponent!,
     ]);
+    relayoutHandBars();
+    handFanSelf!.barVisible = handBarsVisible;
+    handFanOpp!.barVisible = handBarsVisible;
+    handFanSelf!.applySnapshot(snapshot.selfHand);
+    handFanOpp!.applySnapshot(snapshot.oppHand);
     initWorldComponents();
+    primeVfxState(snapshot);
     applyImmersiveCamera();
     emitAnchors();
+  }
+
+  @override
+  void applySnapshot(FlameFieldSnapshot next) {
+    super.applySnapshot(next);
+    final tick = next.lpChangeTick;
+    if (tick < _lastLpChangeTick) {
+      // 新对局（tick 归零回退）：清空未播完的 toast。
+      selfLpComponent?.reset();
+      oppoLpComponent?.reset();
+    } else if (tick > _lastLpChangeTick) {
+      final event = next.lpChangeEvent;
+      if (event != null) {
+        final isSelf = event.player == next.myController;
+        (isSelf ? selfLpComponent : oppoLpComponent)?.show(event);
+      }
+    }
+    _lastLpChangeTick = tick;
+    syncVfxSnapshot(next);
+  }
+
+  /// 按视口/手牌栏位置计算双方 LP toast 锚点，并同步视觉倍率。
+  ///
+  /// 我方 toast 在手牌栏正上方、对方在手牌栏正下方，双方关于屏幕
+  /// 水平中线严格镜像；锚点由外部托管的两个单侧 LpComponent 持有。
+  void syncLpComponents() {
+    final self = selfLpComponent;
+    final oppo = oppoLpComponent;
+    if (self == null || oppo == null || size.x <= 0 || size.y <= 0) return;
+    final halfH = LpComponent.toastHeight / 2;
+    final centerX = size.x / 2;
+    final ySelf =
+        size.y -
+        viewPadding.bottom -
+        HandFanComponent.barHeight -
+        HandFanComponent.bottomPadding -
+        LpComponent.gap -
+        halfH;
+    final yOpp =
+        viewPadding.bottom +
+        HandFanComponent.barHeight +
+        HandFanComponent.bottomPadding +
+        LpComponent.gap +
+        halfH;
+    self.setAnchor(Vector2(centerX, ySelf));
+    oppo.setAnchor(Vector2(centerX, yOpp));
+    final zoom = camera.viewfinder.zoom.clamp(0.85, 1.3).toDouble();
+    self.zoom = zoom;
+    oppo.zoom = zoom;
   }
 
   void setLayoutSpec(DuelRoomLayoutSpec spec) {
@@ -131,8 +193,10 @@ class DuelFieldGame extends FlameGame
 
   @override
   void relayoutHandBars() {
-    selfHandBar?.relayout();
-    oppHandBar?.relayout();
+    if (size.x <= 0 || size.y <= 0) return;
+    final safe = safeRect;
+    handFanSelf?.layoutFor(viewportSize: size, safeRect: safe);
+    handFanOpp?.layoutFor(viewportSize: size, safeRect: safe);
   }
 
   @override
@@ -152,12 +216,6 @@ class DuelFieldGame extends FlameGame
   final SummonQueueDriver _summonDriver = SummonQueueDriver(priority: 25);
 
   @override
-  SummonEffectAdapter? get summonAdapter => _summonAdapter;
-  late final SummonEffectAdapter _summonAdapter = SummonEffectAdapter(
-    _summonDriver,
-  );
-
-  @override
   void Function(FieldCard?, int?)? get onCardSelectTyped => onCardSelect;
 
   ZoneGridComponent? get fieldCards => _fieldCards;
@@ -175,12 +233,13 @@ class DuelFieldGame extends FlameGame
 
   static const int _fieldCardDecodeWidth = 256;
 
-  Rect? selectedHandCardRect() => selfHandBar?.selectedCardRect();
+  Rect? selectedHandCardRect() => handFanSelf?.selectedCardRect();
 
   @override
   void onHotReload() {
     super.onHotReload();
     reloadWorld();
+    primeVfxState(snapshot);
     anchorSignature = null;
     emitAnchors();
   }
@@ -189,6 +248,7 @@ class DuelFieldGame extends FlameGame
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
     applyImmersiveCamera();
+    relayoutHandBars();
     if (isLoaded) emitAnchors();
   }
 }

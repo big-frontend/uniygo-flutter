@@ -11,7 +11,8 @@ part of 'duel_board_provider.dart';
 /// 场地事实的 Notifier：MSG_* 中「牌在哪、还剩几张、牌怎么动」的写逻辑。
 ///
 /// 拆分自原 `DuelFieldNotifier`：跨 provider 的复合消息由
-/// `DuelMessageRouter` 编排，本类不写 LP / 阶段 / 纯表现事件。
+/// `DuelMessageRouter` 编排；场地卡派生出的召唤、抽卡、战斗、洗切与
+/// 昵称表现事件也统一归本类，本类不写 LP / 阶段。
 /// 卡信息缓存与战报（duelLogs）也归本类——两者都只落 board 字段，
 /// 且被其它子 notifier 以「调用」方式复用（不是共享写入）。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
@@ -23,7 +24,8 @@ final duelBoardProvider = DuelBoardNotifierProvider._();
 /// 场地事实的 Notifier：MSG_* 中「牌在哪、还剩几张、牌怎么动」的写逻辑。
 ///
 /// 拆分自原 `DuelFieldNotifier`：跨 provider 的复合消息由
-/// `DuelMessageRouter` 编排，本类不写 LP / 阶段 / 纯表现事件。
+/// `DuelMessageRouter` 编排；场地卡派生出的召唤、抽卡、战斗、洗切与
+/// 昵称表现事件也统一归本类，本类不写 LP / 阶段。
 /// 卡信息缓存与战报（duelLogs）也归本类——两者都只落 board 字段，
 /// 且被其它子 notifier 以「调用」方式复用（不是共享写入）。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
@@ -33,7 +35,8 @@ final class DuelBoardNotifierProvider
   /// 场地事实的 Notifier：MSG_* 中「牌在哪、还剩几张、牌怎么动」的写逻辑。
   ///
   /// 拆分自原 `DuelFieldNotifier`：跨 provider 的复合消息由
-  /// `DuelMessageRouter` 编排，本类不写 LP / 阶段 / 纯表现事件。
+  /// `DuelMessageRouter` 编排；场地卡派生出的召唤、抽卡、战斗、洗切与
+  /// 昵称表现事件也统一归本类，本类不写 LP / 阶段。
   /// 卡信息缓存与战报（duelLogs）也归本类——两者都只落 board 字段，
   /// 且被其它子 notifier 以「调用」方式复用（不是共享写入）。
   /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope
@@ -65,12 +68,13 @@ final class DuelBoardNotifierProvider
   }
 }
 
-String _$duelBoardNotifierHash() => r'b8c6b9baed54f277a9876f007f8f1ab1a8ba3986';
+String _$duelBoardNotifierHash() => r'4fa47bcd6015f5bb92f93ca8225cc1dad8b194f9';
 
 /// 场地事实的 Notifier：MSG_* 中「牌在哪、还剩几张、牌怎么动」的写逻辑。
 ///
 /// 拆分自原 `DuelFieldNotifier`：跨 provider 的复合消息由
-/// `DuelMessageRouter` 编排，本类不写 LP / 阶段 / 纯表现事件。
+/// `DuelMessageRouter` 编排；场地卡派生出的召唤、抽卡、战斗、洗切与
+/// 昵称表现事件也统一归本类，本类不写 LP / 阶段。
 /// 卡信息缓存与战报（duelLogs）也归本类——两者都只落 board 字段，
 /// 且被其它子 notifier 以「调用」方式复用（不是共享写入）。
 /// keepAlive: true 保持手写 NotifierProvider 语义；按房间 ProviderScope

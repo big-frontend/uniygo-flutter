@@ -9,16 +9,19 @@ import 'package:flame_3d/game.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../components/arena_component.dart';
+import '../components/camera_rig.dart';
 import '../components/card/card_state.dart';
 import '../components/center_timer_component.dart';
 import '../components/debug/camera_debug_control.dart';
 import '../components/hand_fan/hand_fan_component.dart';
+import '../components/lp/lp_component.dart';
 import '../components/phase_rail/phase_rail_component.dart';
 import '../components/player_status/player_status_component.dart';
 import '../components/player_status/player_status_spec.dart';
 import '../components/zone/zone_grid_component.dart';
-import '../fx/battle_panel_component.dart';
-import '../fx/effects_manager.dart';
+import '../vfx/board_vfx_component.dart';
+import '../vfx/status_vfx_component.dart';
+import '../vfx/vfx_runtime.dart';
 import '../models/card_menu_request.dart';
 import '../models/field_layout.dart';
 
@@ -31,6 +34,7 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
   List<ZoneSlot3D> get slots;
   bool get enableCameraDebug;
   String get cardMenuOverlayName;
+  CameraRig get cameraRig;
 
   void Function(String zoneKey)? get onFieldCardTap;
   void Function(int sequence, int code)? get onHandCardTap;
@@ -39,13 +43,16 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
   Vector2? handCardScreenCenter(int index, Size viewportSize);
 
   late final ZoneGridComponent zoneGrid;
-  late final EffectsManager effects;
+  late final VfxRuntime vfxRuntime;
+  late final BoardVfxComponent boardVfx;
+  late final LpComponent selfLpComponent;
+  late final LpComponent oppoLpComponent;
+  late final StatusVfxComponent statusVfx;
   late final HandFanComponent handFanSelf;
   late final HandFanComponent handFanOpp;
   late final PhaseRailComponent phaseRail;
   late final PlayerStatusComponent oppPlate;
   late final PlayerStatusComponent selfPlate;
-  late final BattlePanelComponent battlePanel;
   late final CenterTimerComponent centerTimer;
   late final CameraDebugControl cameraDebug;
 
@@ -102,9 +109,14 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
 
   /// onLoad 里 GPU 就绪、framing 之后调用。
   Future<void> assembleScene() async {
-    zoneGrid = ZoneGridComponent(slots: slots, myController: myController);
+    vfxRuntime = VfxRuntime(camera: camera);
+    zoneGrid = ZoneGridComponent(
+      slots: slots,
+      myController: myController,
+      runtime: vfxRuntime,
+    );
     zoneGrid.onCardTap = (key) => onFieldCardTap?.call(key);
-    effects = EffectsManager(camera: camera);
+    boardVfx = BoardVfxComponent(runtime: vfxRuntime);
 
     const handWpp = 0.0084;
     const handY = 0.10;
@@ -129,6 +141,16 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     handFanOpp.onCardTap = (seq, code) => onOpponentHandTap?.call(seq, code);
     handFanOpp.rotation = NotifyingQuaternion.euler(0, -math.pi / 2, 0);
     handFanOpp.position = Vector3(0, handY, -Field3DLayout.fieldD / 2 - 0.45);
+
+    statusVfx = StatusVfxComponent(
+      runtime: vfxRuntime,
+      boardVfx: boardVfx,
+      zoneGrid: zoneGrid,
+      slots: slots,
+      handFanSelf: handFanSelf,
+      handFanOpp: handFanOpp,
+      cameraRig: cameraRig,
+    );
 
     const railDisplayW = 150.0;
     const railWpp = 0.00417;
@@ -173,21 +195,34 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
       ),
     );
 
-    zoneGrid.onExitLanded = (exit, ground) {
-      switch (exit) {
-        case CardExit.grave:
-          effects.playGraveLanding(ground);
-        case CardExit.deck:
-          effects.playDeckTopPulse(ground);
-        case CardExit.extra:
-          break;
-      }
-    };
+    // LP toast 默认锚点：抬得比名牌高一些——伤害/回复数字是 billboard，
+    // 浮在牌面上方时会直接盖住 LP 读数（self 侧尤其明显）。
+    // selfAnchor / oppAnchor 拆成两个单侧组件，各自绑定名牌与锚点。
+    selfLpComponent = LpComponent(
+      runtime: vfxRuntime,
+      anchor: Vector3(
+        selfPlate.position.x,
+        selfPlate.position.y + 0.95,
+        selfPlate.position.z,
+      ),
+    );
+    oppoLpComponent = LpComponent(
+      runtime: vfxRuntime,
+      anchor: Vector3(
+        oppPlate.position.x,
+        oppPlate.position.y + 0.75,
+        oppPlate.position.z,
+      ),
+    );
 
     await world.addAll([
       ArenaComponent(),
       zoneGrid,
-      effects,
+      vfxRuntime,
+      boardVfx,
+      selfLpComponent,
+      oppoLpComponent,
+      statusVfx,
       phaseRail,
       oppPlate,
       selfPlate,
@@ -197,7 +232,6 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
       ),
       handFanOpp,
       handFanSelf,
-      battlePanel = BattlePanelComponent(camera: camera),
       centerTimer = CenterTimerComponent(position: Vector3(0, 0.03, 0)),
       LightComponent.ambient(color: const Color(0xFF8E9AD6), intensity: 0.54),
       LightComponent.point(
@@ -211,22 +245,6 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
         intensity: 42,
       ),
     ]);
-
-    effects.setupLpToast(
-      // 抬得比名牌高一些：伤害/回复数字是 billboard，浮在牌面上方时
-      // 会直接盖住 LP 读数（self 侧尤其明显）。0.45 → 0.95 后不再压字。
-      selfAnchor: Vector3(
-        selfPlate.position.x,
-        selfPlate.position.y + 0.95,
-        selfPlate.position.z,
-      ),
-      oppAnchor: Vector3(
-        oppPlate.position.x,
-        oppPlate.position.y + 0.75,
-        oppPlate.position.z,
-      ),
-      selfPlayer: myController,
-    );
 
     _sceneReady = true;
     setTimer(_pendingTimer, mine: _pendingTimerMine);

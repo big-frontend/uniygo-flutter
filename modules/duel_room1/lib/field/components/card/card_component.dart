@@ -24,7 +24,7 @@ import 'card_paint.dart';
 ///    决定）。
 ///
 /// 位置、生命周期、UI 状态决策**不在这里**——那些属于场上卡层
-/// （ZoneGridComponent）、手牌栏（HandBarComponent）与飞牌动画；
+/// （ZoneGridComponent）、手牌栏（HandFanComponent）与飞牌动画；
 /// 卡槽（[CardSlotComponent]）只负责挂载与 hover 缩放。
 /// 场上卡、手牌、飞牌共用这一个组件：差别只有尺寸、朝向与状态，
 /// 渲染逻辑只维护这一份。

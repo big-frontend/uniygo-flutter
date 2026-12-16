@@ -14,7 +14,7 @@ import 'package:applog/console.dart' as console;
 
 import 'package:http/http.dart' as http;
 
-import 'mycard_account.dart';
+import '../mycard_account.dart';
 
 /// MyCard/moecube 公共服务地址。
 class MyCardEndpoints {
@@ -48,15 +48,6 @@ class MyCardEndpoints {
   static const defaultSsoHomeUrl = 'https://mycard.world/mobile/';
 }
 
-/// 认证失败（网络错误 / 无效凭证 / 响应缺字段）。
-class MyCardAuthException implements Exception {
-  MyCardAuthException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => 'MyCardAuthException: $message';
-}
 
 /// MyCard 认证 API 客户端（无状态；登录态由调用方持有 [MyCardAccount]）。
 class MyCardAuthService {

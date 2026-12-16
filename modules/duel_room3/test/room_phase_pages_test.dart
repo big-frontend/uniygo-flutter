@@ -8,6 +8,7 @@ import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/route.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duel_room3/hand/hand_page.dart';
@@ -18,8 +19,10 @@ import 'package:duelink/duelink.dart' hide ConnectionState;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:go_router/go_router.dart';
+import 'package:duel_room3/lobby/widgets/qr_code_view.dart';
 import 'package:resource_data/lf_table.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 只记录发出的聊天内容，避免真的走 duelService。
 class _FakeChatNotifier extends DuelChatNotifier {
@@ -62,6 +65,9 @@ class _FakeRoomNotifier extends DuelRoomNotifier {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
 
   DuelRoomState buildState({
     RoomStage? stage,
@@ -131,20 +137,25 @@ void main() {
         ygoSoundServiceProvider.overrideWith((ref) => YgoSoundService()),
         if (sentChat != null)
           duelChatProvider.overrideWith(() => _FakeChatNotifier(sentChat)),
-        if (onOpenSettings != null)
-          showYgoSettingsDialogProvider.overrideWithValue(
-            (
-              context, {
-              autoDuel,
-              autoHand,
-              autoTurnOrder,
-              onAutoDuelChanged,
-              onAutoHandChanged,
-              onAutoTurnOrderChanged,
-            }) => onOpenSettings(),
-          ),
       ],
-      child: MaterialApp(home: Scaffold(body: page)),
+      child: MaterialApp.router(
+        routerConfig: GoRouter(
+          initialLocation: '/',
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(body: page),
+            ),
+            GoRoute(
+              path: Routes.settings,
+              builder: (_, _) {
+                onOpenSettings?.call();
+                return const Scaffold(body: Text('settings-route'));
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -182,13 +193,15 @@ void main() {
     await tester.pumpWidget(subject(onOpenSettings: () => opened = true));
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('waiting-settings')));
-    expect(opened, isTrue);
-
     // 无浮层入口：信息卡直接可读。
     expect(find.byKey(const ValueKey('waiting-room-info')), findsNothing);
     expect(find.textContaining('房间#'), findsWidgets);
     expect(find.text('禁限表'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('waiting-settings')));
+    await tester.pumpAndSettle();
+    expect(opened, isTrue);
+    expect(find.text('settings-route'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -686,7 +699,7 @@ void main() {
     expect(find.text('462890'), findsOneWidget);
     expect(find.text('复制房间号'), findsWidgets);
     expect(find.text('复制分享链接'), findsOneWidget);
-    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.byType(QrCodeView), findsOneWidget);
 
     await tester.tap(find.text('复制分享链接'));
     await tester.pump();

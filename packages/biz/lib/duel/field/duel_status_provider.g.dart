@@ -8,7 +8,7 @@ part of 'duel_status_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 双方状态（LP/阶段/计时/胜负）的 Notifier。
+/// 双方状态（阶段/计时/胜负）的 Notifier；LP 归 `DuelLpNotifier`。
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
 /// （board 字段）时按 read 取，跨 provider 的复合消息交给
@@ -19,7 +19,7 @@ part of 'duel_status_provider.dart';
 @ProviderFor(DuelStatusNotifier)
 final duelStatusProvider = DuelStatusNotifierProvider._();
 
-/// 双方状态（LP/阶段/计时/胜负）的 Notifier。
+/// 双方状态（阶段/计时/胜负）的 Notifier；LP 归 `DuelLpNotifier`。
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
 /// （board 字段）时按 read 取，跨 provider 的复合消息交给
@@ -28,7 +28,7 @@ final duelStatusProvider = DuelStatusNotifierProvider._();
 /// override 隔离。
 final class DuelStatusNotifierProvider
     extends $NotifierProvider<DuelStatusNotifier, DuelStatusState> {
-  /// 双方状态（LP/阶段/计时/胜负）的 Notifier。
+  /// 双方状态（阶段/计时/胜负）的 Notifier；LP 归 `DuelLpNotifier`。
   ///
   /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
   /// （board 字段）时按 read 取，跨 provider 的复合消息交给
@@ -63,9 +63,9 @@ final class DuelStatusNotifierProvider
 }
 
 String _$duelStatusNotifierHash() =>
-    r'f7046d0f1f5da1e09a3d5d92eacf7a08e4b4ad22';
+    r'00a988f07837c7a95b860262ddbab4eab9b73b89';
 
-/// 双方状态（LP/阶段/计时/胜负）的 Notifier。
+/// 双方状态（阶段/计时/胜负）的 Notifier；LP 归 `DuelLpNotifier`。
 ///
 /// 拆分自原 `DuelFieldNotifier`：只写 hud 字段；需要我方引擎编号
 /// （board 字段）时按 read 取，跨 provider 的复合消息交给

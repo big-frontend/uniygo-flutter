@@ -17,7 +17,7 @@ import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'field/duel_field_page.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
-import 'package:biz/duel/field/duel_effect_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/field/duel_shuffle_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
@@ -58,7 +58,7 @@ class DuelRoomPage extends StatelessWidget {
           // 容器变成跨房间单例）；协调器读取子状态并负责流订阅回收。
           duelBoardProvider.overrideWith(DuelBoardNotifier.new),
           duelStatusProvider.overrideWith(DuelStatusNotifier.new),
-          duelEffectProvider.overrideWith(DuelEffectNotifier.new),
+          duelLpProvider.overrideWith(DuelLpNotifier.new),
           duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
           duelChainProvider.overrideWith(DuelChainNotifier.new),
           duelLogProvider.overrideWith(DuelLogNotifier.new),
@@ -120,16 +120,9 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
 
     ref.read(duelRoomProvider.notifier).start();
     // 房间邀码：建房/进房链路带入（没有的房间类型为 null）。
-    ref
-        .read(duelRoomProvider.notifier)
-        .setRoomId(roomId);
+    ref.read(duelRoomProvider.notifier).setRoomId(roomId);
     ref.read(duelChatProvider.notifier).start();
-    ref
-        .read(duelMessageRouterProvider.notifier)
-        .start(
-          // l10n 依赖 BuildContext，以闭包形式注入给 router。
-          phaseLabel: (phase) => getDuelPhaseText(context, phase),
-        );
+    ref.read(duelMessageRouterProvider.notifier).start();
 
     duelService.setPlayerName(username);
     duelService.enterRoom(password);

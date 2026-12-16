@@ -1,5 +1,6 @@
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/route.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -10,7 +11,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:resource_data/ygo_data.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 空卡片服务：布局测试不会真正加载卡图。
 class _FakeCardService implements ICardService {
@@ -46,7 +49,7 @@ class _FakeDeckService extends IDeckService {
 
 class _FakeBanlistService extends IBanlistService {
   @override
-  LfTable? getLfTable(int hash)  => null;
+  LfTable? getLfTable(int hash) => null;
 }
 
 YgoDataService get _fakeDataService => YgoDataService(
@@ -78,10 +81,14 @@ class _FakeDuelRoomNotifier extends DuelRoomNotifier {
   Future<String?> confirmSiding() async => null;
 
   @override
-  LfTable? getLfTable(int hash)  => null;
+  LfTable? getLfTable(int hash) => null;
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   Widget buildSubject({VoidCallback? onOpenSettings}) {
     YgoSoundService.enabled = false;
     addTearDown(() => YgoSoundService.enabled = true);
@@ -107,21 +114,25 @@ void main() {
         duelRoomProvider.overrideWith(() => _FakeDuelRoomNotifier(state)),
         dataServiceProvider.overrideWith((ref) => _fakeDataService),
         ygoSoundServiceProvider.overrideWith((ref) => YgoSoundService()),
-        if (onOpenSettings != null)
-          showYgoSettingsDialogProvider.overrideWithValue(
-            (
-              context, {
-              autoDuel,
-              autoHand,
-              autoTurnOrder,
-              onAutoDuelChanged,
-              onAutoHandChanged,
-              onAutoTurnOrderChanged,
-            }) => onOpenSettings(),
-          ),
       ],
-      child: const MaterialApp(
-        home: Scaffold(body: SizedBox.expand(child: LobbyPage())),
+      child: MaterialApp.router(
+        routerConfig: GoRouter(
+          initialLocation: '/',
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) =>
+                  const Scaffold(body: SizedBox.expand(child: LobbyPage())),
+            ),
+            GoRoute(
+              path: Routes.settings,
+              builder: (_, _) {
+                onOpenSettings?.call();
+                return const Scaffold(body: Text('settings-route'));
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -142,7 +153,9 @@ void main() {
     final button = find.byKey(const ValueKey('waiting-settings'));
     expect(button, findsOneWidget);
     await tester.tap(button);
+    await tester.pumpAndSettle();
     expect(opened, isTrue);
+    expect(find.text('settings-route'), findsOneWidget);
   });
 
   group('LobbyPage 弹窗几何', () {

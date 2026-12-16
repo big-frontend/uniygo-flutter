@@ -130,8 +130,7 @@ class HandFanProfile {
   double get aspect => cardH / cardW;
 
   /// 给定张数的总张角（度）：5 张 → 36°。
-  double spanAngleDeg(int count) =>
-      count <= 1 ? 0 : stepAngleDeg * (count - 1);
+  double spanAngleDeg(int count) => count <= 1 ? 0 : stepAngleDeg * (count - 1);
 
   /// 选中 / 勾选卡的额外上浮（设计 px）。
   static const double activeLift = 18;
@@ -275,8 +274,8 @@ class HandFanProfile {
       final theta = off * stepRad;
       return HandFanPose(
         centerX: boxW / 2 + radius * math.sin(theta),
-        top: arcTop + radius * (1 - math.cos(theta)) -
-            (lifted ? activeLift : 0),
+        top:
+            arcTop + radius * (1 - math.cos(theta)) - (lifted ? activeLift : 0),
         // 卡面法向要指向扇心：扇心在卡下方，左端（off<0）的卡必须**逆时针**
         // 转、右端顺时针，看起来才是「向两边摊开」。绕 Z 的正角在屏幕上
         // 是逆时针，所以这里取 -theta。
@@ -287,8 +286,7 @@ class HandFanProfile {
     }
     // 圆弧**向上**：中间那张顶边最高（drop = 0），越往两侧 drop 越大、
     // 顶边越低，卡心沿一条以盒底为圆心的凸弧排开。
-    final drop =
-        math.pow(off.abs(), dropExp).toDouble() * _dropStepFor(count);
+    final drop = math.pow(off.abs(), dropExp).toDouble() * _dropStepFor(count);
     return HandFanPose(
       centerX: boxW / 2 + off * gap,
       top: arcTop + drop - (lifted ? activeLift : 0),
@@ -329,8 +327,7 @@ class HandFanPose {
   final double height;
 
   /// 卡心相对盒中心的偏移（世界换算前）。
-  Vector2 get centerOffsetFromBox =>
-      Vector2(centerX, top + height / 2);
+  Vector2 get centerOffsetFromBox => Vector2(centerX, top + height / 2);
 
   static HandFanPose lerp(HandFanPose a, HandFanPose b, double t) {
     if (t <= 0) return a;
