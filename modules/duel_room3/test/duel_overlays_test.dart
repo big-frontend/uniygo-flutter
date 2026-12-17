@@ -177,11 +177,7 @@ void main() {
 
     testWidgets('effectYn 同样恒显「否」', (tester) async {
       await pumpOverlay(tester);
-      openWindow(
-        const EffectYnPrompt(
-          options: [SelectOption(code: 89631139)],
-        ),
-      );
+      openWindow(const EffectYnPrompt(options: [SelectOption(code: 89631139)]));
       await tester.pump();
       expect(find.text('否'), findsOneWidget);
       await tester.tap(find.text('是'));
@@ -204,13 +200,13 @@ void main() {
               code: 89631139,
               controller: 0,
               zone: CARD_ZONE_GRAVE,
-              sequence: 0
+              sequence: 0,
             ),
             SelectOption(
               code: 46986414,
               controller: 0,
               zone: CARD_ZONE_GRAVE,
-              sequence: 1
+              sequence: 1,
             ),
           ],
         ),
@@ -237,7 +233,7 @@ void main() {
               code: 46986414,
               controller: 0,
               zone: CARD_ZONE_GRAVE,
-              sequence: 1
+              sequence: 1,
             ),
           ],
         ),
@@ -262,13 +258,13 @@ void main() {
               code: 89631139,
               controller: 0,
               zone: CARD_ZONE_GRAVE,
-              sequence: 0
+              sequence: 0,
             ),
             SelectOption(
               code: 46986414,
               controller: 0,
               zone: CARD_ZONE_GRAVE,
-              sequence: 1
+              sequence: 1,
             ),
           ],
         ),

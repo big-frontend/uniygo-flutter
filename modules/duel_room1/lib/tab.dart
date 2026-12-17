@@ -1,15 +1,7 @@
 import 'package:duelink/duelink.dart';
 
 /// 房间的七个平级页面，顺序必须与 TabBarView 一致。
-enum DuelRoomTab {
-  lobby,
-  hand,
-  turn,
-  loading,
-  field,
-  end,
-  sideDecking,
-}
+enum DuelRoomTab { lobby, hand, turn, loading, field, end, sideDecking }
 
 DuelRoomTab duelRoomTabFor({
   required RoomStage stage,

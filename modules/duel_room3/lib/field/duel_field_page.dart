@@ -19,6 +19,7 @@ import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/states/duel_notice.dart';
 import 'package:biz/widgets/random_event_overlay.dart';
+import 'package:biz/widgets/notice_toast.dart';
 import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/util/field_zone_key.dart' show parseZoneKey, zoneKeyOf;
 import 'package:biz/duel/states/playmat_resolved_action.dart';
@@ -45,7 +46,6 @@ import 'models/camera_shot.dart';
 import 'models/card_menu_request.dart';
 import 'widgets/menus/card_menu_overlay.dart';
 import '../theme/hud_theme.dart';
-import 'widgets/duel_notice_toast.dart';
 import 'widgets/opponent_waiting_pill.dart';
 import 'widgets/phase_banner.dart';
 import 'widgets/turn_order_hint.dart';
@@ -453,7 +453,8 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
         cardBottom = rect.bottom;
       }
     }
-    anchor ??= _lastTapPosition ??
+    anchor ??=
+        _lastTapPosition ??
         (box is RenderBox
             ? box.localToGlobal(box.size.center(Offset.zero))
             : null);
@@ -933,14 +934,17 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
               !ref.watch(
                 randomEventProvider.select((s) => s.event is RpsChallenge),
               ) &&
-              !isMyTurn && !isDuelist)
+              !isMyTurn &&
+              !isDuelist)
             Positioned(
               top: (kHudTopRow) * hudScale,
               left: 0,
               right: 0,
               child: Center(
                 child: ObserverWaitingChip(
-                    label: oppSeatLabel, scale: hudScale),
+                  label: oppSeatLabel,
+                  scale: hudScale,
+                ),
               ),
             ),
 
@@ -952,7 +956,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
               left: 0,
               right: 0,
               child: Center(
-                child: DuelNoticeToast(
+                child: NoticeToast(
                   scale: hudScale,
                   notice: ref.watch(duelLogProvider.select((s) => s.notice)),
                 ),

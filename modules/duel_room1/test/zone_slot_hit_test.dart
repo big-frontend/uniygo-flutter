@@ -1,7 +1,21 @@
 import 'package:duel_room1/field/duel_field_game.dart';
+import 'package:flame_riverpod/flame_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+Widget _gameHost(DuelFieldGame game, {Size? size}) {
+  final widget = RiverpodAwareGameWidget<DuelFieldGame>(
+    key: GlobalKey<RiverpodAwareGameWidgetState<DuelFieldGame>>(),
+    game: game,
+  );
+  return ProviderScope(
+    child: size == null
+        ? widget
+        : SizedBox(width: size.width, height: size.height, child: widget),
+  );
+}
 
 void main() {
   for (final viewport in const [Size(640, 360), Size(800, 450)]) {
@@ -10,16 +24,10 @@ void main() {
     ) async {
       final selected = <int?>[];
       final inspected = <String>[];
-      final game = DuelFieldGame(
-        onCardSelect: (_, code) => selected.add(code),
-        onZoneInspect: inspected.add,
-      );
-      await tester.pumpWidget(
-        SizedBox.fromSize(
-          size: viewport,
-          child: GameWidget(game: game),
-        ),
-      );
+      final game = DuelFieldGame(listenProviders: false);
+      game.onCardSelect = (_, code) => selected.add(code);
+      game.onZoneInspect = inspected.add;
+      await tester.pumpWidget(_gameHost(game, size: viewport));
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
 

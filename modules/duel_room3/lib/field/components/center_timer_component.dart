@@ -51,7 +51,10 @@ class CenterTimerComponent extends GroundPanelComponent {
     final accent = mine ? HudTheme.cyan : const ui.Color(0xFFFF2E88);
     final rect = ui.Rect.fromLTWH(0, 0, w, h);
 
-    final rrect = ui.RRect.fromRectAndRadius(rect, const ui.Radius.circular(14));
+    final rrect = ui.RRect.fromRectAndRadius(
+      rect,
+      const ui.Radius.circular(14),
+    );
     canvas.drawRRect(
       rrect,
       ui.Paint()..color = const ui.Color(0xFF0A1424).withValues(alpha: 0.82),
@@ -78,9 +81,6 @@ class CenterTimerComponent extends GroundPanelComponent {
           ..addText(label.isEmpty ? '--:--' : label);
     final paragraph = painter.build()
       ..layout(ui.ParagraphConstraints(width: w));
-    canvas.drawParagraph(
-      paragraph,
-      ui.Offset(0, (h - paragraph.height) / 2),
-    );
+    canvas.drawParagraph(paragraph, ui.Offset(0, (h - paragraph.height) / 2));
   }
 }

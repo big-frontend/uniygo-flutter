@@ -73,8 +73,7 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
     _counts = List<int>.filled(_options.length, 0);
   }
 
-  int _maxCountFor(int index) =>
-      math.max(0, _options[index].level ?? 0);
+  int _maxCountFor(int index) => math.max(0, _options[index].level ?? 0);
 
   int get _allocatedTotal => _counts.fold(0, (sum, value) => sum + value);
 

@@ -41,7 +41,10 @@ void main() {
     });
 
     test('常量实例恒等', () {
-      expect(identical(DuelRoomLayoutSpec.fixed, DuelRoomLayoutSpec.fixed), isTrue);
+      expect(
+        identical(DuelRoomLayoutSpec.fixed, DuelRoomLayoutSpec.fixed),
+        isTrue,
+      );
       expect(
         DuelRoomLayoutSpec.fixed.hashCode,
         DuelRoomLayoutSpec.fixed.hashCode,

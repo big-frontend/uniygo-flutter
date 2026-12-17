@@ -143,10 +143,7 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
         rect.bottom == request.cardBottom) {
       return;
     }
-    cardMenu.value = request.copyWith(
-      anchor: anchor,
-      cardBottom: rect.bottom,
-    );
+    cardMenu.value = request.copyWith(anchor: anchor, cardBottom: rect.bottom);
   }
 
   // ───────────────────────── 悬停（桌面/Web 手感）─────────────────────────

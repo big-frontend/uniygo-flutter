@@ -1,23 +1,36 @@
 import 'package:duel_room1/field/components/hand_fan/hand.dart';
+import 'package:flame_riverpod/flame_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+Widget _gameHost(DuelFieldGame game, {Size? size}) {
+  final widget = RiverpodAwareGameWidget<DuelFieldGame>(
+    key: GlobalKey<RiverpodAwareGameWidgetState<DuelFieldGame>>(),
+    game: game,
+  );
+  return ProviderScope(
+    child: size == null
+        ? widget
+        : SizedBox(width: size.width, height: size.height, child: widget),
+  );
+}
+
 void main() {
   testWidgets('compact hand cards have unique 44px screen targets', (
     tester,
   ) async {
     final taps = <int>[];
-    final game = DuelFieldGame(onHandCardTap: (index, _) => taps.add(index));
-    await tester.pumpWidget(
-      SizedBox(width: 640, height: 360, child: GameWidget(game: game)),
-    );
+    final game = DuelFieldGame(listenProviders: false);
+    game.onHandCardTap = (index, _) => taps.add(index);
+    await tester.pumpWidget(_gameHost(game, size: const Size(640, 360)));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     game.setHandBarsVisible(true);
-    game.handFanSelf!.applySnapshot(
+    game.handFanSelfComponent!.applySnapshot(
       const HandSnapshot(
         codes: [1001, 1002, 1003],
         faceUp: false,
@@ -30,8 +43,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 50));
 
-    final first = game.handFanSelf!.cardSlotRect(0).center;
-    final second = game.handFanSelf!.cardSlotRect(1).center;
+    final first = game.handFanSelfComponent!.cardSlotRect(0).center;
+    final second = game.handFanSelfComponent!.cardSlotRect(1).center;
     await tester.tapAt(first);
     await tester.pump(const Duration(milliseconds: 50));
     expect(taps, [0]);
@@ -53,17 +66,16 @@ void main() {
   testWidgets('右键命中手牌派发 secondary 回调', (tester) async {
     final secondary = <int>[];
     final game = DuelFieldGame(
+      listenProviders: false,
       contextMenuEnabled: true,
-      onHandCardTap: (_, _) {},
-      onHandCardSecondaryTap: (index, _) => secondary.add(index),
     );
-    await tester.pumpWidget(
-      SizedBox(width: 640, height: 360, child: GameWidget(game: game)),
-    );
+    game.onHandCardTap = (_, _) {};
+    game.onHandCardSecondaryTap = (index, _) => secondary.add(index);
+    await tester.pumpWidget(_gameHost(game, size: const Size(640, 360)));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     game.setHandBarsVisible(true);
-    final bar = game.handFanSelf!;
+    final bar = game.handFanSelfComponent!;
     bar.applySnapshot(
       const HandSnapshot(
         codes: [1001],
@@ -92,14 +104,13 @@ void main() {
   });
 
   testWidgets('hover 让手牌上浮，移出后回落', (tester) async {
-    final game = DuelFieldGame(onHandCardTap: (_, _) {});
-    await tester.pumpWidget(
-      SizedBox(width: 640, height: 360, child: GameWidget(game: game)),
-    );
+    final game = DuelFieldGame(listenProviders: false);
+    game.onHandCardTap = (_, _) {};
+    await tester.pumpWidget(_gameHost(game, size: const Size(640, 360)));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     game.setHandBarsVisible(true);
-    final bar = game.handFanSelf!;
+    final bar = game.handFanSelfComponent!;
     bar.applySnapshot(
       const HandSnapshot(
         codes: [1001],

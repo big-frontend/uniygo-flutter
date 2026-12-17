@@ -99,10 +99,7 @@ class ResponsivePanel extends StatelessWidget {
             header,
             const SizedBox(height: 12),
             Flexible(child: body),
-            if (actions != null) ...[
-              const SizedBox(height: 12),
-              actions!,
-            ],
+            if (actions != null) ...[const SizedBox(height: 12), actions!],
           ],
         ),
       ),

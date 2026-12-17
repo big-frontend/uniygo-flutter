@@ -11,7 +11,8 @@ import 'package:biz/duel/states/select/select_prompt.dart';
 
 void main() {
   testWidgets('选卡弹窗显示每张卡的来源区域徽标', (tester) async {
-    final select = CardPrompt(// 选择发起方：己方
+    final select = CardPrompt(
+      // 选择发起方：己方
       min: 1,
       max: 1,
       options: const [
@@ -128,7 +129,7 @@ void main() {
       options: const [
         SelectOption(
           code: 0,
-          label: '这是一个非常长的效果选项说明，用于验证狭窄窗口中不会横向溢出并且仍然可以点击选择'
+          label: '这是一个非常长的效果选项说明，用于验证狭窄窗口中不会横向溢出并且仍然可以点击选择',
         ),
       ],
     );
@@ -158,9 +159,7 @@ void main() {
     // generation 是作答槽位元数据（SelectState.generation），由 dispatch 传参，
     // 不再挂在题面上。
     var generation = 7;
-    var select = const CardPrompt(
-      options: [SelectOption(code: 1)],
-    );
+    var select = const CardPrompt(options: [SelectOption(code: 1)]);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

@@ -1,19 +1,22 @@
 import 'package:biz/duel/states/duel_notice.dart';
 import 'package:flutter/material.dart';
 
-import '../../theme/hud_theme.dart';
+/// 赛博 HUD 语义色（与 modules/duel_room3 的 HudTheme 保持一致）。
+const _panelBg = Color(0xE60B0A1C);
+const _cyan = Color(0xFF22E6FF);
+const _heal = Color(0xFFB4FF39);
+const _gold = Color(0xFFFF2D95);
+const _danger = Color(0xFFFF3B5C);
+const _textPrimary = Color(0xFFEAF6FF);
 
 /// 场地非阻塞提醒 toast（MSG_MISSED_EFFECT / CHAIN_NEGATED / SHOW_HINT 等）。
 ///
-/// 数据由 [DuelLogNotifier.showNotice] 写入（战报层），2.4s 后自动清空；
+/// 数据由战报层写入（并负责定时清空）；
 /// 没有提醒时返回空盒子，不占布局。
-class DuelNoticeToast extends StatelessWidget {
-  const DuelNoticeToast({
-    super.key,
-    required this.scale,
-    required this.notice,
-  });
+class NoticeToast extends StatelessWidget {
+  const NoticeToast({super.key, required this.scale, required this.notice});
 
+  /// HUD 等比缩放系数。
   final double scale;
 
   /// 当前提醒（null = 无提醒，渲染空盒子）；由调用方从
@@ -26,10 +29,10 @@ class DuelNoticeToast extends StatelessWidget {
     if (notice == null) return const SizedBox.shrink();
     final s = scale;
     final color = switch (notice.kind) {
-      DuelNoticeKind.info => HudTheme.cyan,
-      DuelNoticeKind.success => HudTheme.heal,
-      DuelNoticeKind.warning => HudTheme.gold,
-      DuelNoticeKind.danger => HudTheme.danger,
+      DuelNoticeKind.info => _cyan,
+      DuelNoticeKind.success => _heal,
+      DuelNoticeKind.warning => _gold,
+      DuelNoticeKind.danger => _danger,
     };
     return IgnorePointer(
       child: AnimatedSwitcher(
@@ -39,7 +42,7 @@ class DuelNoticeToast extends StatelessWidget {
           constraints: BoxConstraints(maxWidth: 560 * s),
           padding: EdgeInsets.symmetric(horizontal: 14 * s, vertical: 8 * s),
           decoration: BoxDecoration(
-            color: HudTheme.panelBg,
+            color: _panelBg,
             borderRadius: BorderRadius.circular(12 * s),
             border: Border.all(color: color.withValues(alpha: 0.65)),
             boxShadow: [
@@ -60,9 +63,10 @@ class DuelNoticeToast extends StatelessWidget {
                   notice.text,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: HudTheme.body.copyWith(
+                  style: TextStyle(
+                    color: _textPrimary,
                     fontSize: 12 * s,
-                    color: HudTheme.textPrimary,
+                    letterSpacing: 0.3,
                   ),
                 ),
               ),

@@ -46,24 +46,18 @@ class _TurnPageState extends ConsumerState<TurnPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              TpSelect(
-                enabled: enabled && _goFirst == null,
-                onSendTp: _send,
-              ),
+              TpSelect(enabled: enabled && _goFirst == null, onSendTp: _send),
               const SizedBox(height: 10),
               Text(
                 _goFirst != null
                     ? _goFirst!
-                        ? '已选择先攻，等待决斗开始…'
-                        : '已选择后攻，等待决斗开始…'
+                          ? '已选择先攻，等待决斗开始…'
+                          : '已选择后攻，等待决斗开始…'
                     : enabled
                     ? '请选择行动顺序'
                     : '自动选择先后攻中…',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFF8CA6C4),
-                  fontSize: 13,
-                ),
+                style: const TextStyle(color: Color(0xFF8CA6C4), fontSize: 13),
               ),
             ],
           ),

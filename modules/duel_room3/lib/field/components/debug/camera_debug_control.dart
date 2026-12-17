@@ -183,7 +183,8 @@ class CameraDebugControl extends Component3D {
     final vp = camera.viewport.virtualSize;
     final aspect = vp.y > 0 ? vp.x / vp.y : 16 / 9;
     final halfW = halfH * aspect;
-    position = pos +
+    position =
+        pos +
         forward * gizmoDistance +
         right * (halfW * screenAnchor.dx) +
         up * (halfH * screenAnchor.dy);

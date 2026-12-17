@@ -14,7 +14,6 @@ import 'vfx_runtime.dart';
 /// Tag 换人（手牌重排/卡组顶翻开/槽位粒子）与 Match Kill（全场红闪 + 强震）。
 class StatusVfxComponent extends Component3D {
   StatusVfxComponent({
-    required this.runtime,
     required this.boardVfx,
     required this.zoneGrid,
     required this.slots,
@@ -23,7 +22,6 @@ class StatusVfxComponent extends Component3D {
     required this.cameraRig,
   });
 
-  final VfxRuntime runtime;
   final BoardVfxComponent boardVfx;
   final ZoneGridComponent zoneGrid;
   final List<ZoneSlot3D> slots;
@@ -41,7 +39,7 @@ class StatusVfxComponent extends Component3D {
     pile?.playDeckTopFlip();
     final center = _slotGroundCenter(deckLabel);
     if (center == null) return;
-    runtime.particles.burst(
+    VfxRuntime.instance.particles.burst(
       origin: center + Vector3(0, 0.18, 0),
       color: const ui.Color(0xFF9FE8FF),
       count: 12,

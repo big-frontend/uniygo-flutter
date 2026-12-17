@@ -54,10 +54,7 @@ class DuelShortcuts extends ConsumerWidget {
             onInvoke: (_) => _handleConfirm(ref),
           ),
         },
-        child: Focus(
-          autofocus: true,
-          child: child,
-        ),
+        child: Focus(autofocus: true, child: child),
       ),
     );
   }

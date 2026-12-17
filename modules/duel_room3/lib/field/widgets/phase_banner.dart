@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:duel_room3/field/util/hud.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;
 
-
 /// 设计稿 F03 的「回合阶段提示」横幅（L4a 浮层）。
 ///
 /// ## 动效规格（设计稿 `03 动效时间轴 / 状态事件` 第 01 行）
@@ -271,6 +270,7 @@ class _BannerBody extends StatelessWidget {
     );
   }
 }
+
 /// 阶段代号（横幅左侧的 DP/SP/M1…）。
 String _phaseCode(DuelPhase phase) => switch (phase) {
   DuelPhase.sp => 'SP',

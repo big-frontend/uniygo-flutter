@@ -129,7 +129,8 @@ class CardWidget extends StatelessWidget {
                   foreground: Colors.black,
                 ),
               ),
-            if (alert) Positioned(right: 3, top: 3, child: const CardAlertDot()),
+            if (alert)
+              Positioned(right: 3, top: 3, child: const CardAlertDot()),
             if (count != null)
               Positioned(
                 right: 2,

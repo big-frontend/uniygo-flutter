@@ -269,8 +269,8 @@ class BattlePresentation {
     );
   }
 
-  /// 值判等：biz 状态 copyWith 每次产出新实例，Flame 快照短路
-  /// （FlameFieldSnapshot.==）依赖内容判等区分"战斗呈现是否真的变了"，
+  /// 值判等：biz 状态 copyWith 每次产出新实例，场地渲染的重建短路
+  /// 依赖内容判等区分"战斗呈现是否真的变了"，
   /// 避免同内容新实例击穿短路导致全量槽位重建。
   @override
   bool operator ==(Object other) {

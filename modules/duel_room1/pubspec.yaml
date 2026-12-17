@@ -19,6 +19,7 @@ dependencies:
   flutter_riverpod: ^3.4.2
   audioplayers: ^6.8.1
   flame: ^1.38.0
+  flame_riverpod: ^5.5.5
   shared_preferences: ^2.5.3
   go_router: ^14.0.0
   http: ^1.2.1

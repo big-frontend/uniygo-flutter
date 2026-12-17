@@ -1,18 +1,35 @@
+library;
+
 /// LP 变动 toast 双方锚点的镜像关系测试。
+import 'package:flutter/widgets.dart';
+import 'package:flame_riverpod/flame_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 ///
 /// 手牌栏已改为关于屏幕水平中线严格镜像；toast 锚点（我方手牌栏
 /// 正上方 / 对方手牌栏正下方）必须保持同一镜像口径。
-library;
 
 import 'package:duel_room1/field/components/lp/lp_component.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+Widget _gameHost(DuelFieldGame game, {Size? size}) {
+  final widget = RiverpodAwareGameWidget<DuelFieldGame>(
+    key: GlobalKey<RiverpodAwareGameWidgetState<DuelFieldGame>>(),
+    game: game,
+  );
+  return ProviderScope(
+    child: size == null
+        ? widget
+        : SizedBox(width: size.width, height: size.height, child: widget),
+  );
+}
+
 void main() {
   testWidgets('双方 LP toast 锚点关于屏幕水平中线镜像', (tester) async {
-    final game = DuelFieldGame();
-    await tester.pumpWidget(GameWidget(game: game));
+    final game = DuelFieldGame(listenProviders: false);
+    await tester.pumpWidget(_gameHost(game));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
 

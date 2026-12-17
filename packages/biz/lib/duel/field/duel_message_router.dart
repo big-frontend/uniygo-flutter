@@ -527,10 +527,11 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         _logN.addLog('正在召唤 $name。', player: summonMsg.location.controller);
         _sound.playSummon();
         break;
-      case MSG_SUMMONED: // 召唤完成
+      case MSG_SUMMONED: // 通常召唤完成
         console.log(
           'handleServerMessage: MSG_SUMMONED（召唤完成） innerMsg=${gameMsg.innerMsg}',
         );
+        final summoned = innerMsg as MsgSummoned;
         _boardN.handleSummonFinished('召唤');
         final key = _board.lastSummonKey;
         final name = key != null

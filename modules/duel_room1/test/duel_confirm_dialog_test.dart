@@ -79,18 +79,12 @@ void main() {
     overlay.applyInspect(1001, null, preserveMultiCardInspector: true);
 
     expect(container.read(inspectorProvider).showInspector, isTrue);
-    expect(
-      container.read(inspectorProvider).multiCardKey,
-      'self_grave',
-    );
+    expect(container.read(inspectorProvider).multiCardKey, 'self_grave');
     expect(container.read(cardConfirmProvider).confirmPanel, isNotNull);
     overlay.dismissInspector();
     expect(container.read(inspectorProvider).showInspector, isFalse);
     confirm.dismissConfirmPanel();
-    expect(
-      container.read(inspectorProvider).multiCardKey,
-      'self_grave',
-    );
+    expect(container.read(inspectorProvider).multiCardKey, 'self_grave');
   });
 
   for (final anchor in const [

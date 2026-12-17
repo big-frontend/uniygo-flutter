@@ -290,11 +290,7 @@ class _CardSelectorState extends State<CardSelector> {
               // 并列时，玩家无法分辨每张卡来自哪里（如「活死人的呼声」选墓地、
               // 「增援」选卡组）。option 的 zone/controller 即线格式位置。
               if (widget.select is! OptionPrompt)
-                Positioned(
-                  top: 2,
-                  left: 2,
-                  child: _buildSourceBadge(option),
-                ),
+                Positioned(top: 2, left: 2, child: _buildSourceBadge(option)),
               if (!selected)
                 Positioned.fill(
                   child: IgnorePointer(

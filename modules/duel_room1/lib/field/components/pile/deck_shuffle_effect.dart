@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
-import '../util/card_back_art.dart';
+import '../../util/card_back_art.dart';
 
 /// 卡组洗切动效：在卡组槽位上播放一段「摊开 → 交叉洗牌 → 收拢」的动画。
 ///

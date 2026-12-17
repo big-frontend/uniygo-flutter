@@ -3,7 +3,7 @@ library;
 
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
-import 'package:duel_room3/field/widgets/duel_notice_toast.dart';
+import 'package:biz/widgets/notice_toast.dart';
 import 'package:duel_room3/field/widgets/opponent_waiting_pill.dart';
 import 'package:duel_room3/field/widgets/selector/duel_rps_dialog.dart';
 import 'package:duelink/duelink.dart' show HandType;
@@ -37,22 +37,20 @@ void main() {
     });
   });
 
-  group('DuelNoticeToast', () {
+  group('NoticeToast', () {
     testWidgets('显示提醒文本，超时后自动消失', (tester) async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      // DuelNoticeToast 现在是纯组件：提醒由外部（页面）从 provider 取值
+      // NoticeToast 是纯组件：提醒由外部（页面）从 provider 取值
       // 后传入，这里用 Consumer 复现页面侧的同一条订阅。
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
           child: _wrap(
             Consumer(
-              builder: (context, ref, _) => DuelNoticeToast(
+              builder: (context, ref, _) => NoticeToast(
                 scale: 1,
-                notice: ref.watch(
-                  duelLogProvider.select((s) => s.notice),
-                ),
+                notice: ref.watch(duelLogProvider.select((s) => s.notice)),
               ),
             ),
           ),

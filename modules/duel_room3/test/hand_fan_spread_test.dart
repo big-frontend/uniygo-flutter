@@ -7,11 +7,7 @@ void main() {
     test('相邻卡心间距不小于卡宽：不再遮住效果文字', () {
       for (final n in [2, 3, 5, 6, 8, 10, 12]) {
         final p = HandFanProfile.selfSpread(n);
-        expect(
-          p.gapFor(n),
-          greaterThanOrEqualTo(p.cardW),
-          reason: 'n=$n',
-        );
+        expect(p.gapFor(n), greaterThanOrEqualTo(p.cardW), reason: 'n=$n');
         expect(p.gapFor(n), lessThanOrEqualTo(p.cardW + 6 + 1e-9));
       }
     });

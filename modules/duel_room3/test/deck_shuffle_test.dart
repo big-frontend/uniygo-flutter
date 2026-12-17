@@ -23,16 +23,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('卡组洗牌：上下两摞分开再交叉换位，630ms 后卸载', () async {
-    final runtime = VfxRuntime(camera: CameraComponent3D());
+    final runtime = VfxRuntime.instance;
+    runtime.configure(CameraComponent3D());
     await runtime.onLoad();
     final deckSlot = Field3DLayout.buildSlots(
       0,
     ).firstWhere((slot) => slot.label == 'self_deck');
-    final pile = PileComponent(
-      slot: deckSlot,
-      myController: 0,
-      runtime: runtime,
-    );
+    final pile = PileComponent(slot: deckSlot, myController: 0);
     final at = deckSlot.center;
     await pile.playShuffle();
 
@@ -78,16 +75,13 @@ void main() {
   });
 
   test('卡组顶脉冲 280ms：压顶后回到牌堆高度并卸载', () async {
-    final runtime = VfxRuntime(camera: CameraComponent3D());
+    final runtime = VfxRuntime.instance;
+    runtime.configure(CameraComponent3D());
     await runtime.onLoad();
     final deckSlot = Field3DLayout.buildSlots(
       0,
     ).firstWhere((slot) => slot.label == 'self_deck');
-    final pile = PileComponent(
-      slot: deckSlot,
-      myController: 0,
-      runtime: runtime,
-    );
+    final pile = PileComponent(slot: deckSlot, myController: 0);
     final at = deckSlot.center;
     pile.playDeckTopPulse();
     final plate = onlyPlate(runtime);

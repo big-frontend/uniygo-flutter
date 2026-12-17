@@ -21,9 +21,7 @@ abstract final class CardBadges {
   /// CL 角标贴图（按序号 + 是否无效缓存）。
   static Future<ImageTexture> chain(int sequence, {bool negated = false}) {
     return _chainCache.putIfAbsent((sequence, negated), () {
-      return _imageTexture(
-        _paintChain('CL$sequence', negated: negated),
-      );
+      return _imageTexture(_paintChain('CL$sequence', negated: negated));
     });
   }
 

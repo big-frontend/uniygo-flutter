@@ -43,7 +43,6 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
   Vector2? handCardScreenCenter(int index, Size viewportSize);
 
   late final ZoneGridComponent zoneGrid;
-  late final VfxRuntime vfxRuntime;
   late final BoardVfxComponent boardVfx;
   late final LpComponent selfLpComponent;
   late final LpComponent oppoLpComponent;
@@ -109,14 +108,10 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
 
   /// onLoad 里 GPU 就绪、framing 之后调用。
   Future<void> assembleScene() async {
-    vfxRuntime = VfxRuntime(camera: camera);
-    zoneGrid = ZoneGridComponent(
-      slots: slots,
-      myController: myController,
-      runtime: vfxRuntime,
-    );
+    VfxRuntime.instance.configure(camera);
+    zoneGrid = ZoneGridComponent(slots: slots, myController: myController);
     zoneGrid.onCardTap = (key) => onFieldCardTap?.call(key);
-    boardVfx = BoardVfxComponent(runtime: vfxRuntime);
+    boardVfx = BoardVfxComponent();
 
     const handWpp = 0.0084;
     const handY = 0.10;
@@ -143,7 +138,6 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     handFanOpp.position = Vector3(0, handY, -Field3DLayout.fieldD / 2 - 0.45);
 
     statusVfx = StatusVfxComponent(
-      runtime: vfxRuntime,
       boardVfx: boardVfx,
       zoneGrid: zoneGrid,
       slots: slots,
@@ -199,7 +193,6 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     // 浮在牌面上方时会直接盖住 LP 读数（self 侧尤其明显）。
     // selfAnchor / oppAnchor 拆成两个单侧组件，各自绑定名牌与锚点。
     selfLpComponent = LpComponent(
-      runtime: vfxRuntime,
       anchor: Vector3(
         selfPlate.position.x,
         selfPlate.position.y + 0.95,
@@ -207,7 +200,6 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
       ),
     );
     oppoLpComponent = LpComponent(
-      runtime: vfxRuntime,
       anchor: Vector3(
         oppPlate.position.x,
         oppPlate.position.y + 0.75,
@@ -218,7 +210,7 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     await world.addAll([
       ArenaComponent(),
       zoneGrid,
-      vfxRuntime,
+      VfxRuntime.instance,
       boardVfx,
       selfLpComponent,
       oppoLpComponent,

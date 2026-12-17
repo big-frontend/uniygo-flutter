@@ -36,10 +36,7 @@ class TurnPage3D extends ConsumerWidget {
         mine != null && other != null && rpsOutcome(mine, other) == -1;
     // 观战者没有选攻动作，进度条暗示的「10s 兜底自动选」对他不成立。
     final showProgress =
-        room.selfType.isDuelist &&
-        inTurn &&
-        !iLost &&
-        !autoTurnOrder;
+        room.selfType.isDuelist && inTurn && !iLost && !autoTurnOrder;
     final content = inTurn ? _buildTurn(room, ref) : const SizedBox.shrink();
     final seats = PlayerSeats.of(room);
     final size = MediaQuery.sizeOf(context);

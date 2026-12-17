@@ -6,14 +6,17 @@ void main() {
   group('PlayerStatusLayout', () {
     test('卡片紧贴场地左侧且不压棋盘', () {
       // 右缘距棋盘左沿（colX[0] 左沿 = -286）恰留 boardGap。
-      final boardLeft =
-          DuelFieldLayout.colX[0] - DuelFieldLayout.slotWidth / 2;
-      final cardRight = PlayerStatusLayout.centerX + PlayerStatusLayout.cardWidth / 2;
+      final boardLeft = DuelFieldLayout.colX[0] - DuelFieldLayout.slotWidth / 2;
+      final cardRight =
+          PlayerStatusLayout.centerX + PlayerStatusLayout.cardWidth / 2;
       expect(boardLeft - cardRight, closeTo(PlayerStatusLayout.boardGap, 1e-9));
       // 左缘即相机内容需覆盖的最左点。
       expect(
         PlayerStatusLayout.leftEdge,
-        closeTo(PlayerStatusLayout.centerX - PlayerStatusLayout.cardWidth / 2, 1e-9),
+        closeTo(
+          PlayerStatusLayout.centerX - PlayerStatusLayout.cardWidth / 2,
+          1e-9,
+        ),
       );
     });
 
@@ -33,8 +36,10 @@ void main() {
 
     test('卡内布局：五行计数完整落在卡片高度内', () {
       final lastRowBottom =
-          PlayerStatusLayout.rowCenterY(PlayerStatusLayout.rowLabels.length - 1) +
-              PlayerStatusLayout.rowHeight / 2;
+          PlayerStatusLayout.rowCenterY(
+            PlayerStatusLayout.rowLabels.length - 1,
+          ) +
+          PlayerStatusLayout.rowHeight / 2;
       expect(
         lastRowBottom + PlayerStatusLayout.padding,
         lessThanOrEqualTo(PlayerStatusLayout.cardHeight + 1e-9),

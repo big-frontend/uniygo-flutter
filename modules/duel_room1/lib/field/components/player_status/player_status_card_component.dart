@@ -18,6 +18,7 @@ class PlayerStatusCardComponent extends PositionComponent
 
   static const _baseWidth = 150.0;
   static const _baseHeight = 104.0;
+
   /// 芯片右缘与棋盘左沿的间隙。
   static const _boardGap = 8.0;
 
@@ -83,9 +84,8 @@ class PlayerStatusCardComponent extends PositionComponent
   @override
   void render(Canvas canvas) {
     if (!game.handBarsVisible) return;
-    final snapshot = game.snapshot;
-    final name = isSelf ? snapshot.selfName : snapshot.oppName;
-    final lp = isSelf ? snapshot.selfLp : snapshot.opponentLp;
+    final name = isSelf ? game.selfName : game.oppName;
+    final lp = isSelf ? game.lpState.selfLp : game.lpState.opponentLp;
     final lpColor = isSelf ? _accent : _oppLp;
     final borderColor = isSelf
         ? _accent.withValues(alpha: 0.3)
@@ -142,12 +142,7 @@ class PlayerStatusCardComponent extends PositionComponent
     );
 
     // 名字（完整显示，竖排居中）。
-    _namePaint.render(
-      canvas,
-      name,
-      Vector2(cx, 56.0),
-      anchor: Anchor.center,
-    );
+    _namePaint.render(canvas, name, Vector2(cx, 56.0), anchor: Anchor.center);
 
     // LP 大数字。
     TextPaint(
@@ -157,11 +152,6 @@ class PlayerStatusCardComponent extends PositionComponent
         fontWeight: FontWeight.w900,
         fontFamily: 'Orbitron',
       ),
-    ).render(
-      canvas,
-      '$lp',
-      Vector2(cx, 84.0),
-      anchor: Anchor.center,
-    );
+    ).render(canvas, '$lp', Vector2(cx, 84.0), anchor: Anchor.center);
   }
 }

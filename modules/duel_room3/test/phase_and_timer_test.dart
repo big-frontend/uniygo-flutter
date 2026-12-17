@@ -25,10 +25,14 @@ void main() {
     });
 
     test('行号与列表顺序一致', () {
-      expect(
-        PhaseRailGeometry.phases.map(PhaseRailGeometry.indexOf).toList(),
-        [0, 1, 2, 3, 4, 5],
-      );
+      expect(PhaseRailGeometry.phases.map(PhaseRailGeometry.indexOf).toList(), [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+      ]);
     });
 
     test('idle 归到抽卡行，不留空档', () {

@@ -33,8 +33,6 @@ import 'package:vector_math/vector_math.dart';
 
 import '../components/hand_fan/hand_fan_layout.dart';
 
-
-
 /// 场地魔法区。biz 的 `_normalizeFieldZone` 把它归一到魔陷区 5 号位，
 /// 这里保留原值只为在 `CardMoveEvent.fromLocation` 上做同样的归一。
 
@@ -346,7 +344,8 @@ abstract final class Field3DLayout {
   /// 竖卡）。`isMonsterZone` 由卡槽 role 给出，见 [isMonsterRole]。
   static double cardYaw(int position, {required bool isMonsterZone}) {
     if (!isMonsterZone) return 0.0;
-    final isDefense = position & (POS_FACEUP_DEFENSE | POS_FACEDOWN_DEFENSE) != 0;
+    final isDefense =
+        position & (POS_FACEUP_DEFENSE | POS_FACEDOWN_DEFENSE) != 0;
     return isDefense ? -1.5707963 : 0.0;
   }
 

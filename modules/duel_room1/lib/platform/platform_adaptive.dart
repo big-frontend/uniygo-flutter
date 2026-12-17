@@ -3,14 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// 决斗房间运行平台类型。
-enum DuelPlatform {
-  android,
-  ios,
-  windows,
-  macos,
-  linux,
-  web,
-}
+enum DuelPlatform { android, ios, windows, macos, linux, web }
 
 /// 跨平台 UI 适配工具：统一判断当前运行平台、输入设备倾向及响应式断点。
 ///
@@ -31,7 +24,9 @@ class PlatformAdaptive {
 
   factory PlatformAdaptive.of(BuildContext context) {
     if (kIsWeb) return const PlatformAdaptive._(platform: DuelPlatform.web);
-    return PlatformAdaptive._(platform: _platformFromTargetPlatform(defaultTargetPlatform));
+    return PlatformAdaptive._(
+      platform: _platformFromTargetPlatform(defaultTargetPlatform),
+    );
   }
 
   static DuelPlatform _platformFromTargetPlatform(TargetPlatform p) {
@@ -47,7 +42,8 @@ class PlatformAdaptive {
 
   bool get isWeb => platform == DuelPlatform.web;
 
-  bool get isMobile => platform == DuelPlatform.android || platform == DuelPlatform.ios;
+  bool get isMobile =>
+      platform == DuelPlatform.android || platform == DuelPlatform.ios;
 
   bool get isDesktop =>
       platform == DuelPlatform.windows ||
@@ -89,10 +85,7 @@ class ClickableCursor extends StatelessWidget {
   Widget build(BuildContext context) {
     final adaptive = PlatformAdaptive.of(context);
     if (!adaptive.supportsHover) return child;
-    return MouseRegion(
-      cursor: cursor,
-      child: child,
-    );
+    return MouseRegion(cursor: cursor, child: child);
   }
 }
 

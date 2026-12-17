@@ -178,10 +178,7 @@ void main() {
       expect(p.boxH, closeTo(160.14, 0.01));
       // 最外张张开 18.75°（6 张合计 37.5°）。
       final outer = p.poseAt(0, 6);
-      expect(
-        outer.angle,
-        closeTo(-18.75 * 3.141592653589793 / 180, 1e-9),
-      );
+      expect(outer.angle, closeTo(-18.75 * 3.141592653589793 / 180, 1e-9));
       expect(p.spanAngleDeg(6), closeTo(37.5, 1e-9));
       // 卡心等距 54.4，整排居中对齐盒心。
       expect(
@@ -213,7 +210,10 @@ void main() {
         expect(outer.top + p.cardH, lessThanOrEqualTo(p.boxH + 1e-6));
         // 最外张夹角随张数**单调有界**（45° / n 的步进，最多逼近 22.5°），
         // 不会像固定步进那样 10 张就转到 ±34° 炸开。
-        expect(p.poseAt(0, n).angle.abs(), lessThan(23 * 3.141592653589793 / 180));
+        expect(
+          p.poseAt(0, n).angle.abs(),
+          lessThan(23 * 3.141592653589793 / 180),
+        );
       }
     });
 
@@ -266,10 +266,7 @@ void main() {
       // 中心卡最高（top 最小），两端最低。
       expect(poses[2].top, lessThan(poses[1].top));
       expect(poses[1].top, lessThan(poses[0].top));
-      expect(
-        poses[1].top - poses[2].top,
-        closeTo(self.dropPerStep, 1e-9),
-      );
+      expect(poses[1].top - poses[2].top, closeTo(self.dropPerStep, 1e-9));
     });
 
     test('夹角按偏移步进，中心为 0', () {
@@ -296,10 +293,7 @@ void main() {
     test('抬起态（选中/勾选）额外上浮 activeLift', () {
       final flat = self.poseAt(2, 5);
       final lifted = self.poseAt(2, 5, lifted: true);
-      expect(
-        flat.top - lifted.top,
-        closeTo(HandFanProfile.activeLift, 1e-9),
-      );
+      expect(flat.top - lifted.top, closeTo(HandFanProfile.activeLift, 1e-9));
     });
 
     test('张数多时间距收窄但不低于 minGap', () {
@@ -517,11 +511,7 @@ void main() {
           final pose = p.poseAt(i, n);
           final ly0 = (boxH / 2 - pose.top - pose.height / 2) * wpp;
           final screenY = (fy + c.y) / (d - c.z);
-          expect(
-            screenY,
-            closeTo((fy + ly0) / d, 1e-6),
-            reason: 'n=$n i=$i',
-          );
+          expect(screenY, closeTo((fy + ly0) / d, 1e-6), reason: 'n=$n i=$i');
         }
       }
     });

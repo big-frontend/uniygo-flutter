@@ -44,9 +44,7 @@ class _HandPageState extends ConsumerState<HandPage> {
   @override
   Widget build(BuildContext context) {
     final room = ref.watch(duelRoomProvider);
-    final autoHand = ref.watch(
-      ygoSettingsProvider.select((s) => s.autoHand),
-    );
+    final autoHand = ref.watch(ygoSettingsProvider.select((s) => s.autoHand));
     final isResult = room.stage is RoomHandResult;
     if (_wasResult && !isResult) _sent = null;
     _wasResult = isResult;

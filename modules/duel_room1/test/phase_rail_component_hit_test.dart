@@ -1,4 +1,6 @@
 import 'package:duel_room1/field/components/phase_rail/phase_rail_component.dart';
+import 'package:flame_riverpod/flame_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:flame/components.dart';
@@ -24,9 +26,21 @@ class _TapProbe extends PositionComponent with TapCallbacks {
   }
 }
 
+Widget _gameHost(DuelFieldGame game, {Size? size}) {
+  final widget = RiverpodAwareGameWidget<DuelFieldGame>(
+    key: GlobalKey<RiverpodAwareGameWidgetState<DuelFieldGame>>(),
+    game: game,
+  );
+  return ProviderScope(
+    child: size == null
+        ? widget
+        : SizedBox(width: size.width, height: size.height, child: widget),
+  );
+}
+
 void main() {
   test('containsLocalPoint includes low-zoom 44dp action hit area', () async {
-    final game = DuelFieldGame();
+    final game = DuelFieldGame(listenProviders: false);
     game.onGameResize(Vector2(800, 600));
     await game.onLoad();
     game.camera.viewfinder.zoom = 0.4;
@@ -48,7 +62,7 @@ void main() {
   });
 
   test('event lookup rejects the adjacent board-side overlap point', () async {
-    final game = DuelFieldGame();
+    final game = DuelFieldGame(listenProviders: false);
     game.onGameResize(Vector2(800, 600));
     await game.onLoad();
     game.camera.viewfinder.zoom = 0.4;
@@ -79,15 +93,12 @@ void main() {
       var phaseTaps = 0;
       var surrenderTaps = 0;
       var enabled = true;
-      final game = DuelFieldGame(
-        onPhaseLampTap: () => phaseTaps++,
-        isPhaseLampEnabled: () => enabled,
-        onSurrenderTap: () => surrenderTaps++,
-        isSurrenderEnabled: () => enabled,
-      );
-      await tester.pumpWidget(
-        SizedBox(width: 800, height: 600, child: GameWidget(game: game)),
-      );
+      final game = DuelFieldGame(listenProviders: false);
+      game.onPhaseLampTap = () => phaseTaps++;
+      game.isPhaseLampEnabled = () => enabled;
+      game.onSurrenderTap = () => surrenderTaps++;
+      game.isSurrenderEnabled = () => enabled;
+      await tester.pumpWidget(_gameHost(game, size: const Size(800, 600)));
       await tester.pump();
       await tester.pump();
       game.camera.viewfinder.zoom = 0.4;

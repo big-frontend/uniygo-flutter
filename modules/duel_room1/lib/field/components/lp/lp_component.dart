@@ -1,9 +1,8 @@
-import 'dart:math';
-
 import 'package:biz/duel/states/duel_lp_state.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
+import 'lp_toast_effect.dart';
 import 'lp_toast_feed.dart';
 
 /// 单侧 LP 变动锚定 toast（viewport 屏幕空间）。
@@ -35,9 +34,7 @@ class LpComponent extends PositionComponent {
   /// 保持与旧世界层观感一致，但夹紧在可读范围。
   double zoom = 1.0;
 
-  static const _totalMs = 1400.0;
-  static const _scaleInMs = 150.0;
-  static const _fadeOutMs = 350.0;
+  final LpToastEffect _toastEffect = LpToastEffect();
 
   /// 设置本侧默认锚点（toast 中心屏幕坐标）。
   void setAnchor(Vector2 anchor) {
@@ -77,76 +74,12 @@ class LpComponent extends PositionComponent {
   void render(Canvas canvas) {
     final entry = _feed.current;
     if (entry == null) return;
-
-    final elapsedMs = _feed.elapsed.inMicroseconds / 1000.0;
-
-    // 弹入缩放（easeOutBack）。
-    final scaleT = (elapsedMs / _scaleInMs).clamp(0.0, 1.0);
-    final scale = _easeOutBack(scaleT);
-    // 末段上飘 + 淡出。
-    final fadeT = ((elapsedMs - (_totalMs - _fadeOutMs)) / _fadeOutMs).clamp(
-      0.0,
-      1.0,
+    _toastEffect.paint(
+      canvas,
+      entry: entry,
+      elapsedMs: _feed.elapsed.inMicroseconds / 1000.0,
+      size: size,
+      zoom: zoom,
     );
-    final opacity = 1.0 - fadeT;
-    final rise = fadeT * 18;
-
-    final color = switch (entry.kind) {
-      LpChangeKind.damage => const Color(0xFFFF5252),
-      LpChangeKind.recover => const Color(0xFF69F0AE),
-      LpChangeKind.pay => const Color(0xFFFFD740),
-      LpChangeKind.set => const Color(0xFF90A4AE),
-    };
-    final label = switch (entry.kind) {
-      LpChangeKind.damage => '伤害',
-      LpChangeKind.recover => '回复',
-      LpChangeKind.pay => '支付',
-      LpChangeKind.set => '变动',
-    };
-    final deltaText = entry.delta > 0 ? '+${entry.delta}' : '${entry.delta}';
-
-    canvas.save();
-    canvas.translate(size.x / 2, size.y / 2 - rise * zoom);
-    canvas.scale(scale * zoom);
-
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset.zero, width: size.x, height: size.y),
-      const Radius.circular(10),
-    );
-    canvas.drawRRect(
-      rect,
-      Paint()..color = const Color(0xE6080E18).withValues(alpha: 0.9 * opacity),
-    );
-    canvas.drawRRect(
-      rect,
-      Paint()
-        ..color = color.withValues(alpha: 0.7 * opacity)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
-
-    TextPaint(
-      style: TextStyle(
-        color: color.withValues(alpha: opacity),
-        fontSize: 18,
-        fontWeight: FontWeight.w900,
-        fontFamily: 'Orbitron',
-      ),
-    ).render(canvas, deltaText, Vector2(0, -7), anchor: Anchor.center);
-    TextPaint(
-      style: TextStyle(
-        color: Colors.white.withValues(alpha: 0.85 * opacity),
-        fontSize: 9,
-        fontWeight: FontWeight.w700,
-      ),
-    ).render(canvas, label, Vector2(0, 12), anchor: Anchor.center);
-
-    canvas.restore();
-  }
-
-  double _easeOutBack(double x) {
-    const c1 = 1.70158;
-    const c3 = c1 + 1;
-    return 1 + c3 * pow(x - 1, 3) + c1 * pow(x - 1, 2);
   }
 }

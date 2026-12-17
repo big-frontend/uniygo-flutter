@@ -154,7 +154,10 @@ void main() {
             faceOpponent: faceOpponent,
           );
 
-      expect(yaw(POS_FACEUP_ATTACK, faceOpponent: true), closeTo(math.pi, 1e-6));
+      expect(
+        yaw(POS_FACEUP_ATTACK, faceOpponent: true),
+        closeTo(math.pi, 1e-6),
+      );
       expect(
         yaw(POS_FACEUP_DEFENSE, faceOpponent: true),
         closeTo(math.pi / 2, 1e-3),
@@ -204,15 +207,24 @@ void main() {
         isTrue,
       );
       expect(
-        Field3DLayout.isRotatedOnTable(POS_FACEUP_DEFENSE, ZoneRole.extraMonster),
+        Field3DLayout.isRotatedOnTable(
+          POS_FACEUP_DEFENSE,
+          ZoneRole.extraMonster,
+        ),
         isTrue,
       );
       expect(
-        Field3DLayout.isRotatedOnTable(POS_FACEDOWN_DEFENSE, ZoneRole.spellTrap),
+        Field3DLayout.isRotatedOnTable(
+          POS_FACEDOWN_DEFENSE,
+          ZoneRole.spellTrap,
+        ),
         isFalse,
       );
       expect(
-        Field3DLayout.isRotatedOnTable(POS_FACEDOWN_DEFENSE, ZoneRole.fieldSpell),
+        Field3DLayout.isRotatedOnTable(
+          POS_FACEDOWN_DEFENSE,
+          ZoneRole.fieldSpell,
+        ),
         isFalse,
       );
       expect(

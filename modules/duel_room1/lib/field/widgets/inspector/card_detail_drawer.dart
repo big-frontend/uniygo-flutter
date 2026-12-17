@@ -49,8 +49,8 @@ class CardDetailDrawer extends StatelessWidget {
     const goldGlow = Color(0xFFFFD700);
     // 高度由父级 Positioned(top/bottom) 约束决定，自适应屏幕。
     final resolvedCode = cardInfo?.code ?? cardCode ?? 0;
-    return  OverlayPanel(
-        child: Column(
+    return OverlayPanel(
+      child: Column(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
@@ -111,27 +111,27 @@ class CardDetailDrawer extends StatelessWidget {
                     children: [
                       Center(
                         child: Container(
-                            key: const ValueKey('card-detail-image'),
+                          key: const ValueKey('card-detail-image'),
+                          width: cardW,
+                          height: cardH,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0D1624),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(color: cyanGlow, width: 1.8),
+                            boxShadow: [
+                              BoxShadow(
+                                color: cyanGlow.withValues(alpha: 0.26),
+                                blurRadius: 26,
+                              ),
+                            ],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: CardWidget(
+                            code: resolvedCode,
                             width: cardW,
                             height: cardH,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0D1624),
-                              borderRadius: BorderRadius.circular(5),
-                              border: Border.all(color: cyanGlow, width: 1.8),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: cyanGlow.withValues(alpha: 0.26),
-                                  blurRadius: 26,
-                                ),
-                              ],
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: CardWidget(
-                              code: resolvedCode,
-                              width: cardW,
-                              height: cardH,
-                              radius: 5,
-                            )
+                            radius: 5,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -173,34 +173,33 @@ class CardDetailDrawer extends StatelessWidget {
 
                         if (cardInfo!.isMonster)
                           Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.1),
                               ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.5),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.1),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                _buildStatText(
+                                  'ATK',
+                                  '${cardInfo!.attack < 0 ? '?' : cardInfo!.attack}',
+                                  const Color(0xFFFF5A94),
                                 ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                children: [
+                                if (!cardInfo!.isLink)
                                   _buildStatText(
-                                    'ATK',
-                                    '${cardInfo!.attack < 0 ? '?' : cardInfo!
-                                        .attack}',
-                                    const Color(0xFFFF5A94),
+                                    'DEF',
+                                    '${cardInfo!.defense < 0 ? '?' : cardInfo!.defense}',
+                                    cyanGlow,
                                   ),
-                                  if (!cardInfo!.isLink)
-                                    _buildStatText(
-                                      'DEF',
-                                      '${cardInfo!.defense < 0 ? '?' : cardInfo!
-                                          .defense}',
-                                      cyanGlow,
-                                    ),
-                                ],)
+                              ],
+                            ),
                           ),
 
                         const SizedBox(height: 14),

@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flame/components.dart';
-import 'package:flame/effects.dart';
 import 'package:flutter/material.dart';
 
 import '../card/card_component.dart';
 import 'hand.dart';
 import 'hand_fan_card.dart';
+import 'hand_fan_effects.dart';
 import 'hand_fan_layout.dart';
 
 /// 单侧手牌扇形组件（2D Flame 版）：己方底部 / 对方顶部各一个实例，
@@ -27,8 +27,6 @@ import 'hand_fan_layout.dart';
 class HandFanComponent extends PositionComponent {
   HandFanComponent({
     required this.isSelfSide,
-    this.onCardTap,
-    this.onCardSecondaryTap,
     this.contextMenuEnabled = false,
   });
 
@@ -36,10 +34,10 @@ class HandFanComponent extends PositionComponent {
   final bool isSelfSide;
 
   /// 点击手牌回调（index, code）；对方手牌栏为 null（不可交互）。
-  final void Function(int index, int code)? onCardTap;
+  void Function(int index, int code)? onCardTap;
 
   /// 右键（辅助点击）手牌回调（index, code）；对方手牌栏为 null。
-  final void Function(int index, int code)? onCardSecondaryTap;
+  void Function(int index, int code)? onCardSecondaryTap;
 
   /// 是否允许右键打开操作菜单（外部配置）。
   final bool contextMenuEnabled;
@@ -70,9 +68,7 @@ class HandFanComponent extends PositionComponent {
   /// 当前 hover 的卡（同一时间最多一张；重叠扇形取最上层）。
   HandFanCard? _hoveredCard;
 
-  /// 洗牌动效的每卡随机横向偏移（与 _cards 对齐）。
-  List<double> _shuffleOffsets = const [];
-  Effect? _shuffleFx;
+  final HandFanEffects _effects = HandFanEffects();
 
   /// 抽卡/发牌动画期间处于隐藏态的手牌下标（飞行落地逐张揭示）。
   final Set<int> _concealed = {};
@@ -88,8 +84,6 @@ class HandFanComponent extends PositionComponent {
 
   /// 卡底与屏边的间距。
   static const double bottomPadding = -20;
-
-  static final _bounceCurve = const Cubic(0.34, 1.56, 0.64, 1);
 
   /// 手牌命中/悬浮区外扩：卡 64×90 + 24 后覆盖 112×138，
   /// 既保留扇形间隙可点，也保证 hover 上浮 22px 后指针不会掉出。
@@ -295,50 +289,15 @@ class HandFanComponent extends PositionComponent {
           : null;
   }
 
-  /// 上浮/放大动效：从当前值起播，中途反向不跳变。
+  /// 上浮/放大动效：从当前值起播，中途反向不跳变（实现见 [HandFanEffects]）。
   void _animateState(HandFanCard entry) {
     _syncCardStyle(entry);
-    entry.liftFx?.removeFromParent();
-    entry.scaleFx?.removeFromParent();
-    final active = entry.selected || entry.hovered;
-    final targetLift = active
-        ? HandFanLayout.activeLift
-        : entry.highlighted
-        ? HandFanLayout.highlightLift
-        : 0.0;
-    final targetScale = active ? HandFanLayout.activeScale : 1.0;
-    final startLift = entry.lift;
-    entry.liftFx = FunctionEffect<CardComponent>((_, progress) {
-      entry.lift = startLift + (targetLift - startLift) * progress;
-      _syncPosition(entry);
-    }, CurvedEffectController(0.25, _bounceCurve));
-    entry.scaleFx = ScaleEffect.to(
-      Vector2.all(targetScale),
-      CurvedEffectController(0.25, _bounceCurve),
-    );
-    entry.card.addAll([entry.liftFx!, entry.scaleFx!]);
+    _effects.animateState(entry, () => _syncPosition(entry));
   }
 
-  /// 洗牌动效：每卡随机横向偏移（约 ±1.5 卡位）往返一次，500ms。
+  /// 洗牌动效：每卡随机横向偏移（实现见 [HandFanEffects]）。
   void _startShuffle() {
-    if (_cards.length < 2) return;
-    final rnd = math.Random();
-    _shuffleOffsets = List.generate(
-      _cards.length,
-      (_) => (rnd.nextDouble() * 2 - 1) * 108.0,
-    );
-    _shuffleFx?.removeFromParent();
-    _shuffleFx = FunctionEffect<HandFanComponent>((target, progress) {
-      // 0 → 1 → 0：先换位再回位。
-      final s = math.sin(progress * math.pi);
-      for (var i = 0; i < _cards.length; i++) {
-        _cards[i].shuffleDx = i < _shuffleOffsets.length
-            ? _shuffleOffsets[i] * s
-            : 0.0;
-        _syncPosition(_cards[i]);
-      }
-    }, CurvedEffectController(0.5, Curves.linear));
-    add(_shuffleFx!);
+    _effects.startShuffle(_cards, parent: this, syncPosition: _syncPosition);
   }
 
   // ───────────────────────── 交互 ─────────────────────────

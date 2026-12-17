@@ -2,12 +2,7 @@ import 'package:biz/duel/states/field_card.dart';
 import 'package:duel_room3/field/components/card/card_diff.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-FieldCard card(
-  String key,
-  int code, {
-  int position = 1,
-  int overlay = 0,
-}) {
+FieldCard card(String key, int code, {int position = 1, int overlay = 0}) {
   final parts = key.split('_').map(int.parse).toList();
   return FieldCard(
     code: code,
@@ -47,9 +42,7 @@ void main() {
 
   test('指示物变化 → updated（触发卡面角标刷新）', () {
     final prev = {'0_4_0': card('0_4_0', 1000)};
-    final next = {
-      '0_4_0': card('0_4_0', 1000).withCounter(0x10, 2),
-    };
+    final next = {'0_4_0': card('0_4_0', 1000).withCounter(0x10, 2)};
     final diff = diffFieldCards(prev, next);
     expect(diff.updated.keys, ['0_4_0']);
     expect(diff.updated['0_4_0']!.counters, {0x10: 2});

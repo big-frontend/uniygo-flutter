@@ -25,14 +25,10 @@ class HandPage3D extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final room = ref.watch(duelRoomProvider);
     final stage = room.stage;
-    final autoHand = ref.watch(
-      ygoSettingsProvider.select((s) => s.autoHand),
-    );
+    final autoHand = ref.watch(ygoSettingsProvider.select((s) => s.autoHand));
     // 观战者没有出拳动作，进度条暗示的「到点自动出拳」对他不成立。
     final showProgress =
-        room.selfType.isDuelist &&
-        stage is RoomSelectingHand &&
-        !autoHand;
+        room.selfType.isDuelist && stage is RoomSelectingHand && !autoHand;
     Widget content = const SizedBox.shrink();
     if (stage is RoomSelectingHand) {
       content = _buildRps(room, ref);

@@ -4,8 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('卡槽触控热区', () {
     test('热区不小于视觉槽位（触控目标 ≥ 视觉）', () {
-      expect(DuelFieldLayout.slotHitWidth, greaterThanOrEqualTo(DuelFieldLayout.slotWidth));
-      expect(DuelFieldLayout.slotHitHeight, greaterThanOrEqualTo(DuelFieldLayout.slotHeight));
+      expect(
+        DuelFieldLayout.slotHitWidth,
+        greaterThanOrEqualTo(DuelFieldLayout.slotWidth),
+      );
+      expect(
+        DuelFieldLayout.slotHitHeight,
+        greaterThanOrEqualTo(DuelFieldLayout.slotHeight),
+      );
     });
 
     test('横向热区不与相邻列重叠（列距 84）', () {

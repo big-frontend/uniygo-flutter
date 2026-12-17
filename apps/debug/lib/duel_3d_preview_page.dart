@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:duel_room3/field/vfx/vfx_runtime.dart';
 import 'package:duel_room3/field/models/field_layout.dart';
 import 'package:duel_room3/field/widgets/menus/hud_action.dart';
 import 'package:duelink/duelink.dart'
@@ -1423,7 +1424,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   /// MSG_SWAP：中心闪光 + 镜头轻震（与播放层 `_playFieldSwap` 同观感）。
   void _debugFieldSwap() {
-    _game.vfxRuntime.particles.burst(
+    VfxRuntime.instance.particles.burst(
       origin: Vector3(0, 0.22, 0),
       color: const ui.Color(0xFFB7E7FF),
       count: 20,
@@ -1453,7 +1454,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     _game.zoneGrid.pileOf('self_deck')?.playDeckTopFlip();
     final deck = _game.slots.firstWhere((s) => s.label == 'self_deck');
     _game.zoneGrid.pileOf('self_deck')?.playDeckTopPulse();
-    _game.vfxRuntime.particles.burst(
+    VfxRuntime.instance.particles.burst(
       origin: deck.center + Vector3(0, 0.18, 0),
       color: const ui.Color(0xFF9FE8FF),
       count: 12,
@@ -1678,7 +1679,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     _game.handFanOpp.playShuffle();
     for (final isSelf in [true, false]) {
       final base = Field3DLayout.handFanBase(self: isSelf);
-      _game.vfxRuntime.particles.burst(
+      VfxRuntime.instance.particles.burst(
         origin: base + Vector3(0, 0.12, 0),
         color: const ui.Color(0xFF9FE8FF),
         count: 10,

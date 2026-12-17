@@ -1,7 +1,7 @@
-import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
+import 'board_effects.dart';
 
 /// 决斗场地装饰组件（纯 2D）：棋盘地毯 + 参考网格线 + 中央辉光光束 + 背景尘埃。
 ///
@@ -90,22 +90,88 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
       stops: const [0.1, 0.4, 0.5, 0.6, 0.9],
     ).createShader(Rect.fromPoints(_dividerStart, _dividerEnd));
 
-  double _time = 0;
+  final BoardEffects _effects = BoardEffects();
 
-  // 预生成极小尘埃粒子：35 个浮动点，模拟原图中的星空背景 (Normalized 0..1)。
-  // 复用同一 Random（原实现闭包内每次 new Random()，最多 70 个实例）。
-  static final _random = Random();
-  final List<Offset> _dustParticles = List.generate(
-    35,
-    (_) => Offset(_random.nextDouble(), _random.nextDouble()),
-  );
+  // ───────────────────────── Component 生命周期 ─────────────────────────
 
+  /// 顶层画布尺寸变化时由 Flame 调用（也会在每次 [onMount] 前触发）。
+  ///
+  /// 本组件不缓存世界/屏幕尺寸：背景矩形使用固定世界坐标，可见区域在
+  /// [render] 中从 `game.camera.visibleWorldRect` 实时读取，因此这里只需
+  /// 调用 `super` 让 Flame 继续向子节点传播尺寸变更。
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+  }
+
+  /// 组件一次性加载完成时调用（异步资源初始化入口）。
+  ///
+  /// 本组件完全由 Canvas 即时绘制，不加载图片/音频等异步资源，也没有
+  /// 需要预处理的数据，因此只保留生命周期标记并调用 `super`。
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+  }
+
+  /// 每次挂到父组件（World）上时、真正加入 children 前调用。
+  ///
+  /// 本组件不注册事件监听、不启动 Timer，也没有挂载期状态需要重置；
+  /// 背景呼吸与尘埃时间由 [BoardEffects] 自己持有。仅调用 `super`。
+  @override
+  void onMount() {
+    super.onMount();
+  }
+
+  /// 每次从父组件移除前调用（组件销毁/热重载/切换场景）。
+  ///
+  /// 本组件没有子组件、订阅、定时器或临时图像需要释放；静态 `Paint`
+  /// 与实例绘制缓存随组件实例保留，不在这里手动 dispose。
+  @override
+  void onRemove() {
+    super.onRemove();
+  }
+
+  /// 父组件尺寸变化时调用（以及首次 onMount 前）。
+  ///
+  /// 本组件直接挂在 World 下、以固定世界坐标绘制，不依赖父组件尺寸，
+  /// 因此无需根据 [maxSize] 重算布局；调用 `super` 保持生命周期完整。
+  @override
+  void onParentResize(Vector2 maxSize) {
+    super.onParentResize(maxSize);
+  }
+
+  /// 子组件增删时由 Flame 调用。
+  ///
+  /// 本组件是无子节点的纯装饰组件，不依赖 children 变更；调用 `super`
+  /// 维持标准生命周期链。
+  @override
+  void onChildrenChanged(Component child, ChildrenChangeType type) {
+    super.onChildrenChanged(child, type);
+  }
+
+  /// 调试模式热重载时调用。
+  ///
+  /// 背景绘制只依赖静态几何常量、`Paint` 实例和 [BoardEffects] 的动画
+  /// 时间，没有需要随热重载重建的缓存；调用 `super` 继续广播给子节点。
+  @override
+  void onHotReload() {
+    super.onHotReload();
+  }
+
+  /// 每帧由 Flame 游戏循环调用（[dt] 单位：秒）。
+  ///
+  /// 仅推进背景自身动效（呼吸脉冲与漂浮尘埃）；本组件不读取 Provider，
+  /// 不参与对局状态同步，因此不存在状态变化触发的全量刷新问题。
   @override
   void update(double dt) {
     super.update(dt);
-    _time += dt;
+    _effects.update(dt);
   }
 
+  /// 每帧即时绘制回调：棋盘地毯、网格线、中央辉光光束与环境尘埃。
+  ///
+  /// 全部使用世界坐标绘制，由 camera 完成世界→屏幕变换；绘制过程只读
+  /// 自身动画状态与相机可见区域，不修改组件/业务状态。
   @override
   void render(Canvas canvas) {
     super.render(canvas);
@@ -131,7 +197,7 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
     }
 
     // 4. 核心：强力水平辉光光束 (100% 还原效果图中的 Intense Horizontal Beam)
-    final double pulse = 0.8 + sin(_time * 3.5) * 0.2;
+    final double pulse = _effects.pulse;
 
     // 4.1 底层广域辉光 (Wide Bloom)
     canvas.drawLine(
@@ -153,11 +219,8 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
     canvas.drawLine(_dividerStart, _dividerEnd, _dividerPaint);
 
     // 5. 背景环境尘埃 (微小、淡雅，增加视觉深度)
-    for (var i = 0; i < _dustParticles.length; i++) {
-      final p = _dustParticles[i];
-      final double dx = (p.dx * 1400 - 700) + sin(_time * 0.3 + i) * 30;
-      final double dy = (p.dy * 1000 - 500) + cos(_time * 0.2 + i) * 30;
-      canvas.drawCircle(Offset(dx, dy), 0.8, _dustPaint);
+    for (var i = 0; i < _effects.dustCount; i++) {
+      canvas.drawCircle(_effects.dustPosition(i), 0.8, _dustPaint);
     }
   }
 }

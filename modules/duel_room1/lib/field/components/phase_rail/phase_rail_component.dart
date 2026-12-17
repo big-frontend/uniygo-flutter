@@ -1,11 +1,10 @@
-import 'dart:math';
-
 import 'package:duelink/duelink.dart';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
+import 'package:duel_room1/field/components/phase_rail/phase_rail_effects.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 
 /// 阶段轨道：棋盘右侧的垂直阶段按钮列（DP/SP/M1/BP/M2/EP），
@@ -27,17 +26,17 @@ import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 /// 关系）；组件尺寸固定，duel_flame_game 的菜单锚点按同一几何上报。
 class PhaseRailComponent extends PositionComponent
     with TapCallbacks, HasGameReference<DuelFieldGame> {
-  final VoidCallback? onTap;
-  final bool Function()? enabledGetter;
+  VoidCallback? onTap;
+  bool Function()? enabledGetter;
 
   /// 投降按钮点击回调（页面侧弹确认框后 surrender）。
-  final VoidCallback? onSurrenderTap;
+  VoidCallback? onSurrenderTap;
 
   /// 投降按钮可用性（对局中且非观战，页面注入）。
-  final bool Function()? surrenderEnabledGetter;
+  bool Function()? surrenderEnabledGetter;
 
-  /// 当前阶段（经游戏快照读取，widget 层推送）。
-  DuelPhase get _phase => game.snapshot.phase;
+  /// 当前阶段（直读游戏缓存的领域状态）。
+  DuelPhase get _phase => game.statusState.phase;
 
   /// 轨道四周为辉光/底色预留的边距。
   static const _haloMargin = 10.0;
@@ -74,9 +73,7 @@ class PhaseRailComponent extends PositionComponent
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.6;
 
-  /// 当前胶囊的呼吸辉光（透明度每帧随脉动更新）。
-  final Paint _currentGlowPaint = Paint()
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
+  final PhaseRailEffects _effects = PhaseRailEffects();
 
   static final _futureTextPaint = TextPaint(
     style: TextStyle(
@@ -108,18 +105,12 @@ class PhaseRailComponent extends PositionComponent
 
   bool _enabled = false;
   bool _surrenderEnabled = false;
-  double _time = 0;
 
   /// 上次锚点位置标量：未变则不重新赋值。
   double _lastAnchorX = double.nan;
   double _lastAnchorY = double.nan;
 
-  PhaseRailComponent({
-    this.onTap,
-    this.enabledGetter,
-    this.onSurrenderTap,
-    this.surrenderEnabledGetter,
-  }) : super(
+  PhaseRailComponent() : super(
          anchor: Anchor.center,
          size: Vector2(
            PhaseRailLayout.turnBadgeWidth + _haloMargin * 2,
@@ -163,7 +154,7 @@ class PhaseRailComponent extends PositionComponent
   @override
   void update(double dt) {
     super.update(dt);
-    _time += dt;
+    _effects.update(dt);
     _syncPosition();
   }
 
@@ -277,10 +268,10 @@ class PhaseRailComponent extends PositionComponent
       const Radius.circular(PhaseRailLayout.surrenderButtonHeight / 2),
     );
     if (_surrenderEnabled) {
-      final pulse = 0.30 + 0.20 * sin(_time * 3.2);
+      final pulse = _effects.pulse;
       canvas.drawRRect(
         rect,
-        _currentGlowPaint..color = _danger.withValues(alpha: pulse),
+        _effects.glowPaint..color = _danger.withValues(alpha: pulse),
       );
       canvas.drawRRect(rect, _currentFillPaint);
       canvas.drawRRect(
@@ -327,9 +318,9 @@ class PhaseRailComponent extends PositionComponent
   /// 顶部回合徽章：第几回合 + 当前行动方。我方回合青色描边/文字，
   /// 对方回合粉红；turnCount 未下发（0）时徽章整体降级为暗色。
   void _renderTurnBadge(Canvas canvas) {
-    final snapshot = game.snapshot;
-    final isMyTurn = snapshot.currentPlayer == snapshot.myController;
-    final active = snapshot.turnCount > 0;
+    final status = game.statusState;
+    final isMyTurn = status.currentPlayer == game.boardState.myController;
+    final active = status.turnCount > 0;
     final accent = isMyTurn ? _accent : const Color(0xFFFF4B82);
     final rect = RRect.fromRectAndRadius(
       Rect.fromCenter(
@@ -351,7 +342,7 @@ class PhaseRailComponent extends PositionComponent
         ..strokeWidth = active ? 1.4 : 1.0,
     );
     final label = active
-        ? 'T${snapshot.turnCount} · ${isMyTurn ? '我方' : '对方'}'
+        ? 'T${status.turnCount} · ${isMyTurn ? '我方' : '对方'}'
         : '--';
     (isMyTurn ? _turnTextSelfPaint : _turnTextOppPaint).render(
       canvas,
@@ -373,10 +364,10 @@ class PhaseRailComponent extends PositionComponent
       const Radius.circular(PhaseRailLayout.actionButtonHeight / 2),
     );
     if (_enabled) {
-      final pulse = 0.30 + 0.20 * sin(_time * 3.2);
+      final pulse = _effects.pulse;
       canvas.drawRRect(
         rect,
-        _currentGlowPaint..color = _accent.withValues(alpha: pulse),
+        _effects.glowPaint..color = _accent.withValues(alpha: pulse),
       );
       canvas.drawRRect(rect, _currentFillPaint);
       canvas.drawRRect(rect, _currentBorderPaint);
@@ -426,7 +417,7 @@ class PhaseRailComponent extends PositionComponent
     const pulse = 0.22;
     canvas.drawRRect(
       pill,
-      _currentGlowPaint..color = _accent.withValues(alpha: pulse),
+      _effects.glowPaint..color = _accent.withValues(alpha: pulse),
     );
     canvas.drawRRect(pill, _currentFillPaint);
     canvas.drawRRect(pill, _currentBorderPaint);

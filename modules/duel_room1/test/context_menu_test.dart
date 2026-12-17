@@ -59,16 +59,17 @@ void main() {
       int? capturedHandCode;
 
       final game = DuelFieldGame(
+        listenProviders: false,
         contextMenuEnabled: true,
-        onFieldCardSecondaryTap: (card, code) {
+      )
+        ..onFieldCardSecondaryTap = (card, code) {
           capturedCard = card;
           capturedFieldCode = code;
-        },
-        onHandCardSecondaryTap: (index, code) {
+        }
+        ..onHandCardSecondaryTap = (index, code) {
           capturedHandIndex = index;
           capturedHandCode = code;
-        },
-      );
+        };
 
       expect(game.contextMenuEnabled, isTrue);
 
@@ -89,7 +90,7 @@ void main() {
     });
 
     test('默认不启用上下文菜单', () {
-      final game = DuelFieldGame();
+      final game = DuelFieldGame(listenProviders: false);
       expect(game.contextMenuEnabled, isFalse);
       expect(game.onFieldCardSecondaryTap, isNull);
       expect(game.onHandCardSecondaryTap, isNull);

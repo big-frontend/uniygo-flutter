@@ -8,6 +8,7 @@ import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
 
 import '../../duel_field_game.dart';
+import 'card_chain_effect.dart';
 import 'card_paint.dart';
 
 /// 单张卡的**纯 UI**：只回答「这张卡画成什么样」。
@@ -25,7 +26,7 @@ import 'card_paint.dart';
 ///
 /// 位置、生命周期、UI 状态决策**不在这里**——那些属于场上卡层
 /// （ZoneGridComponent）、手牌栏（HandFanComponent）与飞牌动画；
-/// 卡槽（[CardSlotComponent]）只负责挂载与 hover 缩放。
+/// 卡槽（[SlotComponent]）只负责挂载与 hover 缩放。
 /// 场上卡、手牌、飞牌共用这一个组件：差别只有尺寸、朝向与状态，
 /// 渲染逻辑只维护这一份。
 class CardComponent extends PositionComponent
@@ -308,24 +309,12 @@ class CardComponent extends PositionComponent
 
   // ───────────────────────── 角标 / 描边 ─────────────────────────
 
-  int? _chainSequence;
-  double? _chainClearAt;
-  double _time = 0;
+  final CardChainEffect _chainEffect = CardChainEffect();
 
   /// 左上角连锁序号（null 隐藏）。
-  set chainSequence(int? value) {
-    if (value == _chainSequence) return;
-    if (value != null) {
-      // 徽标首次出现时从零开始计时（update 只在徽标存活期推进时钟）。
-      if (_chainSequence == null) _time = 0;
-      _chainSequence = value;
-      _chainClearAt = null;
-    } else {
-      _chainClearAt ??= _time;
-    }
-  }
+  set chainSequence(int? value) => _chainEffect.sequence = value;
 
-  int? get chainSequence => _chainSequence;
+  int? get chainSequence => _chainEffect.sequence;
 
   /// 右上角红色圆圈提醒。
   bool alert = false;
@@ -421,8 +410,7 @@ class CardComponent extends PositionComponent
   @override
   void update(double dt) {
     super.update(dt);
-    // 仅徽标存活期推进时钟：清除计时以徽标清除的时刻为基准。
-    if (_chainSequence != null) _time += dt;
+    _chainEffect.update(dt);
   }
 
   // ───────────────────────── 绘制 ─────────────────────────
@@ -656,24 +644,12 @@ class CardComponent extends PositionComponent
     }
   }
 
-  /// 连锁序号徽标：卡片左上角压边金徽；序号消失后停留 1s 再淡出 0.3s。
+  /// 连锁序号徽标：卡片左上角压边金徽；计时与淡出由 [CardChainEffect] 驱动。
   void _paintChainBadge(Canvas canvas) {
-    final order = _chainSequence;
-    if (order == null) return;
-
-    var alpha = 1.0;
-    final clearAt = _chainClearAt;
-    if (clearAt != null) {
-      const linger = 1.0;
-      const fade = 0.3;
-      final elapsed = _time - clearAt;
-      if (elapsed >= linger + fade) {
-        _chainSequence = null;
-        _chainClearAt = null;
-        return;
-      }
-      if (elapsed > linger) alpha = 1.0 - (elapsed - linger) / fade;
-    }
+    final sampled = _chainEffect.sample();
+    if (sampled == null) return;
+    final order = sampled.order;
+    final alpha = sampled.alpha;
 
     const center = Offset.zero;
     const radius = 11.0;

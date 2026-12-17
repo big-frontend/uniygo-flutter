@@ -7,23 +7,59 @@ import '../util/tween_3d.dart';
 import 'digit_atlas.dart';
 import 'particle_system_3d.dart';
 
-/// VFX 运行时：所有场地动效共享的补间、粒子与临时组件生命周期。
+/// VFX 全局单例运行时：所有场地动效共享的相机、补间、粒子与临时组件生命周期。
 ///
-/// 只提供跨 provider 的基础设施，不承载某个业务状态的演出语义；
-/// 具体动效按 provider 拆到 `*_vfx_component.dart`。
+/// 场景装配时调用 [configure] 绑定当前 [CameraComponent3D]；
+/// 各动效组件/效果类直接通过 [VfxRuntime.instance] 访问，不再构造注入。
 class VfxRuntime extends Component3D {
-  VfxRuntime({required this.camera})
-    : particles = ParticleSystem3D(camera: camera);
+  VfxRuntime._();
 
-  final CameraComponent3D camera;
-  final ParticleSystem3D particles;
+  static final VfxRuntime instance = VfxRuntime._();
+
+  CameraComponent3D? _camera;
+  ParticleSystem3D? _particles;
   final TweenEngine3D tweens = TweenEngine3D();
   final List<Component3D> _transient = [];
+
+  bool get isConfigured => _camera != null;
+
+  CameraComponent3D get camera {
+    final value = _camera;
+    if (value == null) {
+      throw StateError('VfxRuntime 尚未 configure(camera)');
+    }
+    return value;
+  }
+
+  ParticleSystem3D get particles {
+    final value = _particles;
+    if (value == null) {
+      throw StateError('VfxRuntime 尚未 configure(camera)');
+    }
+    return value;
+  }
+
+  /// 绑定当前场景相机并重置共享运行时状态（重进对局/测试复用）。
+  void configure(CameraComponent3D camera) {
+    if (parent != null) removeFromParent();
+    for (final component in _transient) {
+      if (component.parent == this) component.removeFromParent();
+    }
+    _transient.clear();
+    tweens.clear();
+    final oldParticles = _particles;
+    if (oldParticles != null && oldParticles.parent == this) {
+      oldParticles.removeFromParent();
+    }
+    _camera = camera;
+    _particles = ParticleSystem3D(camera: camera);
+  }
 
   @override
   Future<void> onLoad() async {
     await DigitAtlas.instance.ensureBaked();
-    await add(particles);
+    final value = _particles ??= ParticleSystem3D(camera: camera);
+    if (value.parent == null) await add(value);
   }
 
   /// 延迟 [delay] 秒后执行 [fn]（借道补间引擎的空标量补间）。

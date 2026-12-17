@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/states/duel_lp_state.dart';
+import 'package:biz/duel/states/duel_shuffle_state.dart';
 import 'package:biz/util/field_zone_key.dart' show parseZoneKey, zoneKeyOf;
 import 'package:cardlive/cardlive.dart';
 import 'package:duelink/duelink.dart'
@@ -10,7 +12,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
 import '../components/hand_fan/hand_fan_component.dart';
-import '../models/flame_field_snapshot.dart';
+import '../components/zone/zone_grid_component.dart';
 import '../util/duel_field_layout.dart';
 import '../vfx/battle_presentation_component.dart';
 import '../vfx/card_flight_component.dart';
@@ -24,15 +26,20 @@ import '../vfx/summon_effect_spec.dart';
 /// [submitDrawEvent]，并在 HUD 可见性变化时调用 [resumePendingDrawFlights]。
 mixin DuelFieldEffectMixin on FlameGame {
   /// 己方（底部）与对方（顶部）手牌栏。
-  HandFanComponent? get handFanSelf;
-  HandFanComponent? get handFanOpp;
+  HandFanComponent get handFanSelfComponent;
+  HandFanComponent get handFanOppComponent;
 
-  /// 当前快照（读取 myController 判定事件归属）。
-  FlameFieldSnapshot get snapshot;
+  /// 场上卡层：提供各牌堆组件，由回放层按洗切 tick 直接触发。
+  ZoneGridComponent get fieldCardsComponent;
+
+  /// 当前场地/表现状态（直接读取游戏缓存的领域状态）。
+  DuelBoardState get boardState;
+  DuelLpState get lpState;
+  DuelShuffleState get shuffleState;
 
   /// 外部注入的被动表现组件与坐标/卡图查询（回放层负责编排）。
-  BattlePresentationComponent? get battlePresentation;
-  SummonQueueDriver? get summonDriver;
+  BattlePresentationComponent get battlePresentationComponent;
+  SummonQueueDriver get summonDriver;
   Vector2? worldPositionForZoneKey(String zoneKey);
   Vector2? boardPositionForZoneKey(String zoneKey);
   Offset worldToWidget(Vector2 point);
@@ -42,8 +49,6 @@ mixin DuelFieldEffectMixin on FlameGame {
   /// 卡组槽位屏幕矩形（飞行起点）。
   Rect deckSlotWidgetRect(bool isSelf);
 
-  /// 新对局时取消全部移动飞牌并重建场地。
-  void rebuildField();
   void resetCameraTransform();
 
   /// 抽卡飞行动画注册表（新对局统一清除）。
@@ -58,6 +63,10 @@ mixin DuelFieldEffectMixin on FlameGame {
   // ───────────────────────── 快照事件游标（原 VFX 组件内的 tick diff 收敛到回放层）─────────────────────────
   int _lastSummonTick = 0;
   int _lastCardMoveTick = 0;
+  int _lastSelfDeckShuffleTick = 0;
+  int _lastOppDeckShuffleTick = 0;
+  int _lastSelfExtraShuffleTick = 0;
+  int _lastOppExtraShuffleTick = 0;
   int _summonGeneration = 0;
   bool _vfxPrimed = false;
 
@@ -76,11 +85,11 @@ mixin DuelFieldEffectMixin on FlameGame {
   bool get handBarsVisible;
 
   DrawAnimationQueue _drawQueueOf(DrawAnimationEvent event) =>
-      event.player == snapshot.myController ? _drawQueueSelf : _drawQueueOpp;
+      event.player == boardState.myController ? _drawQueueSelf : _drawQueueOpp;
 
   /// 提交一条抽卡事件：入队、预隐藏目标卡位，必要时开播。
   void submitDrawEvent(DrawAnimationEvent event) {
-    final isSelf = event.player == snapshot.myController;
+    final isSelf = event.player == boardState.myController;
     switch (_drawQueueOf(event).submit(event)) {
       case DrawQueueSubmitResult.started:
         _concealedDrawTargets[event.id] = concealDrawTargets(event);
@@ -136,10 +145,10 @@ mixin DuelFieldEffectMixin on FlameGame {
   }
 
   List<int> concealDrawTargets(DrawAnimationEvent event) {
-    final bar = event.player == snapshot.myController
-        ? handFanSelf
-        : handFanOpp;
-    return bar?.concealTrailing(event.codes.length) ?? const [];
+    final bar = event.player == boardState.myController
+        ? handFanSelfComponent
+        : handFanOppComponent;
+    return bar.concealTrailing(event.codes.length);
   }
 
   void playDrawFlight(
@@ -147,12 +156,12 @@ mixin DuelFieldEffectMixin on FlameGame {
     List<int> targetIndices,
     VoidCallback onDone,
   ) {
-    final isSelf = event.player == snapshot.myController;
-    final bar = isSelf ? handFanSelf : handFanOpp;
-    if (bar == null || targetIndices.isEmpty) {
+    final isSelf = event.player == boardState.myController;
+    final bar = isSelf ? handFanSelfComponent : handFanOppComponent;
+    if (targetIndices.isEmpty) {
       // 兜底：没有可飞的目标（事件被合并/丢弃）时把隐藏的卡全部揭示，
       // 否则这一手牌会永久不可见。
-      bar?.revealAll();
+      bar.revealAll();
       onDone();
       return;
     }
@@ -188,47 +197,69 @@ mixin DuelFieldEffectMixin on FlameGame {
     moveFlights.clear();
     if (concealedMoveTargetKeys.isNotEmpty) {
       concealedMoveTargetKeys.clear();
-      rebuildField();
+      fieldCardsComponent.rebuild();
     }
-    handFanSelf?.revealAll();
-    handFanOpp?.revealAll();
+    handFanSelfComponent.revealAll();
+    handFanOppComponent.revealAll();
   }
 
   // ───────────────────────── VFX 回放：由快照驱动被动组件 ─────────────────────────
 
   /// 场景/热重载重建 VFX 组件后复位事件游标，避免重播历史事件。
-  void primeVfxState([FlameFieldSnapshot? initial]) {
-    final snap = initial ?? snapshot;
-    _lastSummonTick = snap.summonEffectTick;
-    _lastCardMoveTick = snap.cardMoveTick;
+  void primeVfxState() {
+    _lastSummonTick = boardState.summonEffectTick;
+    _lastCardMoveTick = boardState.cardMoveTick;
+    _lastSelfDeckShuffleTick = shuffleState.selfDeckShuffleTick;
+    _lastOppDeckShuffleTick = shuffleState.oppDeckShuffleTick;
+    _lastSelfExtraShuffleTick = shuffleState.selfExtraShuffleTick;
+    _lastOppExtraShuffleTick = shuffleState.oppExtraShuffleTick;
     _summonGeneration++;
     _vfxPrimed = true;
-    syncBattlePresentation(snap);
+    syncBattlePresentation();
   }
 
-  /// 外部快照更新后调用：同步战斗表现，并分发抽卡以外的特效事件。
-  void syncVfxSnapshot(FlameFieldSnapshot next) {
+  /// 状态更新后调用：同步战斗表现，并分发抽卡以外的特效事件。
+  void syncVfxState() {
     if (!_vfxPrimed) {
-      primeVfxState(next);
+      primeVfxState();
       return;
     }
-    syncBattlePresentation(next);
-    if (next.summonEffectTick != _lastSummonTick) {
-      _lastSummonTick = next.summonEffectTick;
-      final event = next.summonEffectEvent;
+    syncBattlePresentation();
+    if (boardState.summonEffectTick != _lastSummonTick) {
+      _lastSummonTick = boardState.summonEffectTick;
+      final event = boardState.summonEffectEvent;
       if (event != null) unawaited(_enqueueSummon(event));
     }
-    if (next.cardMoveTick != _lastCardMoveTick) {
-      _lastCardMoveTick = next.cardMoveTick;
-      final event = next.cardMoveEvent;
+    if (boardState.cardMoveTick != _lastCardMoveTick) {
+      _lastCardMoveTick = boardState.cardMoveTick;
+      final event = boardState.cardMoveEvent;
       if (event != null) _playCardMoveEvent(event);
+    }
+    _syncPileShuffle();
+  }
+
+  /// 洗切信号按侧独立 tick 分发：直接让对应牌堆组件播自己的洗切动画。
+  void _syncPileShuffle() {
+    if (shuffleState.selfDeckShuffleTick != _lastSelfDeckShuffleTick) {
+      _lastSelfDeckShuffleTick = shuffleState.selfDeckShuffleTick;
+      fieldCardsComponent.pileOf('self_deck')?.playShuffle();
+    }
+    if (shuffleState.oppDeckShuffleTick != _lastOppDeckShuffleTick) {
+      _lastOppDeckShuffleTick = shuffleState.oppDeckShuffleTick;
+      fieldCardsComponent.pileOf('opp_deck')?.playShuffle();
+    }
+    if (shuffleState.selfExtraShuffleTick != _lastSelfExtraShuffleTick) {
+      _lastSelfExtraShuffleTick = shuffleState.selfExtraShuffleTick;
+      fieldCardsComponent.pileOf('self_extra')?.playShuffle();
+    }
+    if (shuffleState.oppExtraShuffleTick != _lastOppExtraShuffleTick) {
+      _lastOppExtraShuffleTick = shuffleState.oppExtraShuffleTick;
+      fieldCardsComponent.pileOf('opp_extra')?.playShuffle();
     }
   }
 
-  void syncBattlePresentation(FlameFieldSnapshot next) {
-    final component = battlePresentation;
-    if (component == null) return;
-    final presentation = next.battlePresentation;
+  void syncBattlePresentation() {
+    final presentation = boardState.battlePresentation;
     Offset? attacker;
     Offset? defender;
     Offset? directTarget;
@@ -239,25 +270,27 @@ mixin DuelFieldEffectMixin on FlameGame {
         final end = worldPositionForZoneKey(presentation.defenderZoneKey!);
         if (end != null) defender = Offset(end.x, end.y);
       } else {
-        final board = boardPositionForZoneKey(presentation.attackerZoneKey);
-        if (board != null) {
+        final boardPos = boardPositionForZoneKey(
+          presentation.attackerZoneKey,
+        );
+        if (boardPos != null) {
           final towardTop =
               parseZoneKey(presentation.attackerZoneKey)?.controller ==
-              next.myController;
+              boardState.myController;
           final targetY = towardTop
               ? -DuelFieldLayout.stY - 72
               : DuelFieldLayout.stY + 72;
-          directTarget = Offset(board.x, targetY);
+          directTarget = Offset(boardPos.x, targetY);
         }
       }
     }
-    component.syncState(
+    battlePresentationComponent.syncState(
       presentation: presentation,
       attacker: attacker,
       defender: defender,
       directTarget: directTarget,
-      inDamageStep: next.inDamageStep,
-      myController: next.myController,
+      inDamageStep: lpState.inDamageStep,
+      myController: boardState.myController,
     );
   }
 
@@ -271,7 +304,7 @@ mixin DuelFieldEffectMixin on FlameGame {
         position: worldPositionForZoneKey(event.zoneKey) ?? Vector2.zero(),
         cachedImage: cached,
       );
-      summonDriver?.enqueue(spec);
+      summonDriver.enqueue(spec);
     }
 
     final cached = event.code > 0 ? getCachedCardImage(event.code) : null;
@@ -298,7 +331,7 @@ mixin DuelFieldEffectMixin on FlameGame {
     );
     if (fromRect == null || toRect == null) return;
 
-    final faceUp = cardMoveFaceUp(event, snapshot.myController);
+    final faceUp = cardMoveFaceUp(event, boardState.myController);
     final concealZoneKey = _concealFieldMoveTarget(event);
     final handConceal = _concealHandMoveTarget(event);
 
@@ -319,7 +352,7 @@ mixin DuelFieldEffectMixin on FlameGame {
         moveFlights.remove(flight);
         if (concealZoneKey != null) {
           concealedMoveTargetKeys.remove(concealZoneKey);
-          rebuildField();
+          fieldCardsComponent.rebuild();
         }
         handConceal?.call();
       },
@@ -338,15 +371,14 @@ mixin DuelFieldEffectMixin on FlameGame {
       event.toSequence,
     );
     concealedMoveTargetKeys.add(key);
-    rebuildField();
+    fieldCardsComponent.rebuild();
     return key;
   }
 
   void Function()? _concealHandMoveTarget(CardMoveEvent event) {
     if ((event.toLocation & CARD_ZONE_HAND) == 0) return null;
-    final isSelf = event.toController == snapshot.myController;
-    final bar = isSelf ? handFanSelf : handFanOpp;
-    if (bar == null) return null;
+    final isSelf = event.toController == boardState.myController;
+    final bar = isSelf ? handFanSelfComponent : handFanOppComponent;
     final indices = bar.concealTrailing(1);
     if (indices.isEmpty) return null;
     return () {
@@ -357,15 +389,14 @@ mixin DuelFieldEffectMixin on FlameGame {
   }
 
   Rect? _cardMoveRectFor(int controller, int location, int sequence) {
-    final myController = snapshot.myController;
-    final isSelf = controller == myController;
+    final selfController = boardState.myController;
+    final isSelf = controller == selfController;
     switch (moveEndpointSource(location)) {
       case MoveEndpointSource.handBar:
-        final bar = isSelf ? handFanSelf : handFanOpp;
-        if (bar == null) return null;
-        final hand = isSelf ? snapshot.selfHand : snapshot.oppHand;
-        if (hand.codes.isEmpty) return null;
-        final index = sequence.clamp(0, hand.codes.length - 1);
+        final bar = isSelf ? handFanSelfComponent : handFanOppComponent;
+        final codes = isSelf ? boardState.selfHand : boardState.opponentHand;
+        if (codes.isEmpty) return null;
+        final index = sequence.clamp(0, codes.length - 1);
         return bar.cardSlotRect(index);
       case MoveEndpointSource.deckSlot:
         return deckSlotWidgetRect(isSelf);
@@ -374,7 +405,7 @@ mixin DuelFieldEffectMixin on FlameGame {
           controller: controller,
           location: location,
           sequence: sequence,
-          myController: myController,
+          myController: selfController,
         );
         if (boardPos == null) return null;
         final zoom = camera.viewfinder.zoom;

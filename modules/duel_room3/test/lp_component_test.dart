@@ -10,9 +10,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('self/opp 两个 LpComponent 各自绑定锚点，show 可显式覆盖 anchor', () async {
-    final runtime = VfxRuntime(camera: CameraComponent3D());
-    final selfLp = LpComponent(runtime: runtime, anchor: Vector3(1, 2, 3));
-    final oppoLp = LpComponent(runtime: runtime, anchor: Vector3(-4, -5, -6));
+    VfxRuntime.instance.configure(CameraComponent3D());
+    final selfLp = LpComponent(anchor: Vector3(1, 2, 3));
+    final oppoLp = LpComponent(anchor: Vector3(-4, -5, -6));
     await selfLp.onLoad();
     await oppoLp.onLoad();
     final selfMesh = selfLp.children.whereType<MeshComponent>().single;

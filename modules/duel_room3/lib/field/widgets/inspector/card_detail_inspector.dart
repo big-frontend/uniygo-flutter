@@ -71,9 +71,7 @@ class CardDetailInspector extends StatelessWidget {
                       style: HudTheme.title.copyWith(fontSize: 13),
                     ),
                     const SizedBox(height: 8),
-                    Center(
-                      child: CardWidget(code: c, width: 168, height: 245),
-                    ),
+                    Center(child: CardWidget(code: c, width: 168, height: 245)),
                     const SizedBox(height: 8),
                     if (card != null) ...[
                       Wrap(
@@ -86,9 +84,7 @@ class CardDetailInspector extends StatelessWidget {
                             _Chip(text: card.raceText),
                           if (card.isMonster) _Chip(text: _rankText(card)),
                           if (card.isPendulum)
-                            _Chip(
-                              text: '${card.lscale}/${card.rscale}',
-                            ),
+                            _Chip(text: '${card.lscale}/${card.rscale}'),
                         ],
                       ),
                       const SizedBox(height: 6),

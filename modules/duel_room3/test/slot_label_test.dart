@@ -1,5 +1,5 @@
+import 'package:duel_room3/field/components/slot/slot_label.dart';
 import 'package:duel_room3/field/models/field_layout.dart';
-import 'package:duel_room3/field/components/slot/slot_component.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

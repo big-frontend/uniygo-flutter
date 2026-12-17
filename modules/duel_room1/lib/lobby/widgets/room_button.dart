@@ -33,13 +33,13 @@ class RoomButton extends StatelessWidget {
         style: ButtonStyle(
           backgroundColor: WidgetStatePropertyAll(bg),
           foregroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.disabled)
+            (states) => states.contains(WidgetState.disabled)
                 ? Colors.blueGrey.shade500
                 : Colors.white,
           ),
           overlayColor: WidgetStatePropertyAll(accent.withValues(alpha: 0.2)),
           side: WidgetStateProperty.resolveWith(
-                (states) => BorderSide(
+            (states) => BorderSide(
               color: states.contains(WidgetState.disabled)
                   ? Colors.blueGrey.shade700
                   : accent,

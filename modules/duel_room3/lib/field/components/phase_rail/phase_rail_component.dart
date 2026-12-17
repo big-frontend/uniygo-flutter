@@ -32,10 +32,7 @@ class PhaseRailComponent extends GroundPanelComponent {
     super.position,
     double displayWidth = PhaseRailGeometry.boxW,
     double displayHeight = PhaseRailGeometry.boxH,
-  }) : _painter = PhaseRailPainter(
-         turn: turn,
-         phase: phase,
-       ),
+  }) : _painter = PhaseRailPainter(turn: turn, phase: phase),
        _displayWidth = displayWidth,
        _displayHeight = displayHeight,
        super(
@@ -163,8 +160,7 @@ class PhaseRailComponent extends GroundPanelComponent {
     var bestDist = double.infinity;
     for (var i = 0; i < PhaseRailGeometry.phases.length; i++) {
       // 行 i 的实际行号是 i + 1（0 是表头），行心在局部 z 轴。
-      final z =
-          ((i + 1.5) / PhaseRailGeometry.rowCount - 0.5) * worldHeight;
+      final z = ((i + 1.5) / PhaseRailGeometry.rowCount - 0.5) * worldHeight;
       final projected = project(0, z);
       if (projected == null) continue;
       final d = (projected - screenPoint).length;

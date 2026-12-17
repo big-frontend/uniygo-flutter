@@ -1,4 +1,5 @@
 import 'package:biz/duel/states/field_card.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/util/field_zone_key.dart';
 import 'package:duelink/duelink.dart'
     show
@@ -10,7 +11,6 @@ import 'package:duelink/duelink.dart'
         POS_FACEDOWN;
 
 import '../../util/duel_field_layout.dart';
-import '../../models/flame_field_snapshot.dart';
 
 /// 卡槽高亮态：驱动选择/放置类交互的槽位描边与发光。
 enum CardSlotHighlight {
@@ -41,7 +41,7 @@ enum ZoneSlotTapBehavior {
 /// 槽位静态规格：位置/标签等布局期常量 + 动态内容解析闭包。
 ///
 /// 32 个槽位位置固定（见 [buildZoneSlotSpecs]），布局期一次性创建；
-/// 快照变化时只需重新执行 [resolveCard] 与 [resolveSlotInteraction]
+/// 状态变化时只需重新执行 [resolveCard] 与 [resolveSlotInteraction]
 /// 得到动态内容并原地更新组件，无需销毁重建。
 class ZoneSlotSpec {
   const ZoneSlotSpec({
@@ -75,11 +75,17 @@ class ZoneSlotSpec {
   /// 的槽位需要显式指定，如 `self_deck`/`opp_deck`）。
   final String? chainSlotKey;
 
-  /// 从给定快照解析该槽位应显示的卡（null = 空槽）。
-  final FieldCard? Function(FlameFieldSnapshot snapshot) resolveCard;
+  /// 从当前场地状态解析该槽位应显示的卡（null = 空槽）。
+  final FieldCard? Function(DuelBoardState board) resolveCard;
 
   /// 该槽位应显示的区域堆数量（卡组/墓地/额外/除外）；null = 不显示。
-  final int? Function(FlameFieldSnapshot snapshot)? resolveCount;
+  final int? Function(DuelBoardState board)? resolveCount;
+
+  /// 是否牌堆槽位（卡组/额外/墓地/除外）。
+  bool get isPile => resolveCount != null;
+
+  /// 牌堆逻辑 key（self_deck / opp_extra / self_grave …）；非牌堆返回 null。
+  String? get pileKey => isPile ? (inspectZoneKey ?? chainSlotKey) : null;
 
   /// 该槽位对应的连锁序号（1 起；不在连锁链上为 null）。
   ///
@@ -102,19 +108,20 @@ class ZoneSlotSpec {
 /// 循环内独立收集候选，循环后按优先级挑选（EMZ 槽位同时携带双方 key 时，
 /// 先命中的 placeTarget 不再挡住后续 selectable 升级高亮）。
 ({CardSlotHighlight highlight, String? placeTargetKey}) resolveSlotInteraction(
-  FlameFieldSnapshot snapshot,
-  List<String> slotKeys,
-) {
+  List<String> slotKeys, {
+  required Set<String> selectedFieldKeys,
+  required Set<String> selectableFieldKeys,
+  required Set<String> placeTargetFieldKeys,
+}) {
   var selectable = false;
   String? placeTargetKey;
   for (final key in slotKeys) {
-    if (snapshot.inlineSelectedFieldKeys.contains(key)) {
+    if (selectedFieldKeys.contains(key)) {
       return (highlight: CardSlotHighlight.checked, placeTargetKey: null);
     }
-    if (snapshot.inlineSelectableFieldKeys.contains(key)) {
+    if (selectableFieldKeys.contains(key)) {
       selectable = true;
-    } else if (placeTargetKey == null &&
-        snapshot.placeTargetFieldKeys.contains(key)) {
+    } else if (placeTargetKey == null && placeTargetFieldKeys.contains(key)) {
       placeTargetKey = key;
     }
   }
@@ -135,24 +142,24 @@ class ZoneSlotSpec {
 /// 布局语义与 ZoneGridComponent 的槽位构建逐项一致：
 /// SpellTrap 行 [EXTRA][S/T..][DECK]（对手镜像），Monster 行 FIELD 与
 /// M1..5 同线，EMZ/BANISH 行（y=0）共享物理槽位。
-/// [snapshot] 仅用于确定 self/opp controller 朝向（决斗期间不变），
-/// 返回的规格在整场对局中复用；resolveCard 每次调用读传入快照。
-List<ZoneSlotSpec> buildZoneSlotSpecs(FlameFieldSnapshot snapshot) {
-  final self = snapshot.myController;
+/// [myController] 用于确定 self/opp controller 朝向（决斗期间不变），
+/// 返回的规格在整场对局中复用；resolveCard 每次调用读当前场地状态。
+List<ZoneSlotSpec> buildZoneSlotSpecs(int myController) {
+  final self = myController;
   final opp = 1 - self;
 
   const colX = DuelFieldLayout.colX;
   const monsterY = DuelFieldLayout.monsterY;
   const stY = DuelFieldLayout.stY;
 
-  FieldCard? Function(FlameFieldSnapshot) field(int c, int z, int s) =>
-      (snap) => snap.fieldCards[zoneKeyOf(c, z, s)];
+  FieldCard? Function(DuelBoardState) field(int c, int z, int s) =>
+      (board) => board.fieldCards[zoneKeyOf(c, z, s)];
 
-  FieldCard? Function(FlameFieldSnapshot) deckPreview(int controller) {
-    return (snap) {
-      final count = controller == snap.myController
-          ? snap.selfDeck
-          : snap.oppDeck;
+  FieldCard? Function(DuelBoardState) deckPreview(int controller) {
+    return (board) {
+      final count = controller == board.myController
+          ? board.selfDeck
+          : board.oppDeck;
       if (count <= 0) return null;
       return FieldCard(
         code: 0,
@@ -164,13 +171,13 @@ List<ZoneSlotSpec> buildZoneSlotSpecs(FlameFieldSnapshot snapshot) {
     };
   }
 
-  FieldCard? Function(FlameFieldSnapshot) zonePreview(
+  FieldCard? Function(DuelBoardState) zonePreview(
     String zoneKey, {
     required int controller,
     required int zone,
   }) {
-    return (snap) {
-      final codes = snap.zoneCodesOf(zoneKey);
+    return (board) {
+      final codes = board.getZoneCodes(zoneKey);
       for (var i = codes.length - 1; i >= 0; i--) {
         final code = codes[i];
         if (code <= 0) continue;
@@ -189,12 +196,10 @@ List<ZoneSlotSpec> buildZoneSlotSpecs(FlameFieldSnapshot snapshot) {
   // EMZ 为双方共享的物理槽位，双方 controller 的序列是镜像的：
   // 己方 s5 ↔ 对手 s6（屏幕左 EMZ），己方 s6 ↔ 对手 s5（屏幕右 EMZ）。
   // 解析时优先对手 controller，缺省兜底己方。
-  FieldCard? Function(FlameFieldSnapshot) emz(
-    int selfSequence,
-    int oppSequence,
-  ) => (snap) =>
-      snap.fieldCards['${opp}_4_$oppSequence'] ??
-      snap.fieldCards['${self}_4_$selfSequence'];
+  FieldCard? Function(DuelBoardState) emz(int selfSequence, int oppSequence) =>
+      (board) =>
+          board.fieldCards['${opp}_4_$oppSequence'] ??
+          board.fieldCards['${self}_4_$selfSequence'];
 
   return [
     // ── 对手 SpellTrap 行 (-stY) ──

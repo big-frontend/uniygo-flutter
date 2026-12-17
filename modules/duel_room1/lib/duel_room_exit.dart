@@ -193,8 +193,10 @@ Future<void> backHome(
 ///
 /// 双重导航由 `context.mounted` 守卫消除：先完成导航的一方销毁房间页，
 /// 后到的一方检查到未挂载直接返回，最终恰好导航一次。
-Future<void> leaveRoomAfterNotJoined(BuildContext context,
-    WidgetRef ref,) async {
+Future<void> leaveRoomAfterNotJoined(
+  BuildContext context,
+  WidgetRef ref,
+) async {
   if (!context.mounted) {
     return;
   }

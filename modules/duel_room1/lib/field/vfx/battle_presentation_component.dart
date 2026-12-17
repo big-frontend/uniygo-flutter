@@ -11,7 +11,7 @@ import 'package:duel_room1/field/vfx/beam_energy_shader.dart';
 
 /// 攻击宣言 / 战斗演出的纯表现层：光束、弹丸、受击冲击圈与攻守信息牌。
 ///
-/// 由快照的 [FlameFieldSnapshot.battlePresentation] 与 damage step 标记
+/// 由场地状态里的 battlePresentation 与 damage step 标记
 /// 驱动，组件本身不产生任何对局事实；攻守位置不变时复用 beam path /
 /// shader / PathMetric，只在位置变化时重建。
 class BattlePresentationComponent extends Component {

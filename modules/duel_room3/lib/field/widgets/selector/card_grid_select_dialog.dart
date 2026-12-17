@@ -259,41 +259,41 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
             selected: selected,
             radius: 4,
           ),
-            if (!selected && !_isImmediate)
-              IgnorePointer(
-                child: ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
+          if (!selected && !_isImmediate)
+            IgnorePointer(
+              child: ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
+            ),
+          if (selected)
+            IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: HudTheme.cyan, width: 3),
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
-            if (selected)
-              IgnorePointer(
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: HudTheme.cyan, width: 3),
-                    borderRadius: BorderRadius.circular(4),
+            ),
+          if (order > 0)
+            Positioned(
+              top: 2,
+              left: 2,
+              child: Container(
+                width: 18,
+                height: 18,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: HudTheme.cyan,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '$order',
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
-            if (order > 0)
-              Positioned(
-                top: 2,
-                left: 2,
-                child: Container(
-                  width: 18,
-                  height: 18,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: HudTheme.cyan,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '$order',
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ),
+            ),
         ],
       ),
     );

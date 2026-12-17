@@ -1,0 +1,182 @@
+import 'package:flame/game.dart';
+import 'package:flutter/material.dart';
+
+import 'package:biz/duel/states/field_card.dart';
+import 'package:cardlive/cardlive.dart';
+
+import '../components/board/board_component.dart';
+import '../components/center_timer_component.dart';
+import '../components/hand_fan/hand.dart';
+import '../components/hand_fan/hand_fan_component.dart';
+import '../components/lp/lp_component.dart';
+import '../components/phase_rail/phase_rail_component.dart';
+import '../components/player_status/player_status_card_component.dart';
+import '../components/zone/zone_grid_component.dart';
+import '../vfx/battle_presentation_component.dart';
+
+/// 场地/HUD 组件装配与可见性（参照 r3 DuelSceneMixin 收敛场景装配）。
+///
+/// 游戏实例（[DuelFieldGame]）提供交互回调、几何与状态输入；
+/// 本 mixin 负责创建并挂载全部 Flame 组件、维护场景就绪标记，
+/// 以及手牌栏/LP toast 的布局同步。
+mixin FieldSceneMixin on FlameGame {
+  // ── 宿主 game 提供的回调与状态输入 ──
+  void Function(FieldCard? card, int? code)? get onCardSelect;
+  void Function(String zoneKey)? get onZoneInspect;
+  void Function(String slotKey)? get onPlaceSlotTap;
+  void Function(int index, int code)? get onHandCardTap;
+  void Function(int index, int code)? get onHandCardSecondaryTap;
+  bool get contextMenuEnabled;
+  VoidCallback? get onPhaseLampTap;
+  bool Function()? get isPhaseLampEnabled;
+  VoidCallback? get onSurrenderTap;
+  bool Function()? get isSurrenderEnabled;
+  HandSnapshot get selfHandView;
+  HandSnapshot get oppHandView;
+  Rect get safeRect;
+  EdgeInsets get viewPadding;
+
+  // ── 由其他 mixin 提供的动作 ──
+  void applyImmersiveCamera();
+  void emitAnchors();
+  void primeVfxState();
+
+  // ── 场景组件（装配后由各 mixin / game 共享）──
+  late HandFanComponent handFanSelfComponent;
+  late HandFanComponent handFanOppComponent;
+  late ZoneGridComponent fieldCardsComponent;
+  late PhaseRailComponent phaseRailComponent;
+  late BattlePresentationComponent battlePresentationComponent;
+  late LpComponent selfLpComponent;
+  late LpComponent oppoLpComponent;
+  SummonQueueDriver summonDriver = SummonQueueDriver(priority: 25);
+
+  bool _sceneReady = false;
+
+  /// 场地组件是否已装配（[assembleScene] 已完成）。
+  bool get isSceneReady => _sceneReady;
+
+  bool _handBarsVisible = false;
+
+  /// 手牌栏当前是否应可见（由外部写入两个 HandFanComponent）。
+  bool get handBarsVisible => _handBarsVisible;
+
+  /// 装配全部 2D 场地组件：手牌栏、场上卡槽、战斗表现、LP 组件与 HUD。
+  /// 在 onLoad 与热重载时调用（与原 DuelFieldGame.assembleScene 顺序一致）。
+  void assembleScene() {
+    handFanOppComponent = HandFanComponent(isSelfSide: false);
+    handFanSelfComponent = HandFanComponent(
+      isSelfSide: true,
+      contextMenuEnabled: contextMenuEnabled,
+    );
+    handFanSelfComponent.onCardTap = (index, code) {
+      onHandCardTap?.call(index, code);
+    };
+    handFanSelfComponent.onCardSecondaryTap = (index, code) {
+      onHandCardSecondaryTap?.call(index, code);
+    };
+    selfLpComponent = LpComponent(anchor: Vector2.zero());
+    oppoLpComponent = LpComponent(anchor: Vector2.zero());
+    camera.viewport.addAll([handFanOppComponent, handFanSelfComponent]);
+    camera.viewport.addAll([
+      PlayerStatusCardComponent(isSelf: false),
+      PlayerStatusCardComponent(isSelf: true),
+      selfLpComponent,
+      oppoLpComponent,
+    ]);
+    _sceneReady = true;
+    relayoutHandBars();
+    handFanSelfComponent.barVisible = handBarsVisible;
+    handFanOppComponent.barVisible = handBarsVisible;
+    handFanSelfComponent.applySnapshot(selfHandView);
+    handFanOppComponent.applySnapshot(oppHandView);
+    world.add(BoardComponent());
+    fieldCardsComponent = ZoneGridComponent();
+    fieldCardsComponent.onCardSelect = (card, code) {
+      onCardSelect?.call(card, code);
+    };
+    fieldCardsComponent.onZoneInspect = (zoneKey) {
+      onZoneInspect?.call(zoneKey);
+    };
+    fieldCardsComponent.onPlaceSlotTap = (slotKey) {
+      onPlaceSlotTap?.call(slotKey);
+    };
+    world.add(fieldCardsComponent);
+    fieldCardsComponent.rebuild();
+    battlePresentationComponent = BattlePresentationComponent();
+    world.add(battlePresentationComponent);
+    world.add(summonDriver);
+    phaseRailComponent = PhaseRailComponent();
+    phaseRailComponent.onTap = () {
+      onPhaseLampTap?.call();
+    };
+    phaseRailComponent.enabledGetter = () => isPhaseLampEnabled?.call() ?? false;
+    phaseRailComponent.onSurrenderTap = () {
+      onSurrenderTap?.call();
+    };
+    phaseRailComponent.surrenderEnabledGetter =
+        () => isSurrenderEnabled?.call() ?? false;
+    world.add(phaseRailComponent);
+    world.add(CenterTimerComponent());
+    primeVfxState();
+    applyImmersiveCamera();
+    emitAnchors();
+  }
+
+  void setFieldVisible(bool visible) {
+    if (_handBarsVisible == visible) return;
+  }
+
+  void setHandBarsVisible(bool visible) {
+    if (_handBarsVisible == visible) return;
+    _handBarsVisible = visible;
+    handFanSelfComponent.barVisible = visible;
+    handFanOppComponent.barVisible = visible;
+    if (!hasLayout) return;
+    applyImmersiveCamera();
+    emitAnchors();
+  }
+
+  /// 按视口/安全区重新布局双方手牌栏。
+  void relayoutHandBars() {
+    if (!_sceneReady || size.x <= 0 || size.y <= 0) return;
+    final safe = safeRect;
+    handFanSelfComponent.layoutFor(viewportSize: size, safeRect: safe);
+    handFanOppComponent.layoutFor(viewportSize: size, safeRect: safe);
+  }
+
+  /// 按视口/手牌栏位置计算双方 LP toast 锚点，并同步视觉倍率。
+  ///
+  /// 我方 toast 在手牌栏正上方、对方在手牌栏正下方，双方关于屏幕
+  /// 水平中线严格镜像；锚点由两个单侧 LpComponent 持有。
+  void syncLpComponents() {
+    if (!_sceneReady) return;
+    final self = selfLpComponent;
+    final oppo = oppoLpComponent;
+    if (size.x <= 0 || size.y <= 0) return;
+    final halfH = LpComponent.toastHeight / 2;
+    final centerX = size.x / 2;
+    final ySelf =
+        size.y -
+        viewPadding.bottom -
+        HandFanComponent.barHeight -
+        HandFanComponent.bottomPadding -
+        LpComponent.gap -
+        halfH;
+    final yOpp =
+        viewPadding.bottom +
+        HandFanComponent.barHeight +
+        HandFanComponent.bottomPadding +
+        LpComponent.gap +
+        halfH;
+    self.setAnchor(Vector2(centerX, ySelf));
+    oppo.setAnchor(Vector2(centerX, yOpp));
+    final zoom = camera.viewfinder.zoom.clamp(0.85, 1.3).toDouble();
+    self.zoom = zoom;
+    oppo.zoom = zoom;
+  }
+
+  /// 当前选中手牌的屏幕矩形（操作菜单锚定用）。
+  Rect? selectedHandCardRect() =>
+      _sceneReady ? handFanSelfComponent.selectedCardRect() : null;
+}

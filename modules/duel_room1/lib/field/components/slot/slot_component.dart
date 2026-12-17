@@ -1,9 +1,10 @@
 import 'package:flame/components.dart';
-import 'package:flame/effects.dart';
 import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
 
 import 'package:duel_room1/field/components/card/card_component.dart';
+
+import 'slot_hover_effect.dart';
 import 'package:duel_room1/field/components/zone/zone_slot_spec.dart';
 import 'package:duel_room1/field/util/duel_field_layout.dart';
 
@@ -12,11 +13,7 @@ import 'package:duel_room1/field/util/duel_field_layout.dart';
 /// 卡体 [CardComponent] 由 [ZoneGridComponent] 创建、更新与回收，
 /// 通过 [attachCard] 挂到卡槽上——卡槽只负责摆位、渲染层级与 hover
 /// 缩放，不接收指针事件，也不再持有快照状态。
-class CardSlotComponent extends PositionComponent {
-  /// hover 动画曲线，与 HTML transition: 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) 一致。
-  static const _hoverCurve = Cubic(0.34, 1.56, 0.64, 1);
-  static const _hoverScale = 1.12;
-
+class SlotComponent extends PositionComponent {
   /// 卡体尺寸（比槽位小 2px、圆角 5）。
   static const double cardWidth = DuelFieldLayout.slotWidth - 2;
   static const double cardHeight = DuelFieldLayout.slotHeight - 2;
@@ -73,13 +70,12 @@ class CardSlotComponent extends PositionComponent {
   bool _hasCard = false;
 
   bool _hovered = false;
-  Effect? _scaleFx;
+  final SlotHoverEffect _hoverEffect = SlotHoverEffect();
 
-  CardSlotComponent({
+  SlotComponent({
     required this.label,
     this.isEMZ = false,
     this.highlight = CardSlotHighlight.none,
-    this.onTap,
   }) : super(
          // 命中热区比视觉槽位大（仅影响 hit test；渲染以槽位常量为中心
          // 对称绘制，不受组件 size 影响），见 DuelFieldLayout 注释。
@@ -118,28 +114,11 @@ class CardSlotComponent extends PositionComponent {
     required CardSlotHighlight highlight,
     required VoidCallback? onTap,
     required bool hasCard,
-    required int? count,
   }) {
     this.highlight = highlight;
     this.onTap = onTap;
     _hasCard = hasCard;
-    _highlightOverlay.updateState(
-      highlight: highlight,
-      hasCard: hasCard,
-      count: count,
-    );
-  }
-
-  /// hover 缩放共用 [_hoverCurve]：缩放走 Flame 内置的 [ScaleEffect]
-  /// （围绕 anchor 中心、命中测试自动适配）。Z 轴提升已随 3D 投影一并移除，
-  /// hover 仅保留中心缩放。
-  void _animateHover(bool hovering) {
-    _scaleFx?.removeFromParent();
-    _scaleFx = ScaleEffect.to(
-      Vector2.all(hovering ? _hoverScale : 1.0),
-      CurvedEffectController(0.3, _hoverCurve),
-    );
-    add(_scaleFx!);
+    _highlightOverlay.updateState(highlight: highlight, hasCard: hasCard);
   }
 
   @override
@@ -186,11 +165,11 @@ class CardSlotComponent extends PositionComponent {
   void setHovered(bool value) {
     if (value == _hovered) return;
     _hovered = value;
-    _animateHover(value);
+    _hoverEffect.apply(this, value);
   }
 }
 
-/// 槽位高亮层：层叠在卡体之上，自绘选择/放置高亮与空槽数量。
+/// 槽位高亮层：层叠在卡体之上，自绘选择/放置高亮。
 ///
 /// 用独立子组件而不是在卡槽 render 里画：Flame 父组件永远先于子组件
 /// 渲染，高亮必须罩在卡体之上才能保持旧层叠顺序。
@@ -199,7 +178,6 @@ class _SlotHighlightOverlay extends PositionComponent {
 
   CardSlotHighlight highlight = CardSlotHighlight.none;
   bool hasCard = false;
-  int? count;
 
   static final _slotRRect = RRect.fromRectAndRadius(
     Rect.fromCenter(
@@ -215,17 +193,6 @@ class _SlotHighlightOverlay extends PositionComponent {
   );
   static final _highlightRRect = _slotRRect.inflate(3);
 
-  static final _countBadgePaint = Paint()..color = const Color(0xD90A101A);
-  static final _countPaint = TextPaint(
-    style: const TextStyle(
-      color: Colors.white,
-      fontSize: 9,
-      fontWeight: FontWeight.w800,
-      fontFamily: 'Orbitron',
-      height: 1,
-    ),
-  );
-
   final Paint _highlightGlowPaint = Paint()
     ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
   final Paint _highlightFillPaint = Paint();
@@ -234,11 +201,9 @@ class _SlotHighlightOverlay extends PositionComponent {
   void updateState({
     required CardSlotHighlight highlight,
     required bool hasCard,
-    required int? count,
   }) {
     this.highlight = highlight;
     this.hasCard = hasCard;
-    this.count = count;
   }
 
   @override
@@ -248,10 +213,6 @@ class _SlotHighlightOverlay extends PositionComponent {
       DuelFieldLayout.slotHitWidth / 2,
       DuelFieldLayout.slotHitHeight / 2,
     );
-    if (!hasCard) {
-      final countValue = count;
-      if (countValue != null) _renderCountBadge(canvas, countValue);
-    }
     if (highlight != CardSlotHighlight.none) _renderHighlight(canvas);
     canvas.restore();
   }
@@ -273,30 +234,6 @@ class _SlotHighlightOverlay extends PositionComponent {
       _highlightStrokePaint
         ..color = color
         ..strokeWidth = isChecked ? 2.5 : 2.0,
-    );
-  }
-
-  void _renderCountBadge(Canvas canvas, int value) {
-    final text = '$value';
-    final metrics = _countPaint.getLineMetrics(text);
-    const padX = 5.0;
-    const badgeH = 14.0;
-    final badgeW = metrics.width + padX * 2;
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        DuelFieldLayout.slotWidth / 2 - 3 - badgeW,
-        DuelFieldLayout.slotHeight / 2 - 3 - badgeH,
-        badgeW,
-        badgeH,
-      ),
-      const Radius.circular(7),
-    );
-    canvas.drawRRect(rect, _countBadgePaint);
-    _countPaint.render(
-      canvas,
-      text,
-      Vector2(rect.center.dx, rect.center.dy),
-      anchor: Anchor.center,
     );
   }
 }

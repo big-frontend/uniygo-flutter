@@ -52,6 +52,5 @@ class PlayerStatusLayout {
   static const rowLabels = ['H', 'D', 'EX', 'GY', 'B'];
 
   /// 第 [index] 行中心 y（局部）。
-  static double rowCenterY(int index) =>
-      rowsFirstCenterY + index * rowHeight;
+  static double rowCenterY(int index) => rowsFirstCenterY + index * rowHeight;
 }

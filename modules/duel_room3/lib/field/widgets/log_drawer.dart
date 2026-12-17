@@ -1,4 +1,3 @@
-
 import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:flutter/material.dart';
 import '../../theme/hud_theme.dart';

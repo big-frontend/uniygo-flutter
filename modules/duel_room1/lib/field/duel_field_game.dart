@@ -1,48 +1,61 @@
 import 'dart:ui' as ui;
 
 import 'package:biz/card_image_loader.dart';
-import 'package:cardlive/cardlive.dart';
+import 'package:biz/duel/field/action_menu_provider.dart';
+import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/field/duel_chain_provider.dart';
+import 'package:biz/duel/field/duel_lp_provider.dart';
+import 'package:biz/duel/field/duel_shuffle_provider.dart';
+import 'package:biz/duel/field/duel_status_provider.dart';
+import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/card_confirm_state.dart';
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
+import 'package:biz/duel/states/duel_field_helpers.dart';
+import 'package:biz/duel/states/duel_shuffle_state.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
+import 'package:biz/duel/states/select_state.dart';
 import 'package:biz/duel/states/field_card.dart';
+import 'package:duelink/duelink.dart' show PlayerInfo;
+import 'package:flame_riverpod/flame_riverpod.dart';
+import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:biz/duel/states/playmat_anchor_data.dart';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
-import 'components/hand_fan/hand_fan_component.dart';
-import 'components/lp/lp_component.dart';
-
-import 'components/phase_rail/phase_rail_component.dart';
-import 'components/player_status/player_status_card_component.dart';
-import 'components/zone/zone_grid_component.dart';
-import 'models/flame_field_snapshot.dart';
+import 'components/hand_fan/hand.dart';
+import 'util/chain_order_map.dart';
 import 'util/camera_viewport_layout.dart';
 import 'game/duel_field_anchor_mixin.dart';
 import 'game/duel_field_camera_mixin.dart';
 import 'game/duel_field_effect_mixin.dart';
 import 'game/duel_field_query_mixin.dart';
-import 'game/duel_field_scene_mixin.dart';
-import 'game/duel_field_snapshot_mixin.dart';
+import 'game/field_scene_mixin.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 
 export 'util/duel_field_layout.dart';
 
-/// 决斗场地 FlameGame：相机、世界组件、快照与 Flutter 锚点。
+part 'game/field_preview_mixin.dart';
+
+/// 决斗场地 FlameGame：相机、世界组件、直接消费的 Provider 状态与 Flutter 锚点。
 class DuelFieldGame extends FlameGame
     with
+        RiverpodGameMixin,
         ScaleDetector,
         ScrollDetector,
         DuelFieldCameraMixin,
-        DuelFieldSceneMixin,
-        DuelFieldSnapshotMixin,
+        FieldSceneMixin,
         DuelFieldQueryMixin,
         DuelFieldEffectMixin,
         DuelFieldAnchorMixin {
   static const double _boardContentHeight = 510.0;
   static const double _horizontalReserved = 24.0;
-  static const double _topReserved = 96.0;
-  static const double _bottomReserved = 96.0;
 
   @override
   double get boardContentWidth => PhaseRailLayout.boardContentWidth;
@@ -58,128 +71,433 @@ class DuelFieldGame extends FlameGame
   @override
   EdgeInsets get viewPadding => _layoutSpec?.safePadding ?? EdgeInsets.zero;
 
+  @override
   Rect get safeRect => CameraViewportLayout.resolve(
     Size(size.x, size.y),
     safePadding: viewPadding,
   ).safeRect;
 
-  final Function(FieldCard? card, int? code)? onCardSelect;
-  final void Function(String zoneKey)? onZoneInspect;
-  final VoidCallback? onPhaseLampTap;
-  final bool Function()? isPhaseLampEnabled;
-  final VoidCallback? onSurrenderTap;
-  final bool Function()? isSurrenderEnabled;
-  final void Function(String slotKey)? onPlaceSlotTap;
-  final void Function(int index, int code)? onHandCardTap;
-  final void Function(int index, int code)? onHandCardSecondaryTap;
-  final void Function(FieldCard card, int code)? onFieldCardSecondaryTap;
+  @override
+  void Function(FieldCard? card, int? code)? onCardSelect;
+  @override
+  void Function(String zoneKey)? onZoneInspect;
+  @override
+  VoidCallback? onPhaseLampTap;
+  @override
+  bool Function()? isPhaseLampEnabled;
+  @override
+  VoidCallback? onSurrenderTap;
+  @override
+  bool Function()? isSurrenderEnabled;
+  @override
+  void Function(String slotKey)? onPlaceSlotTap;
+  @override
+  void Function(int index, int code)? onHandCardTap;
+  @override
+  void Function(int index, int code)? onHandCardSecondaryTap;
+  void Function(FieldCard card, int code)? onFieldCardSecondaryTap;
+  @override
   final bool contextMenuEnabled;
-  final ValueChanged<PlaymatAnchorData>? onAnchorsChanged;
 
-  HandFanComponent? handFanSelf;
-  HandFanComponent? handFanOpp;
+  /// 页面兜底玩家列表（status 子状态未下发时用于解析显示名）。
+  List<PlayerInfo> players;
 
-  LpComponent? selfLpComponent;
-  LpComponent? oppoLpComponent;
+  /// 是否订阅 Provider；关闭时由外部直接注入状态（预览/测试）。
+  final bool listenProviders;
+
+  final List<ProviderSubscription<Object?>> _providerSubs = [];
+  bool _providerSubsAttached = false;
+  int _selfHandShuffleTick = 0;
+  int _oppHandShuffleTick = 0;
+
+  // ── 当前对局状态（provider 订阅刷新；listenProviders=false 时可由外部注入）──
+  @override
+  DuelBoardState boardState = const DuelBoardState();
+  DuelStatusState statusState = const DuelStatusState();
+  @override
+  DuelLpState lpState = const DuelLpState();
+  @override
+  DuelShuffleState shuffleState = const DuelShuffleState();
+  DuelChainState chainState = const DuelChainState();
+  CardConfirmState confirmState = const CardConfirmState();
+  bool _selfIsDuelist = false;
+  SelectPromptMode _selectPromptMode = SelectPromptMode.none;
+  int? _selectedHandSequence;
+  Set<int> _inlineSelectableHandSequences = const {};
+  Set<int> _inlineSelectedHandSequences = const {};
+  Set<String> _inlineSelectedFieldKeys = const {};
+  Set<String> _inlineSelectableFieldKeys = const {};
+  Set<String> _placeTargetFieldKeys = const {};
+  Set<String> _activatableZoneKeys = const {};
+  ChainOrderMaps _chainOrders = (field: const {}, selfHand: const {}, oppHand: const {}, );
+  HandSnapshot _selfHandView = const HandSnapshot.empty();
+  HandSnapshot _oppHandView = const HandSnapshot.empty();
+
+  @override
+  ValueChanged<PlaymatAnchorData>? onAnchorsChanged;
+
+  /// 上次已消费的 LP 变动 tick（归零视为新对局并清空 toast）。
   int _lastLpChangeTick = 0;
 
-  String? anchorSignature;
-
   DuelFieldGame({
-    this.onCardSelect,
-    this.onZoneInspect,
-    this.onPhaseLampTap,
-    this.isPhaseLampEnabled,
-    this.onSurrenderTap,
-    this.isSurrenderEnabled,
-    this.onPlaceSlotTap,
-    this.onHandCardTap,
-    this.onHandCardSecondaryTap,
-    this.onFieldCardSecondaryTap,
+    this.players = const [],
+    this.listenProviders = true,
     this.contextMenuEnabled = false,
-    this.onAnchorsChanged,
   });
 
   @override
   Color backgroundColor() => Colors.transparent;
 
+  // ───────────────────────── Component 生命周期 ─────────────────────────
+
+  /// 组件一次性加载完成时由 Flame 异步调用（先于 [onMount]）。
+  ///
+  /// 装配 2D 场景组件树；订阅模式下注册全部 Riverpod Provider 监听，
+  /// 并在首帧后拉取一次当前状态刷新场景。必须在开始时 `await super.onLoad()`
+  /// 以保留 [FlameGame]/[RiverpodGameMixin] 的初始化链。
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    handFanOpp = HandFanComponent(isSelfSide: false);
-    handFanSelf = HandFanComponent(
-      isSelfSide: true,
-      onCardTap: onHandCardTap,
-      onCardSecondaryTap: onHandCardSecondaryTap,
-      contextMenuEnabled: contextMenuEnabled,
-    );
-    selfLpComponent = LpComponent(anchor: Vector2.zero());
-    oppoLpComponent = LpComponent(anchor: Vector2.zero());
-    camera.viewport.addAll([handFanOpp!, handFanSelf!]);
-    camera.viewport.addAll([
-      PlayerStatusCardComponent(isSelf: false),
-      PlayerStatusCardComponent(isSelf: true),
-      selfLpComponent!,
-      oppoLpComponent!,
-    ]);
-    relayoutHandBars();
-    handFanSelf!.barVisible = handBarsVisible;
-    handFanOpp!.barVisible = handBarsVisible;
-    handFanSelf!.applySnapshot(snapshot.selfHand);
-    handFanOpp!.applySnapshot(snapshot.oppHand);
-    initWorldComponents();
-    primeVfxState(snapshot);
-    applyImmersiveCamera();
-    emitAnchors();
+    assembleScene();
+    if (listenProviders) {
+      _attachProviderSubscriptions();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (isMounted) _refreshFromProviders();
+      });
+    }
   }
 
+  /// 每次挂载到 Flame 根组件树时、真正进入 children 前调用。
+  ///
+  /// 本游戏不在挂载阶段重复建立 Provider 订阅（订阅已在 [onLoad] 中
+  /// 按 [listenProviders] 建立一次）；调用 `super.onMount()` 保证
+  /// [FlameGame]/[RiverpodGameMixin] 的挂载钩子与 GameWidget 绑定正常执行。
   @override
-  void applySnapshot(FlameFieldSnapshot next) {
-    super.applySnapshot(next);
-    final tick = next.lpChangeTick;
+  void onMount() {
+    super.onMount();
+  }
+
+  /// 游戏层接管 Provider 订阅：状态变化时直接刷新场景组件。
+  void _attachProviderSubscriptions() {
+    if (_providerSubsAttached || widgetKey?.currentState == null) return;
+    _providerSubsAttached = true;
+    void push(_, _) => _refreshFromProviders();
+    _providerSubs.addAll([
+      ref.listenManual(duelBoardProvider, push),
+      ref.listenManual(duelStatusProvider, push),
+      ref.listenManual(duelLpProvider, push),
+      ref.listenManual(duelChainProvider, push),
+      ref.listenManual(selectProvider, push),
+      ref.listenManual(cardConfirmProvider, push),
+      ref.listenManual(duelRoomProvider.select((room) => room.selfType), push),
+      ref.listenManual<DuelShuffleState>(duelShuffleProvider, (
+        DuelShuffleState? prev,
+        DuelShuffleState next,
+      ) {
+        if (prev?.handShuffleCount != next.handShuffleCount &&
+            next.handShuffleCount != 0) {
+          final myController = ref.read(duelBoardProvider).myController;
+          if (next.handShufflePlayer == myController) {
+            _selfHandShuffleTick = next.handShuffleCount;
+          } else {
+            _oppHandShuffleTick = next.handShuffleCount;
+          }
+        }
+        _refreshFromProviders();
+      }),
+      ref.listenManual<DrawAnimationEvent?>(
+        duelBoardProvider.select((s) => s.drawAnimationEvent),
+        (DrawAnimationEvent? prev, DrawAnimationEvent? next) {
+          if (next == null) {
+            clearDrawQueue();
+            return;
+          }
+          if (prev?.id == next.id) return;
+          submitDrawEvent(next);
+        },
+      ),
+    ]);
+  }
+
+  /// 从当前 Provider 状态刷新场景（保持在同一个同步调用内读取，避免混帧）。
+  void _refreshFromProviders() {
+    _commitState(
+      board: ref.read(duelBoardProvider),
+      status: ref.read(duelStatusProvider),
+      lp: ref.read(duelLpProvider),
+      shuffle: ref.read(duelShuffleProvider),
+      chain: ref.read(duelChainProvider),
+      confirm: ref.read(cardConfirmProvider),
+      selfIsDuelist: ref.read(duelRoomProvider).selfType.isDuelist,
+      selectPromptMode: ref.read(selectPromptModeProvider),
+      selectedHandSequence: ref.read(selectedHandSequenceProvider),
+      selectableHandSequences: ref.read(inlineSelectableHandSequencesProvider),
+      selectedHandSequences: ref.read(inlineSelectedHandSequencesProvider),
+      selectedFieldKeys: ref.read(inlineSelectedFieldKeysProvider),
+      selectableFieldKeys: ref.read(inlineSelectableFieldKeysProvider),
+      placeTargetFieldKeys: ref.read(placeTargetFieldKeysProvider),
+      activatableZoneKeys: ref.read(activatableZoneKeysProvider),
+    );
+  }
+
+  /// 每次从父组件树移除前调用（退出房间、GameWidget 销毁或热重载）。
+  ///
+  /// 释放所有 Riverpod 手动订阅并复位订阅标记，避免已移除的 Game 继续
+  /// 收到状态推送；最后调用 `super.onRemove()` 走完 Flame 移除链。
+  @override
+  void onRemove() {
+    for (final sub in _providerSubs) {
+      sub.close();
+    }
+    _providerSubs.clear();
+    _providerSubsAttached = false;
+    super.onRemove();
+  }
+
+  /// 父组件尺寸变化时由 Flame 调用（首次 onMount 前也会触发）。
+  ///
+  /// 本游戏是根 `FlameGame`，实际视口变化由 [onGameResize] 处理，
+  /// 不缓存父级 maxSize，也不在这里重排场景；调用 `super` 保留传播链。
+  @override
+  void onParentResize(Vector2 maxSize) {
+    super.onParentResize(maxSize);
+  }
+
+  /// 子组件增删时由 Flame 回调（场景组件由 [assembleScene] 挂到 World）。
+  ///
+  /// 本游戏不依赖 children 增删事件维护额外索引，组件生命周期由 World /
+  /// Camera 组件树自治；调用 `super` 保持生命周期链完整。
+  @override
+  void onChildrenChanged(Component child, ChildrenChangeType type) {
+    super.onChildrenChanged(child, type);
+  }
+
+  /// 每帧更新回调（[dt] 单位：秒）。
+  ///
+  /// [DuelFieldGame] 自身没有逐帧状态机：对局状态由 Provider 变化驱动
+  /// 场景刷新，相机/HUD/特效的逐帧推进由挂载在 World / Viewport 下的
+  /// 子组件完成。这里只调用 `super.update(dt)` 保留 Flame 的游戏根更新语义。
+  @override
+  void update(double dt) {
+    super.update(dt);
+  }
+
+  /// 每帧渲染入口。
+  ///
+  /// 背景透明由 [backgroundColor] 提供，实际绘制由 `super.render(canvas)`
+  /// 进入 [FlameGame] 的相机/World 组件树完成；本游戏不在根节点直接绘制
+  /// 任何内容，避免绕过 Camera 变换或破坏组件层叠顺序。
+  @override
+  void render(Canvas canvas) {
+    super.render(canvas);
+  }
+
+  /// 更新页面兜底玩家列表。
+  void updatePlayers(List<PlayerInfo> value) {
+    players = value;
+    if (listenProviders && _providerSubsAttached) _refreshFromProviders();
+  }
+
+  // ── 供场地组件 / mixin 直接读取的领域状态 ──
+  Set<String> get inlineSelectedFieldKeys => _inlineSelectedFieldKeys;
+  Set<String> get inlineSelectableFieldKeys => _inlineSelectableFieldKeys;
+  Set<String> get placeTargetFieldKeys => _placeTargetFieldKeys;
+  Set<String> get activatableZoneKeys => _activatableZoneKeys;
+  Map<String, int> get chainOrderBySlotKey => _chainOrders.field;
+  @override
+  HandSnapshot get selfHandView => _selfHandView;
+  @override
+  HandSnapshot get oppHandView => _oppHandView;
+
+  List<PlayerInfo> get _effectivePlayers =>
+      statusState.players.isNotEmpty ? statusState.players : players;
+
+  String get selfName => teamDisplayName(
+    boardState.teamOfEnginePlayer(boardState.myController, statusState.players),
+    _effectivePlayers,
+    fallback: '我方',
+  );
+
+  String get oppName => teamDisplayName(
+    boardState.teamOfEnginePlayer(1 - boardState.myController, statusState.players),
+    _effectivePlayers,
+    fallback: '对方',
+  );
+
+  /// 提交一批状态输入 → 刷新派生视图并驱动组件；按旧快照的判等口径做
+  /// 场地重建短路（HUD 计时/LP 数值等变化不触发全量槽位同步）。
+  void _commitState({
+    required DuelBoardState board,
+    required DuelStatusState status,
+    required DuelLpState lp,
+    required DuelShuffleState shuffle,
+    required DuelChainState chain,
+    required CardConfirmState confirm,
+    required bool selfIsDuelist,
+    required SelectPromptMode selectPromptMode,
+    required int? selectedHandSequence,
+    required Set<int> selectableHandSequences,
+    required Set<int> selectedHandSequences,
+    required Set<String> selectedFieldKeys,
+    required Set<String> selectableFieldKeys,
+    required Set<String> placeTargetFieldKeys,
+    required Set<String> activatableZoneKeys,
+  }) {
+    final prevBoard = boardState;
+    final prevPhase = statusState.phase;
+    final prevLp = lpState;
+    final prevShuffle = shuffleState;
+    final prevSelfHand = _selfHandView;
+    final prevOppHand = _oppHandView;
+    final prevSelectedFieldKeys = _inlineSelectedFieldKeys;
+    final prevSelectableFieldKeys = _inlineSelectableFieldKeys;
+    final prevPlaceTargetFieldKeys = _placeTargetFieldKeys;
+    final prevActivatableZoneKeys = _activatableZoneKeys;
+    final prevChainField = _chainOrders.field;
+
+    boardState = board;
+    statusState = status;
+    lpState = lp;
+    shuffleState = shuffle;
+    chainState = chain;
+    confirmState = confirm;
+    _selfIsDuelist = selfIsDuelist;
+    _selectPromptMode = selectPromptMode;
+    _selectedHandSequence = selectedHandSequence;
+    _inlineSelectableHandSequences = selectableHandSequences;
+    _inlineSelectedHandSequences = selectedHandSequences;
+    _inlineSelectedFieldKeys = selectedFieldKeys;
+    _inlineSelectableFieldKeys = selectableFieldKeys;
+    _placeTargetFieldKeys = placeTargetFieldKeys;
+    _activatableZoneKeys = activatableZoneKeys;
+
+    _chainOrders = buildChainOrderMaps(chainState.chains, boardState.myController);
+    _selfHandView = _buildSelfHandSnapshot(_chainOrders.selfHand);
+    _oppHandView = _buildOppHandSnapshot(_chainOrders.oppHand);
+
+    final handChanged =
+        _selfHandView != prevSelfHand || _oppHandView != prevOppHand;
+    final changed =
+        boardState.myController != prevBoard.myController ||
+        statusState.phase != prevPhase ||
+        lpState.inDamageStep != prevLp.inDamageStep ||
+        boardState.battlePresentation != prevBoard.battlePresentation ||
+        shuffleState.selfDeckShuffleTick != prevShuffle.selfDeckShuffleTick ||
+        shuffleState.oppDeckShuffleTick != prevShuffle.oppDeckShuffleTick ||
+        shuffleState.selfExtraShuffleTick != prevShuffle.selfExtraShuffleTick ||
+        shuffleState.oppExtraShuffleTick != prevShuffle.oppExtraShuffleTick ||
+        boardState.summonEffectTick != prevBoard.summonEffectTick ||
+        !identical(boardState.summonEffectEvent, prevBoard.summonEffectEvent) ||
+        boardState.cardMoveTick != prevBoard.cardMoveTick ||
+        !identical(boardState.cardMoveEvent, prevBoard.cardMoveEvent) ||
+        boardState.selfDeck != prevBoard.selfDeck ||
+        boardState.oppDeck != prevBoard.oppDeck ||
+        !_sameFieldCards(prevBoard.fieldCards, boardState.fieldCards) ||
+        !_sameZoneCodes(prevBoard, boardState) ||
+        !setEquals(prevSelectedFieldKeys, _inlineSelectedFieldKeys) ||
+        !setEquals(prevSelectableFieldKeys, _inlineSelectableFieldKeys) ||
+        !setEquals(prevPlaceTargetFieldKeys, _placeTargetFieldKeys) ||
+        !setEquals(prevActivatableZoneKeys, _activatableZoneKeys) ||
+        !mapEquals(prevChainField, _chainOrders.field) ||
+        handChanged;
+
+    _applySceneChanges(changed: changed);
+  }
+
+  void _applySceneChanges({required bool changed}) {
+    if (!isSceneReady) return;
+    if (world.isLoaded) {
+      if (changed) fieldCardsComponent.rebuild();
+      phaseRailComponent.notifyStateChanged();
+    }
+    handFanSelfComponent.applySnapshot(_selfHandView);
+    handFanOppComponent.applySnapshot(_oppHandView);
+    if (changed) emitAnchors();
+    _syncLpToast();
+    syncVfxState();
+  }
+
+  void _syncLpToast() {
+    final tick = lpState.lpChangeTick;
     if (tick < _lastLpChangeTick) {
       // 新对局（tick 归零回退）：清空未播完的 toast。
-      selfLpComponent?.reset();
-      oppoLpComponent?.reset();
+      selfLpComponent.reset();
+      oppoLpComponent.reset();
     } else if (tick > _lastLpChangeTick) {
-      final event = next.lpChangeEvent;
+      final event = lpState.lpChangeEvent;
       if (event != null) {
-        final isSelf = event.player == next.myController;
-        (isSelf ? selfLpComponent : oppoLpComponent)?.show(event);
+        final isSelf = event.player == boardState.myController;
+        (isSelf ? selfLpComponent : oppoLpComponent).show(event);
       }
     }
     _lastLpChangeTick = tick;
-    syncVfxSnapshot(next);
   }
 
-  /// 按视口/手牌栏位置计算双方 LP toast 锚点，并同步视觉倍率。
-  ///
-  /// 我方 toast 在手牌栏正上方、对方在手牌栏正下方，双方关于屏幕
-  /// 水平中线严格镜像；锚点由外部托管的两个单侧 LpComponent 持有。
-  void syncLpComponents() {
-    final self = selfLpComponent;
-    final oppo = oppoLpComponent;
-    if (self == null || oppo == null || size.x <= 0 || size.y <= 0) return;
-    final halfH = LpComponent.toastHeight / 2;
-    final centerX = size.x / 2;
-    final ySelf =
-        size.y -
-        viewPadding.bottom -
-        HandFanComponent.barHeight -
-        HandFanComponent.bottomPadding -
-        LpComponent.gap -
-        halfH;
-    final yOpp =
-        viewPadding.bottom +
-        HandFanComponent.barHeight +
-        HandFanComponent.bottomPadding +
-        LpComponent.gap +
-        halfH;
-    self.setAnchor(Vector2(centerX, ySelf));
-    oppo.setAnchor(Vector2(centerX, yOpp));
-    final zoom = camera.viewfinder.zoom.clamp(0.85, 1.3).toDouble();
-    self.zoom = zoom;
-    oppo.zoom = zoom;
+  static const _zoneCodeKeys = [
+    'self_grave',
+    'opp_grave',
+    'self_extra',
+    'opp_extra',
+    'self_removed',
+    'opp_removed',
+  ];
+
+  static bool _sameFieldCards(
+    Map<String, FieldCard> a,
+    Map<String, FieldCard> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) || !identical(entry.value, b[entry.key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _sameZoneCodes(DuelBoardState a, DuelBoardState b) {
+    for (final key in _zoneCodeKeys) {
+      if (!listEquals(a.getZoneCodes(key), b.getZoneCodes(key))) return false;
+    }
+    return true;
+  }
+
+  HandSnapshot _buildSelfHandSnapshot(Map<int, int> chainOrderByIndex) {
+    final inlineActive = _selectPromptMode == SelectPromptMode.inline;
+    final confirmedOnSelf =
+        confirmState.confirmedHandOwner == boardState.myController &&
+        confirmState.confirmedHandSequences.isNotEmpty;
+    return HandSnapshot(
+      codes: boardState.selfHand,
+      faceUp: _selfIsDuelist,
+      selectedIndex: _selectedHandSequence,
+      highlightedIndices: confirmedOnSelf
+          ? confirmState.confirmedHandSequences
+          : inlineActive
+          ? _inlineSelectableHandSequences
+          : const {},
+      checkedIndices: inlineActive ? _inlineSelectedHandSequences : const {},
+      chainOrderByIndex: chainOrderByIndex,
+      shuffleTick: _selfHandShuffleTick,
+    );
+  }
+
+  HandSnapshot _buildOppHandSnapshot(Map<int, int> chainOrderByIndex) {
+    final confirmedOnOpp =
+        confirmState.confirmedHandOwner != boardState.myController &&
+        confirmState.confirmedHandSequences.isNotEmpty;
+    return HandSnapshot(
+      codes: boardState.opponentHand,
+      faceUp: false,
+      selectedIndex: null,
+      highlightedIndices: confirmedOnOpp
+          ? confirmState.confirmedHandSequences
+          : const {},
+      checkedIndices: const {},
+      chainOrderByIndex: chainOrderByIndex,
+      shuffleTick: _oppHandShuffleTick,
+    );
   }
 
   void setLayoutSpec(DuelRoomLayoutSpec spec) {
@@ -192,58 +510,30 @@ class DuelFieldGame extends FlameGame
   }
 
   @override
-  void relayoutHandBars() {
-    if (size.x <= 0 || size.y <= 0) return;
-    final safe = safeRect;
-    handFanSelf?.layoutFor(viewportSize: size, safeRect: safe);
-    handFanOpp?.layoutFor(viewportSize: size, safeRect: safe);
-  }
-
-  @override
-  ZoneGridComponent? get fieldCardsLayer => _fieldCards;
-  ZoneGridComponent? _fieldCards;
-  @override
-  set fieldCardsLayer(ZoneGridComponent? value) => _fieldCards = value;
-
-  @override
-  PhaseRailComponent? get phaseRailLayer => _phaseRail;
-  PhaseRailComponent? _phaseRail;
-  @override
-  set phaseRailLayer(PhaseRailComponent? value) => _phaseRail = value;
-
-  @override
-  SummonQueueDriver? get summonDriver => _summonDriver;
-  final SummonQueueDriver _summonDriver = SummonQueueDriver(priority: 25);
-
-  @override
-  void Function(FieldCard?, int?)? get onCardSelectTyped => onCardSelect;
-
-  ZoneGridComponent? get fieldCards => _fieldCards;
-
-  PhaseRailComponent? get phaseRailComponent => _phaseRail;
-
-  void rebuildField() => _fieldCards?.rebuild();
-
-  void refreshPhaseRail() => _phaseRail?.notifyStateChanged();
-
   ui.Image? getCachedCardImage(int code) => CardImageLoader.I.get(code);
 
+  @override
   Future<ui.Image?> loadCardImage(int code) =>
       CardImageLoader.I.load(code, targetWidth: _fieldCardDecodeWidth);
 
   static const int _fieldCardDecodeWidth = 256;
 
-  Rect? selectedHandCardRect() => handFanSelf?.selectedCardRect();
-
+  /// 调试模式热重载时由 Flame 调用。
+  ///
+  /// 先调用 `super.onHotReload()` 让 Flame 广播给子组件，再重新执行
+  /// [assembleScene] 以重建/重新挂载场景组件并重新 prime 特效游标；
+  /// Provider 订阅在 [onLoad] 已存在且不重建，因此不会重复注册。
   @override
   void onHotReload() {
     super.onHotReload();
-    reloadWorld();
-    primeVfxState(snapshot);
-    anchorSignature = null;
-    emitAnchors();
+    assembleScene();
   }
 
+  /// 顶层画布（窗口/方向/分屏）尺寸变化时由 Flame 调用。
+  ///
+  /// 先由 `super.onGameResize(size)` 向下广播给全部挂载组件；随后本游戏
+  /// 重新应用沉浸式相机适配、按新的视口/安全区重排双方手牌栏，并在
+  /// 已加载时重新上报 Flutter 菜单/HUD 锚点。
   @override
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
@@ -251,12 +541,4 @@ class DuelFieldGame extends FlameGame
     relayoutHandBars();
     if (isLoaded) emitAnchors();
   }
-}
-
-EdgeInsets cameraHudInsetsFor({required bool hudVisible}) {
-  if (!hudVisible) return EdgeInsets.zero;
-  return EdgeInsets.only(
-    top: DuelFieldGame._topReserved,
-    bottom: DuelFieldGame._bottomReserved,
-  );
 }

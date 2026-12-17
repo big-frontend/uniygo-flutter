@@ -1,15 +1,14 @@
+import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/util/field_zone_key.dart';
-import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
 import '../components/phase_rail/phase_rail_layout.dart';
-import '../models/flame_field_snapshot.dart';
 import '../util/duel_field_layout.dart';
 
 /// 区域/卡牌坐标查询：卡槽 key → 棋盘坐标、槽位屏幕矩形。
 mixin DuelFieldQueryMixin on FlameGame {
-  FlameFieldSnapshot get snapshot;
+  DuelBoardState get boardState;
 
   Offset worldToWidget(Vector2 point);
 
@@ -21,7 +20,7 @@ mixin DuelFieldQueryMixin on FlameGame {
     final sequence = parsed.sequence;
 
     const colX = DuelFieldLayout.colX;
-    final isSelf = controller == snapshot.myController;
+    final isSelf = controller == boardState.myController;
 
     if (zone == 4) {
       if (sequence == 5) return Vector2(isSelf ? -84 : 84, 0);

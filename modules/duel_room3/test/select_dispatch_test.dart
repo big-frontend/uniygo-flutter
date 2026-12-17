@@ -22,8 +22,7 @@ SelectPrompt _card({int min = 1, int max = 1}) =>
 SelectPrompt _tribute({int min = 1, int max = 1}) =>
     TributePrompt(min: min, max: max, options: _options);
 
-SelectPrompt _chain({int min = 1}) =>
-    ChainPrompt(min: min, options: _options);
+SelectPrompt _chain({int min = 1}) => ChainPrompt(min: min, options: _options);
 
 SelectPrompt _unselect({int min = 1, int max = 1, bool finishable = false}) =>
     UnselectPrompt(

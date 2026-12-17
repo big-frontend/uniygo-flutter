@@ -42,7 +42,16 @@ class PhaseActionMenu extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('PHASE ACTION', style: TextStyle(color: Color(0xFF00F0FF), fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Orbitron', letterSpacing: 0.8,),),
+            const Text(
+              'PHASE ACTION',
+              style: TextStyle(
+                color: Color(0xFF00F0FF),
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                fontFamily: 'Orbitron',
+                letterSpacing: 0.8,
+              ),
+            ),
             const SizedBox(height: 10),
             Flexible(
               child: SingleChildScrollView(

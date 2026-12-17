@@ -1,18 +1,22 @@
 // duel_room1 2D 场地调试预览页：不连服务器，直接摆 mock 场卡 + 手牌，
-// 并通过快照信号触发召唤特效 / LP 变动等表现层演出。
+// 并通过预览领域状态触发召唤特效 / LP 变动等表现层演出。
 //
 // 用途：1) 无服务器验收 2D 场地渲染与沉浸式相机；2) 表现层调参。
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:duel_room1/field/components/hand_fan/hand.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
-import 'package:duel_room1/field/models/flame_field_snapshot.dart';
-import 'package:duelink/duelink.dart' show DuelPhase;
-import 'package:flame/game.dart' show GameWidget;
+import 'package:duelink/duelink.dart' show DuelPhase, PlayerInfo;
+import 'package:flame_riverpod/flame_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 
 /// 2D 场地调试预览页（duel_room1）。
+class _PreviewDuelFieldGame extends DuelFieldGame
+    with DuelFieldPreviewMixin {
+  _PreviewDuelFieldGame() : super(listenProviders: false);
+}
+
 class Duel1PreviewPage extends StatefulWidget {
   const Duel1PreviewPage({super.key});
 
@@ -21,7 +25,9 @@ class Duel1PreviewPage extends StatefulWidget {
 }
 
 class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
-  late final DuelFieldGame _game;
+  final _gameWidgetKey =
+      GlobalKey<RiverpodAwareGameWidgetState<_PreviewDuelFieldGame>>();
+  late final _PreviewDuelFieldGame _game;
 
   // 一些有代表性的卡号（青眼白龙/黑魔导/电子龙/黑魔术少女等）。
   static const _demoCodes = [89631139, 46986414, 70095154, 70781052, 23995346];
@@ -106,26 +112,16 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
   };
 
   // 己方手牌（明牌展示卡图）。
-  static const _selfHand = HandSnapshot(
-    codes: [89631139, 46986414, 70095154, 70781052, 23995346],
-    faceUp: true,
-    selectedIndex: null,
-    highlightedIndices: {},
-    checkedIndices: {},
-    chainOrderByIndex: {},
-    shuffleTick: 0,
-  );
+  static const _selfHandCodes = [
+    89631139,
+    46986414,
+    70095154,
+    70781052,
+    23995346,
+  ];
 
   // 对方手牌（卡背，codes 为 0 占位，长度即张数）。
-  static const _oppHand = HandSnapshot(
-    codes: [0, 0, 0, 0],
-    faceUp: false,
-    selectedIndex: null,
-    highlightedIndices: {},
-    checkedIndices: {},
-    chainOrderByIndex: {},
-    shuffleTick: 0,
-  );
+  static const _oppHandCodes = [0, 0, 0, 0];
 
   int _summonTick = 0;
   int _lpTick = 0;
@@ -134,11 +130,15 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
   @override
   void initState() {
     super.initState();
-    _game = DuelFieldGame();
+    _game = _PreviewDuelFieldGame();
     // 等 FlameGame onLoad 完成（场地组件挂载）后摆牌。
     _game.loaded.then((_) {
       if (!mounted) return;
-      _game.applySnapshot(_buildSnapshot());
+      _game.applyPreviewState(
+        board: _buildBoard(),
+        status: _buildStatus(),
+        lp: _buildLp(),
+      );
     });
   }
 
@@ -147,51 +147,48 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
     super.dispose();
   }
 
-  /// 组装状态快照。[summonTick]/[summonEvent]/[lpTick]/[lpEvent]/[selfLp]
-  /// 用于按钮触发时覆盖对应信号（tick 自增即触发表现层播放一次）。
-  FlameFieldSnapshot _buildSnapshot({
+  /// 组装预览用领域状态。[summonTick]/[summonEvent] 用于按钮触发时覆写
+  /// 召唤事件信号（tick 自增即触发表现层播放一次）。
+  DuelBoardState _buildBoard({
     int? summonTick,
     SummonEffectEvent? summonEvent,
-    int? lpTick,
-    LpChangeEvent? lpEvent,
-    int? selfLp,
   }) {
-    return FlameFieldSnapshot(
+    return DuelBoardState(
       fieldCards: _fieldCards,
       myController: 0,
-      phase: DuelPhase.m1,
-      inDamageStep: false,
-      battlePresentation: null,
-      selfDeckShuffleTick: 0,
-      oppDeckShuffleTick: 0,
-      selfExtraShuffleTick: 0,
-      oppExtraShuffleTick: 0,
-      summonEffectTick: summonTick ?? _summonTick,
-      summonEffectEvent: summonEvent,
       selfDeck: 34,
       oppDeck: 35,
-      zoneCodes: const {},
-      inlineSelectedFieldKeys: const {},
-      inlineSelectableFieldKeys: const {},
-      placeTargetFieldKeys: const {},
-      activatableZoneKeys: const {},
-      chainOrderBySlotKey: const {},
-      selfHand: _selfHand,
-      oppHand: _oppHand,
-      turnCount: 3,
-      currentPlayer: 0,
-      selfTimeLeft: 240,
-      opponentTimeLeft: 240,
-      selfLp: selfLp ?? _selfLp,
-      opponentLp: 8000,
       selfExtra: 5,
       oppExtra: 5,
       selfGrave: 3,
       oppGrave: 2,
       selfRemoved: 1,
       oppRemoved: 0,
-      selfName: '青眼 (我)',
-      oppName: '黑魔导 (对手)',
+      selfHand: _selfHandCodes,
+      opponentHand: _oppHandCodes,
+      summonEffectTick: summonTick ?? _summonTick,
+      summonEffectEvent: summonEvent,
+    );
+  }
+
+  DuelStatusState _buildStatus() => const DuelStatusState(
+    phase: DuelPhase.m1,
+    turnCount: 3,
+    currentPlayer: 0,
+    selfTimeLeft: 240,
+    opponentTimeLeft: 240,
+    players: [
+      PlayerInfo(name: '青眼 (我)', pos: 0),
+      PlayerInfo(name: '黑魔导 (对手)', pos: 1),
+    ],
+  );
+
+  /// 组装预览用 LP 状态。[lpTick]/[lpEvent]/[selfLp] 用于按钮触发时
+  /// 覆盖对应信号（tick 自增即触发表现层播放一次）。
+  DuelLpState _buildLp({int? lpTick, LpChangeEvent? lpEvent, int? selfLp}) {
+    return DuelLpState(
+      selfLp: selfLp ?? _selfLp,
+      opponentLp: 8000,
       lpChangeTick: lpTick ?? _lpTick,
       lpChangeEvent: lpEvent,
     );
@@ -199,8 +196,8 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
 
   void _playSummon() {
     setState(() => _summonTick++);
-    _game.applySnapshot(
-      _buildSnapshot(
+    _game.applyPreviewState(
+      board: _buildBoard(
         summonTick: _summonTick,
         summonEvent: SummonEffectEvent(
           id: _summonTick,
@@ -214,8 +211,8 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
 
   void _playSpecialSummon() {
     setState(() => _summonTick++);
-    _game.applySnapshot(
-      _buildSnapshot(
+    _game.applyPreviewState(
+      board: _buildBoard(
         summonTick: _summonTick,
         summonEvent: SummonEffectEvent(
           id: _summonTick,
@@ -232,8 +229,8 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
       _lpTick++;
       _selfLp -= 800;
     });
-    _game.applySnapshot(
-      _buildSnapshot(
+    _game.applyPreviewState(
+      lp: _buildLp(
         lpTick: _lpTick,
         lpEvent: LpChangeEvent(
           player: 0,
@@ -251,7 +248,7 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
       _lpTick = 0;
       _selfLp = 8000;
     });
-    _game.applySnapshot(_buildSnapshot());
+    _game.applyPreviewState(board: _buildBoard(), lp: _buildLp());
   }
 
   @override
@@ -266,7 +263,12 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          GameWidget(game: _game),
+          ProviderScope(
+            child: RiverpodAwareGameWidget<_PreviewDuelFieldGame>(
+              key: _gameWidgetKey,
+              game: _game,
+            ),
+          ),
           Positioned(
             left: 12,
             bottom: 12,

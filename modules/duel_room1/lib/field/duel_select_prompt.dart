@@ -34,24 +34,23 @@ class DuelSelectPrompt extends ConsumerWidget {
   /// 检视卡片回调（页面注入：播音效 + 打开详情抽屉）。
   final void Function(int code) onInspectCard;
 
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Positioned.fill(child: _buildLayer(context, ref));
   }
 
-  Widget _buildLayer(BuildContext context, WidgetRef ref,) {
+  Widget _buildLayer(BuildContext context, WidgetRef ref) {
     // modal/inline 分流由 biz 的 selectPromptModeProvider 判定：选项落在
     // 墓地/卡组/除外/对方手牌等不可点击区域时必须出 modal 卡网格，否则软锁。
     final mode = ref.watch(selectPromptModeProvider);
     // 同模式内的窗口推进（选项/提示语变化）也要驱动重建。
     ref.watch(
       selectProvider.select(
-            (s) => (
-        s.currentSelect,
-        s.selectHint,
-        s.inlineSelectCanConfirm,
-        s.placeTargetFieldKeys.length,
+        (s) => (
+          s.currentSelect,
+          s.selectHint,
+          s.inlineSelectCanConfirm,
+          s.placeTargetFieldKeys.length,
         ),
       ),
     );
@@ -67,7 +66,10 @@ class DuelSelectPrompt extends ConsumerWidget {
       case SelectPromptMode.none:
         return const SizedBox.shrink();
       case SelectPromptMode.place:
-        return _buildPlaceHint(context, ref.read(placeTargetFieldKeysProvider).length,);
+        return _buildPlaceHint(
+          context,
+          ref.read(placeTargetFieldKeysProvider).length,
+        );
       case SelectPromptMode.inline:
         return _buildInlineBar(context, state, selectN);
       case SelectPromptMode.modal:
@@ -141,8 +143,8 @@ class DuelSelectPrompt extends ConsumerWidget {
                 primaryLabel: showFinish
                     ? '完成'
                     : showConfirm
-                        ? '确认'
-                        : null,
+                    ? '确认'
+                    : null,
                 onPrimary: showFinish
                     ? selectN.finishUnselect
                     : selectN.confirmSelect,

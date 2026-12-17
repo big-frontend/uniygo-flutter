@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/util/field_zone_key.dart' show parseZoneKey;
@@ -13,14 +12,13 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import '../../models/field_layout.dart';
 import '../../util/raycast_3d.dart';
 import '../../util/tween_3d.dart';
-import '../../vfx/vfx_runtime.dart';
-import '../../vfx/ring_mesh.dart';
 import '../card/card_component.dart';
 import '../card/card_diff.dart';
 import '../card/card_motion.dart';
 import '../card/card_state.dart';
 import '../pile/pile_component.dart';
 import '../slot/slot_component.dart';
+import 'zone_effects.dart';
 import 'zone_paint.dart';
 
 /// 场地区域组件：**整块地板 + 32 个卡槽 + 场上卡层**都在这里。
@@ -45,7 +43,7 @@ import 'zone_paint.dart';
 /// 静态地板/卡位贴图烘焙在 [zone_paint.dart]，单卡运动状态在 [CardMotion]；
 /// 本组件只保留场景装配、快照编排与对外 API，避免再拆出第二个场上组件。
 class ZoneGridComponent extends Component3D {
-  ZoneGridComponent({required this.slots, this.myController = 0, this.runtime})
+  ZoneGridComponent({required this.slots, this.myController = 0})
     : _slotByKey = {
         for (final slot in slots)
           for (final key in slot.slotKeys) key: slot,
@@ -53,11 +51,7 @@ class ZoneGridComponent extends Component3D {
       _slotByLabel = {for (final slot in slots) slot.label: slot} {
     for (final slot in slots) {
       if (!isPileSlot(slot)) continue;
-      final pile = PileComponent(
-        slot: slot,
-        myController: myController,
-        runtime: runtime,
-      );
+      final pile = PileComponent(slot: slot, myController: myController);
       _pilesByLabel[slot.label] = pile;
       for (final key in slot.slotKeys) {
         _pilesByKey[key] = pile;
@@ -88,7 +82,7 @@ class ZoneGridComponent extends Component3D {
 
   /// 己方 controller（0/1）。离场落点 / 牌堆归属按它区分。
   final int myController;
-  final VfxRuntime? runtime;
+  late final ZoneEffects _effects = ZoneEffects();
 
   /// 卡槽 label → 槽位（侧区只有 label）。
   final Map<String, ZoneSlot3D> _slotByLabel;
@@ -540,122 +534,14 @@ class ZoneGridComponent extends Component3D {
     }
   }
 
-  /// 盖放卡换位：单槽压顶脉冲 + 淡紫粒子（场地区域内的卡牌状态反馈）。
+  /// 盖放卡换位：单槽压顶脉冲 + 淡紫粒子（实现见 [ZoneEffects]）。
   void playSetCardShuffle(String zoneKey) {
-    final vfx = runtime;
     final at = slotCardCenter(zoneKey);
-    if (vfx == null || at == null) return;
-    final mat = UnlitMaterial(albedoColor: const ui.Color(0xFFE9FBFF));
-    final plate = MeshComponent(
-      mesh: PlaneMesh(size: Vector2(0.62, 0.90), material: mat),
-      position: at + Vector3(0, 0.05, 0),
-    );
-    vfx.spawnTransient(plate, ttl: 0.28);
-    vfx.tweens.addScalar(
-      ScalarTween(
-        from: 0.0,
-        to: 1.0,
-        duration: 0.28 * 0.4,
-        ease: easeOutCubic,
-        apply: (a) => mat.albedoColor = const ui.Color(
-          0xFFE9FBFF,
-        ).withValues(alpha: a * 0.85),
-        onComplete: () {
-          vfx.tweens.addScalar(
-            ScalarTween(
-              from: 1.0,
-              to: 0.0,
-              duration: 0.28 * 0.6,
-              apply: (a) => mat.albedoColor = const ui.Color(
-                0xFFE9FBFF,
-              ).withValues(alpha: a * 0.85),
-            ),
-          );
-        },
-      ),
-    );
-    vfx.tweens.addVector(
-      Vector3Tween(
-        from: at + Vector3(0, 0.06, 0),
-        to: at + Vector3(0, 0.032, 0),
-        duration: 0.28,
-        ease: easeOutCubic,
-        apply: (v) => plate.position.setFrom(v),
-      ),
-    );
-    vfx.particles.burst(
-      origin: at + Vector3(0, 0.12, 0),
-      color: const ui.Color(0xFFD9C7FF),
-      count: 8,
-      speed: 1.1,
-      life: 0.45,
-    );
+    if (at != null) _effects.playSetCardShuffle(at);
   }
 
-  /// 送墓落地：清白闪亮（贴地扩散白环 + 竖直白光片 + 白色粒子）。
-  void playGraveLanding(Vector3 at) {
-    final vfx = runtime;
-    if (vfx == null) return;
-    final ringMat = UnlitMaterial(albedoColor: const ui.Color(0xFFFFFFFF));
-    final ring = MeshComponent(
-      mesh: RingMesh(innerRadius: 0.16, outerRadius: 0.24, material: ringMat),
-      position: at + Vector3(0, 0.03, 0),
-    );
-    vfx.spawnTransient(ring, ttl: 0.34);
-    vfx.tweens.addVector(
-      Vector3Tween(
-        from: Vector3.all(0.4),
-        to: Vector3.all(2.6),
-        duration: 0.34,
-        ease: easeOutCubic,
-        apply: (v) => ring.scale.setFrom(v),
-      ),
-    );
-    vfx.tweens.addScalar(
-      ScalarTween(
-        from: 0.95,
-        to: 0.0,
-        duration: 0.34,
-        apply: (a) => ringMat.albedoColor = const ui.Color(
-          0xFFFFFFFF,
-        ).withValues(alpha: a),
-      ),
-    );
-    final flashMat = UnlitMaterial(albedoColor: const ui.Color(0xFFFFFFFF));
-    final flash = MeshComponent(
-      mesh: PlaneMesh(size: Vector2(1, 1), material: flashMat),
-      position: at + Vector3(0, 0.12, 0),
-      rotation: Quaternion.euler(0, 1.5707963, 0),
-    );
-    vfx.spawnTransient(flash, ttl: 0.22);
-    vfx.tweens.addVector(
-      Vector3Tween(
-        from: Vector3.all(0.25),
-        to: Vector3.all(1.5),
-        duration: 0.22,
-        ease: easeOutCubic,
-        apply: (v) => flash.scale.setFrom(v),
-      ),
-    );
-    vfx.tweens.addScalar(
-      ScalarTween(
-        from: 0.9,
-        to: 0.0,
-        duration: 0.22,
-        apply: (a) => flashMat.albedoColor = const ui.Color(
-          0xFFFFFFFF,
-        ).withValues(alpha: a),
-      ),
-    );
-    vfx.particles.burst(
-      origin: at + Vector3(0, 0.1, 0),
-      color: const ui.Color(0xFFE9FBFF),
-      count: 18,
-      speed: 2.4,
-      life: 0.45,
-      size: 0.08,
-    );
-  }
+  /// 送墓落地：清白闪亮（实现见 [ZoneEffects]）。
+  void playGraveLanding(Vector3 at) => _effects.playGraveLanding(at);
 
   /// 直接清场（新对局/离房）。
   void clearAll() {

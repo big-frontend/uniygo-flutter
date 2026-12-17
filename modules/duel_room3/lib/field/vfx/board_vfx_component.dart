@@ -102,12 +102,10 @@ const _cyberSummonColors = {
 /// 与 `duelBoardProvider` 对应的场地/卡牌动效组件：
 /// 召唤门、攻击光束/命中、送墓落地、卡组顶脉冲、抽牌/移牌飞行。
 class BoardVfxComponent extends Component3D {
-  BoardVfxComponent({required this.runtime});
+  BoardVfxComponent();
 
-  final VfxRuntime runtime;
-
-  TweenEngine3D get tweens => runtime.tweens;
-  ParticleSystem3D get particles => runtime.particles;
+  TweenEngine3D get tweens => VfxRuntime.instance.tweens;
+  ParticleSystem3D get particles => VfxRuntime.instance.particles;
 
   /// 飞行中的卡面（只用于逐帧做「卡图上边朝屏幕上方」的 yaw）。
   final List<_FlightVisual> _flightVisuals = [];
@@ -116,9 +114,10 @@ class BoardVfxComponent extends Component3D {
     Component3D component, {
     required double ttl,
     void Function()? onDone,
-  }) => runtime.spawnTransient(component, ttl: ttl, onDone: onDone);
+  }) => VfxRuntime.instance.spawnTransient(component, ttl: ttl, onDone: onDone);
 
-  void _after(double delay, void Function() fn) => runtime.after(delay, fn);
+  void _after(double delay, void Function() fn) =>
+      VfxRuntime.instance.after(delay, fn);
 
   /// 场上交换（MSG_SWAP）：场地中心闪光爆发。
   void playFieldSwap() {
@@ -759,7 +758,7 @@ class BoardVfxComponent extends Component3D {
   @override
   void update(double dt) {
     _updateBattlePanels(dt);
-    final camPos = runtime.camera.position;
+    final camPos = VfxRuntime.instance.camera.position;
     for (final visual in _flightVisuals) {
       if (visual.done || !visual.faceCamera) continue;
       final p = visual.card.position;
@@ -1011,7 +1010,7 @@ class BoardVfxComponent extends Component3D {
   /// 推进战斗信息牌时间轴并让每块牌各自朝相机（billboard）。
   void _updateBattlePanels(double dt) {
     _panelTweens.tick(dt);
-    final camPos = runtime.camera.position;
+    final camPos = VfxRuntime.instance.camera.position;
     // billboard：**每块牌各自**转向相机。两块牌在同一世界的不同位置，
     // 与相机的连线方向不同，共用一个朝向会让其中一块明显侧倾。
     for (final panel in _panels) {

@@ -1,15 +1,14 @@
 import 'dart:math' as math;
 
-import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
 import '../util/camera_viewport_layout.dart';
-import '../duel_field_game.dart' show cameraHudInsetsFor;
 
 /// 沉浸式相机：自适应 fit、双指缩放/平移、滚轮缩放与坐标换算。
-mixin DuelFieldCameraMixin on FlameGame implements ScaleDetector, ScrollDetector {
+mixin DuelFieldCameraMixin on FlameGame
+    implements ScaleDetector, ScrollDetector {
   /// 视口四周需为 HUD 预留的空间。
   EdgeInsets get viewPadding;
 
@@ -39,6 +38,14 @@ mixin DuelFieldCameraMixin on FlameGame implements ScaleDetector, ScrollDetector
 
   /// 手牌栏重排（布局参数变化时）。
   void relayoutHandBars();
+
+  static const double _topReserved = 96.0;
+  static const double _bottomReserved = 96.0;
+
+  EdgeInsets cameraHudInsetsFor({required bool hudVisible}) {
+    if (!hudVisible) return EdgeInsets.zero;
+    return EdgeInsets.only(top: _topReserved, bottom: _bottomReserved);
+  }
 
   void applyImmersiveCamera() {
     final insets = cameraHudInsetsFor(hudVisible: true);

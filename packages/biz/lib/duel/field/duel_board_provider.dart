@@ -833,18 +833,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     }
   }
 
-  /// 本地洗切自己的手牌（纯展示层：重排本地手牌顺序，不发服务端协议——
-  /// 牌序由服务端维护，本地重排仅影响己方显示）。
-  ///
-  /// 洗牌抖动信号（handShuffleCount/Player）属 shuffle，由编排层补发。
-  bool shuffleSelfHand() {
-    if (state.selfHand.length < 2) return false;
-    final shuffled = [...state.selfHand]..shuffle();
-    _log.addLog('洗切了手牌。', player: state.myController);
-    state = state.copyWith(selfHand: shuffled);
-    return true;
-  }
-
   /// 按消息内容把卡片更新写回到对应区域。
   ///
   /// [fallback] 用于怪兽区整区快照重建时回退快照里不包含的字段

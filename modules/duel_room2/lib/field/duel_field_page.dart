@@ -487,7 +487,6 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
                 _activeAttack!,
               ),
             _buildCancelButton(),
-            _buildHandShuffleButton(),
             _buildHud(isMyTurn),
             if (multiCardKey != null)
               _buildMultiCardInspector(
@@ -640,24 +639,6 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
     );
   }
 
-  /// 洗切手牌按钮：本地重排己方手牌并播放抖动动画（纯展示层）。
-  ///
-  /// 重排手牌（board）与播放抖动（effect）分属两个子 notifier，必须经
-  /// 编排层按「事实先、表现后」分发，不能在这里各调一次。
-  Widget _buildHandShuffleButton() {
-    final canShuffle = _board.selfHand.length >= 2;
-    return Positioned(
-      bottom: 104,
-      left: 16,
-      child: Tooltip(
-        message: '洗切手牌',
-        child: IconButton.filled(
-          onPressed: canShuffle ? _boardN.shuffleSelfHand : null,
-          icon: const Icon(Icons.shuffle),
-        ),
-      ),
-    );
-  }
 
   Widget _buildHud(bool isMyTurn) {
     return DuelFieldHud(
