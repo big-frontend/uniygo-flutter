@@ -10,7 +10,7 @@ import 'package:flame_3d/resources.dart';
 import '../../../theme/cyber_palette.dart';
 import '../../models/field_layout.dart';
 import '../../util/glow_paint.dart';
-import '../texture_plane_component.dart';
+import '../card/texture_plane_component.dart';
 
 /// 卡位描边的世界厚度（见 `ZoneGridComponent` 的说明：亚像素观感）。
 const double zoneFrameThickness = 0.006;

@@ -49,11 +49,11 @@ import 'package:duel_room1/field/widgets/menus/action_menu.dart';
 import 'package:duel_room1/field/widgets/menus/action_popover.dart';
 import 'package:duel_room1/field/widgets/menus/phase_action_menu.dart';
 import 'package:duel_room1/field/widgets/turn_order_hint.dart';
+import 'package:duel_room1/field/widgets/phase_banner.dart';
 import 'package:duel_room1/platform/platform_adaptive.dart';
 import 'package:duel_room1/duel_room_exit.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 
-import 'components/hand_fan/hand.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
 
@@ -102,6 +102,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   // 先后攻提示：进入场地页时居中短暂展示一次。
   bool _showTurnOrderHint = false;
   bool _isFirstTurn = false;
+
+  /// 当前要播的阶段过场（MSG_NEW_PHASE / status.phase 变化触发）。
+  DuelPhase? _bannerPhase;
+  Timer? _bannerTimer;
 
   // 战场四个子状态 + 跨状态控制器的便捷访问；读取经 ref.read，
   // 重建由 build 里的 ref.watch / initState 的订阅驱动。
@@ -166,6 +170,23 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     if (widget.isInDuel) {
       _flameGame?.resumePendingDrawFlights();
     }
+  }
+
+  @override
+  void dispose() {
+    _bannerTimer?.cancel();
+    super.dispose();
+  }
+
+  /// 播一次阶段过场；只在阶段变化且处于对局中时触发。
+  void _playBanner(DuelPhase phase) {
+    if (!mounted || phase == DuelPhase.idle) return;
+    _bannerTimer?.cancel();
+    setState(() => _bannerPhase = phase);
+    _bannerTimer = Timer(PhaseBanner.duration, () {
+      if (!mounted) return;
+      setState(() => _bannerPhase = null);
+    });
   }
 
   /// 进入场地页后读取先后攻信息，居中弹出一次提示。
@@ -300,6 +321,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       final isFirst = room.isFirstTurn;
       if (isFirst == null || room.selfType == PlayerType.observer) return;
       _revealTurnOrderHint(isFirst);
+    });
+    ref.listen(duelStatusProvider.select((s) => s.phase), (prev, next) {
+      if (!widget.isInDuel || prev == next || next == DuelPhase.idle) return;
+      _playBanner(next);
     });
 
     // 任一子状态变更都触发重建（等价原 ChangeNotifier 全量通知），
@@ -563,6 +588,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
                 ),
               ),
             ),
+          ),
+        if (_bannerPhase != null)
+          PhaseBanner(
+            key: const ValueKey('duel_phase_banner'),
+            phase: _bannerPhase!,
           ),
       ],
     );

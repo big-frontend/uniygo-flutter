@@ -150,14 +150,10 @@ class PositionSelector extends StatelessWidget {
       showCodeFallback: false,
     );
     if (!isDefense) return child;
-    return Transform.rotate(
-      angle: math.pi / 2,
-      child: SizedBox(
-        width: cardHeight * 0.74,
-        height: cardWidth * 0.74,
-        child: FittedBox(fit: BoxFit.contain, child: child),
-      ),
-    );
+    // 用 RotatedBox 真正交换布局宽高（132×92），再交给外层 FittedBox
+    // 等比缩放；不要用 Transform.rotate + 固定小 SizedBox + 二次 FittedBox，
+    // 那会把守备预览压成很小的一张（实际布局仍按 92×132，再乘 0.74）。
+    return RotatedBox(quarterTurns: 1, child: child);
   }
 }
 

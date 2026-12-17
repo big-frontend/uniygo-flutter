@@ -23,6 +23,13 @@ class TexturePlaneComponent extends MeshComponent {
     );
   }
 
+  /// 供专用子类（如 CardBadge）复用同一 Mesh/材质/加载生命周期。
+  TexturePlaneComponent.custom({
+    required Vector2 size,
+    required Vector3 position,
+    required UnlitMaterial material,
+  }) : this._(material, position, PlaneMesh(size: size, material: material));
+
   TexturePlaneComponent._(this._material, Vector3 position, Mesh mesh)
     : super(mesh: mesh, position: position, scale: Vector3.zero());
 
@@ -32,6 +39,7 @@ class TexturePlaneComponent extends MeshComponent {
   int _revision = 0;
   bool _visible = false;
   double _opacity = 1;
+  bool _hasTexture = false;
 
   bool get visible => _visible;
 
@@ -42,6 +50,8 @@ class TexturePlaneComponent extends MeshComponent {
   void show(Future<ImageTexture> Function() loader) {
     _loader = loader;
     _visible = true;
+    _hasTexture = false;
+    _applyOpacity();
     _applyVisibility();
     final revision = ++_revision;
     // 不要求已挂载：槽位短码在 onLoad 期间就 show，此时组件还没 add，
@@ -53,6 +63,7 @@ class TexturePlaneComponent extends MeshComponent {
   void hide() {
     _visible = false;
     _loader = null;
+    _hasTexture = false;
     _revision++;
     _applyVisibility();
   }
@@ -60,6 +71,8 @@ class TexturePlaneComponent extends MeshComponent {
   /// 热重载后重新取贴图（保持当前显隐）。
   void reload() {
     if (!_visible || _loader == null) return;
+    _hasTexture = false;
+    _applyOpacity();
     final revision = ++_revision;
     _load(revision);
   }
@@ -77,6 +90,7 @@ class TexturePlaneComponent extends MeshComponent {
     loader()
         .then((texture) {
           if (revision != _revision || !_visible) return;
+          _hasTexture = true;
           _material.albedoTexture = texture;
           _applyOpacity();
         })
@@ -91,9 +105,7 @@ class TexturePlaneComponent extends MeshComponent {
 
   void _applyOpacity() {
     _material.albedoColor =
-        (_material.albedoTexture == null
-                ? const ui.Color(0x00000000)
-                : const ui.Color(0xFFFFFFFF))
+        (!_hasTexture ? const ui.Color(0x00000000) : const ui.Color(0xFFFFFFFF))
             .withValues(alpha: _opacity);
   }
 
@@ -102,7 +114,7 @@ class TexturePlaneComponent extends MeshComponent {
     await super.onLoad();
     _applyVisibility();
     _applyOpacity();
-    if (_visible && _loader != null && _material.albedoTexture == null) {
+    if (_visible && _loader != null && !_hasTexture) {
       _load(_revision);
     }
   }

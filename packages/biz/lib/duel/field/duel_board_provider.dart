@@ -147,6 +147,10 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       battlePresentation: null,
       lastAttackFrom: null,
       lastAttackTo: null,
+      effectTargetKeys: const {},
+      cardLinks: const {},
+      relationEvent: null,
+      relationTick: 0,
     );
   }
 
@@ -158,6 +162,10 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       battlePresentation: null,
       lastAttackFrom: null,
       lastAttackTo: null,
+      effectTargetKeys: const {},
+      cardLinks: const {},
+      relationEvent: null,
+      relationTick: 0,
     );
   }
 
@@ -415,6 +423,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       oppGrave: oppGrave,
       oppRemoved: oppRemoved,
     );
+    state = _pruneRelations(state);
     return (selfLp: selfLp, opponentLp: opponentLp);
   }
 
@@ -489,6 +498,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       );
       next = next.copyWith(cardMoveEvent: event, cardMoveTick: event.id);
     }
+    next = _pruneRelations(next);
     state = next;
     return isOpponentDeckToHand ? msg.to.controller : null;
   }
@@ -602,6 +612,121 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   /// MSG_SWAP：场上交换（位置变化由后续 MOVE 体现，这里只推「抖一下」）。
   void emitSwap() {
     state = state.copyWith(swapTick: state.swapTick + 1);
+  }
+
+  // ───────────────────────── 对象 / 装备关系反馈 ─────────────────────────
+
+  String _relationKeyOf(CardLocation loc) =>
+      state.fieldCardKey(loc.controller, loc.location, loc.sequence);
+
+  /// 清掉 source/target 已经不在场上的关系，避免残留连线/目标环。
+  DuelBoardState _pruneRelations(DuelBoardState next) {
+    final validKeys = next.fieldCards.keys.toSet();
+    final targets = next.effectTargetKeys
+        .where(validKeys.contains)
+        .toSet();
+    final links = next.cardLinks
+        .where(
+          (link) =>
+              validKeys.contains(link.sourceKey) &&
+              validKeys.contains(link.targetKey),
+        )
+        .toSet();
+    if (targets.length == next.effectTargetKeys.length &&
+        links.length == next.cardLinks.length) {
+      return next;
+    }
+    return next.copyWith(effectTargetKeys: targets, cardLinks: links);
+  }
+
+  void _emitRelationEvent(DuelRelationEventType type, List<String> targets, {
+    String? sourceKey,
+  }) {
+    final id = state.relationTick + 1;
+    state = state.copyWith(
+      relationTick: id,
+      relationEvent: DuelRelationEvent(
+        id: id,
+        type: type,
+        sourceKey: sourceKey,
+        targetKeys: targets,
+      ),
+    );
+  }
+
+  /// MSG_BECOME_TARGET：多张卡成为效果对象。
+  void applyBecomeTarget(MsgBecomeTarget msg) {
+    final keys = msg.locations.map(_relationKeyOf).toList();
+    if (keys.isEmpty) return;
+    state = state.copyWith(
+      effectTargetKeys: {...state.effectTargetKeys, ...keys},
+    );
+    _emitRelationEvent(DuelRelationEventType.becomeTarget, keys);
+  }
+
+  /// MSG_CARD_TARGET：source 与 target 建立取对象关系。
+  void applyCardTarget(MsgCardTarget msg) {
+    final sourceKey = _relationKeyOf(msg.source);
+    final targetKey = _relationKeyOf(msg.target);
+    final link = DuelCardLink(
+      kind: DuelCardLinkKind.cardTarget,
+      sourceKey: sourceKey,
+      targetKey: targetKey,
+    );
+    state = state.copyWith(
+      cardLinks: {...state.cardLinks, link},
+      effectTargetKeys: {...state.effectTargetKeys, targetKey},
+    );
+    _emitRelationEvent(
+      DuelRelationEventType.cardTarget,
+      [targetKey],
+      sourceKey: sourceKey,
+    );
+  }
+
+  /// MSG_CANCEL_TARGET：取消 source 到 target 的取对象关系。
+  void applyCancelTarget(MsgCancelTarget msg) {
+    final sourceKey = _relationKeyOf(msg.source);
+    final targetKey = _relationKeyOf(msg.target);
+    final link = DuelCardLink(
+      kind: DuelCardLinkKind.cardTarget,
+      sourceKey: sourceKey,
+      targetKey: targetKey,
+    );
+    final links = {...state.cardLinks}..remove(link);
+    final targets = {...state.effectTargetKeys}..remove(targetKey);
+    state = state.copyWith(cardLinks: links, effectTargetKeys: targets);
+    _emitRelationEvent(
+      DuelRelationEventType.cancelTarget,
+      [targetKey],
+      sourceKey: sourceKey,
+    );
+  }
+
+  /// MSG_EQUIP：装备卡 source 装备到 target（同来源旧装备关系覆盖）。
+  void applyEquip(MsgEquip msg) {
+    final sourceKey = _relationKeyOf(msg.source);
+    final targetKey = _relationKeyOf(msg.target);
+    final links = state.cardLinks
+        .where(
+          (link) =>
+              !(link.kind == DuelCardLinkKind.equip &&
+                  link.sourceKey == sourceKey),
+        )
+        .toSet()
+      ..add(
+        DuelCardLink(
+          kind: DuelCardLinkKind.equip,
+          sourceKey: sourceKey,
+          targetKey: targetKey,
+        ),
+      );
+    state = state.copyWith(cardLinks: links);
+    _emitRelationEvent(
+      DuelRelationEventType.equip,
+      [targetKey],
+      sourceKey: sourceKey,
+    );
   }
 
   /// MSG_SWAP_GRAVE_DECK：墓地与卡组交换（[player] 的一对区域之间飞牌）。

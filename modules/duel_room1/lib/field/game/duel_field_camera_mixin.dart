@@ -33,6 +33,33 @@ mixin DuelFieldCameraMixin on FlameGame
   static const double _minZoom = 0.1;
   static const double _maxZoom = 2.6;
 
+  // ── 事件震屏（交换 / Match Kill 等）──
+  double _shakeIntensity = 0;
+  double _shakeElapsed = 0;
+  double _shakeDuration = 0;
+  int _shakeSerial = 0;
+
+  /// 触发一次短促震屏；intensity 为世界坐标下的最大偏移。
+  void shakeCamera({double intensity = 10, double duration = 0.25}) {
+    if (intensity <= 0 || duration <= 0) return;
+    _shakeIntensity = intensity;
+    _shakeDuration = duration;
+    _shakeElapsed = 0;
+    _shakeSerial++;
+  }
+
+  /// 每帧推进震屏；由宿主 [DuelFieldGame.update] 调用。
+  void tickCameraShake(double dt) {
+    if (_shakeDuration <= 0) return;
+    _shakeElapsed += dt;
+    if (_shakeElapsed >= _shakeDuration) {
+      _shakeDuration = 0;
+      _shakeElapsed = 0;
+      _shakeIntensity = 0;
+    }
+    applyUserTransform();
+  }
+
   /// 锚点重算回调（相机变化后由宿主刷新）。
   void emitAnchors();
 
@@ -81,7 +108,15 @@ mixin DuelFieldCameraMixin on FlameGame
       maxZoom: _maxZoom,
     );
     camera.viewfinder.zoom = zoom;
-    camera.viewfinder.position = _fitCenter - _panScreen / zoom;
+    final position = _fitCenter - _panScreen / zoom;
+    if (_shakeDuration > 0) {
+      final remaining = (1 - _shakeElapsed / _shakeDuration).clamp(0.0, 1.0);
+      final amp = _shakeIntensity * remaining;
+      final phase = _shakeElapsed * 68 + _shakeSerial * 1.7;
+      position.x += math.sin(phase * 1.7) * amp;
+      position.y += math.cos(phase * 2.3) * amp;
+    }
+    camera.viewfinder.position = position;
   }
 
   @override

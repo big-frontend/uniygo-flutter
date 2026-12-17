@@ -6,13 +6,14 @@ import 'package:cardlive/cardlive.dart';
 
 import '../components/board/board_component.dart';
 import '../components/center_timer_component.dart';
-import '../components/hand_fan/hand.dart';
 import '../components/hand_fan/hand_fan_component.dart';
 import '../components/lp/lp_component.dart';
 import '../components/phase_rail/phase_rail_component.dart';
 import '../components/player_status/player_status_card_component.dart';
 import '../components/zone/zone_grid_component.dart';
 import '../vfx/battle_presentation_component.dart';
+import '../vfx/field_feedback_component.dart';
+import '../vfx/field_relation_overlay.dart';
 
 /// 场地/HUD 组件装配与可见性（参照 r3 DuelSceneMixin 收敛场景装配）。
 ///
@@ -31,8 +32,8 @@ mixin FieldSceneMixin on FlameGame {
   bool Function()? get isPhaseLampEnabled;
   VoidCallback? get onSurrenderTap;
   bool Function()? get isSurrenderEnabled;
-  HandSnapshot get selfHandView;
-  HandSnapshot get oppHandView;
+  /// 把当前手牌显示状态推给刚装配的双方手牌组件（由 game 实现）。
+  void syncHandFans();
   Rect get safeRect;
   EdgeInsets get viewPadding;
 
@@ -47,6 +48,10 @@ mixin FieldSceneMixin on FlameGame {
   late ZoneGridComponent fieldCardsComponent;
   late PhaseRailComponent phaseRailComponent;
   late BattlePresentationComponent battlePresentationComponent;
+  late FieldFeedbackComponent fieldFeedbackComponent;
+  late FieldRelationOverlay fieldRelationOverlay;
+  late PlayerStatusCardComponent selfStatusComponent;
+  late PlayerStatusCardComponent oppStatusComponent;
   late LpComponent selfLpComponent;
   late LpComponent oppoLpComponent;
   SummonQueueDriver summonDriver = SummonQueueDriver(priority: 25);
@@ -77,19 +82,22 @@ mixin FieldSceneMixin on FlameGame {
     };
     selfLpComponent = LpComponent(anchor: Vector2.zero());
     oppoLpComponent = LpComponent(anchor: Vector2.zero());
+    oppStatusComponent = PlayerStatusCardComponent(isSelf: false);
+    selfStatusComponent = PlayerStatusCardComponent(isSelf: true);
+    fieldFeedbackComponent = FieldFeedbackComponent();
     camera.viewport.addAll([handFanOppComponent, handFanSelfComponent]);
     camera.viewport.addAll([
-      PlayerStatusCardComponent(isSelf: false),
-      PlayerStatusCardComponent(isSelf: true),
+      oppStatusComponent,
+      selfStatusComponent,
       selfLpComponent,
       oppoLpComponent,
+      fieldFeedbackComponent,
     ]);
     _sceneReady = true;
     relayoutHandBars();
     handFanSelfComponent.barVisible = handBarsVisible;
     handFanOppComponent.barVisible = handBarsVisible;
-    handFanSelfComponent.applySnapshot(selfHandView);
-    handFanOppComponent.applySnapshot(oppHandView);
+    syncHandFans();
     world.add(BoardComponent());
     fieldCardsComponent = ZoneGridComponent();
     fieldCardsComponent.onCardSelect = (card, code) {
@@ -105,6 +113,8 @@ mixin FieldSceneMixin on FlameGame {
     fieldCardsComponent.rebuild();
     battlePresentationComponent = BattlePresentationComponent();
     world.add(battlePresentationComponent);
+    fieldRelationOverlay = FieldRelationOverlay();
+    world.add(fieldRelationOverlay);
     world.add(summonDriver);
     phaseRailComponent = PhaseRailComponent();
     phaseRailComponent.onTap = () {
@@ -130,6 +140,9 @@ mixin FieldSceneMixin on FlameGame {
   void setHandBarsVisible(bool visible) {
     if (_handBarsVisible == visible) return;
     _handBarsVisible = visible;
+    // 页面在 GameWidget 挂载前就会调用本方法设置初始可见性；此时场景尚未
+    // 装配完成，late 组件还未初始化。只记录状态，等 assembleScene() 应用。
+    if (!_sceneReady) return;
     handFanSelfComponent.barVisible = visible;
     handFanOppComponent.barVisible = visible;
     if (!hasLayout) return;

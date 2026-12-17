@@ -249,4 +249,180 @@ void main() {
       sub.close();
     });
   });
+
+  group('对象 / 装备关系反馈状态', () {
+    setUp(() {
+      move(100, loc(0, CARD_ZONE_HAND, 0), loc(0, CARD_ZONE_MZONE, 0));
+      move(200, loc(1, CARD_ZONE_HAND, 0), loc(1, CARD_ZONE_MZONE, 1));
+      move(300, loc(0, CARD_ZONE_HAND, 1), loc(0, CARD_ZONE_SZONE, 0));
+    });
+
+    test('BECOME_TARGET 写入目标集合并产生事件 tick', () {
+      final notifier = container.read(duelBoardProvider.notifier);
+      notifier.applyBecomeTarget(
+        const MsgBecomeTarget(
+          count: 1,
+          locations: [
+            CardLocation(
+              controller: 1,
+              location: CARD_ZONE_MZONE,
+              sequence: 1,
+              position: 0,
+            ),
+          ],
+        ),
+      );
+      final state = board();
+      expect(state.effectTargetKeys, contains('1_4_1'));
+      expect(state.relationEvent?.type, DuelRelationEventType.becomeTarget);
+      expect(state.relationEvent?.targetKeys, ['1_4_1']);
+      expect(state.relationTick, 1);
+    });
+
+    test('CARD_TARGET 建立带来源的取对象关系并标记目标', () {
+      final notifier = container.read(duelBoardProvider.notifier);
+      notifier.applyCardTarget(
+        const MsgCardTarget(
+          source: CardLocation(
+            controller: 0,
+            location: CARD_ZONE_MZONE,
+            sequence: 0,
+            position: 0,
+          ),
+          target: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_MZONE,
+            sequence: 1,
+            position: 0,
+          ),
+        ),
+      );
+      final state = board();
+      expect(
+        state.cardLinks,
+        contains(
+          const DuelCardLink(
+            kind: DuelCardLinkKind.cardTarget,
+            sourceKey: '0_4_0',
+            targetKey: '1_4_1',
+          ),
+        ),
+      );
+      expect(state.effectTargetKeys, contains('1_4_1'));
+      expect(state.relationEvent?.sourceKey, '0_4_0');
+      expect(state.relationEvent?.type, DuelRelationEventType.cardTarget);
+    });
+
+    test('EQUIP 和 CANCEL_TARGET 更新关系集合', () {
+      final notifier = container.read(duelBoardProvider.notifier);
+      notifier.applyEquip(
+        const MsgEquip(
+          source: CardLocation(
+            controller: 0,
+            location: CARD_ZONE_SZONE,
+            sequence: 0,
+            position: 0,
+          ),
+          target: CardLocation(
+            controller: 0,
+            location: CARD_ZONE_MZONE,
+            sequence: 0,
+            position: 0,
+          ),
+        ),
+      );
+      expect(
+        board().cardLinks,
+        contains(
+          const DuelCardLink(
+            kind: DuelCardLinkKind.equip,
+            sourceKey: '0_8_0',
+            targetKey: '0_4_0',
+          ),
+        ),
+      );
+      expect(board().relationEvent?.type, DuelRelationEventType.equip);
+
+      notifier.applyCardTarget(
+        const MsgCardTarget(
+          source: CardLocation(
+            controller: 0,
+            location: CARD_ZONE_MZONE,
+            sequence: 0,
+            position: 0,
+          ),
+          target: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_MZONE,
+            sequence: 1,
+            position: 0,
+          ),
+        ),
+      );
+      notifier.applyCancelTarget(
+        const MsgCancelTarget(
+          source: CardLocation(
+            controller: 0,
+            location: CARD_ZONE_MZONE,
+            sequence: 0,
+            position: 0,
+          ),
+          target: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_MZONE,
+            sequence: 1,
+            position: 0,
+          ),
+        ),
+      );
+      expect(
+        board().cardLinks.any(
+          (link) =>
+              link.kind == DuelCardLinkKind.cardTarget &&
+              link.sourceKey == '0_4_0',
+        ),
+        isFalse,
+      );
+      expect(board().relationEvent?.type, DuelRelationEventType.cancelTarget);
+    });
+
+    test('卡片离场后自动清理失效的目标和连线', () {
+      final notifier = container.read(duelBoardProvider.notifier);
+      notifier.applyBecomeTarget(
+        const MsgBecomeTarget(
+          count: 1,
+          locations: [
+            CardLocation(
+              controller: 1,
+              location: CARD_ZONE_MZONE,
+              sequence: 1,
+              position: 0,
+            ),
+          ],
+        ),
+      );
+      notifier.applyCardTarget(
+        const MsgCardTarget(
+          source: CardLocation(
+            controller: 0,
+            location: CARD_ZONE_MZONE,
+            sequence: 0,
+            position: 0,
+          ),
+          target: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_MZONE,
+            sequence: 1,
+            position: 0,
+          ),
+        ),
+      );
+      move(200, loc(1, CARD_ZONE_MZONE, 1), loc(1, CARD_ZONE_GRAVE, 0));
+      expect(board().effectTargetKeys, isNot(contains('1_4_1')));
+      expect(
+        board().cardLinks.any((link) => link.targetKey == '1_4_1'),
+        isFalse,
+      );
+    });
+  });
 }

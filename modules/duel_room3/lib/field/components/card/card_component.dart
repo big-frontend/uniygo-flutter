@@ -4,12 +4,12 @@ import 'dart:ui' as ui;
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
+import 'package:biz/components/card_image3d.dart';
 
 import '../../models/field_layout.dart';
-import '../../util/card_texture_cache.dart';
 import '../../util/raycast_3d.dart';
-import '../texture_plane_component.dart';
-import 'card_badges.dart';
+import 'texture_plane_component.dart';
+import 'card_badge.dart';
 
 /// 单张场上卡的**纯 UI**：只回答「这张卡画成什么样」。
 ///
@@ -41,6 +41,44 @@ class CardComponent extends Component3D {
     this._overlayCount = 0,
     this._upright = false,
   }) {
+    _chainBadge = CardBadge(
+      size: Vector2(CardBadge.chainW, CardBadge.chainH),
+      position: Vector3(
+        -Field3DLayout.cardW / 2 + CardBadge.chainW / 2 + 0.02,
+        0.004,
+        -Field3DLayout.cardH / 2 + CardBadge.chainH / 2 + 0.02,
+      ),
+    );
+    _alertBadge = CardBadge(
+      size: Vector2.all(CardBadge.alertSize),
+      position: Vector3(
+        Field3DLayout.cardW / 2 - CardBadge.alertSize / 2 - 0.02,
+        0.004,
+        -Field3DLayout.cardH / 2 + CardBadge.alertSize / 2 + 0.02,
+      ),
+    );
+    _countBadge = CardBadge(
+      size: Vector2(CardBadge.countW, CardBadge.countH),
+      position: Vector3(
+        Field3DLayout.cardW / 2 - CardBadge.countW / 2 - 0.02,
+        0.004,
+        Field3DLayout.cardH / 2 - CardBadge.countH / 2 - 0.02,
+      ),
+    );
+    _counterBadge = CardBadge(
+      size: Vector2(CardBadge.counterW, CardBadge.counterH),
+      position: Vector3(
+        -Field3DLayout.cardW / 2 + CardBadge.counterW / 2 + 0.02,
+        0.004,
+        Field3DLayout.cardH / 2 - CardBadge.counterH / 2 - 0.02,
+      ),
+    );
+    _faceImage = CardImage3D(
+      code: _code,
+      faceDown: _faceDown,
+      width: Field3DLayout.cardW,
+      height: Field3DLayout.cardH,
+    );
     // 竖立：绕 **X** 轴 +90°，让卡面法线从 +Y 转到 +Z。
     // euler 的参数顺序是 (yaw=Y, pitch=X, roll=Z)，所以写第 2 个参数；
     // 写成 euler(pi/2, 0, 0) 是绕 Y 转（原地打了个转，卡面仍然平躺）。
@@ -91,10 +129,8 @@ class CardComponent extends Component3D {
   bool _chainNegated = false;
   bool _alert = false;
 
-  /// 卡面材质（表侧卡图 / 里侧卡背）。
-  final UnlitMaterial _faceMaterial = UnlitMaterial(
-    albedoColor: const ui.Color(0xFF8A93A8),
-  );
+  /// 卡面图片组件（表侧卡图 / 里侧卡背的纹理加载与材质）。
+  late final CardImage3D _faceImage;
 
   /// 边框材质：常态近黑（读作卡的厚度），可选中时换成高亮青。
   ///
@@ -104,41 +140,11 @@ class CardComponent extends Component3D {
   /// 边不符）。无光照之后这两个问题一起消失，还省一批 uniform 上传。
   final UnlitMaterial _frameMaterial = UnlitMaterial(albedoColor: _frameIdle);
 
-  /// 角标：左上连锁、右上提醒、右下数量。贴图来源由卡体按状态注入。
-  final TexturePlaneComponent _chainBadge = TexturePlaneComponent(
-    size: Vector2(CardBadges.chainW, CardBadges.chainH),
-    position: Vector3(
-      -Field3DLayout.cardW / 2 + CardBadges.chainW / 2 + 0.02,
-      0.004,
-      -Field3DLayout.cardH / 2 + CardBadges.chainH / 2 + 0.02,
-    ),
-  );
-  final TexturePlaneComponent _alertBadge = TexturePlaneComponent(
-    size: Vector2.all(CardBadges.alertSize),
-    position: Vector3(
-      Field3DLayout.cardW / 2 - CardBadges.alertSize / 2 - 0.02,
-      0.004,
-      -Field3DLayout.cardH / 2 + CardBadges.alertSize / 2 + 0.02,
-    ),
-  );
-  final TexturePlaneComponent _countBadge = TexturePlaneComponent(
-    size: Vector2(CardBadges.countW, CardBadges.countH),
-    position: Vector3(
-      Field3DLayout.cardW / 2 - CardBadges.countW / 2 - 0.02,
-      0.004,
-      Field3DLayout.cardH / 2 - CardBadges.countH / 2 - 0.02,
-    ),
-  );
-
-  /// 左下角指示物总数（金色）。
-  final TexturePlaneComponent _counterBadge = TexturePlaneComponent(
-    size: Vector2(CardBadges.counterW, CardBadges.counterH),
-    position: Vector3(
-      -Field3DLayout.cardW / 2 + CardBadges.counterW / 2 + 0.02,
-      0.004,
-      Field3DLayout.cardH / 2 - CardBadges.counterH / 2 - 0.02,
-    ),
-  );
+  /// 四枚角标各自是独立的 [CardBadge] Component3D。
+  late final CardBadge _chainBadge;
+  late final CardBadge _alertBadge;
+  late final CardBadge _countBadge;
+  late final CardBadge _counterBadge;
 
   final List<MeshComponent> _overlaySlabs = [];
   final List<UnlitMaterial> _overlayMaterials = [];
@@ -156,6 +162,7 @@ class CardComponent extends Component3D {
   final UnlitMaterial _overlayMaterial = UnlitMaterial(
     albedoColor: const ui.Color(0xFFA8ECFF),
   );
+  bool _hasOverlayTexture = false;
 
   static const ui.Color _frameIdle = ui.Color(0xFF161B28);
   static const ui.Color _frameSelectable = ui.Color(0xFF22E6FF);
@@ -204,11 +211,7 @@ class CardComponent extends Component3D {
   double get opacity => _opacity;
 
   void _applyOpacity() {
-    _faceMaterial.albedoColor =
-        (_faceMaterial.albedoTexture == null
-                ? const ui.Color(0xFF8A93A8)
-                : const ui.Color(0xFFFFFFFF))
-            .withValues(alpha: _opacity);
+    _faceImage.opacity = _opacity;
     _applyFrameColor();
     _chainBadge.opacity = _opacity;
     _alertBadge.opacity = _opacity;
@@ -226,7 +229,7 @@ class CardComponent extends Component3D {
     if (code == _code && faceDown == _faceDown) return;
     _code = code;
     _faceDown = faceDown;
-    _loadFace();
+    _faceImage.setFace(code: code, faceDown: faceDown);
   }
 
   /// 从卡背翻到卡面：起步先显卡背，中途（t=0.5）换面，再展开。
@@ -241,7 +244,7 @@ class CardComponent extends Component3D {
     // 起步必须是卡背，才有「翻出来」的观感（顶卡此前通常已是卡面）。
     if (!_faceDown) {
       _faceDown = true;
-      _loadFace();
+      _faceImage.setFace(code: _code, faceDown: true);
     }
     _body.scale.setFrom(Vector3(1, 1, 1));
   }
@@ -276,7 +279,7 @@ class CardComponent extends Component3D {
 
   /// 右下角数量（牌堆剩余 / 素材数）；null = 隐藏。
   ///
-  /// 数字直接烘成贴图（[CardBadges.count]），按数值缓存，换数字才重烘。
+  /// 数字直接烘成贴图（[CardBadge.count]），按数值缓存，换数字才重烘。
   set count(int? value) {
     final v = value == null || value < 0 ? null : value;
     if (v == _count) return;
@@ -284,7 +287,7 @@ class CardComponent extends Component3D {
     if (v == null) {
       _countBadge.hide();
     } else {
-      _countBadge.show(() => CardBadges.count(v));
+      _countBadge.show(() => CardBadge.count(v));
     }
   }
 
@@ -308,9 +311,7 @@ class CardComponent extends Component3D {
     if (sequence == null) {
       _chainBadge.hide();
     } else {
-      _chainBadge.show(
-        () => CardBadges.chain(sequence, negated: _chainNegated),
-      );
+      _chainBadge.show(() => CardBadge.chain(sequence, negated: _chainNegated));
     }
   }
 
@@ -322,7 +323,7 @@ class CardComponent extends Component3D {
     if (total <= 0) {
       _counterBadge.hide();
     } else {
-      _counterBadge.show(() => CardBadges.counter(total));
+      _counterBadge.show(() => CardBadge.counter(total));
     }
   }
 
@@ -344,7 +345,7 @@ class CardComponent extends Component3D {
     if (value == _alert) return;
     _alert = value;
     if (value) {
-      _alertBadge.show(CardBadges.alert);
+      _alertBadge.show(CardBadge.alert);
     } else {
       _alertBadge.hide();
     }
@@ -377,12 +378,7 @@ class CardComponent extends Component3D {
         position: Vector3(0, -0.008, 0),
       ),
       // 卡面：PlaneMesh 本就躺在 XZ 平面、法线 +Y。
-      MeshComponent(
-        mesh: PlaneMesh(
-          size: Vector2(Field3DLayout.cardW, Field3DLayout.cardH),
-          material: _faceMaterial,
-        ),
-      ),
+      _faceImage,
       _chainBadge,
       _alertBadge,
       _countBadge,
@@ -391,40 +387,16 @@ class CardComponent extends Component3D {
     await add(_body);
     if (_counters.isEmpty) _counterBadge.hide();
     _applySize();
-    _loadFace();
     _syncOverlays();
-  }
-
-  void _loadFace() {
-    // 竞态守卫：回调到达时卡号/里侧已变则丢弃旧纹理。
-    final requestCode = _code;
-    final requestFaceDown = _faceDown;
-    bool stale() => _faceDown != requestFaceDown || _code != requestCode;
-    // 注意**不能**在这里判 isLoaded：CardTextureCache.ensure 在命中缓存时是
-    // **同步回调**的，而本方法就在 onLoad 里调用，此刻 isLoaded 还是 false，
-    // 一刀切掉会让卡面永远停在占位灰（0xFF8A93A8）。
-    // 只守「卡号/里侧已变」的竞态即可；材质在构造期就建好了，赋值安全。
-    if (requestFaceDown || requestCode <= 0) {
-      CardTextureCache.instance.cardBack().then((texture) {
-        if (stale()) return;
-        _faceMaterial.albedoTexture = texture;
-        _applyOpacity();
-      });
-    } else {
-      CardTextureCache.instance.ensure(requestCode, (texture) {
-        if (stale()) return;
-        _faceMaterial.albedoTexture = texture;
-        _applyOpacity();
-      });
-    }
   }
 
   /// 超量素材薄片用卡背纹理（懒加载一次）。
   void _loadOverlayFace() {
-    if (_overlayMaterial.albedoTexture != null) return;
+    if (_hasOverlayTexture) return;
     // 不判 isLoaded：cardBack() 命中缓存时是同步回调，而本方法在 onLoad
     // 里就会调，判了会让素材薄片永远停在占位色。
     CardTextureCache.instance.cardBack().then((texture) {
+      _hasOverlayTexture = true;
       _overlayMaterial.albedoTexture = texture;
     });
   }
@@ -504,7 +476,7 @@ class CardComponent extends Component3D {
       _flipSwapped = true;
       // 贴边瞬间换面：前半段是卡背，后半段是卡面。
       _faceDown = false;
-      _loadFace();
+      _faceImage.setFace(code: _code, faceDown: false);
     }
     if (t >= 1) {
       _flipActive = false;
@@ -517,7 +489,7 @@ class CardComponent extends Component3D {
     super.update(dt);
     _advanceFlip(dt);
     // 素材卡背纹理：万一首次异步加载没贴上，下一帧继续补。
-    if (_overlayMaterial.albedoTexture == null && _overlayCount > 0) {
+    if (!_hasOverlayTexture && _overlayCount > 0) {
       _loadOverlayFace();
     }
   }
@@ -526,11 +498,13 @@ class CardComponent extends Component3D {
   void onHotReload() {
     super.onHotReload();
     if (!isLoaded) return;
-    CardBadges.invalidate();
-    _loadFace();
+    CardTextureCache.instance.invalidateBaked();
+    CardBadge.invalidate();
+    _faceImage.reload();
     _chainBadge.reload();
     _alertBadge.reload();
     _countBadge.reload();
+    _counterBadge.reload();
   }
 }
 

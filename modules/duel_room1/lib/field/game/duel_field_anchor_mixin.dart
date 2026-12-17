@@ -14,7 +14,8 @@ mixin DuelFieldAnchorMixin on FlameGame {
 
   Offset worldToWidget(Vector2 point);
 
-  late final String anchorSignature;
+  /// 上一次上报的锚点签名；首次上报前为 null。
+  String? anchorSignature;
 
   /// 视口/相机变化时同步 LP toast 等屏幕空间组件的锚点与倍率。
   void syncLpComponents();

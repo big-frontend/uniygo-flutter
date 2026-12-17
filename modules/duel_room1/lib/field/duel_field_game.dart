@@ -28,7 +28,6 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
-import 'components/hand_fan/hand.dart';
 import 'util/chain_order_map.dart';
 import 'util/camera_viewport_layout.dart';
 import 'game/duel_field_anchor_mixin.dart';
@@ -113,12 +112,14 @@ class DuelFieldGame extends FlameGame
   // ── 当前对局状态（provider 订阅刷新；listenProviders=false 时可由外部注入）──
   @override
   DuelBoardState boardState = const DuelBoardState();
+  @override
   DuelStatusState statusState = const DuelStatusState();
   @override
   DuelLpState lpState = const DuelLpState();
   @override
   DuelShuffleState shuffleState = const DuelShuffleState();
   DuelChainState chainState = const DuelChainState();
+  @override
   CardConfirmState confirmState = const CardConfirmState();
   bool _selfIsDuelist = false;
   SelectPromptMode _selectPromptMode = SelectPromptMode.none;
@@ -129,9 +130,11 @@ class DuelFieldGame extends FlameGame
   Set<String> _inlineSelectableFieldKeys = const {};
   Set<String> _placeTargetFieldKeys = const {};
   Set<String> _activatableZoneKeys = const {};
-  ChainOrderMaps _chainOrders = (field: const {}, selfHand: const {}, oppHand: const {}, );
-  HandSnapshot _selfHandView = const HandSnapshot.empty();
-  HandSnapshot _oppHandView = const HandSnapshot.empty();
+  ChainOrderMaps _chainOrders = (
+    field: const {},
+    selfHand: const {},
+    oppHand: const {},
+  );
 
   @override
   ValueChanged<PlaymatAnchorData>? onAnchorsChanged;
@@ -280,6 +283,7 @@ class DuelFieldGame extends FlameGame
   @override
   void update(double dt) {
     super.update(dt);
+    tickCameraShake(dt);
   }
 
   /// 每帧渲染入口。
@@ -304,11 +308,6 @@ class DuelFieldGame extends FlameGame
   Set<String> get placeTargetFieldKeys => _placeTargetFieldKeys;
   Set<String> get activatableZoneKeys => _activatableZoneKeys;
   Map<String, int> get chainOrderBySlotKey => _chainOrders.field;
-  @override
-  HandSnapshot get selfHandView => _selfHandView;
-  @override
-  HandSnapshot get oppHandView => _oppHandView;
-
   List<PlayerInfo> get _effectivePlayers =>
       statusState.players.isNotEmpty ? statusState.players : players;
 
@@ -319,7 +318,10 @@ class DuelFieldGame extends FlameGame
   );
 
   String get oppName => teamDisplayName(
-    boardState.teamOfEnginePlayer(1 - boardState.myController, statusState.players),
+    boardState.teamOfEnginePlayer(
+      1 - boardState.myController,
+      statusState.players,
+    ),
     _effectivePlayers,
     fallback: '对方',
   );
@@ -347,8 +349,6 @@ class DuelFieldGame extends FlameGame
     final prevPhase = statusState.phase;
     final prevLp = lpState;
     final prevShuffle = shuffleState;
-    final prevSelfHand = _selfHandView;
-    final prevOppHand = _oppHandView;
     final prevSelectedFieldKeys = _inlineSelectedFieldKeys;
     final prevSelectableFieldKeys = _inlineSelectableFieldKeys;
     final prevPlaceTargetFieldKeys = _placeTargetFieldKeys;
@@ -371,12 +371,11 @@ class DuelFieldGame extends FlameGame
     _placeTargetFieldKeys = placeTargetFieldKeys;
     _activatableZoneKeys = activatableZoneKeys;
 
-    _chainOrders = buildChainOrderMaps(chainState.chains, boardState.myController);
-    _selfHandView = _buildSelfHandSnapshot(_chainOrders.selfHand);
-    _oppHandView = _buildOppHandSnapshot(_chainOrders.oppHand);
+    _chainOrders = buildChainOrderMaps(
+      chainState.chains,
+      boardState.myController,
+    );
 
-    final handChanged =
-        _selfHandView != prevSelfHand || _oppHandView != prevOppHand;
     final changed =
         boardState.myController != prevBoard.myController ||
         statusState.phase != prevPhase ||
@@ -398,8 +397,7 @@ class DuelFieldGame extends FlameGame
         !setEquals(prevSelectableFieldKeys, _inlineSelectableFieldKeys) ||
         !setEquals(prevPlaceTargetFieldKeys, _placeTargetFieldKeys) ||
         !setEquals(prevActivatableZoneKeys, _activatableZoneKeys) ||
-        !mapEquals(prevChainField, _chainOrders.field) ||
-        handChanged;
+        !mapEquals(prevChainField, _chainOrders.field);
 
     _applySceneChanges(changed: changed);
   }
@@ -410,8 +408,7 @@ class DuelFieldGame extends FlameGame
       if (changed) fieldCardsComponent.rebuild();
       phaseRailComponent.notifyStateChanged();
     }
-    handFanSelfComponent.applySnapshot(_selfHandView);
-    handFanOppComponent.applySnapshot(_oppHandView);
+    syncHandFans();
     if (changed) emitAnchors();
     _syncLpToast();
     syncVfxState();
@@ -428,6 +425,9 @@ class DuelFieldGame extends FlameGame
       if (event != null) {
         final isSelf = event.player == boardState.myController;
         (isSelf ? selfLpComponent : oppoLpComponent).show(event);
+        (isSelf ? selfStatusComponent : oppStatusComponent).flash(
+          heal: event.kind == LpChangeKind.recover,
+        );
       }
     }
     _lastLpChangeTick = tick;
@@ -463,12 +463,21 @@ class DuelFieldGame extends FlameGame
     return true;
   }
 
-  HandSnapshot _buildSelfHandSnapshot(Map<int, int> chainOrderByIndex) {
+  /// 将当前状态直接推给双方手牌组件（不再创建/保存手牌快照对象）。
+  ///
+  /// 手牌显示所需的字段来自 board/confirm/select/chain 与手牌洗切本地
+  /// tick；这里只做一次解析并交给 [HandFanComponent.applyState] 做差量更新。
+  @override
+  void syncHandFans() {
+    if (!isSceneReady) return;
     final inlineActive = _selectPromptMode == SelectPromptMode.inline;
     final confirmedOnSelf =
         confirmState.confirmedHandOwner == boardState.myController &&
         confirmState.confirmedHandSequences.isNotEmpty;
-    return HandSnapshot(
+    final confirmedOnOpp =
+        confirmState.confirmedHandOwner != boardState.myController &&
+        confirmState.confirmedHandSequences.isNotEmpty;
+    handFanSelfComponent.applyState(
       codes: boardState.selfHand,
       faceUp: _selfIsDuelist,
       selectedIndex: _selectedHandSequence,
@@ -478,16 +487,10 @@ class DuelFieldGame extends FlameGame
           ? _inlineSelectableHandSequences
           : const {},
       checkedIndices: inlineActive ? _inlineSelectedHandSequences : const {},
-      chainOrderByIndex: chainOrderByIndex,
+      chainOrderByIndex: _chainOrders.selfHand,
       shuffleTick: _selfHandShuffleTick,
     );
-  }
-
-  HandSnapshot _buildOppHandSnapshot(Map<int, int> chainOrderByIndex) {
-    final confirmedOnOpp =
-        confirmState.confirmedHandOwner != boardState.myController &&
-        confirmState.confirmedHandSequences.isNotEmpty;
-    return HandSnapshot(
+    handFanOppComponent.applyState(
       codes: boardState.opponentHand,
       faceUp: false,
       selectedIndex: null,
@@ -495,7 +498,7 @@ class DuelFieldGame extends FlameGame
           ? confirmState.confirmedHandSequences
           : const {},
       checkedIndices: const {},
-      chainOrderByIndex: chainOrderByIndex,
+      chainOrderByIndex: _chainOrders.oppHand,
       shuffleTick: _oppHandShuffleTick,
     );
   }
@@ -508,9 +511,6 @@ class DuelFieldGame extends FlameGame
     relayoutHandBars();
     emitAnchors();
   }
-
-  @override
-  ui.Image? getCachedCardImage(int code) => CardImageLoader.I.get(code);
 
   @override
   Future<ui.Image?> loadCardImage(int code) =>

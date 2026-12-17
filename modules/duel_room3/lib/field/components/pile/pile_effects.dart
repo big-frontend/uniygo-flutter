@@ -5,7 +5,7 @@ import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 
-import '../../util/card_texture_cache.dart';
+import 'package:biz/components/card_image3d.dart';
 import '../../util/tween_3d.dart';
 import '../../vfx/vfx_runtime.dart';
 

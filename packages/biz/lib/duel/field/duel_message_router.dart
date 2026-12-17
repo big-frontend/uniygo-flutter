@@ -484,6 +484,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         console.log(
           'handleServerMessage: MSG_BECOME_TARGET（成为效果对象） innerMsg=${msg}',
         );
+        _boardN.applyBecomeTarget(msg);
         _logN.addLog('${msg.count} 张卡成为效果对象。');
         break;
       case MSG_ATTACK: // 攻击宣言
@@ -659,12 +660,11 @@ class DuelMessageRouter extends _$DuelMessageRouter {
             msg.target.location,
             msg.target.sequence,
           );
+          _boardN.applyEquip(msg);
           _logN.addLog('装备关系更新：$name。', player: msg.target.controller);
         }
         break;
-      case MSG_CARD_TARGET: // 建立取对象关系（如「奈落的落穴」取对象）
-        // 取对象关系（source→target）当前不驱动 UI 高亮，记录到战报与调试日志，
-        // 避免落入 default 的 Unhandled 日志刷屏。
+      case MSG_CARD_TARGET: // 建立取对象关系
         console.log(
           'handleServerMessage: MSG_CARD_TARGET（建立取对象关系） innerMsg=${gameMsg.innerMsg}',
         );
@@ -680,6 +680,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
             msg.target.location,
             msg.target.sequence,
           );
+          _boardN.applyCardTarget(msg);
           _logN.addLog(
             '取对象关系：$sourceName → $targetName。',
             player: msg.source.controller,
@@ -697,6 +698,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
             msg.target.location,
             msg.target.sequence,
           );
+          _boardN.applyCancelTarget(msg);
           _logN.addLog('取消取对象：$name。');
         }
         break;

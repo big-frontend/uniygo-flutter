@@ -4,23 +4,23 @@ import 'package:flutter/material.dart';
 import '../../duel_field_game.dart';
 import 'player_status_layout.dart';
 
-/// 玩家状态卡（LP 芯片，viewport 屏幕空间）：头像 + 名字 + LP，竖排。
+/// 玩家状态卡（LP 芯片，viewport 屏幕空间）：头像 + 名字 + LP。
 ///
-/// 两张竖排芯片紧贴场地左侧：对方在上、我方在下。横/纵位置经
-/// [DuelFieldGame.worldToWidget] 对齐棋盘左沿与各自半场中心，
+/// 位置参考 r3：我方贴靠左下额外卡组外侧、对方贴靠右上额外卡组外侧。
+/// 横/纵位置经 [DuelFieldGame.worldToWidget] 对齐棋盘边缘与额外卡组行，
 /// 随相机缩放/平移同步。手牌栏隐藏（等待室/猜拳等）时一并隐藏。
 class PlayerStatusCardComponent extends PositionComponent
     with HasGameReference<DuelFieldGame> {
   PlayerStatusCardComponent({required this.isSelf})
-    : super(anchor: Anchor.center, size: Vector2(_baseWidth, _baseHeight));
+    : super(
+        anchor: Anchor.center,
+        size: Vector2(
+          PlayerStatusLayout.cardWidth,
+          PlayerStatusLayout.cardHeight,
+        ),
+      );
 
   final bool isSelf;
-
-  static const _baseWidth = 150.0;
-  static const _baseHeight = 104.0;
-
-  /// 芯片右缘与棋盘左沿的间隙。
-  static const _boardGap = 8.0;
 
   static const _accent = Color(0xFF00F0FF);
   static const _oppBorder = Color(0xFFFF4B82);
@@ -46,28 +46,111 @@ class PlayerStatusCardComponent extends PositionComponent
     ),
   );
 
+  /// 头像首字母使用 Flame 内置 [TextComponent]。
+  late final TextComponent<TextPaint> _avatarText =
+      TextComponent<TextPaint>(
+        text: '',
+        textRenderer: _avatarTextPaint,
+        anchor: Anchor.center,
+        position: Vector2(
+          PlayerStatusLayout.cardWidth / 2,
+          PlayerStatusLayout.avatarCenterY,
+        ),
+      );
+
+  /// 玩家名使用 Flame 内置 [TextComponent]。
+  late final TextComponent<TextPaint> _nameText = TextComponent<TextPaint>(
+    text: '',
+    textRenderer: _namePaint,
+    anchor: Anchor.center,
+    position: Vector2(
+      PlayerStatusLayout.cardWidth / 2,
+      PlayerStatusLayout.nameCenterY,
+    ),
+  );
+
+  /// LP 数值使用 Flame 内置 [TextComponent]，颜色随阵营固定。
+  late final TextPaint _lpTextPaint = TextPaint(
+    style: TextStyle(
+      color: isSelf ? _accent : _oppLp,
+      fontSize: 18,
+      fontWeight: FontWeight.w900,
+      fontFamily: 'Orbitron',
+    ),
+  );
+  late final TextComponent<TextPaint> _lpText = TextComponent<TextPaint>(
+    text: '',
+    textRenderer: _lpTextPaint,
+    anchor: Anchor.center,
+    position: Vector2(
+      PlayerStatusLayout.cardWidth / 2,
+      PlayerStatusLayout.lpCenterY,
+    ),
+  );
+
+  final _StatusFlashOverlay _flashOverlay = _StatusFlashOverlay();
+  Color? _flashColor;
+  double _flashElapsed = 0;
+  static const double _flashDuration = 0.52;
+
+  /// 受到伤害/回复时整块名牌闪一下（红/绿），对齐 r3 状态名牌反馈。
+  void flash({required bool heal}) {
+    _flashColor = heal ? const Color(0xFF7CFF9B) : const Color(0xFFFF4B6E);
+    _flashElapsed = 0;
+  }
+
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    addAll([_avatarText, _nameText, _lpText, _flashOverlay]);
+    _syncTexts();
     _syncLayout();
   }
 
   @override
   void update(double dt) {
     super.update(dt);
+    if (_flashColor != null) {
+      _flashElapsed += dt;
+      if (_flashElapsed >= _flashDuration) {
+        _flashColor = null;
+        _flashElapsed = 0;
+      }
+    }
+    _syncTexts();
     _syncLayout();
   }
 
-  /// 棋盘左沿的世界 x（最左卡槽列左缘）。
-  static double get _boardLeftWorldX =>
-      -(DuelFieldLayout.lastColX + DuelFieldLayout.slotWidth / 2); // -286
+  /// 把手牌栏显隐、玩家名与 LP 同步给内置 [TextComponent]；内容未变不重排。
+  void _syncTexts() {
+    if (!game.handBarsVisible) {
+      if (_avatarText.text.isNotEmpty) {
+        _avatarText.text = '';
+        _nameText.text = '';
+        _lpText.text = '';
+      }
+      return;
+    }
+    final name = isSelf ? game.selfName : game.oppName;
+    final lp = isSelf ? game.lpState.selfLp : game.lpState.opponentLp;
+    final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
+    if (_avatarText.text != initial) _avatarText.text = initial;
+    if (_nameText.text != name) _nameText.text = name;
+    final lpLabel = '$lp';
+    if (_lpText.text != lpLabel) _lpText.text = lpLabel;
+  }
 
-  /// 贴到棋盘左沿（屏幕坐标），对方上我方下。
+  /// 贴到各自额外卡组外侧（屏幕坐标）：我方左下、对方右上。
   void _syncLayout() {
     scale = Vector2.all(1.0);
-    final halfW = _baseWidth / 2;
-    final boardLeftScreen = game.worldToWidget(Vector2(_boardLeftWorldX, 0)).dx;
-    final x = boardLeftScreen - _boardGap - halfW;
+    final boardHalfW = DuelFieldLayout.lastColX +
+        DuelFieldLayout.slotWidth / 2;
+    final boardLeftScreen = game.worldToWidget(Vector2(-boardHalfW, 0)).dx;
+    final boardRightScreen = game.worldToWidget(Vector2(boardHalfW, 0)).dx;
+    final halfW = PlayerStatusLayout.cardWidth / 2;
+    final x = isSelf
+        ? boardLeftScreen - PlayerStatusLayout.boardGap - halfW
+        : boardRightScreen + PlayerStatusLayout.boardGap + halfW;
     final y = game
         .worldToWidget(
           Vector2(
@@ -84,9 +167,6 @@ class PlayerStatusCardComponent extends PositionComponent
   @override
   void render(Canvas canvas) {
     if (!game.handBarsVisible) return;
-    final name = isSelf ? game.selfName : game.oppName;
-    final lp = isSelf ? game.lpState.selfLp : game.lpState.opponentLp;
-    final lpColor = isSelf ? _accent : _oppLp;
     final borderColor = isSelf
         ? _accent.withValues(alpha: 0.3)
         : _oppBorder.withValues(alpha: 0.34);
@@ -106,8 +186,11 @@ class PlayerStatusCardComponent extends PositionComponent
     );
 
     final cx = size.x / 2;
-    const avatarRadius = 16.0;
-    final avatarCenter = Offset(cx, 24.0);
+    final avatarRadius = PlayerStatusLayout.avatarRadius;
+    final avatarCenter = Offset(
+      cx,
+      PlayerStatusLayout.avatarCenterY,
+    );
     final avatarRect = Rect.fromCircle(
       center: avatarCenter,
       radius: avatarRadius,
@@ -134,24 +217,38 @@ class PlayerStatusCardComponent extends PositionComponent
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2,
     );
-    _avatarTextPaint.render(
-      canvas,
-      name.isNotEmpty ? name[0].toUpperCase() : '?',
-      Vector2(avatarCenter.dx, avatarCenter.dy),
-      anchor: Anchor.center,
+  }
+}
+
+/// 叠在名牌文字之上的闪烁染色层（priority 保证在子 TextComponent 之后绘制）。
+class _StatusFlashOverlay extends PositionComponent {
+  _StatusFlashOverlay() : super(priority: 2);
+
+  @override
+  void render(Canvas canvas) {
+    final owner = parent;
+    if (owner is! PlayerStatusCardComponent) return;
+    if (!owner.game.handBarsVisible) return;
+    final color = owner._flashColor;
+    if (color == null) return;
+    final t = (owner._flashElapsed / PlayerStatusCardComponent._flashDuration)
+        .clamp(0.0, 1.0);
+    final k = t < 0.45 ? t / 0.45 : (1 - t) / 0.55;
+    if (k <= 0) return;
+    final rect = RRect.fromRectAndRadius(
+      Offset.zero & owner.size.toSize(),
+      const Radius.circular(16),
     );
-
-    // 名字（完整显示，竖排居中）。
-    _namePaint.render(canvas, name, Vector2(cx, 56.0), anchor: Anchor.center);
-
-    // LP 大数字。
-    TextPaint(
-      style: TextStyle(
-        color: lpColor,
-        fontSize: 18,
-        fontWeight: FontWeight.w900,
-        fontFamily: 'Orbitron',
-      ),
-    ).render(canvas, '$lp', Vector2(cx, 84.0), anchor: Anchor.center);
+    canvas.drawRRect(
+      rect,
+      Paint()..color = color.withValues(alpha: 0.34 * k),
+    );
+    canvas.drawRRect(
+      rect,
+      Paint()
+        ..color = color.withValues(alpha: 0.65 * k)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
   }
 }

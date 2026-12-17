@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/effects.dart';
 
 import '../../util/card_back_art.dart';
 
@@ -19,7 +20,7 @@ class DeckShuffleEffect extends PositionComponent {
   static const _jitterAmp = 8.0;
 
   final Random _rand = Random();
-  double _elapsed = 0;
+  double _progress = 0;
 
   /// 每张卡独立的随机相位，避免洗牌动作完全同步。
   late final List<double> _phases = List.generate(
@@ -31,18 +32,22 @@ class DeckShuffleEffect extends PositionComponent {
   DeckShuffleEffect({super.position}) : super(anchor: Anchor.center);
 
   @override
-  void update(double dt) {
-    super.update(dt);
-    _elapsed += dt;
-    if (_elapsed >= _duration) {
-      removeFromParent();
-    }
+  Future<void> onLoad() async {
+    await super.onLoad();
+    // 官方效果体系：FunctionEffect 驱动动画进度，RemoveEffect 到期自动
+    // 从场景移除，省去手写 elapsed/removeFromParent 的 update 逻辑。
+    add(
+      FunctionEffect<DeckShuffleEffect>((target, progress) {
+        target._progress = progress;
+      }, EffectController(duration: _duration)),
+    );
+    add(RemoveEffect(delay: _duration));
   }
 
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    final t = (_elapsed / _duration).clamp(0.0, 1.0);
+    final t = _progress.clamp(0.0, 1.0);
     for (var i = 0; i < _cardCount; i++) {
       final state = _cardState(i, t);
       canvas.save();

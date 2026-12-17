@@ -8,12 +8,10 @@ import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 
 import '../../models/field_layout.dart';
-import '../../util/card_texture_cache.dart';
+import 'package:biz/components/card_image3d.dart';
 import '../../util/raycast_3d.dart';
-import '../../vfx/vfx_runtime.dart';
-import '../card/card_badges.dart';
+import '../card/card_badge.dart';
 import '../card/card_component.dart';
-import '../texture_plane_component.dart';
 import 'pile_effects.dart';
 
 /// 一摞牌堆组件：主卡组 / 额外卡组 / 墓地 / 除外各实例化一个。
@@ -55,12 +53,12 @@ class PileComponent extends Component3D {
   bool _pendingFlip = false;
   int _count = 0;
 
-  final TexturePlaneComponent _countBadge = TexturePlaneComponent(
-    size: Vector2(CardBadges.countW, CardBadges.countH),
+  final CardBadge _countBadge = CardBadge(
+    size: Vector2(CardBadge.countW, CardBadge.countH),
     position: Vector3(
-      Field3DLayout.cardW / 2 - CardBadges.countW / 2 - 0.02,
+      Field3DLayout.cardW / 2 - CardBadge.countW / 2 - 0.02,
       0.004,
-      Field3DLayout.cardH / 2 - CardBadges.countH / 2 - 0.02,
+      Field3DLayout.cardH / 2 - CardBadge.countH / 2 - 0.02,
     ),
   );
 
@@ -137,7 +135,7 @@ class PileComponent extends Component3D {
       _countBadge.hide();
       return;
     }
-    _countBadge.show(() => CardBadges.count(count));
+    _countBadge.show(() => CardBadge.count(count));
   }
 
   /// 卡组顶公开卡：null / 未翻转 / code<=0 时移除。

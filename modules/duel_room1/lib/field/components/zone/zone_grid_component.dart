@@ -1,7 +1,12 @@
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:duelink/duelink.dart'
-    show CARD_ZONE_DECK, CARD_ZONE_MZONE, POS_DEFENSE, POS_FACEDOWN;
+    show
+        CARD_ZONE_DECK,
+        CARD_ZONE_EXTRA,
+        CARD_ZONE_MZONE,
+        POS_DEFENSE,
+        POS_FACEDOWN;
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flutter/material.dart';
@@ -237,7 +242,11 @@ class ZoneGridComponent extends PositionComponent
       ..setFace(
         code: fieldCard.code,
         faceDown: isFacedown,
-        deckTop: fieldCard.zone == CARD_ZONE_DECK,
+        // 卡组与额外卡组都使用「一叠牌」的牌堆背面；墓地/除外的未知
+        // 顶牌使用普通里侧卡背。
+        deckTop:
+            fieldCard.zone == CARD_ZONE_DECK ||
+            fieldCard.zone == CARD_ZONE_EXTRA,
       )
       // 守备表示：仅怪兽卡横放；魔陷卡始终竖放。
       ..rotated = isDefense && fieldCard.zone == CARD_ZONE_MZONE

@@ -35,10 +35,56 @@ class CenterTimerComponent extends PositionComponent
     ),
   );
 
+  static final _normalTextPaint = _textPaint(_normalColor);
+  static final _urgentTextPaint = _textPaint(_urgentColor);
+
+  /// 计时文字使用 Flame 内置 [TextComponent]；圆角底板和状态色描边仍由
+  /// 本组件 Canvas 自绘。
+  late final TextComponent<TextPaint> _timeText = TextComponent<TextPaint>(
+    text: '',
+    textRenderer: _normalTextPaint,
+    anchor: Anchor.center,
+    position: Vector2(_width / 2, _height / 2),
+  );
+
+  bool _lastUrgent = false;
+
   static String _format(int totalSeconds) {
     final m = totalSeconds ~/ 60;
     final s = totalSeconds % 60;
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    add(_timeText);
+  }
+
+  /// 将当前回合剩余时间同步给 [TextComponent]；文本/颜色不变时跳过更新，
+  /// 避免每帧重新排版。
+  void _syncTimeText() {
+    final status = game.statusState;
+    final seconds = status.currentPlayer == game.boardState.myController
+        ? status.selfTimeLeft
+        : status.opponentTimeLeft;
+    if (seconds <= 0) {
+      if (_timeText.text.isNotEmpty) _timeText.text = '';
+      return;
+    }
+    final urgent = seconds <= 30;
+    if (urgent != _lastUrgent) {
+      _lastUrgent = urgent;
+      _timeText.textRenderer = urgent ? _urgentTextPaint : _normalTextPaint;
+    }
+    final label = _format(seconds);
+    if (_timeText.text != label) _timeText.text = label;
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _syncTimeText();
   }
 
   @override
@@ -63,12 +109,6 @@ class CenterTimerComponent extends PositionComponent
         ..color = color.withValues(alpha: 0.45)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2,
-    );
-    _textPaint(color).render(
-      canvas,
-      _format(seconds),
-      Vector2(size.x / 2, size.y / 2),
-      anchor: Anchor.center,
     );
   }
 }

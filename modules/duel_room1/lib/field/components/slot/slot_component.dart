@@ -66,9 +66,6 @@ class SlotComponent extends PositionComponent {
   /// 挂在本槽位上的卡体；生命周期由 [ZoneGridComponent] 持有。
   CardComponent? _card;
 
-  /// 槽位是否有卡（空槽位画标签，数量角标画在槽位上）。
-  bool _hasCard = false;
-
   bool _hovered = false;
   final SlotHoverEffect _hoverEffect = SlotHoverEffect();
 
@@ -93,10 +90,18 @@ class SlotComponent extends PositionComponent {
   /// 才能保持同样的层叠（选择/放置态的填充要罩住卡片本体）。
   late final _SlotHighlightOverlay _highlightOverlay = _SlotHighlightOverlay();
 
+  /// 空槽位文字使用 Flame 内置 [TextComponent]（卡槽中心绘制）。
+  late final TextComponent<TextPaint> _labelText = TextComponent<TextPaint>(
+    text: label,
+    textRenderer: _labelPaint,
+    anchor: Anchor.center,
+    position: Vector2(size.x / 2, size.y / 2),
+  );
+
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    add(_highlightOverlay);
+    addAll([_labelText, _highlightOverlay]);
   }
 
   /// 挂载卡体（由 [ZoneGridComponent] 在构建/回收时调用）。
@@ -117,7 +122,8 @@ class SlotComponent extends PositionComponent {
   }) {
     this.highlight = highlight;
     this.onTap = onTap;
-    _hasCard = hasCard;
+    final text = hasCard ? '' : label;
+    if (_labelText.text != text) _labelText.text = text;
     _highlightOverlay.updateState(highlight: highlight, hasCard: hasCard);
   }
 
@@ -152,11 +158,6 @@ class SlotComponent extends PositionComponent {
         ..color = _hovered ? accentColor : accentColor.withValues(alpha: 0.35)
         ..strokeWidth = _hovered ? 2.0 : 1.5,
     );
-
-    // 4. 空位标签（卡体由子组件 [CardComponent] 绘制）。
-    if (!_hasCard) {
-      _labelPaint.render(canvas, label, Vector2.zero(), anchor: Anchor.center);
-    }
 
     canvas.restore();
   }

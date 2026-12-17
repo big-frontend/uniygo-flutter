@@ -1,43 +1,24 @@
 import 'dart:async';
-import 'dart:collection';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
-/// 统一的卡片图片加载器——Flame (ui.Image) 和 Flutter Widget (ImageProvider)
-/// 共用同一套缓存。
+/// 卡图加载的薄适配层。
 ///
-/// 三层缓存：
-/// 1. **L1 内存 LRU**（有界）：解码后的 [ui.Image]，供 Flame 侧同步 [get]；
-///    超过 [_maxMemoryImages] 时按最久未访问淘汰并释放 GPU 资源，
-///    不再像旧版无限增长导致内存失控/被迫全清。
-/// 2. **L2 磁盘缓存**（flutter_cache_manager）：HTTP 缓存头语义 + LRU 文件
-///    淘汰（最多 [Config.maxNrOfCacheObjects] 个对象）；卡图按 code 不可变，
-///    `stalePeriod` 设为 30 天——期间不重验证，app 重启/切后台零重下。
-/// 3. **L3 HTTP**：CacheManager 内置（支持 ETag/Cache-Control），外加轻量重试。
+/// 缓存、下载、重试、解码与实际绘制全部交给现成生态：
+/// - **磁盘/HTTP 缓存**：`flutter_cache_manager`（30 天缓存 + LRU 文件淘汰）
+/// - **解码后的图片内存缓存**：Flutter `PaintingBinding.instance.imageCache`
+/// - **网络加载与 Provider**：`cached_network_image` 的
+///   `CachedNetworkImageProvider`
 ///
-/// 同一 code 的并发请求只发一次加载，结果共享给所有等待者。
-/// 卡图专用 HTTP 文件服务：
-/// - 提高并发上限（默认 10 → 20），加快大批量缩略图的下行吞吐；
-/// - 对「连接 + 响应头」加 20s 超时，避免偶发挂起长期占用并发槽位，
-///   拖慢排队中的其它卡图（表现为「加载慢/加载不出来」）。
-class _CardImageFileService extends HttpFileService {
-  _CardImageFileService() {
-    concurrentFetches = 20;
-  }
-
-  @override
-  Future<FileServiceResponse> get(
-    String url, {
-    Map<String, String>? headers,
-  }) {
-    return super
-        .get(url, headers: headers)
-        .timeout(const Duration(seconds: 20));
-  }
-}
-
+/// 本类只负责三件事：
+/// 1. 维护 `code → URL` 的 `urlResolver`；
+/// 2. 让 Flutter Widget 与 Flame Canvas 共用同一个 [CacheManager] 和
+///    [ImageProvider]（因此共享磁盘缓存与 Flutter ImageCache）；
+/// 3. 为 Flame 的 `ui.Image` 消费者把 Provider 结果 clone 成调用方自持有
+///    的引用。返回的 `ui.Image` 由调用方负责 dispose。
 class CardImageLoader {
   static final CardImageLoader I = CardImageLoader._();
   CardImageLoader._();
@@ -51,163 +32,63 @@ class CardImageLoader {
       'ygo_card_images',
       stalePeriod: const Duration(days: 30),
       maxNrOfCacheObjects: 10000,
-      fileService: _CardImageFileService(),
     ),
   );
 
-  /// 暴露给 Widget 侧（CardImage / CachedNetworkImage）共享同一磁盘层。
+  /// 供 Widget 侧与 Flame 侧共用的磁盘缓存实例。
   CacheManager get cacheManager => _cacheManager;
 
-  /// L1 内存 LRU 上限（张）。解码后的卡图约 1MB/张，200 张 ≈ 200MB 上限；
-  /// 对局同时可见卡图约 50~60 张，此值留有余量。
-  static const int _maxMemoryImages = 200;
+  /// 卡号解析为卡图 URL；未配置或无效时返回空串。
+  String urlFor(int code) => urlResolver?.call(code) ?? '';
 
-  /// 解码失败/URL 非法的 code 短期不再重试（负面缓存，避免高频重建时反复请求）。
-  /// 缩短到 5s：瞬时超时/网络抖动后快速恢复，减少「一直加载不出来」。
-  static const Duration _negativeCacheTtl = Duration(seconds: 5);
-  final Map<int, DateTime> _failedCodes = {};
-
-  final LinkedHashMap<int, ui.Image> _images = LinkedHashMap();
-  final Map<int, Completer<ui.Image?>> _loading = {};
-
-  String _url(int code) => urlResolver?.call(code) ?? '';
-
-  /// 同步获取已缓存的 [ui.Image]，未加载返回 null。访问会刷新 LRU 顺序。
-  ui.Image? get(int code) {
-    final img = _images[code];
-    if (img != null) {
-      // touch：移到尾部（LinkedHashMap 插入序 = 访问序）
-      _images.remove(code);
-      _images[code] = img;
-    }
-    return img;
+  /// 构造统一的 [ImageProvider]；Flutter Widget 与 Flame 侧使用同一个
+  /// Provider key（URL + 尺寸）从而共享 Flutter ImageCache。
+  ///
+  /// [targetWidth] / [targetHeight] 仅影响解码尺寸，不改变磁盘缓存。
+  ImageProvider? provider(int code, {int? targetWidth, int? targetHeight}) {
+    if (code <= 0) return null;
+    final url = urlFor(code);
+    if (url.isEmpty) return null;
+    final base = CachedNetworkImageProvider(url, cacheManager: _cacheManager);
+    if (targetWidth == null && targetHeight == null) return base;
+    return ResizeImage.resizeIfNeeded(targetWidth, targetHeight, base);
   }
 
-  /// 异步加载卡片图片（可选降采样解码）：
-  /// - L1 命中 → 立即返回（首个解码尺寸即该 code 的缓存尺寸）
-  /// - 正在加载 → 等待同一 Future（去重）
-  /// - 负面缓存内 → 直接返回 null
-  /// - 否则走 L2 磁盘（秒回）→ miss 时 L3 HTTP（带重试），按目标尺寸
-  ///   解码后入 L1
+  /// 异步加载卡图并返回一个由调用方独占的 `ui.Image` 克隆。
   ///
-  /// [targetWidth]/[targetHeight] 语义对齐 Image.memCacheWidth：
-  /// 解码结果不超过目标尺寸（保持宽高比，allowUpscaling=false 不放大），
-  /// 传 null 表示全尺寸。Flame 场地卡槽传小尺寸目标，避免全尺寸
-  /// 400px 解码的内存与耗时。
-  ///
-  /// 注意：L1 命中后**不按更大目标重新解码**——重新解码会经 [_putMemory]
-  /// dispose 旧 [ui.Image]，而 Flame 侧卡组件（duel_room1 的
-  /// `CardComponent`）仍持有旧图引用，`drawImageRect` 对已释放图会断言
-  /// 崩溃。首个解码尺寸即缓存尺寸。
-  Future<ui.Image?> load(
-    int code, {
-    int? targetWidth,
-    int? targetHeight,
-  }) async {
-    final cached = get(code);
-    if (cached != null) return cached;
-
-    final existing = _loading[code];
-    if (existing != null) return existing.future;
-
-    final failedAt = _failedCodes[code];
-    if (failedAt != null &&
-        DateTime.now().difference(failedAt) < _negativeCacheTtl) {
-      return null;
-    }
+  /// 缓存命中时通常只经历一次 ImageStream 回调；未命中时由
+  /// CachedNetworkImageProvider + CacheManager 负责网络/磁盘加载。
+  /// 返回 null 表示 URL 无效或加载失败；调用方必须在用完后 dispose。
+  Future<ui.Image?> load(int code, {int? targetWidth, int? targetHeight}) {
+    final imageProvider = provider(
+      code,
+      targetWidth: targetWidth,
+      targetHeight: targetHeight,
+    );
+    if (imageProvider == null) return Future<ui.Image?>.value(null);
 
     final completer = Completer<ui.Image?>();
-    _loading[code] = completer;
+    ImageStream? stream;
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool _) {
+        if (!completer.isCompleted) {
+          // ImageCache 可能在监听器返回后回收该帧；先 clone 自持。
+          completer.complete(info.image.clone());
+        }
+        stream?.removeListener(listener);
+      },
+      onError: (Object error, StackTrace? stackTrace) {
+        if (!completer.isCompleted) completer.complete(null);
+        stream?.removeListener(listener);
+      },
+    );
     try {
-      final url = _url(code);
-      if (url.isEmpty) {
-        completer.complete(null);
-        return null;
-      }
-      final bytes = await _fetchBytesWithRetry(url);
-      if (bytes == null) {
-        _failedCodes[code] = DateTime.now();
-        completer.complete(null);
-        return null;
-      }
-      final codec = await ui.instantiateImageCodec(
-        bytes,
-        targetWidth: targetWidth,
-        targetHeight: targetHeight,
-        allowUpscaling: false,
-      );
-      final frame = await codec.getNextFrame();
-      codec.dispose();
-      final image = frame.image;
-      _failedCodes.remove(code);
-      _putMemory(code, image);
-      completer.complete(image);
-      return image;
+      stream = imageProvider.resolve(ImageConfiguration.empty);
+      stream.addListener(listener);
     } catch (_) {
-      _failedCodes[code] = DateTime.now();
-      completer.complete(null);
-      return null;
-    } finally {
-      _loading.remove(code);
+      if (!completer.isCompleted) completer.complete(null);
     }
-  }
-
-  /// L2 磁盘命中直接读文件；miss 走 HTTP（CacheManager 处理缓存头），
-  /// 瞬时失败带退避重试。
-  Future<Uint8List?> _fetchBytesWithRetry(
-    String url, {
-    int attempts = 3,
-  }) async {
-    for (var i = 0; i < attempts; i++) {
-      try {
-        final file = await _cacheManager
-            .getSingleFile(url)
-            .timeout(const Duration(seconds: 20));
-        final bytes = await file.readAsBytes();
-        return bytes;
-      } catch (_) {
-        if (i == attempts - 1) return null;
-        await Future<void>.delayed(Duration(milliseconds: 150 * (i + 1)));
-      }
-    }
-    return null;
-  }
-
-  void _putMemory(int code, ui.Image image) {
-    _images.remove(code)?.dispose();
-    _images[code] = image;
-    while (_images.length > _maxMemoryImages) {
-      // keys.first = 最久未访问；注意：若 Flame 侧正持有被逐出的 ui.Image
-      // 会渲染失败——与旧版 evict 语义相同的既有风险，调用方应避免长持有。
-      _images.remove(_images.keys.first)?.dispose();
-    }
-  }
-
-  /// 移除指定 code 的内存缓存（释放 GPU 资源）。
-  /// [includeDisk] 为 true 时同时删除磁盘缓存（卡图 immutable，一般不需要）。
-  Future<void> evict(int code, {bool includeDisk = false}) async {
-    _images.remove(code)?.dispose();
-    _loading.remove(code);
-    if (includeDisk) {
-      final url = _url(code);
-      if (url.isNotEmpty) await _cacheManager.removeFile(url);
-    }
-  }
-
-  /// 清空 L1 内存缓存（L2 磁盘层刻意保留——磁盘缓存的价值正是跨会话复用）。
-  /// 需要连磁盘一起清时用 [clearDisk]。
-  void clear() {
-    for (final img in _images.values) {
-      img.dispose();
-    }
-    _images.clear();
-    _loading.clear();
-    _failedCodes.clear();
-  }
-
-  /// 连同磁盘缓存一起全清（慎用：下次进入将全量重下）。
-  Future<void> clearDisk() async {
-    clear();
-    await _cacheManager.emptyCache();
+    return completer.future;
   }
 }

@@ -177,6 +177,16 @@ List<ZoneSlotSpec> buildZoneSlotSpecs(int myController) {
     required int zone,
   }) {
     return (board) {
+      final count = switch (zoneKey) {
+        'self_extra' => board.selfExtra,
+        'opp_extra' => board.oppExtra,
+        'self_grave' => board.selfGrave,
+        'opp_grave' => board.oppGrave,
+        'self_removed' => board.selfRemoved,
+        'opp_removed' => board.oppRemoved,
+        _ => 0,
+      };
+      if (count <= 0) return null;
       final codes = board.getZoneCodes(zoneKey);
       for (var i = codes.length - 1; i >= 0; i--) {
         final code = codes[i];
@@ -189,7 +199,15 @@ List<ZoneSlotSpec> buildZoneSlotSpecs(int myController) {
           position: POS_FACEUP_ATTACK,
         );
       }
-      return null;
+      // 有牌但顶牌卡密未知（对手额外/里侧除外/断线重连后的占位等）：
+      // 用一张里侧占位卡显示卡背/牌堆背景，不能返回 null 只留空槽。
+      return FieldCard(
+        code: 0,
+        controller: controller,
+        zone: zone,
+        sequence: 0,
+        position: POS_FACEDOWN,
+      );
     };
   }
 

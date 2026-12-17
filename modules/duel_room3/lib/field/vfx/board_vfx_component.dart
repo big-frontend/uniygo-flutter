@@ -12,7 +12,7 @@ import 'package:flame_3d/resources.dart';
 
 import '../../theme/cyber_skin.dart';
 import '../models/field_layout.dart';
-import '../util/card_texture_cache.dart';
+import 'package:biz/components/card_image3d.dart';
 import '../util/tween_3d.dart';
 import 'particle_system_3d.dart';
 import 'vfx_runtime.dart';
@@ -1172,7 +1172,7 @@ class BoardVfxComponent extends Component3D {
     }
 
     // toImage 是异步的（Impeller 下 toImageSync 可能拿到空白图），
-    // 与 `CardBadges` / `SlotLabelPainter` 同一管线。
+    // 与 `CardBadge` / `SlotLabelPainter` 同一管线。
     return recorder.endRecording().toImage(_texWidth, h.round());
   }
 

@@ -143,14 +143,17 @@ class PhaseRailLayout {
               surrenderButtonHeight)) /
       2; // -15
 
-  /// 轨道左/右端外沿取大者：右为轨道右沿，左为左侧玩家状态卡外沿
-  /// （几何见 player_status_layout.dart）。
+  /// 轨道与两侧玩家状态卡外沿取大者（几何见 player_status_layout.dart）。
   static double get contentHalfExtent {
     final leftCardEdge = -PlayerStatusLayout.leftEdge; // 388
-    return rightEdge > leftCardEdge ? rightEdge : leftCardEdge;
+    final rightCardEdge = PlayerStatusLayout.rightEdge;
+    var extent = rightEdge;
+    if (leftCardEdge > extent) extent = leftCardEdge;
+    if (rightCardEdge > extent) extent = rightCardEdge;
+    return extent;
   }
 
-  /// 包含轨道与左侧状态卡的棋盘内容宽度（供 DuelFieldGame 相机自适配
+  /// 包含轨道与两侧状态卡的棋盘内容宽度（供 DuelFieldGame 相机自适配
   /// 引用）。横屏高度受限场景 zoom 不变，左右附件免费入镜；
   /// 窄屏（宽受限）才轻微缩出。
   static final boardContentWidth = 2 * (contentHalfExtent + 8); // 792

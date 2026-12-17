@@ -16,14 +16,14 @@ import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/cyber_palette.dart';
-import 'components/card/card_badges.dart';
+import 'components/card/card_badge.dart';
 import 'game/duel_camera_mixin.dart';
 import 'game/duel_input_mixin.dart';
 import 'game/duel_scene_mixin.dart';
 import 'game/duel_3d_state_playback.dart';
 import 'vfx/digit_atlas.dart';
 import 'models/field_layout.dart';
-import 'util/card_texture_cache.dart';
+import 'package:biz/components/card_image3d.dart';
 
 /// 决斗 3D 场景主 Game（纯 flame_3d 单层渲染）。
 ///
@@ -240,9 +240,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
   /// Flutter 热重载：先失效全局烘焙缓存，再让组件树重烘焙。
   @override
   void onHotReload() {
-    CardTextureCache.instance.invalidateBaked();
     DigitAtlas.instance.invalidate();
-    CardBadges.invalidate();
     super.onHotReload();
     unawaited(DigitAtlas.instance.ensureBaked());
     if (!isSceneReady) return;

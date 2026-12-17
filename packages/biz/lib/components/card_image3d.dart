@@ -1,12 +1,15 @@
 import 'dart:ui' as ui;
 
-import 'package:biz/card_image_loader.dart';
+import 'package:flame_3d/components.dart';
+import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 
-/// 卡图纹理缓存：CardImageLoader（biz，ui.Image L1 内存缓存 + 磁盘缓存）
-/// → flame_3d [ImageTexture]。
+import '../card_image_loader.dart';
+
+/// 卡图纹理缓存：CardImageLoader（biz，基于 cached_network_image +
+/// Flutter ImageCache 的薄适配）→ flame_3d [ImageTexture]。
 ///
-/// - 命中 L1 → 同步出纹理；miss → 异步加载完成后回调（立牌先显示占位色）
+/// - 纹理命中 → 同步出纹理；miss → 异步加载完成后回调（立牌先显示占位色）
 /// - 卡背纹理由 Canvas 程序化烘焙（移植 duel_room1 card_paint 的卡背视觉）
 class CardTextureCache {
   CardTextureCache._();
@@ -33,7 +36,7 @@ class CardTextureCache {
   /// 当前缓存条数（测试用）。
   int get cachedCount => _textures.length;
 
-  /// 确保纹理加载（已缓存则同步回调，否则异步加载后回调）。
+  /// 确保纹理加载（纹理缓存命中则同步回调，否则异步加载后回调）。
   /// ImageTexture.create 本身是异步的（ui.Image → ByteData），统一走回调。
   void ensure(int code, void Function(ImageTexture texture) onReady) {
     final cached = getCached(code);
@@ -49,18 +52,21 @@ class CardTextureCache {
     }
     _pending[code] = [onReady];
     () async {
-      final image =
-          CardImageLoader.I.get(code) ??
-          await CardImageLoader.I.load(code, targetWidth: 300);
+      final image = await CardImageLoader.I.load(code, targetWidth: 300);
       final callbacks = _pending.remove(code) ?? const [];
       if (image == null) return;
-      final texture = _textures[code] ??= await ImageTexture.create(image);
-      // LRU 淘汰最久未用条目。
-      while (_textures.length > _maxEntries) {
-        _textures.remove(_textures.keys.first);
-      }
-      for (final cb in callbacks) {
-        cb(texture);
+      try {
+        final texture = _textures[code] ??= await ImageTexture.create(image);
+        // LRU 淘汰最久未用条目。
+        while (_textures.length > _maxEntries) {
+          _textures.remove(_textures.keys.first);
+        }
+        for (final cb in callbacks) {
+          cb(texture);
+        }
+      } finally {
+        // ImageTexture.create 已把像素拷到 ByteData，克隆可立即释放。
+        image.dispose();
       }
     }();
   }
@@ -149,5 +155,118 @@ class CardTextureCache {
 
     // Picture.toImage 是异步的：Impeller 下 toImageSync 可能拿到空白图。
     return recorder.endRecording().toImage(w, h);
+  }
+}
+
+/// 3D 卡面图片组件（Flame3D [Component3D]）。
+///
+/// 负责卡面纹理加载、材质更新与占位/里侧切换；几何仍是默认单位平面，
+/// 由父级（如 r3 的 CardComponent）控制位置、朝向和整体缩放。
+class CardImage3D extends Component3D {
+  CardImage3D({
+    int code = 0,
+    bool faceDown = false,
+    required this.width,
+    required this.height,
+    this.decodeWidth = 300,
+  }) {
+    _code = code;
+    _faceDown = faceDown;
+  }
+
+  final double width;
+  final double height;
+  final int? decodeWidth;
+
+  final UnlitMaterial _material = UnlitMaterial(
+    albedoColor: const ui.Color(0xFF8A93A8),
+  );
+
+  /// 卡面材质（供卡体统一控制材质/测试读取）。
+  UnlitMaterial get material => _material;
+
+  int _code = 0;
+  bool _faceDown = false;
+  double _opacity = 1;
+  bool _disposed = false;
+  bool _hasTexture = false;
+  int _revision = 0;
+
+  int get code => _code;
+  bool get faceDown => _faceDown;
+  bool get hasTexture => _hasTexture;
+
+  set opacity(double value) {
+    final v = value.clamp(0.0, 1.0);
+    if ((v - _opacity).abs() < 0.001) return;
+    _opacity = v;
+    _applyMaterialColor();
+  }
+
+  void _applyMaterialColor() {
+    _material.albedoColor =
+        (!_hasTexture ? const ui.Color(0xFF8A93A8) : const ui.Color(0xFFFFFFFF))
+            .withValues(alpha: _opacity);
+  }
+
+  /// 卡号 + 是否里侧；变化才重新取纹理。
+  void setFace({required int code, required bool faceDown}) {
+    if (code == _code && faceDown == _faceDown) return;
+    _code = code;
+    _faceDown = faceDown;
+    _loadFace();
+  }
+
+  void _loadFace() {
+    _revision++;
+    final revision = _revision;
+    final requestCode = _code;
+    final requestFaceDown = _faceDown;
+    bool valid() =>
+        !_disposed &&
+        revision == _revision &&
+        _code == requestCode &&
+        _faceDown == requestFaceDown;
+
+    if (requestFaceDown || requestCode <= 0) {
+      CardTextureCache.instance.cardBack().then((texture) {
+        if (!valid()) return;
+        _hasTexture = true;
+        _material.albedoTexture = texture;
+        _applyMaterialColor();
+      });
+    } else {
+      CardTextureCache.instance.ensure(requestCode, (texture) {
+        if (!valid()) return;
+        _hasTexture = true;
+        _material.albedoTexture = texture;
+        _applyMaterialColor();
+      });
+    }
+  }
+
+  /// 热重载后重新取纹理（保持当前卡号/里侧状态）。
+  void reload() {
+    _disposed = false;
+    _loadFace();
+  }
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    _disposed = false;
+    add(
+      MeshComponent(
+        mesh: PlaneMesh(size: Vector2(width, height), material: _material),
+      ),
+    );
+    _applyMaterialColor();
+    _loadFace();
+  }
+
+  @override
+  void onRemove() {
+    _disposed = true;
+    super.onRemove();
   }
 }

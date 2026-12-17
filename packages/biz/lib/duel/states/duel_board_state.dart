@@ -11,6 +11,66 @@ import 'duel_effect_events.dart';
 
 export 'duel_effect_events.dart';
 
+/// 服务器下发的卡牌关系类型（MSG_CARD_TARGET / MSG_EQUIP）。
+enum DuelCardLinkKind { cardTarget, equip }
+
+/// 一条「来源卡 → 目标卡」的持久关系；两端都是场地槽位 key。
+@immutable
+class DuelCardLink {
+  const DuelCardLink({
+    required this.kind,
+    required this.sourceKey,
+    required this.targetKey,
+  });
+
+  final DuelCardLinkKind kind;
+  final String sourceKey;
+  final String targetKey;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DuelCardLink &&
+      other.kind == kind &&
+      other.sourceKey == sourceKey &&
+      other.targetKey == targetKey;
+
+  @override
+  int get hashCode => Object.hash(kind, sourceKey, targetKey);
+
+  @override
+  String toString() => 'DuelCardLink($kind $sourceKey -> $targetKey)';
+}
+
+enum DuelRelationEventType { becomeTarget, cardTarget, cancelTarget, equip }
+
+/// 对象/装备关系消息产生的一次瞬时视觉事件；用于脉冲/闪光反馈。
+@immutable
+class DuelRelationEvent {
+  const DuelRelationEvent({
+    required this.id,
+    required this.type,
+    this.sourceKey,
+    this.targetKeys = const [],
+  });
+
+  final int id;
+  final DuelRelationEventType type;
+  final String? sourceKey;
+  final List<String> targetKeys;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DuelRelationEvent &&
+      other.id == id &&
+      other.type == type &&
+      other.sourceKey == sourceKey &&
+      listEquals(other.targetKeys, targetKeys);
+
+  @override
+  int get hashCode =>
+      Object.hash(id, type, sourceKey, Object.hashAll(targetKeys));
+}
+
 /// 卡片移动事件（MSG_MOVE 的表现层信号）。
 ///
 /// 与 SummonEffectEvent / DrawAnimationEvent 同构：applyMove 时生成，
@@ -91,6 +151,10 @@ class DuelBoardState {
     this.lastAttackFrom,
     this.lastAttackTo,
     this.attackEventId = 0,
+    this.effectTargetKeys = const {},
+    this.cardLinks = const {},
+    this.relationEvent,
+    this.relationTick = 0,
   });
 
   final Map<String, FieldCard> fieldCards;
@@ -139,6 +203,16 @@ class DuelBoardState {
   final String? lastAttackFrom;
   final String? lastAttackTo;
   final int attackEventId;
+
+  /// 被效果取为对象（MSG_BECOME_TARGET）的槽位 key 集合。
+  final Set<String> effectTargetKeys;
+
+  /// MSG_CARD_TARGET / MSG_EQUIP 建立的持久关系。
+  final Set<DuelCardLink> cardLinks;
+
+  /// 最近一次对象/装备关系消息及其单调 tick。
+  final DuelRelationEvent? relationEvent;
+  final int relationTick;
 
   // ──────────────────────────────────────────
   // 场地槽位/区域派生（只依赖 board 字段，因此归 board）
@@ -345,6 +419,10 @@ class DuelBoardState {
         other.lastAttackFrom == lastAttackFrom &&
         other.lastAttackTo == lastAttackTo &&
         other.attackEventId == attackEventId &&
+        setEquals(other.effectTargetKeys, effectTargetKeys) &&
+        setEquals(other.cardLinks, cardLinks) &&
+        other.relationEvent == relationEvent &&
+        other.relationTick == relationTick &&
         true;
   }
 
@@ -390,6 +468,10 @@ class DuelBoardState {
     lastAttackFrom,
     lastAttackTo,
     attackEventId,
+    effectTargetKeys,
+    cardLinks,
+    relationEvent,
+    relationTick,
   ]);
 }
 
@@ -438,6 +520,10 @@ extension DuelBoardStateCopy on DuelBoardState {
     Object? lastAttackFrom = _undefined,
     Object? lastAttackTo = _undefined,
     int? attackEventId,
+    Set<String>? effectTargetKeys,
+    Set<DuelCardLink>? cardLinks,
+    Object? relationEvent = _undefined,
+    int? relationTick,
   }) => DuelBoardState(
     fieldCards: fieldCards ?? this.fieldCards,
     selfHand: selfHand ?? this.selfHand,
@@ -496,5 +582,11 @@ extension DuelBoardStateCopy on DuelBoardState {
         ? this.lastAttackTo
         : lastAttackTo as String?,
     attackEventId: attackEventId ?? this.attackEventId,
+    effectTargetKeys: effectTargetKeys ?? this.effectTargetKeys,
+    cardLinks: cardLinks ?? this.cardLinks,
+    relationEvent: identical(relationEvent, _undefined)
+        ? this.relationEvent
+        : relationEvent as DuelRelationEvent?,
+    relationTick: relationTick ?? this.relationTick,
   );
 }

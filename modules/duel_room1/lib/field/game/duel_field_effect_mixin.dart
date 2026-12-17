@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:biz/duel/states/duel_lp_state.dart';
+import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:biz/duel/states/duel_shuffle_state.dart';
+import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/util/field_zone_key.dart' show parseZoneKey, zoneKeyOf;
 import 'package:cardlive/cardlive.dart';
 import 'package:duelink/duelink.dart'
@@ -12,11 +13,14 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
 import '../components/hand_fan/hand_fan_component.dart';
+import '../components/player_status/player_status_card_component.dart';
 import '../components/zone/zone_grid_component.dart';
 import '../util/duel_field_layout.dart';
 import '../vfx/battle_presentation_component.dart';
 import '../vfx/card_flight_component.dart';
 import '../vfx/card_move_geometry.dart';
+import '../vfx/field_feedback_component.dart';
+import '../vfx/field_relation_overlay.dart';
 import '../vfx/summon_effect_spec.dart';
 
 /// 抽卡/发牌动画：双方各一条 FIFO 队列 + Flame 飞行动画调度。
@@ -34,16 +38,22 @@ mixin DuelFieldEffectMixin on FlameGame {
 
   /// 当前场地/表现状态（直接读取游戏缓存的领域状态）。
   DuelBoardState get boardState;
+  DuelStatusState get statusState;
+  CardConfirmState get confirmState;
   DuelLpState get lpState;
   DuelShuffleState get shuffleState;
 
   /// 外部注入的被动表现组件与坐标/卡图查询（回放层负责编排）。
   BattlePresentationComponent get battlePresentationComponent;
   SummonQueueDriver get summonDriver;
+  FieldFeedbackComponent get fieldFeedbackComponent;
+  FieldRelationOverlay get fieldRelationOverlay;
+  PlayerStatusCardComponent get selfStatusComponent;
+  PlayerStatusCardComponent get oppStatusComponent;
+  void shakeCamera({double intensity, double duration});
   Vector2? worldPositionForZoneKey(String zoneKey);
   Vector2? boardPositionForZoneKey(String zoneKey);
   Offset worldToWidget(Vector2 point);
-  ui.Image? getCachedCardImage(int code);
   Future<ui.Image?> loadCardImage(int code);
 
   /// 卡组槽位屏幕矩形（飞行起点）。
@@ -69,6 +79,15 @@ mixin DuelFieldEffectMixin on FlameGame {
   int _lastOppExtraShuffleTick = 0;
   int _summonGeneration = 0;
   bool _vfxPrimed = false;
+
+  // ── 场地事件游标（r1 补齐的 r3 对齐反馈）──
+  int _lastSwapTick = 0;
+  int _lastGraveDeckSwapTick = 0;
+  int _lastSetCardShuffleCount = 0;
+  int _lastTagSwapTick = 0;
+  int _lastMatchKillTick = 0;
+  int _lastDeckTopRevealTick = 0;
+  int _lastReverseDeckTick = 0;
 
   // ── 抽卡队列 ──
 
@@ -213,8 +232,16 @@ mixin DuelFieldEffectMixin on FlameGame {
     _lastOppDeckShuffleTick = shuffleState.oppDeckShuffleTick;
     _lastSelfExtraShuffleTick = shuffleState.selfExtraShuffleTick;
     _lastOppExtraShuffleTick = shuffleState.oppExtraShuffleTick;
+    _lastSwapTick = boardState.swapTick;
+    _lastGraveDeckSwapTick = boardState.graveDeckSwapTick;
+    _lastSetCardShuffleCount = shuffleState.setCardShuffleCount;
+    _lastTagSwapTick = statusState.tagSwapTick;
+    _lastMatchKillTick = statusState.matchKillTick;
+    _lastDeckTopRevealTick = confirmState.deckTopRevealTick;
+    _lastReverseDeckTick = confirmState.reverseDeckTick;
     _summonGeneration++;
     _vfxPrimed = true;
+    fieldRelationOverlay.prime();
     syncBattlePresentation();
   }
 
@@ -236,6 +263,112 @@ mixin DuelFieldEffectMixin on FlameGame {
       if (event != null) _playCardMoveEvent(event);
     }
     _syncPileShuffle();
+    _syncFieldEventEffects();
+  }
+
+  /// 对齐 r3 的场外事件反馈：交换、墓地/卡组交换、盖卡换位、Tag 换人、
+  /// Match Kill、牌组顶翻开/整副翻开。只消费新增 tick，不重复触发。
+  void _syncFieldEventEffects() {
+    if (boardState.swapTick != _lastSwapTick) {
+      _lastSwapTick = boardState.swapTick;
+      fieldFeedbackComponent.playFieldSwap();
+      shakeCamera(intensity: 10, duration: 0.22);
+    }
+    if (boardState.graveDeckSwapTick != _lastGraveDeckSwapTick) {
+      _lastGraveDeckSwapTick = boardState.graveDeckSwapTick;
+      _playGraveDeckSwap(boardState.graveDeckSwapPlayer);
+    }
+    if (shuffleState.setCardShuffleCount != _lastSetCardShuffleCount) {
+      _lastSetCardShuffleCount = shuffleState.setCardShuffleCount;
+      final keys = <String>{};
+      for (final loc in [
+        ...shuffleState.setCardShuffleFrom,
+        ...shuffleState.setCardShuffleOverlay,
+      ]) {
+        keys.add(
+          boardState.fieldCardKey(loc.controller, loc.location, loc.sequence),
+        );
+      }
+      fieldRelationOverlay.flashSlots(
+        keys,
+        color: const Color(0xFFFFD700),
+        duration: 0.55,
+      );
+    }
+    if (statusState.tagSwapTick != _lastTagSwapTick) {
+      _lastTagSwapTick = statusState.tagSwapTick;
+      final isSelf = statusState.tagSwapPlayer == boardState.myController;
+      (isSelf ? handFanSelfComponent : handFanOppComponent).playShuffle();
+      fieldFeedbackComponent.playTagSwap();
+      fieldRelationOverlay.flashSlots(
+        [isSelf ? 'self_deck' : 'opp_deck'],
+        color: const Color(0xFF9FE8FF),
+        duration: 0.6,
+      );
+    }
+    if (statusState.matchKillTick != _lastMatchKillTick) {
+      _lastMatchKillTick = statusState.matchKillTick;
+      fieldFeedbackComponent.playMatchKill();
+      shakeCamera(intensity: 22, duration: 0.5);
+    }
+    if (confirmState.deckTopRevealTick != _lastDeckTopRevealTick) {
+      _lastDeckTopRevealTick = confirmState.deckTopRevealTick;
+      final player = confirmState.deckTopRevealPlayer;
+      final top = confirmState.deckTops[player];
+      if (top != null && top.isReversed) {
+        fieldRelationOverlay.flashSlots(
+          [player == boardState.myController ? 'self_deck' : 'opp_deck'],
+          color: const Color(0xFF00F0FF),
+          duration: 0.65,
+        );
+      }
+    }
+    if (confirmState.reverseDeckTick != _lastReverseDeckTick) {
+      _lastReverseDeckTick = confirmState.reverseDeckTick;
+      fieldRelationOverlay.flashSlots(
+        const ['self_deck', 'opp_deck'],
+        color: const Color(0xFF00F0FF),
+        duration: 0.7,
+      );
+    }
+  }
+
+  /// MSG_SWAP_GRAVE_DECK：从该玩家的墓地向主卡组飞一张卡背。
+  void _playGraveDeckSwap(int player) {
+    if (size.x <= 0 || size.y <= 0) return;
+    final isSelf = player == boardState.myController;
+    final zoom = camera.viewfinder.zoom;
+    final gravePos = isSelf
+        ? Offset(DuelFieldLayout.lastColX, DuelFieldLayout.monsterY)
+        : Offset(DuelFieldLayout.colX[0], -DuelFieldLayout.monsterY);
+    final deckPos = DuelFieldLayout.deckSlotPos(isSelf: isSelf);
+    Rect rectAt(Offset boardPos) {
+      final center = worldToWidget(Vector2(boardPos.dx, boardPos.dy));
+      return Rect.fromCenter(
+        center: center,
+        width: DuelFieldLayout.slotWidth * zoom,
+        height: DuelFieldLayout.slotHeight * zoom,
+      );
+    }
+
+    final source = rectAt(gravePos);
+    final target = rectAt(deckPos);
+    late final CardFlightComponent flight;
+    flight = CardFlightComponent(
+      codes: const [0],
+      faceUp: false,
+      source: source,
+      targets: [target],
+      cardSize: target.size,
+      perCardDuration: 0.55,
+      stagger: 0,
+      onCardArrived: (_) {},
+      onAllDone: () {
+        _flights.remove(flight);
+      },
+    );
+    _flights.add(flight);
+    camera.viewport.add(flight);
   }
 
   /// 洗切信号按侧独立 tick 分发：直接让对应牌堆组件播自己的洗切动画。
@@ -270,9 +403,7 @@ mixin DuelFieldEffectMixin on FlameGame {
         final end = worldPositionForZoneKey(presentation.defenderZoneKey!);
         if (end != null) defender = Offset(end.x, end.y);
       } else {
-        final boardPos = boardPositionForZoneKey(
-          presentation.attackerZoneKey,
-        );
+        final boardPos = boardPositionForZoneKey(presentation.attackerZoneKey);
         if (boardPos != null) {
           final towardTop =
               parseZoneKey(presentation.attackerZoneKey)?.controller ==
@@ -294,7 +425,7 @@ mixin DuelFieldEffectMixin on FlameGame {
     );
   }
 
-  /// 召唤特效：命中卡图缓存同步入队；未命中等待最多 350ms 后按无图入队。
+  /// 召唤特效：等待卡图最多 350ms；命中缓存通常很快完成，未命中按无图入队。
   Future<void> _enqueueSummon(SummonEffectEvent event) async {
     final generation = _summonGeneration;
     void enqueue(ui.Image? cached) {
@@ -307,15 +438,22 @@ mixin DuelFieldEffectMixin on FlameGame {
       summonDriver.enqueue(spec);
     }
 
-    final cached = event.code > 0 ? getCachedCardImage(event.code) : null;
-    if (event.code <= 0 || cached != null) {
-      enqueue(cached);
+    if (event.code <= 0) {
+      enqueue(null);
       return;
     }
-    await loadCardImage(
-      event.code,
-    ).timeout(const Duration(milliseconds: 350), onTimeout: () => null);
-    enqueue(getCachedCardImage(event.code));
+    final loadFuture = loadCardImage(event.code);
+    try {
+      final image = await loadFuture.timeout(const Duration(milliseconds: 350));
+      enqueue(image);
+      // summonSpecForEvent 会在 enqueue 内 clone 一份自持；
+      // 这里释放本次加载返回的克隆。
+      image?.dispose();
+    } on TimeoutException {
+      // 超时后图片仍可能稍后到达；挂一个清理回调避免克隆泄漏。
+      unawaited(loadFuture.then((image) => image?.dispose()));
+      enqueue(null);
+    }
   }
 
   void _playCardMoveEvent(CardMoveEvent event) {

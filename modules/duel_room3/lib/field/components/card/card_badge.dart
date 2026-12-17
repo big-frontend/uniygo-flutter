@@ -2,12 +2,23 @@ import 'dart:ui' as ui;
 
 import 'package:flame_3d/resources.dart';
 
-/// 卡面上的三枚小角标贴图（纯 Canvas 烘焙，进程内缓存）。
+import 'texture_plane_component.dart';
+
+/// 卡面角标组件（3D 贴图平面 + 纯 Canvas 烘焙缓存）。
+///
+/// 每个 [CardBadge] 实例对应一枚卡面角标（连锁/提醒/数量/指示物），
+/// 继承 [TexturePlaneComponent] 复用 mesh、材质、贴图加载、显隐、透明度
+/// 与热重载生命周期；贴图烘焙缓存统一以静态方法提供，供所有卡片共享。
 ///
 /// - 左上角：连锁序列 CL1 / CL2 …（按序号缓存，换序号才重烘）
 /// - 右上角：红色圆圈提醒（只烘一次）
 /// - 右下角：数量 / 素材数（按数值缓存）
-abstract final class CardBadges {
+class CardBadge extends TexturePlaneComponent {
+  CardBadge({required super.size, required super.position})
+    : super.custom(
+        material: UnlitMaterial(albedoColor: const ui.Color(0x00000000)),
+      );
+
   /// 连锁角标的世界尺寸（设计上必须明显窄于一张卡）。
   static const double chainW = 0.26;
   static const double chainH = 0.12;

@@ -1,8 +1,6 @@
-import 'package:duel_room1/field/components/hand_fan/hand.dart';
 import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
-import 'package:flame/game.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,21 +28,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     game.setHandBarsVisible(true);
-    game.handFanSelfComponent!.applySnapshot(
-      const HandSnapshot(
-        codes: [1001, 1002, 1003],
-        faceUp: false,
-        selectedIndex: null,
-        highlightedIndices: {},
-        checkedIndices: {},
-        chainOrderByIndex: {},
-        shuffleTick: 0,
-      ),
+    game.handFanSelfComponent.applyState(
+      codes: const [1001, 1002, 1003],
+      faceUp: false,
+      selectedIndex: null,
+      highlightedIndices: const {},
+      checkedIndices: const {},
+      chainOrderByIndex: const {},
+      shuffleTick: 0,
     );
     await tester.pump(const Duration(milliseconds: 50));
 
-    final first = game.handFanSelfComponent!.cardSlotRect(0).center;
-    final second = game.handFanSelfComponent!.cardSlotRect(1).center;
+    final first = game.handFanSelfComponent.cardSlotRect(0).center;
+    final second = game.handFanSelfComponent.cardSlotRect(1).center;
     await tester.tapAt(first);
     await tester.pump(const Duration(milliseconds: 50));
     expect(taps, [0]);
@@ -75,17 +71,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     game.setHandBarsVisible(true);
-    final bar = game.handFanSelfComponent!;
-    bar.applySnapshot(
-      const HandSnapshot(
-        codes: [1001],
-        faceUp: false,
-        selectedIndex: null,
-        highlightedIndices: {},
-        checkedIndices: {},
-        chainOrderByIndex: {},
-        shuffleTick: 0,
-      ),
+    final bar = game.handFanSelfComponent;
+    bar.applyState(
+      codes: const [1001],
+      faceUp: false,
+      selectedIndex: null,
+      highlightedIndices: const {},
+      checkedIndices: const {},
+      chainOrderByIndex: const {},
+      shuffleTick: 0,
     );
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -110,17 +104,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     game.setHandBarsVisible(true);
-    final bar = game.handFanSelfComponent!;
-    bar.applySnapshot(
-      const HandSnapshot(
-        codes: [1001],
-        faceUp: false,
-        selectedIndex: null,
-        highlightedIndices: {},
-        checkedIndices: {},
-        chainOrderByIndex: {},
-        shuffleTick: 0,
-      ),
+    final bar = game.handFanSelfComponent;
+    bar.applyState(
+      codes: const [1001],
+      faceUp: false,
+      selectedIndex: null,
+      highlightedIndices: const {},
+      checkedIndices: const {},
+      chainOrderByIndex: const {},
+      shuffleTick: 0,
     );
     await tester.pump(const Duration(milliseconds: 50));
 

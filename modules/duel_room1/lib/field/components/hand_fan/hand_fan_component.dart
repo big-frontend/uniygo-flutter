@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flame/components.dart';
+import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 import 'package:flutter/material.dart';
 
 import '../card/card_component.dart';
-import 'hand.dart';
 import 'hand_fan_card.dart';
 import 'hand_fan_effects.dart';
 import 'hand_fan_layout.dart';
@@ -14,7 +14,7 @@ import 'hand_fan_layout.dart';
 ///
 /// 手牌栏直接持有 [CardComponent]（不再有单卡包装组件）：
 /// - 按 [HandFanLayout] 扇形（凸弧 + 放射旋转 + 超宽重叠压缩）布设手牌；
-/// - 快照差分更新（[applySnapshot]），不销毁重建，保留卡图缓存与动效；
+/// - 外部状态差分更新（[applyState]），不销毁重建，保留卡图缓存与动效；
 /// - 上浮/放大回弹、洗牌横向偏移、激活态底层发光；
 /// - 主点击 / hover / 右键都收敛在 [CardComponent]（卡体自己判命中）；
 ///   本组件只负责 hover 互斥取最上层，以及把回调翻成手牌下标；
@@ -22,8 +22,8 @@ import 'hand_fan_layout.dart';
 /// - 向 widget 层提供选中卡的屏幕矩形（Flutter 操作菜单锚定，拉式查询）。
 ///
 /// 本组件不持有/读取 `DuelFieldGame` 等其他组件：视口尺寸与安全区由外部
-/// 经 [layoutFor] 推入，快照经 [applySnapshot] 推入，输入/关闭菜单由外部
-/// 通过回调与 [contextMenuEnabled] 配置。
+/// 经 [layoutFor] 推入，手牌显示状态经 [applyState] 推入，输入/关闭菜单
+/// 由外部通过回调与 [contextMenuEnabled] 配置。
 class HandFanComponent extends PositionComponent {
   HandFanComponent({
     required this.isSelfSide,
@@ -62,7 +62,12 @@ class HandFanComponent extends PositionComponent {
   }
 
   final List<HandFanCard> _cards = [];
-  HandSnapshot _snap = const HandSnapshot.empty();
+  List<int> _codes = const [];
+  bool _faceUp = false;
+  int? _selectedIndex;
+  Set<int> _highlightedIndices = const {};
+  Set<int> _checkedIndices = const {};
+  Map<int, int> _chainOrderByIndex = const {};
   int _lastShuffleTick = 0;
 
   /// 当前 hover 的卡（同一时间最多一张；重叠扇形取最上层）。
@@ -149,15 +154,41 @@ class HandFanComponent extends PositionComponent {
 
   // ───────────────────────── 快照 ─────────────────────────
 
-  /// 快照差分更新：数量变化才增删卡，其余原地更新。
-  void applySnapshot(HandSnapshot snap) {
-    _snap = snap;
+  /// 由 Game 推入解析后的手牌显示状态：数量变化才增删卡，其余原地更新。
+  ///
+  /// 输入完全未变时直接返回，避免每次 Provider 刷新都遍历卡牌/重排；
+  /// 手牌自身的隐藏/揭示、hover 动画等本地状态不受影响。
+  void applyState({
+    required List<int> codes,
+    required bool faceUp,
+    required int? selectedIndex,
+    required Set<int> highlightedIndices,
+    required Set<int> checkedIndices,
+    required Map<int, int> chainOrderByIndex,
+    required int shuffleTick,
+  }) {
+    if (listEquals(_codes, codes) &&
+        _faceUp == faceUp &&
+        _selectedIndex == selectedIndex &&
+        setEquals(_highlightedIndices, highlightedIndices) &&
+        setEquals(_checkedIndices, checkedIndices) &&
+        mapEquals(_chainOrderByIndex, chainOrderByIndex) &&
+        _lastShuffleTick == shuffleTick) {
+      return;
+    }
+    _codes = List<int>.of(codes);
+    _faceUp = faceUp;
+    _selectedIndex = selectedIndex;
+    _highlightedIndices = Set<int>.of(highlightedIndices);
+    _checkedIndices = Set<int>.of(checkedIndices);
+    _chainOrderByIndex = Map<int, int>.of(chainOrderByIndex);
+
     // 张数对齐：多退少补（抽/丢/回收都会改变张数）。
-    while (_cards.length < snap.codes.length) {
+    while (_cards.length < codes.length) {
       final index = _cards.length;
       _cards.add(HandFanCard(index: index, card: _createCard(index)));
     }
-    while (_cards.length > snap.codes.length) {
+    while (_cards.length > codes.length) {
       final entry = _cards.removeLast();
       _concealed.remove(entry.index);
       if (identical(_hoveredCard, entry)) _hoveredCard = null;
@@ -166,31 +197,30 @@ class HandFanComponent extends PositionComponent {
     for (var i = 0; i < _cards.length; i++) {
       final entry = _cards[i];
       final stateChanged =
-          entry.selected != (snap.selectedIndex == i) ||
-          entry.highlighted != snap.highlightedIndices.contains(i) ||
-          entry.checked != snap.checkedIndices.contains(i);
+          entry.selected != (selectedIndex == i) ||
+          entry.highlighted != highlightedIndices.contains(i) ||
+          entry.checked != checkedIndices.contains(i);
       entry
-        ..code = snap.codes[i]
-        ..selected = snap.selectedIndex == i
-        ..highlighted = snap.highlightedIndices.contains(i)
-        ..checked = snap.checkedIndices.contains(i)
+        ..code = codes[i]
+        ..selected = selectedIndex == i
+        ..highlighted = highlightedIndices.contains(i)
+        ..checked = checkedIndices.contains(i)
         ..dimmed =
-            snap.highlightedIndices.isNotEmpty &&
-            !snap.highlightedIndices.contains(i)
+            highlightedIndices.isNotEmpty && !highlightedIndices.contains(i)
         ..concealed = _concealed.contains(i);
       entry.card
         ..priority = i
         ..isVisible = !entry.concealed
-        ..setFace(code: entry.code, faceDown: !snap.faceUp)
-        ..chainSequence = snap.chainOrderByIndex[i];
+        ..setFace(code: entry.code, faceDown: !faceUp)
+        ..chainSequence = chainOrderByIndex[i];
       if (stateChanged) _animateState(entry);
       _syncCardStyle(entry);
       _syncCardInput(entry);
     }
     // 洗牌信号：变化且张数稳定（张数也变了说明是抽/丢引发的快照，
     // 原 Flutter 版同样以 tick 为准）时播放一次洗牌动效。
-    if (snap.shuffleTick != _lastShuffleTick) {
-      _lastShuffleTick = snap.shuffleTick;
+    if (shuffleTick != _lastShuffleTick) {
+      _lastShuffleTick = shuffleTick;
       _startShuffle();
     }
     _relayout();
@@ -300,6 +330,9 @@ class HandFanComponent extends PositionComponent {
     _effects.startShuffle(_cards, parent: this, syncPosition: _syncPosition);
   }
 
+  /// 外部事件（如 MSG_TAG_SWAP）直接触发一次手牌扇形洗切抖动。
+  void playShuffle() => _startShuffle();
+
   // ───────────────────────── 交互 ─────────────────────────
 
   /// hover 状态变化后重算「最上层 hover 卡」。
@@ -399,7 +432,7 @@ class HandFanComponent extends PositionComponent {
   /// 选中卡的屏幕矩形（含选中上浮与放大），供 Flutter 操作菜单锚定。
   /// 无选中或下标越界时返回 null。
   Rect? selectedCardRect() {
-    final index = _snap.selectedIndex;
+    final index = _selectedIndex;
     if (index == null || index < 0 || index >= _cards.length) return null;
     final card = _cards[index];
     final lifted = Offset(

@@ -43,6 +43,8 @@ dependencies:
   path_provider: ^2.1.5
   cached_network_image: ^3.4.1
   flutter_cache_manager: ^3.4.2
+  flame: ^1.38.0
+  flame_3d: 0.3.2
   audioplayers: ^6.8.1
   riverpod_annotation: ^4.0.6
 dev_dependencies:

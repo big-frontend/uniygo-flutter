@@ -41,6 +41,7 @@ import 'widgets/inspector/card_detail_inspector.dart';
 import 'widgets/confirm/confirm_cards_dialog.dart';
 import 'widgets/confirm/confirm_floating_card.dart';
 import 'widgets/cyber_overlay.dart';
+import 'widgets/field_relation_overlay_3d.dart';
 import 'duel_select_overlay.dart';
 import 'models/camera_shot.dart';
 import 'models/card_menu_request.dart';
@@ -729,6 +730,9 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                 ? const Positioned.fill(child: CyberOverlay())
                 : const SizedBox.shrink(),
           ),
+
+          // 对象/装备关系投影叠层：目标环、取对象箭头与装备连线。
+          Positioned.fill(child: FieldRelationOverlay3D(game: game)),
 
           // 右上角工具栏（赛博开关 / 阶段操作 / 日志 / 投降）。
           //
