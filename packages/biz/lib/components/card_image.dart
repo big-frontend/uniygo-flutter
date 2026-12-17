@@ -1,3 +1,4 @@
+import 'dart:async' as async;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -54,6 +55,8 @@ class CardImage extends Component {
   ui.Image? _image;
   bool _imageRequested = false;
   int _requestSerial = 0;
+  async.Timer? _retryTimer;
+  int _retryAttempt = 0;
 
   int get code => _code;
   bool get faceDown => _faceDown;
@@ -68,6 +71,7 @@ class CardImage extends Component {
     if (value) {
       _requestImage();
     } else {
+      _cancelRetry();
       _requestSerial++;
       _disposeImage();
       _imageRequested = false;
@@ -89,6 +93,7 @@ class CardImage extends Component {
     _code = code;
     _faceDown = faceDown;
     if (faceChanged) {
+      _cancelRetry();
       _requestSerial++;
       _disposeImage();
       _imageRequested = false;
@@ -114,6 +119,7 @@ class CardImage extends Component {
     _disposed = true;
     _imageRequested = false;
     _requestSerial++;
+    _cancelRetry();
     _disposeImage();
     super.onRemove();
   }
@@ -122,27 +128,63 @@ class CardImage extends Component {
     if (_disposed || !isMounted || !_faceVisible || _imageRequested) return;
     if (_image != null) return;
     if (!asyncFaceLoad) return;
+    // 卡面 URL 无效/未配置：确定性失败，不重试。
+    if (CardImageLoader.I.urlsFor(_code).isEmpty) return;
     _imageRequested = true;
+    _retryAttempt = 0;
     final serial = ++_requestSerial;
     final requestedCode = _code;
-    CardImageLoader.I.load(requestedCode, targetWidth: decodeWidth).then((
-      image,
-    ) {
-      if (_disposed ||
-          serial != _requestSerial ||
-          _code != requestedCode ||
-          _faceDown ||
-          !_bodyVisible) {
-        image?.dispose();
-        return;
-      }
-      if (image == null) {
-        _imageRequested = false;
-        return;
-      }
+    async.unawaited(_loadOnce(requestedCode, serial));
+  }
+
+  void _cancelRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+  }
+
+  bool _isStale(int serial, int requestedCode) =>
+      _disposed ||
+      serial != _requestSerial ||
+      _code != requestedCode ||
+      _faceDown ||
+      !_bodyVisible;
+
+  /// r1 2D 卡面与 r3 3D 卡面同样会碰到瞬时加载失败：原先 image == null
+  /// 只清 _imageRequested 就结束，卡面永远停在占位块，除非正好触发
+  /// setFace/bodyVisible/重新挂载再来一次。这里按统一节奏退避重试。
+  Future<void> _loadOnce(int requestedCode, int serial) async {
+    ui.Image? image;
+    try {
+      image = await CardImageLoader.I.load(
+        requestedCode,
+        targetWidth: decodeWidth,
+      );
+    } catch (_) {
+      image = null;
+    }
+    if (_isStale(serial, requestedCode)) {
+      image?.dispose();
+      return;
+    }
+    if (image != null) {
       _imageRequested = false;
+      _retryAttempt = 0;
       _disposeImage();
       _image = image;
+      return;
+    }
+    final delays = CardImageLoader.retryDelays;
+    if (_retryAttempt >= delays.length) {
+      // 重试次数用完：解锁，下次 setFace/bodyVisible/挂载可再发起。
+      _imageRequested = false;
+      return;
+    }
+    final delay = delays[_retryAttempt++];
+    _cancelRetry();
+    _retryTimer = async.Timer(delay, () {
+      _retryTimer = null;
+      if (_isStale(serial, requestedCode)) return;
+      async.unawaited(_loadOnce(requestedCode, serial));
     });
   }
 

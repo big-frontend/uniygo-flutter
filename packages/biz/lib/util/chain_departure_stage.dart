@@ -1,0 +1,918 @@
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
+import 'package:biz/duel/states/field_card.dart';
+import 'package:biz/util/field_zone_key.dart';
+import 'package:duelink/duelink.dart'
+    show
+        CARD_ZONE_DECK,
+        CARD_ZONE_EXTRA,
+        CARD_ZONE_FZONE,
+        CARD_ZONE_GRAVE,
+        CARD_ZONE_HAND,
+        CARD_ZONE_MZONE,
+        CARD_ZONE_REMOVED,
+        CARD_ZONE_SZONE;
+
+/// 连锁失败类型按显示目标拆分后的映射（与连锁序号映射同 key 空间）。
+typedef ChainFailureMaps = ({
+  Map<String, ChainFailure> field,
+  Map<int, ChainFailure> selfHand,
+  Map<int, ChainFailure> oppHand,
+});
+
+/// 连锁演出暂存：**发动的代价/离场先压住，等这一环的成败落定再走**。
+///
+/// 协议现实：手牌/场上的卡发动效果时，作为代价（送墓/除外/回卡组…）的
+/// MSG_MOVE 紧跟 MSG_CHAINING 到达——此时连锁还没结算，甚至还没轮到对手
+/// 应答。直接按快照渲染会让卡「话没说完就飞走」：连锁角标、BAN 覆盖层
+/// （发动被无效 / 效果被无效）在它身上根本来不及出现。
+///
+/// 这里只负责**表现**：权威 boardState 仍即时更新（选择/判定不受影响），
+/// 展示用的 [displayBoard] 把「连锁组建期离场」的卡暂时留在原位：
+/// - 是连锁环本人：等该环 [ChainLink.solved] 或 [ChainLink.failure] 出现，
+///   再留一小段停留（失败停留更久，让 BAN 看得清）后放行；
+/// - 非环的代价卡（解放/丢弃的素材等）：进入结算（chainSealed）后放行；
+/// - 连锁结束（chains 清空）：没有失败标记的快速放行；有失败标记的按
+///   失败停留时长放行。
+///
+/// 放行时把当时记录的 [CardMoveEvent] 交还调用方补播飞牌动画；失败标记
+/// 再做一段 sticky（[failureHoldSeconds]），BAN 不会随 CHAIN_END 秒消。
+class ChainDepartureStage {
+  /// 展示用棋盘（只暂存了卡位/手牌/牌堆计数，其余同权威状态）。
+  DuelBoardState displayBoard = const DuelBoardState();
+
+  DuelBoardState _authBoard = const DuelBoardState();
+  DuelChainState _chain = const DuelChainState();
+  final List<_HeldDeparture> _held = [];
+  final List<CardMoveEvent> _releasedMoves = [];
+
+  /// 被暂存、由放行时补播的移动事件 id。
+  final Set<int> _deferredMoveIds = {};
+
+  /// 本轮连锁期间**新出现**的场上卡（如被无效召唤的怪兽）：它们若在
+  /// 同一轮连锁内马上离场，也要等连锁结束再走（否则召唤动画/无效结果
+  /// 还没看清就没了）。
+  final Set<String> _chainAppearedKeys = {};
+
+  /// 失败标记 sticky 表（key 空间同场槽 / 手牌下标）。
+  final Map<String, _StickyFailure> _fieldFailures = {};
+  final Map<(int, int), _StickyFailure> _handFailures = {};
+  double _now = 0;
+
+  /// 失败后停留多久再放行（让 BAN 覆盖层在卡上停留）。
+  static const double failureLinger = 0.9;
+
+  /// 正常结算完成后到放行的停顿。
+  static const double solvedLinger = 0.35;
+
+  /// 连锁结束且无失败时的快速放行。
+  static const double endLinger = 0.12;
+
+  /// 非环代价卡：进入结算后放行。
+  static const double costLinger = 0.3;
+
+  /// 失败标记 sticky 时长。
+  static const double failureHoldSeconds = 2.4;
+
+  /// 防止协议异常把卡永久钉在原位。
+  static const double maxHoldSeconds = 8.0;
+
+  /// 清空暂存（新对局 / 重连回退）。
+  void reset() {
+    _held.clear();
+    _releasedMoves.clear();
+    _deferredMoveIds.clear();
+    _chainAppearedKeys.clear();
+    _fieldFailures.clear();
+    _handFailures.clear();
+    _authBoard = const DuelBoardState();
+    _chain = const DuelChainState();
+    displayBoard = const DuelBoardState();
+    _now = 0;
+  }
+
+  /// 该移动事件已并入暂存（会在放行时补播）时返回 true 并消费。
+  bool takeDeferredMoveEvent(CardMoveEvent event) =>
+      _deferredMoveIds.remove(event.id);
+
+  /// 当前 sticky 失败映射（卡面 BAN 覆盖层用；不随 CHAIN_END 立刻清空）。
+  ChainFailureMaps failureMaps(int myController) {
+    final field = <String, ChainFailure>{};
+    final selfHand = <int, ChainFailure>{};
+    final oppHand = <int, ChainFailure>{};
+    _fieldFailures.forEach((key, sticky) {
+      field[key] = sticky.failure;
+    });
+    _handFailures.forEach((key, sticky) {
+      final (controller, sequence) = key;
+      if (controller == myController) {
+        selfHand[sequence] = sticky.failure;
+      } else {
+        oppHand[sequence] = sticky.failure;
+      }
+    });
+    return (field: field, selfHand: selfHand, oppHand: oppHand);
+  }
+
+  /// 权威快照更新时调用；返回值标记本次提交是否需要重刷展示层。
+  ChainStageUpdate update({
+    required DuelBoardState board,
+    required DuelChainState chain,
+  }) {
+    final prevBoard = _authBoard;
+    var failureChanged = false;
+
+    // 新对局 / controller 变化 / tick 回退：整体重置。
+    if (_authBoard != const DuelBoardState() &&
+        (board.myController != prevBoard.myController ||
+            board.cardMoveTick < prevBoard.cardMoveTick)) {
+      reset();
+      _authBoard = board;
+      _chain = chain;
+      final changed = _recomputeDisplay();
+      return ChainStageUpdate(displayChanged: changed, failureChanged: true);
+    }
+
+    // 新对局 / 场地清空：不保留上一局暂存的卡与失败标记。
+    if (board.cardMoveTick == 0 &&
+        board.fieldCards.isEmpty &&
+        board.selfHand.isEmpty &&
+        board.opponentHand.isEmpty &&
+        chain.chains.isEmpty &&
+        (_held.isNotEmpty ||
+            _fieldFailures.isNotEmpty ||
+            _handFailures.isNotEmpty)) {
+      reset();
+      _authBoard = board;
+      _chain = chain;
+      final changed = _recomputeDisplay();
+      return ChainStageUpdate(displayChanged: changed, failureChanged: true);
+    }
+
+    // 新的一轮连锁开始：上一轮的失败标记不再粘在新卡上。
+    if (_chain.chains.isEmpty && chain.chains.isNotEmpty) {
+      if (_fieldFailures.isNotEmpty || _handFailures.isNotEmpty) {
+        _fieldFailures.clear();
+        _handFailures.clear();
+        failureChanged = true;
+      }
+    }
+
+    // 1) 吸收链环失败 → sticky（失败存在时每轮刷新停留时间）。
+    for (final link in chain.chains) {
+      final failure = link.failure;
+      if (failure != null && _recordFailure(link, failure, board)) {
+        failureChanged = true;
+      }
+    }
+
+    // 2) 记录本轮连锁中新出现的场上卡（用于结算期「刚登场就被无效送墓」
+    //    的暂存）；随后处理离场暂存。
+    var displayChanged = false;
+    if (!identical(prevBoard, board) && chain.chains.isNotEmpty) {
+      for (final entry in board.fieldCards.entries) {
+        final old = prevBoard.fieldCards[entry.key];
+        if (old == null || old.code != entry.value.code) {
+          _chainAppearedKeys.add(entry.key);
+        }
+      }
+      final moveEvent = board.cardMoveTick != prevBoard.cardMoveTick
+          ? board.cardMoveEvent
+          : null;
+      if (!chain.chainSealed) {
+        // 连锁组建期：任何场上/手牌离场（发动代价）都先压住。
+        displayChanged |= _captureDepartures(
+          prevBoard,
+          board,
+          chain,
+          moveEvent,
+          chainWasEmpty: _chain.chains.isEmpty,
+        );
+      } else {
+        // 结算期：只压住本轮连锁里刚出现又马上离场的卡（例如召唤被无效）。
+        displayChanged |= _captureResolutionDepartures(
+          prevBoard,
+          board,
+          chain,
+          moveEvent,
+        );
+      }
+    }
+
+    _authBoard = board;
+    _chain = chain;
+
+    // 3) 刷新放行条件（已失败/已结算/连锁结束/进入结算）。
+    _refreshReleases(chain.chains.isEmpty);
+
+    displayChanged |= _recomputeDisplay();
+    if (chain.chains.isEmpty) _chainAppearedKeys.clear();
+    return ChainStageUpdate(
+      displayChanged: displayChanged,
+      failureChanged: failureChanged,
+    );
+  }
+
+  bool _recordFailure(
+    ChainLink link,
+    ChainFailure failure,
+    DuelBoardState board,
+  ) {
+    var changed = false;
+    var zone = link.zone;
+    var sequence = link.sequence;
+    if ((zone & CARD_ZONE_FZONE) != 0) {
+      zone = CARD_ZONE_SZONE;
+      sequence = 5;
+    }
+    final expireAt = _now + failureHoldSeconds;
+    if (zone == CARD_ZONE_HAND) {
+      final key = (link.controller, link.sequence);
+      final prev = _handFailures[key];
+      if (prev == null || prev.failure != failure) changed = true;
+      _handFailures[key] = _StickyFailure(failure, expireAt);
+      return changed;
+    }
+    if ((zone & (CARD_ZONE_MZONE | CARD_ZONE_SZONE)) != 0) {
+      final key = zoneKeyOf(link.controller, zone, sequence);
+      final prev = _fieldFailures[key];
+      if (prev == null || prev.failure != failure) changed = true;
+      _fieldFailures[key] = _StickyFailure(failure, expireAt);
+      return changed;
+    }
+    // 墓地/除外/额外/卡组：堆标签 key（BAN 仍能画在堆顶代表卡上）。
+    final my = board.myController;
+    final side = link.controller == my ? 'self' : 'opp';
+    final String? label = switch (link.zone) {
+      CARD_ZONE_DECK => '${side}_deck',
+      CARD_ZONE_GRAVE => '${side}_grave',
+      CARD_ZONE_REMOVED => '${side}_removed',
+      CARD_ZONE_EXTRA => '${side}_extra',
+      _ => null,
+    };
+    if (label != null) {
+      final prev = _fieldFailures[label];
+      if (prev == null || prev.failure != failure) changed = true;
+      _fieldFailures[label] = _StickyFailure(failure, expireAt);
+    }
+    return changed;
+  }
+
+  bool _captureDepartures(
+    DuelBoardState prev,
+    DuelBoardState board,
+    DuelChainState chain,
+    CardMoveEvent? moveEvent, {
+    required bool chainWasEmpty,
+  }) {
+    var changed = false;
+    // 场上卡消失（只处理场上卡区：怪兽/魔陷/场地）。
+    for (final entry in prev.fieldCards.entries) {
+      final card = entry.value;
+      if (!_isFieldZone(card.zone)) continue;
+      final now = board.fieldCards[entry.key];
+      if (now != null && now.code == card.code) continue;
+      if (_held.any((h) => !h.isHand && h.fieldKey == entry.key)) continue;
+      final held = _HeldDeparture.field(key: entry.key, card: card);
+      held.linkIndex = _matchLink(
+        chain,
+        controller: card.controller,
+        zone: card.zone,
+        sequence: card.sequence,
+        handSequence: null,
+        code: card.code,
+        chainWasEmpty: chainWasEmpty,
+      );
+      held.destination = _detectDestination(
+        prev,
+        board,
+        controller: card.controller,
+        code: card.code,
+      );
+      _attachMove(held, moveEvent);
+      _held.add(held);
+      changed = true;
+    }
+    // 手牌减少：被移除的那张先留在展示手牌里。
+    _captureHandDepartures(
+      prev.selfHand,
+      board.selfHand,
+      chain,
+      _authBoard.myController,
+      moveEvent,
+      chainWasEmpty,
+      (h) {
+        h.destination = _detectDestination(
+          prev,
+          board,
+          controller: h.controller,
+          code: h.code,
+        );
+        _held.add(h);
+        changed = true;
+      },
+    );
+    _captureHandDepartures(
+      prev.opponentHand,
+      board.opponentHand,
+      chain,
+      1 - _authBoard.myController,
+      moveEvent,
+      chainWasEmpty,
+      (h) {
+        h.destination = _detectDestination(
+          prev,
+          board,
+          controller: h.controller,
+          code: h.code,
+        );
+        _held.add(h);
+        changed = true;
+      },
+    );
+    return changed;
+  }
+
+  /// 结算期暂存：本轮连锁内新出现、又在连锁结束前离场的场上卡。
+  bool _captureResolutionDepartures(
+    DuelBoardState prev,
+    DuelBoardState board,
+    DuelChainState chain,
+    CardMoveEvent? moveEvent,
+  ) {
+    var changed = false;
+    for (final entry in prev.fieldCards.entries) {
+      final card = entry.value;
+      if (!_isFieldZone(card.zone)) continue;
+      if (!_chainAppearedKeys.contains(entry.key)) continue;
+      final now = board.fieldCards[entry.key];
+      if (now != null && now.code == card.code) continue;
+      if (_held.any((h) => !h.isHand && h.fieldKey == entry.key)) continue;
+      final held = _HeldDeparture.field(key: entry.key, card: card)
+        ..holdForChain = true;
+      held.destination = _detectDestination(
+        prev,
+        board,
+        controller: card.controller,
+        code: card.code,
+      );
+      _attachMove(held, moveEvent);
+      _held.add(held);
+      changed = true;
+    }
+    return changed;
+  }
+
+  void _captureHandDepartures(
+    List<int> before,
+    List<int> after,
+    DuelChainState chain,
+    int controller,
+    CardMoveEvent? moveEvent,
+    bool chainWasEmpty,
+    void Function(_HeldDeparture) onCaptured,
+  ) {
+    final need = before.length - after.length;
+    if (need <= 0) return;
+    // 关键：对方手牌全是 0 占位（隐私）、己方也可能有同码复数张，单纯靠
+    // 双指针 diff 只能得出「末尾少了一张」（如 [0,0,0,0,0]→[0,0,0,0]
+    // 永远判成下标 4 被移除），而真正发动的那张在链环 location.sequence
+    // 上（例如下标 1）。下标错了 → 暂存插回错位置，链环 BAN 标记查不到
+    // 这张卡，卡也会提前离开手上，看不到「效果被无效」动画。
+    // 因此先用链上未结算的手牌环定位真正离场的下标，不足再 diff 兜底。
+    final chosen = <int>{};
+    final linkForSeq = <int, int>{};
+    for (var li = 0; li < chain.chains.length; li++) {
+      final link = chain.chains[li];
+      if (link.solved || link.failure != null) continue;
+      if (link.controller != controller) continue;
+      if (link.zone != CARD_ZONE_HAND) continue;
+      final seq = link.sequence;
+      if (seq < 0 || seq >= before.length) continue;
+      if (chosen.contains(seq)) continue;
+      if (_held.any(
+        (h) => h.isHand && h.controller == controller && h.handSeq == seq,
+      )) {
+        continue;
+      }
+      // 明牌手牌时核对卡号，避免把更早的、已不在手上的旧环算进来。
+      final codeAt = before[seq];
+      if (codeAt > 0 && link.code > 0 && codeAt != link.code) continue;
+      chosen.add(seq);
+      linkForSeq[seq] = li;
+      if (chosen.length >= need) break;
+    }
+    if (chosen.length < need) {
+      // 顺序保持下的移除项：双指针找出没被匹配到的旧下标（跳过已选）。
+      var j = 0;
+      for (var i = 0; i < before.length && chosen.length < need; i++) {
+        if (j < after.length && before[i] == after[j]) {
+          j++;
+          continue;
+        }
+        if (chosen.contains(i)) continue;
+        if (_held.any(
+          (h) => h.isHand && h.controller == controller && h.handSeq == i,
+        )) {
+          continue;
+        }
+        chosen.add(i);
+      }
+    }
+    final ordered = chosen.toList()..sort();
+    for (final i in ordered) {
+      final held = _HeldDeparture.hand(
+        controller: controller,
+        sequence: i,
+        code: before[i],
+      );
+      held.linkIndex =
+          linkForSeq[i] ??
+          _matchLink(
+            chain,
+            controller: controller,
+            zone: CARD_ZONE_HAND,
+            sequence: i,
+            handSequence: i,
+            code: before[i],
+            chainWasEmpty: chainWasEmpty,
+          );
+      _attachMove(held, moveEvent);
+      onCaptured(held);
+    }
+  }
+
+  int? _matchLink(
+    DuelChainState chain, {
+    required int controller,
+    required int zone,
+    required int sequence,
+    required int? handSequence,
+    required int code,
+    required bool chainWasEmpty,
+  }) {
+    // 只匹配本轮新入链的环：chainWasEmpty 说明刚收到第一条 CHAINING，
+    // 此时唯一的未结算环就是它；否则按 controller/位置/卡号精确匹配。
+    int? fallback;
+    for (var i = 0; i < chain.chains.length; i++) {
+      final link = chain.chains[i];
+      if (link.solved || link.failure != null) continue;
+      if (link.controller != controller) continue;
+      var lz = link.zone;
+      var ls = link.sequence;
+      if ((lz & CARD_ZONE_FZONE) != 0) {
+        lz = CARD_ZONE_SZONE;
+        ls = 5;
+      }
+      var oz = zone;
+      var os = sequence;
+      if ((oz & CARD_ZONE_FZONE) != 0) {
+        oz = CARD_ZONE_SZONE;
+        os = 5;
+      }
+      if (handSequence != null) {
+        if (lz != CARD_ZONE_HAND) continue;
+        if (ls != sequence) continue;
+      } else {
+        if ((lz & (CARD_ZONE_MZONE | CARD_ZONE_SZONE)) == 0) continue;
+        if (oz != lz || os != ls) continue;
+      }
+      if (link.code == code) return i;
+      if (code <= 0 && fallback == null) fallback = i;
+    }
+    if (fallback != null) return fallback;
+    if (chainWasEmpty && chain.chains.length == 1) {
+      final only = chain.chains.first;
+      if (only.controller == controller &&
+          !only.solved &&
+          only.failure == null) {
+        return 0;
+      }
+    }
+    return null;
+  }
+
+  ({int controller, int zone})? _detectDestination(
+    DuelBoardState prev,
+    DuelBoardState next, {
+    required int controller,
+    required int code,
+  }) {
+    final my = next.myController;
+    final isSelf = controller == my;
+    if ((isSelf ? next.selfGrave : next.oppGrave) >
+        (isSelf ? prev.selfGrave : prev.oppGrave)) {
+      return (controller: controller, zone: CARD_ZONE_GRAVE);
+    }
+    if ((isSelf ? next.selfRemoved : next.oppRemoved) >
+        (isSelf ? prev.selfRemoved : prev.oppRemoved)) {
+      return (controller: controller, zone: CARD_ZONE_REMOVED);
+    }
+    if ((isSelf ? next.selfExtra : next.oppExtra) >
+        (isSelf ? prev.selfExtra : prev.oppExtra)) {
+      return (controller: controller, zone: CARD_ZONE_EXTRA);
+    }
+    if ((isSelf ? next.selfDeck : next.oppDeck) >
+        (isSelf ? prev.selfDeck : prev.oppDeck)) {
+      return (controller: controller, zone: CARD_ZONE_DECK);
+    }
+    return null;
+  }
+
+  void _attachMove(_HeldDeparture held, CardMoveEvent? moveEvent) {
+    if (moveEvent == null || held.moveEvent != null) return;
+    if (held.code > 0 && moveEvent.code > 0 && moveEvent.code != held.code) {
+      return;
+    }
+    if (held.isHand) {
+      if (moveEvent.fromLocation != CARD_ZONE_HAND) return;
+      if (moveEvent.fromController != held.controller) return;
+      if (moveEvent.fromSequence != held.handSeq) return;
+    } else {
+      var fromLoc = moveEvent.fromLocation;
+      var fromSeq = moveEvent.fromSequence;
+      if ((fromLoc & CARD_ZONE_FZONE) != 0) {
+        fromLoc = CARD_ZONE_SZONE;
+        fromSeq = 5;
+      }
+      var oz = held.originZone;
+      var os = held.sequence;
+      if ((oz & CARD_ZONE_FZONE) != 0) {
+        oz = CARD_ZONE_SZONE;
+        os = 5;
+      }
+      if (moveEvent.fromController != held.controller) return;
+      if (fromLoc != oz || fromSeq != os) return;
+    }
+    held.moveEvent = moveEvent;
+    _deferredMoveIds.add(moveEvent.id);
+  }
+
+  void _refreshReleases(bool chainEnded) {
+    if (_held.isEmpty) return;
+    for (final held in _held) {
+      if (held.releasing) continue;
+      if (held.holdForChain) {
+        // 本轮连锁内「刚登场又马上离场」的卡：等整条连锁结束再走。
+        if (chainEnded) {
+          held.releasing = true;
+          held.releaseIn = _stickyFailureFor(held) != null
+              ? failureLinger
+              : endLinger;
+        }
+        continue;
+      }
+      final linkIndex = held.linkIndex;
+      if (!chainEnded &&
+          linkIndex != null &&
+          linkIndex < _chain.chains.length) {
+        final link = _chain.chains[linkIndex];
+        final failure = link.failure;
+        if (failure != null) {
+          held.releasing = true;
+          held.releaseIn = failureLinger;
+        } else if (link.solved) {
+          held.releasing = true;
+          held.releaseIn = solvedLinger;
+        }
+        continue;
+      }
+      if (linkIndex != null) {
+        // 链已清空/下标越界：按 sticky 失败或直接放行。
+        final failure = _stickyFailureFor(held);
+        held.releasing = true;
+        held.releaseIn = failure != null ? failureLinger : endLinger;
+        continue;
+      }
+      // 非环代价卡：等进入结算（或连锁结束）再放行。
+      if (chainEnded || _chain.chainSealed) {
+        held.releasing = true;
+        held.releaseIn = costLinger;
+      }
+    }
+  }
+
+  ChainFailure? _stickyFailureFor(_HeldDeparture held) {
+    if (held.isHand) {
+      return _handFailures[(held.controller, held.handSeq!)]?.failure;
+    }
+    return _fieldFailures[held.fieldKey!]?.failure;
+  }
+
+  /// 推进计时；返回补播事件与展示/失败标记是否变化。
+  ChainStageTick tick(double dt) {
+    if (dt <= 0) return const ChainStageTick();
+    var failureChanged = false;
+    _now += dt;
+
+    final expiredField = _fieldFailures.entries
+        .where((e) => e.value.expireAt <= _now)
+        .map((e) => e.key)
+        .toList();
+    for (final key in expiredField) {
+      _fieldFailures.remove(key);
+      failureChanged = true;
+    }
+    final expiredHand = _handFailures.entries
+        .where((e) => e.value.expireAt <= _now)
+        .map((e) => e.key)
+        .toList();
+    for (final key in expiredHand) {
+      _handFailures.remove(key);
+      failureChanged = true;
+    }
+
+    var released = false;
+    for (var i = _held.length - 1; i >= 0; i--) {
+      final held = _held[i];
+      held.heldTime += dt;
+      if (!held.releasing && held.heldTime >= maxHoldSeconds) {
+        held.releasing = true;
+        held.releaseIn = endLinger;
+      }
+      final releaseIn = held.releaseIn;
+      if (held.releasing && releaseIn != null) {
+        held.releaseIn = releaseIn - dt;
+        if (held.releaseIn! <= 0) {
+          final event = held.moveEvent;
+          if (event != null) _releasedMoves.add(event);
+          // 手牌离场后后续手牌会整体左移：原下标的 sticky 失败标记若留着，
+          // 剩余停留时间会错贴到下一张卡上。放行时一并清掉。
+          if (held.isHand) {
+            _handFailures.remove((held.controller, held.handSeq!));
+            failureChanged = true;
+          }
+          _held.removeAt(i);
+          released = true;
+        }
+      }
+    }
+    var displayChanged = false;
+    if (released) displayChanged = _recomputeDisplay();
+    return ChainStageTick(
+      displayChanged: displayChanged,
+      failureChanged: failureChanged,
+    );
+  }
+
+  List<CardMoveEvent> takeReleasedMoves() {
+    final moves = List<CardMoveEvent>.from(_releasedMoves);
+    _releasedMoves.clear();
+    return moves;
+  }
+
+  /// 重建展示棋盘；返回是否与旧展示棋盘不同。
+  bool _recomputeDisplay() {
+    final auth = _authBoard;
+    final my = auth.myController;
+    if (_held.isEmpty) {
+      final changed = !identical(displayBoard, auth);
+      displayBoard = auth;
+      return changed;
+    }
+    final fields = Map<String, FieldCard>.of(auth.fieldCards);
+    var selfGraveCodes = List<int>.of(auth.selfGraveCodes);
+    var oppGraveCodes = List<int>.of(auth.opponentGraveCodes);
+    var selfRemovedCodes = List<int>.of(auth.selfRemovedCodes);
+    var oppRemovedCodes = List<int>.of(auth.opponentRemovedCodes);
+    var selfExtraCodes = List<int>.of(auth.selfExtraCodes);
+    var oppExtraCodes = List<int>.of(auth.opponentExtraCodes);
+    var selfDeck = auth.selfDeck;
+    var oppDeck = auth.oppDeck;
+    var selfExtra = auth.selfExtra;
+    var oppExtra = auth.oppExtra;
+    var selfGrave = auth.selfGrave;
+    var oppGrave = auth.oppGrave;
+    var selfRemoved = auth.selfRemoved;
+    var oppRemoved = auth.oppRemoved;
+
+    final selfInserts = <(int, int)>[];
+    final oppInserts = <(int, int)>[];
+    for (final held in _held) {
+      if (!held.isHand) {
+        final key = held.fieldKey!;
+        if (!fields.containsKey(key)) fields[key] = held.fieldCard!;
+      } else if (held.controller == my) {
+        selfInserts.add((held.handSeq!, held.code));
+      } else {
+        oppInserts.add((held.handSeq!, held.code));
+      }
+      final dest = held.destination;
+      if (dest != null) {
+        final isSelf = dest.controller == my;
+        switch (dest.zone) {
+          case CARD_ZONE_GRAVE:
+            if (isSelf) {
+              if (selfGrave > 0) selfGrave--;
+              _removeOne(selfGraveCodes, held.code);
+            } else {
+              if (oppGrave > 0) oppGrave--;
+              _removeOne(oppGraveCodes, held.code);
+            }
+            break;
+          case CARD_ZONE_REMOVED:
+            if (isSelf) {
+              if (selfRemoved > 0) selfRemoved--;
+              _removeOne(selfRemovedCodes, held.code);
+            } else {
+              if (oppRemoved > 0) oppRemoved--;
+              _removeOne(oppRemovedCodes, held.code);
+            }
+            break;
+          case CARD_ZONE_EXTRA:
+            if (isSelf) {
+              if (selfExtra > 0) selfExtra--;
+              _removeOne(selfExtraCodes, held.code);
+            } else {
+              if (oppExtra > 0) oppExtra--;
+              _removeOne(oppExtraCodes, held.code);
+            }
+            break;
+          case CARD_ZONE_DECK:
+            if (isSelf) {
+              if (selfDeck > 0) selfDeck--;
+            } else {
+              if (oppDeck > 0) oppDeck--;
+            }
+            break;
+        }
+      }
+    }
+    final selfHand = _mergedHand(auth.selfHand, selfInserts);
+    final oppHand = _mergedHand(auth.opponentHand, oppInserts);
+    final next = auth.copyWith(
+      fieldCards: fields,
+      selfHand: selfHand,
+      opponentHand: oppHand,
+      selfGraveCodes: selfGraveCodes,
+      opponentGraveCodes: oppGraveCodes,
+      selfRemovedCodes: selfRemovedCodes,
+      opponentRemovedCodes: oppRemovedCodes,
+      selfExtraCodes: selfExtraCodes,
+      opponentExtraCodes: oppExtraCodes,
+      selfDeck: selfDeck,
+      oppDeck: oppDeck,
+      selfExtra: selfExtra,
+      oppExtra: oppExtra,
+      selfGrave: selfGrave,
+      oppGrave: oppGrave,
+      selfRemoved: selfRemoved,
+      oppRemoved: oppRemoved,
+    );
+    final changed = displayBoard != next;
+    displayBoard = next;
+    return changed;
+  }
+
+  /// 把暂存的手牌按原下标插回权威手牌列表（顺序稳定，占用则顺延/回退）。
+  List<int> _mergedHand(List<int> auth, List<(int, int)> inserts) {
+    if (inserts.isEmpty) return List<int>.of(auth);
+    final total = auth.length + inserts.length;
+    final slots = List<int?>.filled(total, null);
+    final sorted = [...inserts]..sort((a, b) => a.$1.compareTo(b.$1));
+    for (final (seq, code) in sorted) {
+      var idx = seq.clamp(0, total - 1);
+      while (idx < total && slots[idx] != null) {
+        idx++;
+      }
+      if (idx >= total) {
+        idx = total - 1;
+        while (idx >= 0 && slots[idx] != null) {
+          idx--;
+        }
+      }
+      if (idx >= 0) slots[idx] = code;
+    }
+    var ai = 0;
+    for (var i = 0; i < total; i++) {
+      if (slots[i] == null && ai < auth.length) slots[i] = auth[ai++];
+    }
+    final out = <int>[];
+    for (final v in slots) {
+      if (v != null) out.add(v);
+    }
+    while (ai < auth.length) {
+      out.add(auth[ai++]);
+    }
+    return out;
+  }
+
+  /// 手牌下标映射：权威快照下标 → 展示快照下标（暂存插回会让后面的卡右移）。
+  int displayHandIndex(int controller, int authIndex) {
+    final isSelf = controller == _authBoard.myController;
+    final auth = isSelf ? _authBoard.selfHand : _authBoard.opponentHand;
+    if (authIndex < 0 || authIndex >= auth.length) return authIndex;
+    final inserts = <(int, int)>[
+      for (final h in _held)
+        if (h.isHand && h.controller == controller) (h.handSeq!, h.code),
+    ];
+    if (inserts.isEmpty) return authIndex;
+    // 用互不相同的负 token 代替暂存卡，重建合并顺序后数第 authIndex 张的位置。
+    final total = auth.length + inserts.length;
+    final slots = List<int?>.filled(total, null);
+    final sorted = [...inserts]..sort((a, b) => a.$1.compareTo(b.$1));
+    var token = -1;
+    for (final (seq, _) in sorted) {
+      var idx = seq.clamp(0, total - 1);
+      while (idx < total && slots[idx] != null) {
+        idx++;
+      }
+      if (idx >= total) {
+        idx = total - 1;
+        while (idx >= 0 && slots[idx] != null) {
+          idx--;
+        }
+      }
+      if (idx >= 0) slots[idx] = token--;
+    }
+    var ai = 0;
+    for (var i = 0; i < total; i++) {
+      final v = slots[i];
+      if (v == null) {
+        if (ai < auth.length) {
+          if (ai == authIndex) return i;
+          ai++;
+        }
+      }
+    }
+    return authIndex;
+  }
+
+  static void _removeOne(List<int> list, int code) {
+    if (list.isEmpty) return;
+    for (var i = list.length - 1; i >= 0; i--) {
+      final v = list[i];
+      if (v == code || v == 0 || code == 0) {
+        list.removeAt(i);
+        return;
+      }
+    }
+  }
+
+  static bool _isFieldZone(int zone) =>
+      (zone & (CARD_ZONE_MZONE | CARD_ZONE_SZONE | CARD_ZONE_FZONE)) != 0;
+}
+
+class _StickyFailure {
+  _StickyFailure(this.failure, this.expireAt);
+  final ChainFailure failure;
+  final double expireAt;
+}
+
+class _HeldDeparture {
+  _HeldDeparture.field({required String key, required FieldCard card})
+    : isHand = false,
+      fieldKey = key,
+      fieldCard = card,
+      handSeq = null,
+      code = card.code,
+      controller = card.controller,
+      originZone = card.zone,
+      sequence = card.sequence;
+
+  _HeldDeparture.hand({
+    required this.controller,
+    required int sequence,
+    required this.code,
+  }) : isHand = true,
+       fieldKey = null,
+       fieldCard = null,
+       originZone = CARD_ZONE_HAND,
+       sequence = sequence,
+       handSeq = sequence;
+
+  final bool isHand;
+  final String? fieldKey;
+  final FieldCard? fieldCard;
+  final int? handSeq;
+  final int code;
+  final int controller;
+  final int originZone;
+  final int sequence;
+
+  int? linkIndex;
+  bool holdForChain = false;
+  CardMoveEvent? moveEvent;
+  ({int controller, int zone})? destination;
+  double heldTime = 0;
+  bool releasing = false;
+  double? releaseIn;
+}
+
+class ChainStageUpdate {
+  const ChainStageUpdate({
+    this.displayChanged = false,
+    this.failureChanged = false,
+  });
+  final bool displayChanged;
+  final bool failureChanged;
+}
+
+class ChainStageTick {
+  const ChainStageTick({
+    this.displayChanged = false,
+    this.failureChanged = false,
+  });
+  final bool displayChanged;
+  final bool failureChanged;
+}

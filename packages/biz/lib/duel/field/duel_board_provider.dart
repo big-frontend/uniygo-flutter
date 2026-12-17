@@ -41,6 +41,13 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   bool _disposed = false;
   Timer? _battlePresentationTimer;
 
+  /// 目标环/取对象连线是**瞬时**反馈：协议只在建立时下发 MSG_BECOME_TARGET /
+  /// MSG_CARD_TARGET，效果处理完/对象转移后并不保证有 MSG_CANCEL_TARGET，
+  /// 不清就会一直挂在场上（实机：「几个红框一直不消失」）。2.4 秒后自动
+  /// 清掉瞬时关系；装备连线（MSG_EQUIP，持续事实）保留，由离场 prune 回收。
+  Timer? _relationTimer;
+  static const relationFeedbackHold = Duration(milliseconds: 2400);
+
   @override
   DuelBoardState build() {
     // 同步房间对战模式（tag 判定影响座位↔引擎玩家映射，见 playerNameOf）。
@@ -70,6 +77,8 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       _disposed = true;
       _battlePresentationTimer?.cancel();
       _battlePresentationTimer = null;
+      _relationTimer?.cancel();
+      _relationTimer = null;
     });
     return DuelBoardState(
       roomMode: roomMode,
@@ -129,6 +138,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   ///
   /// LP/回合/胜负属 status，连锁栈属 chain，由编排层分别写入。
   void applyStart(MsgStart msg) {
+    _cancelRelationExpiry();
     // MSG_START 首字节是服务端按客户端单独下发的引擎玩家编号
     // （0x00 = 引擎 0 号玩家，0x01 = 引擎 1 号玩家），不是房间座位号。
     final isPlayer0 = msg.isPlayer0;
@@ -156,6 +166,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
 
   /// 新对局清理：清空上一局残留的抽卡动画、战斗演出与攻击残留。
   void clearForNewDuel() {
+    _cancelRelationExpiry();
     state = state.copyWith(
       drawAnimationEvent: null,
       drawAnimationTick: 0,
@@ -434,9 +445,24 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   /// revealDeckToHandDraw / syncConfirmedCard 才会写入真实卡密。
   ///
   /// 返回值：需要播抽卡动画时的展示方（对方「卡组→手牌」），否则 null。
+  /// 叠放素材移动的修正：
+  ///
+  /// 协议里超量素材挂在宿主下面时用 isOverlay 标记，且 location 字段仍是
+  /// 宿主所在区域（宿主还在额外卡组时，mask 后 location 就是 EXTRA=0x40）。
+  /// 原实现忽略 isOverlay：
+  /// - 素材叠放到宿主（to.isOverlay）被当成普通移动写进目的地区域列表——
+  ///   于是主卡组怪兽被塞进额外卡组列表（实机：查看对手额外一堆不是额外的
+  ///   怪兽）；宿主在场上时还会把宿主立牌覆盖成素材卡。
+  /// - 素材从宿主取下（from.isOverlay）会按宿主槽位从场上/手牌移除，把宿主
+  ///   本身从场地删掉。
+  ///
+  /// 这里按 isOverlay 分开：叠放移动只维护宿主 overlayCount 与面板事实，
+  /// 不进入目的地区域列表、不写额外/墓地/除外列表。
   int? applyMove(MsgMove msg) {
-    final fromDeck = (msg.from.location & CARD_ZONE_DECK) != 0;
-    final toHand = (msg.to.location & CARD_ZONE_HAND) != 0;
+    final fromOverlay = msg.from.isOverlay;
+    final toOverlay = msg.to.isOverlay;
+    final fromDeck = !fromOverlay && (msg.from.location & CARD_ZONE_DECK) != 0;
+    final toHand = !toOverlay && (msg.to.location & CARD_ZONE_HAND) != 0;
     final isOpponentDeckToHand =
         fromDeck && toHand && msg.to.controller != state.myController;
     // 飞牌事件数据必须在移除前捕获：from 位置的字段卡可补充卡码
@@ -466,26 +492,69 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     // 若照旧拆成「先删后加再写事件」三次 state= 赋值，第一条通知到达时
     // 事件还没生成，立牌只能落到「原地倒地」兜底（送墓/回卡组/回额外
     // 三条完全不同的轨迹就全丢了）。
-    var next = _removeCardFromLocation(
-      state,
-      msg.from.controller,
-      msg.from.location,
-      msg.from.sequence,
-    );
-    next = _addCardToLocation(
-      next,
-      isOpponentDeckToHand ? 0 : msg.code,
-      msg.to.controller,
-      msg.to.location,
-      msg.to.sequence,
-      msg.to.position,
-    );
+    var next = state;
+    if (!fromOverlay) {
+      next = _removeCardFromLocation(
+        next,
+        msg.from.controller,
+        msg.from.location,
+        msg.from.sequence,
+      );
+    } else if ((msg.from.location & (CARD_ZONE_MZONE | CARD_ZONE_SZONE)) !=
+        0) {
+      // 叠放素材从场上宿主取下：宿主本身不动，只减素材数。
+      final hostKey = state.fieldCardKey(
+        msg.from.controller,
+        msg.from.location,
+        msg.from.sequence,
+      );
+      final host = next.fieldCards[hostKey];
+      if (host != null && host.overlayCount > 0) {
+        next = next.copyWith(
+          fieldCards: {
+            ...next.fieldCards,
+            hostKey: host.copyWith(overlayCount: host.overlayCount - 1),
+          },
+        );
+      }
+    }
+    if (!toOverlay) {
+      next = _addCardToLocation(
+        next,
+        isOpponentDeckToHand ? 0 : msg.code,
+        msg.to.controller,
+        msg.to.location,
+        msg.to.sequence,
+        msg.to.position,
+      );
+    } else if ((msg.to.location & (CARD_ZONE_MZONE | CARD_ZONE_SZONE)) != 0) {
+      // 叠放到场上宿主下面：不加进目的地区域，只给宿主累加素材数
+      // （宿主还在额外卡组时等它入场后的卡片更新来补）。
+      final hostKey = state.fieldCardKey(
+        msg.to.controller,
+        msg.to.location,
+        msg.to.sequence,
+      );
+      final host = next.fieldCards[hostKey];
+      if (host != null) {
+        next = next.copyWith(
+          fieldCards: {
+            ...next.fieldCards,
+            hostKey: host.copyWith(overlayCount: host.overlayCount + 1),
+          },
+        );
+      }
+    }
     if (msg.code > 0 && !isOpponentDeckToHand) {
       unawaited(_cardInfo.ensureCardInfo(msg.code));
     }
-    // 飞牌事件：抽卡（卡组→手牌）走抽卡动画事件，
-    // 不重复生成 CardMoveEvent。
-    if (!(fromDeck && toHand)) {
+    // 飞牌事件：抽卡（卡组→手牌）走抽卡动画事件，不重复生成 CardMoveEvent。
+    // 叠放到仍在额外卡组的宿主（超量召唤途中）也不生成——目的地的
+    // location 只是宿主临时位置，不是「送入额外卡组」。
+    final overlayToExtra =
+        toOverlay &&
+        (msg.to.location & (CARD_ZONE_EXTRA | CARD_ZONE_DECK)) != 0;
+    if (!(fromDeck && toHand) && !overlayToExtra) {
       final event = CardMoveEvent(
         id: next.cardMoveTick + 1,
         code: eventCode,
@@ -654,6 +723,34 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     );
   }
 
+  void _cancelRelationExpiry() {
+    _relationTimer?.cancel();
+    _relationTimer = null;
+  }
+
+  void _scheduleRelationExpiry() {
+    _relationTimer?.cancel();
+    _relationTimer = Timer(relationFeedbackHold, _expireTransientRelations);
+  }
+
+  /// 瞬时关系到期：清掉所有目标环与「取对象」连线；装备连线与 MSG_EQUIP
+  /// 产生的持续关系不动（它们由离场 prune / 重新装备覆盖来回收）。
+  void _expireTransientRelations() {
+    _relationTimer = null;
+    if (_disposed) return;
+    final links = state.cardLinks
+        .where((link) => link.kind != DuelCardLinkKind.cardTarget)
+        .toSet();
+    if (state.effectTargetKeys.isEmpty &&
+        links.length == state.cardLinks.length) {
+      return;
+    }
+    state = state.copyWith(
+      effectTargetKeys: const {},
+      cardLinks: links,
+    );
+  }
+
   /// MSG_BECOME_TARGET：多张卡成为效果对象。
   void applyBecomeTarget(MsgBecomeTarget msg) {
     final keys = msg.locations.map(_relationKeyOf).toList();
@@ -662,6 +759,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       effectTargetKeys: {...state.effectTargetKeys, ...keys},
     );
     _emitRelationEvent(DuelRelationEventType.becomeTarget, keys);
+    _scheduleRelationExpiry();
   }
 
   /// MSG_CARD_TARGET：source 与 target 建立取对象关系。
@@ -682,6 +780,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       [targetKey],
       sourceKey: sourceKey,
     );
+    _scheduleRelationExpiry();
   }
 
   /// MSG_CANCEL_TARGET：取消 source 到 target 的取对象关系。
@@ -1401,6 +1500,11 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   void syncConfirmedCard(CardInfo card) {
     final code = card.code;
     if (code <= 0) {
+      return;
+    }
+    // 叠放素材不是常规区域里的卡：确认展示它时不能按宿主的 location
+    // 写进额外/墓地/除外列表（读卡信息时 location 是原始字节，带 OVERLAY 位）。
+    if ((card.location & LOCATION_OVERLAY) != 0) {
       return;
     }
 

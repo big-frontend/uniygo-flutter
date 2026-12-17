@@ -67,4 +67,56 @@ void main() {
       expect(m.field['self_grave'], 2);
     });
   });
+
+  group('buildChainFailureMaps', () {
+    test('区分发动无效/效果无效并落到场槽/手牌/牌堆', () {
+      final m = buildChainFailureMaps(const [
+        ChainLink(
+          code: 1,
+          controller: 0,
+          zone: 0x04,
+          sequence: 0,
+          negated: true,
+        ),
+        ChainLink(
+          code: 2,
+          controller: 1,
+          zone: 0x02,
+          sequence: 1,
+          disabled: true,
+        ),
+        ChainLink(
+          code: 3,
+          controller: 0,
+          zone: 0x10,
+          sequence: 0,
+          disabled: true,
+        ),
+        ChainLink(
+          code: 4,
+          controller: 0,
+          zone: 0x08,
+          sequence: 4,
+        ),
+      ], 0);
+      expect(m.field['0_4_0'], ChainFailure.negated);
+      expect(m.oppHand, {1: ChainFailure.disabled});
+      expect(m.selfHand, isEmpty);
+      expect(m.field['self_grave'], ChainFailure.disabled);
+      expect(m.field.containsKey('0_8_4'), isFalse);
+    });
+
+    test('FZONE 归一化与镜像座位', () {
+      final m = buildChainFailureMaps(const [
+        ChainLink(
+          code: 1,
+          controller: 1,
+          zone: 0x100,
+          sequence: 0,
+          disabled: true,
+        ),
+      ], 1);
+      expect(m.field['1_8_5'], ChainFailure.disabled);
+    });
+  });
 }

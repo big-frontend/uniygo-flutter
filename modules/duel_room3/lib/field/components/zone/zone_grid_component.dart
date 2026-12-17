@@ -20,6 +20,7 @@ import '../pile/pile_component.dart';
 import '../slot/slot_component.dart';
 import 'zone_effects.dart';
 import 'zone_paint.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 
 /// 场地区域组件：**整块地板 + 32 个卡槽 + 场上卡层**都在这里。
 /// 卡片本体（[CardComponent]）只管画成什么样。
@@ -333,16 +334,20 @@ class ZoneGridComponent extends Component3D {
   /// 当前悬停的卡槽 key（测试 / 调试用）。
   String? get hoveredKey => _hoveredKey;
 
-  /// 左上角连锁序列（null 清除）；negated 时画无效样式。
-  void setChainSequence(String zoneKey, int? sequence, {bool negated = false}) {
+  /// 左上角连锁序列（null 清除）；failure 非空时卡面画 BAN 覆盖层。
+  void setChainSequence(
+    String zoneKey,
+    int? sequence, {
+    ChainFailure? failure,
+  }) {
     final pile = _pilesByKey[zoneKey];
     if (pile != null) {
-      pile.setChainSequence(sequence, negated: negated);
+      pile.setChainSequence(sequence, failure: failure);
       return;
     }
     final card = _byKey[zoneKey]?.card;
     if (card == null) return;
-    card.chainNegated = negated;
+    card.chainFailure = failure;
     card.chainSequence = sequence;
   }
 
@@ -353,16 +358,16 @@ class ZoneGridComponent extends Component3D {
   void setChainSequenceByLabel(
     String label,
     int? sequence, {
-    bool negated = false,
+    ChainFailure? failure,
   }) {
     final pile = _pilesByLabel[label];
     if (pile != null) {
-      pile.setChainSequence(sequence, negated: negated);
+      pile.setChainSequence(sequence, failure: failure);
       return;
     }
     for (final motion in _byKey.values) {
       if (motion.slot.label != label) continue;
-      motion.card.chainNegated = negated;
+      motion.card.chainFailure = failure;
       motion.card.chainSequence = sequence;
       return;
     }

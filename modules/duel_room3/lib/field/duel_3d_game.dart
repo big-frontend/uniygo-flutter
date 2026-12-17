@@ -231,6 +231,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     super.update(dt);
     if (!isSceneReady) return;
     tickCamera(dt);
+    if (tickChainDeparted(dt)) _syncHighlights();
     // 名牌 billboard：远端那块躺着看几乎是侧边，文字读不出来。
     // 每帧跟相机（环视/运镜时也要跟着转）。
     selfPlate.faceCamera(camera);

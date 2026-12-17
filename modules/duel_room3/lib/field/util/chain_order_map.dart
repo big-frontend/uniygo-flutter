@@ -166,3 +166,64 @@ Map<String, int> chainOrderByPileLabel(
   }
   return orderByLabel;
 }
+
+// ──────────────────────────────────────────
+// 失败类型映射（与上面 bool 映射同 key 空间；bool 只表达「是否被无效」）
+// ──────────────────────────────────────────
+
+/// 场上卡槽 key → 失败类型（null / 不在链上不出现）。
+Map<String, ChainFailure> chainFailureByZoneKey(List<ChainLink> chains) {
+  final map = <String, ChainFailure>{};
+  for (final link in chains) {
+    final failure = link.failure;
+    if (failure == null) continue;
+    var zone = link.zone;
+    var sequence = link.sequence;
+    if ((zone & CARD_ZONE_FZONE) != 0) {
+      zone = CARD_ZONE_SZONE;
+      sequence = 5;
+    }
+    map[zoneKeyOf(link.controller, zone, sequence)] = failure;
+  }
+  return map;
+}
+
+/// 手牌下标 → 失败类型（只收 [controller] 这一侧的手牌）。
+Map<int, ChainFailure> chainFailureByHandSequence(
+  List<ChainLink> chains, {
+  required int controller,
+  required int myController,
+}) {
+  final map = <int, ChainFailure>{};
+  for (final link in chains) {
+    final failure = link.failure;
+    if (failure == null) continue;
+    if (link.zone != CARD_ZONE_HAND) continue;
+    if (link.controller != controller) continue;
+    map[link.sequence] = failure;
+  }
+  return map;
+}
+
+/// 区域堆 label → 失败类型。
+Map<String, ChainFailure> chainFailureByPileLabel(
+  List<ChainLink> chains, {
+  required int myController,
+}) {
+  final map = <String, ChainFailure>{};
+  for (final link in chains) {
+    final failure = link.failure;
+    if (failure == null) continue;
+    final side = link.controller == myController ? 'self' : 'opp';
+    final String? label = switch (link.zone) {
+      CARD_ZONE_DECK => '${side}_deck',
+      CARD_ZONE_GRAVE => '${side}_grave',
+      CARD_ZONE_REMOVED => '${side}_removed',
+      CARD_ZONE_EXTRA => '${side}_extra',
+      _ => null,
+    };
+    if (label != null) map[label] = failure;
+  }
+  return map;
+}
+

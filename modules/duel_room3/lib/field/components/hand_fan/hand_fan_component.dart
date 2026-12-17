@@ -6,6 +6,7 @@ import 'package:flame_3d/game.dart';
 import '../../util/raycast_3d.dart';
 import 'hand_fan_entry.dart';
 import 'hand_fan_geometry.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 
 /// 3D 手牌扇形（设计稿 648:253「C/HandFan/Front · 6 张」）。
 ///
@@ -206,10 +207,10 @@ class HandFanComponent extends Component3D {
   /// 会短路，不会重复烘贴图。
   void setChainOrders(
     Map<int, int> orders, {
-    Map<int, bool> negated = const {},
+    Map<int, ChainFailure> failure = const {},
   }) {
     for (var i = 0; i < _entries.length; i++) {
-      _entries[i].card.chainNegated = negated[i] ?? false;
+      _entries[i].card.chainFailure = failure[i];
       _entries[i].card.chainSequence = orders[i];
     }
   }

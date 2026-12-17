@@ -192,17 +192,19 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     // LP toast 默认锚点：抬得比名牌高一些——伤害/回复数字是 billboard，
     // 浮在牌面上方时会直接盖住 LP 读数（self 侧尤其明显）。
     // selfAnchor / oppAnchor 拆成两个单侧组件，各自绑定名牌与锚点。
+    // LP toast 再抬高到「我方手牌扇形上沿之上」：3D 渲染按到相机距离排序，
+    // 手牌在名牌前上方（更近相机），锚点只高 0.95 时数字会被手牌压住。
     selfLpComponent = LpComponent(
       anchor: Vector3(
         selfPlate.position.x,
-        selfPlate.position.y + 0.95,
+        selfPlate.position.y + 1.6,
         selfPlate.position.z,
       ),
     );
     oppoLpComponent = LpComponent(
       anchor: Vector3(
         oppPlate.position.x,
-        oppPlate.position.y + 0.75,
+        oppPlate.position.y + 1.1,
         oppPlate.position.z,
       ),
     );

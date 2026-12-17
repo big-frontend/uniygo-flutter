@@ -13,6 +13,7 @@ import '../../util/raycast_3d.dart';
 import '../card/card_badge.dart';
 import '../card/card_component.dart';
 import 'pile_effects.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 
 /// 一摞牌堆组件：主卡组 / 额外卡组 / 墓地 / 除外各实例化一个。
 ///
@@ -189,8 +190,8 @@ class PileComponent extends Component3D {
   void setSelectable(bool value) => _topCard.selectable = value;
   void setHovered(bool value) => _topCard.hovered = value;
   void setAlert(bool value) => _topCard.alert = value;
-  void setChainSequence(int? sequence, {bool negated = false}) {
-    _topCard.chainNegated = negated;
+  void setChainSequence(int? sequence, {ChainFailure? failure}) {
+    _topCard.chainFailure = failure;
     _topCard.chainSequence = sequence;
   }
 

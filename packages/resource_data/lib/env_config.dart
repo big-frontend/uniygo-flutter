@@ -1,8 +1,4 @@
-enum EnvType {
-  production,
-  staging,
-  env408,
-}
+enum EnvType { production, staging, env408 }
 
 class EnvConfig {
   final EnvType type;
@@ -28,30 +24,46 @@ class EnvConfig {
   static EnvConfig production = EnvConfig(
     type: EnvType.production,
     name: '正式环境',
-    cardImageUrl: 'https://cdntx.moecube.com/images/ygopro-images-zh-CN/{code}.jpg',
-    cardDatabaseUrl: 'https://cdn02.moecube.com:444/ygopro-database/zh-CN/cards.cdb',
-    lflistUrl: 'https://cdn02.moecube.com:444/ygopro-database/zh-CN/lflist.conf',
-    stringsUrl: 'https://cdn02.moecube.com:444/ygopro-database/zh-CN/strings.conf',
+    // 原 cdntx.moecube.com 节点已不可用（TCP 能连上但不回数据，卡图请求全部超时）。
+    // 改用 233 的 ygopro 卡图 CDN（同为 400x580 中文卡图 JPEG）；
+    // 旧 moecube 地址保留为 CardImageLoader 的备用源。
+    cardImageUrl: 'https://cdn.233.momobako.com/ygopro/pics/{code}.jpg',
+    cardDatabaseUrl:
+        'https://cdn02.moecube.com:444/ygopro-database/zh-CN/cards.cdb',
+    lflistUrl:
+        'https://cdn02.moecube.com:444/ygopro-database/zh-CN/lflist.conf',
+    stringsUrl:
+        'https://cdn02.moecube.com:444/ygopro-database/zh-CN/strings.conf',
   );
 
   static EnvConfig staging = EnvConfig(
     type: EnvType.staging,
     name: '预发环境',
-    cardImageUrl: 'https://cdn02.moecube.com:444/ygopro-super-pre/data/pics/{code}.jpg',
-    cardDatabaseUrl: 'https://cdn02.moecube.com:444/ygopro-super-pre/data/test-release.cdb',
-    stagingCards: 'https://cdn02.moecube.com:444/ygopro-super-pre/data/test-release.json',
-    stagingVersion: 'https://cdn02.moecube.com:444/ygopro-super-pre/data/version.txt',
-    lflistUrl: 'https://cdn02.moecube.com:444/ygopro-database/zh-CN/lflist.conf',
-    stringsUrl: 'https://cdn02.moecube.com:444/ygopro-database/zh-CN/strings.conf',
+    cardImageUrl:
+        'https://cdn02.moecube.com:444/ygopro-super-pre/data/pics/{code}.jpg',
+    cardDatabaseUrl:
+        'https://cdn02.moecube.com:444/ygopro-super-pre/data/test-release.cdb',
+    stagingCards:
+        'https://cdn02.moecube.com:444/ygopro-super-pre/data/test-release.json',
+    stagingVersion:
+        'https://cdn02.moecube.com:444/ygopro-super-pre/data/version.txt',
+    lflistUrl:
+        'https://cdn02.moecube.com:444/ygopro-database/zh-CN/lflist.conf',
+    stringsUrl:
+        'https://cdn02.moecube.com:444/ygopro-database/zh-CN/strings.conf',
   );
 
   static EnvConfig env408 = EnvConfig(
     type: EnvType.env408,
     name: '408环境',
-    cardImageUrl: 'https://cdn02.moecube.com:444/ygopro-super-pre/data/pics/{code}.jpg',
-    cardDatabaseUrl: 'https://cdn02.moecube.com:444/ygopro-super-pre/data/test-release.cdb',
-    lflistUrl: 'https://cdn02.moecube.com:444/cn-database/env408-zh-CN/expansions/lflist.conf',
-    stringsUrl: 'https://cdn02.moecube.com:444/ygopro-database/zh-CN/strings.conf',
+    cardImageUrl:
+        'https://cdn02.moecube.com:444/ygopro-super-pre/data/pics/{code}.jpg',
+    cardDatabaseUrl:
+        'https://cdn02.moecube.com:444/ygopro-super-pre/data/test-release.cdb',
+    lflistUrl:
+        'https://cdn02.moecube.com:444/cn-database/env408-zh-CN/expansions/lflist.conf',
+    stringsUrl:
+        'https://cdn02.moecube.com:444/ygopro-database/zh-CN/strings.conf',
   );
 
   String getCardImageUrl(int code) {

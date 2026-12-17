@@ -5,6 +5,7 @@ import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 import 'package:biz/components/card_image3d.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 
 import '../../models/field_layout.dart';
 import '../../util/raycast_3d.dart';
@@ -48,6 +49,11 @@ class CardComponent extends Component3D {
         0.004,
         -Field3DLayout.cardH / 2 + CardBadge.chainH / 2 + 0.02,
       ),
+    );
+    // BAN 覆盖层：整卡大小压在卡面上方，显示「发动无效 / 效果无效」。
+    _banBadge = CardBadge(
+      size: Vector2(Field3DLayout.cardW, Field3DLayout.cardH),
+      position: Vector3(0, 0.006, 0),
     );
     _alertBadge = CardBadge(
       size: Vector2.all(CardBadge.alertSize),
@@ -126,8 +132,12 @@ class CardComponent extends Component3D {
   /// 非空 bool 会在下一次读它时直接抛 TypeError（卡面渲染中断）。
   bool? _hoveredState;
   int? _chainSequence;
-  bool _chainNegated = false;
+
+  /// 连锁失败类型（发动被无效 / 效果被无效）；null = 正常。
+  ChainFailure? _chainFailure;
   bool _alert = false;
+
+  ChainFailure? get chainFailure => _chainFailure;
 
   /// 卡面图片组件（表侧卡图 / 里侧卡背的纹理加载与材质）。
   late final CardImage3D _faceImage;
@@ -142,6 +152,7 @@ class CardComponent extends Component3D {
 
   /// 四枚角标各自是独立的 [CardBadge] Component3D。
   late final CardBadge _chainBadge;
+  late final CardBadge _banBadge;
   late final CardBadge _alertBadge;
   late final CardBadge _countBadge;
   late final CardBadge _counterBadge;
@@ -214,6 +225,7 @@ class CardComponent extends Component3D {
     _faceImage.opacity = _opacity;
     _applyFrameColor();
     _chainBadge.opacity = _opacity;
+    _banBadge.opacity = _opacity;
     _alertBadge.opacity = _opacity;
     _countBadge.opacity = _opacity;
     _counterBadge.opacity = _opacity;
@@ -267,7 +279,14 @@ class CardComponent extends Component3D {
   }
 
   void _applyFrameColor() {
-    final color = _selectable
+    // 被无效的卡：边框直接亮危险色（红=发动无效 / 琥珀=效果无效），
+    // 优先于选中/悬停色，一眼能从整排卡里挑出失败的那张。
+    final failure = _chainFailure;
+    final color = failure == ChainFailure.negated
+        ? const ui.Color(0xFFFF3B5C)
+        : failure == ChainFailure.disabled
+        ? const ui.Color(0xFFFFB84D)
+        : _selectable
         ? _frameSelectable
         : hovered
         ? _frameHover
@@ -300,19 +319,36 @@ class CardComponent extends Component3D {
     _applyChainBadge();
   }
 
+  /// 失败类型变化：更新 BAN 覆盖层 + 边框配色。
+  set chainFailure(ChainFailure? value) {
+    if (value == _chainFailure) return;
+    _chainFailure = value;
+    _applyChainBadge();
+  }
+
+  /// 兼容旧调用：true = 发动被无效；false = 清除。
   set chainNegated(bool value) {
-    if (value == _chainNegated) return;
-    _chainNegated = value;
+    if (value == (_chainFailure != null)) return;
+    _chainFailure = value ? ChainFailure.negated : null;
     _applyChainBadge();
   }
 
   void _applyChainBadge() {
+    final failure = _chainFailure;
     final sequence = _chainSequence;
     if (sequence == null) {
       _chainBadge.hide();
     } else {
-      _chainBadge.show(() => CardBadge.chain(sequence, negated: _chainNegated));
+      _chainBadge.show(
+        () => CardBadge.chain(sequence, negated: failure != null),
+      );
     }
+    if (failure == null) {
+      _banBadge.hide();
+    } else {
+      _banBadge.show(() => CardBadge.ban(failure));
+    }
+    _applyFrameColor();
   }
 
   /// 指示物总数（counterType 明细由检视面板展示；卡面只显示总量）。
@@ -380,6 +416,7 @@ class CardComponent extends Component3D {
       // 卡面：PlaneMesh 本就躺在 XZ 平面、法线 +Y。
       _faceImage,
       _chainBadge,
+      _banBadge,
       _alertBadge,
       _countBadge,
       _counterBadge,
@@ -502,6 +539,7 @@ class CardComponent extends Component3D {
     CardBadge.invalidate();
     _faceImage.reload();
     _chainBadge.reload();
+    _banBadge.reload();
     _alertBadge.reload();
     _countBadge.reload();
     _counterBadge.reload();

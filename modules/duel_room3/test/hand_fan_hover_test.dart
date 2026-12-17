@@ -10,6 +10,7 @@ import 'package:duel_room3/field/components/hand_fan/hand_fan_component.dart';
 import 'package:duel_room3/field/util/raycast_3d.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 
 void main() {
   /// 手牌换算，与 `duel_scene_mixin` 里的 `handWpp` 一致。
@@ -132,7 +133,7 @@ void main() {
     test('悬停不影响可选中描边 / 连锁角标 / 按压态', () {
       final fan = fanOf();
       fan.setSelectable({0, 2});
-      fan.setChainOrders({1: 2}, negated: {1: true});
+      fan.setChainOrders({1: 2}, failure: {1: ChainFailure.negated});
 
       fan.setHover(1);
       advance(fan);

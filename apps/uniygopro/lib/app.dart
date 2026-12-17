@@ -65,6 +65,13 @@ class _AppState extends State<App> {
       // 注入统一图片加载器的 URL 解析器
       CardImageLoader.I.urlResolver = (int code) =>
           ServiceSingleton.instance.dataService.getCardImageUrl(code);
+      // 主源（233 CDN）失败时回退到旧的 moecube 图源。
+      CardImageLoader.I.fallbackUrlResolvers
+        ..clear()
+        ..add(
+          (int code) =>
+              'https://cdntx.moecube.com/images/ygopro-images-zh-CN/$code.jpg',
+        );
 
       if (!mounted) {
         return;

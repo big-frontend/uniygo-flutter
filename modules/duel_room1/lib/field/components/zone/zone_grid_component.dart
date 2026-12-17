@@ -102,7 +102,9 @@ class ZoneGridComponent extends PositionComponent
   /// 占位，myController=0）；当真实 myController 到达且与烘焙朝向
   /// 不一致时，销毁重建全部槽位修正朝向（一场对局至多发生一次）。
   void rebuild() {
-    final boardState = game.boardState;
+    // 展示层用「连锁暂存后的棋盘」：发动代价先留在原位直到成败落定，
+    // 权威 boardState 仍即时更新（选择/判定不受影响）。
+    final boardState = game.displayBoardState;
     if (_slots.isEmpty || _specsController != boardState.myController) {
       _buildAllSlots(boardState);
       return;
@@ -218,6 +220,7 @@ class ZoneGridComponent extends PositionComponent
           : (() => _dispatchSecondary(index))
       ..setBodyVisible(fieldCard != null)
       ..chainSequence = spec.chainOrderOf(chainOrders)
+      ..chainFailure = spec.failureOf(game.chainFailureBySlotKey)
       ..alert = activatable
       ..count = null;
     if (fieldCard != null) {

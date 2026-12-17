@@ -201,7 +201,14 @@ class SelectNotifier extends _$SelectNotifier {
       for (final option in [...mustOptions, ...optionsOf(select)]) option.code,
     ];
     for (final code in codes) {
-      if (code > 0) CardImageLoader.I.load(code, targetWidth: 256);
+      if (code <= 0) continue;
+      // 预热也走退避重试：瞬时失败不留下「选卡弹窗永远占位图」；
+      // 返回的是调用方自持克隆，用完必须 dispose。
+      unawaited(
+        CardImageLoader.I
+            .loadWithRetry(code, targetWidth: 256)
+            .then((image) => image?.dispose()),
+      );
     }
   }
 

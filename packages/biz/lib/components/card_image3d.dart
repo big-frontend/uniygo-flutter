@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flame_3d/components.dart';
@@ -51,24 +52,53 @@ class CardTextureCache {
       return;
     }
     _pending[code] = [onReady];
-    () async {
-      final image = await CardImageLoader.I.load(code, targetWidth: 300);
-      final callbacks = _pending.remove(code) ?? const [];
-      if (image == null) return;
-      try {
-        final texture = _textures[code] ??= await ImageTexture.create(image);
+    unawaited(_load(code));
+  }
+
+  /// 加载失败时的退避间隔（最多重试 3 次）。
+  ///
+  /// 单次网络抖动 / 解码失败不该让卡面永远停在占位灰上：原先失败一次就
+  /// 把等待回调整批丢掉，实机表现是「刚抽到的那张卡没图，点一下触发了二次
+  /// 加载才出来」。现在失败后保留等待者，等一会儿自己再试。
+  static const List<Duration> _retryDelays = CardImageLoader.retryDelays;
+
+  Future<void> _load(int code) async {
+    for (var attempt = 0; ; attempt++) {
+      final texture = await _tryBuildTexture(code);
+      if (texture != null) {
         // LRU 淘汰最久未用条目。
         while (_textures.length > _maxEntries) {
           _textures.remove(_textures.keys.first);
         }
+        final callbacks = _pending.remove(code) ?? const [];
         for (final cb in callbacks) {
           cb(texture);
         }
-      } finally {
-        // ImageTexture.create 已把像素拷到 ByteData，克隆可立即释放。
-        image.dispose();
+        return;
       }
-    }();
+      if (attempt >= _retryDelays.length) {
+        // 彻底放弃：清掉等待队列；之后再有 ensure（点击/重排重新取纹理）
+        // 会从头再加载一次。
+        _pending.remove(code);
+        return;
+      }
+      await Future<void>.delayed(_retryDelays[attempt]);
+      if (!_pending.containsKey(code)) return;
+    }
+  }
+
+  Future<ImageTexture?> _tryBuildTexture(int code) async {
+    ui.Image? image;
+    try {
+      image = await CardImageLoader.I.load(code, targetWidth: 300);
+      if (image == null) return null;
+      return _textures[code] ??= await ImageTexture.create(image);
+    } catch (_) {
+      return null;
+    } finally {
+      // ImageTexture.create 已把像素拷到 ByteData，克隆可立即释放。
+      image?.dispose();
+    }
   }
 
   /// Flutter 热重载：丢掉**程序化烘焙**的卡背 / 素材薄片，下次取用时按

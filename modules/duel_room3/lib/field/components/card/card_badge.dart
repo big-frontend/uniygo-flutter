@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:flame_3d/resources.dart';
 
 import 'texture_plane_component.dart';
@@ -27,7 +28,125 @@ class CardBadge extends TexturePlaneComponent {
   static const double alertSize = 0.11;
 
   static final Map<(int, bool), Future<ImageTexture>> _chainCache = {};
+  static final Map<ChainFailure, Future<ImageTexture>> _banCache = {};
   static Future<ImageTexture>? _alert;
+
+  /// 无效「BAN」覆盖层贴图（整卡大小）：半透明压暗 + 危险色外框 + 贯穿斜杠 +
+  /// 中心封条（禁止符号 + 文案）。发动被无效=红「发动无效」，
+  /// 效果被无效=琥珀「效果无效」——卡面上直接看出怎么失败的。
+  static Future<ImageTexture> ban(ChainFailure failure) {
+    return _banCache.putIfAbsent(
+      failure,
+      () => _imageTexture(_paintBan(failure)),
+    );
+  }
+
+  static Future<ui.Image> _paintBan(ChainFailure failure) async {
+    const w = 264.0;
+    const h = 384.0;
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    final accent = failure == ChainFailure.negated
+        ? const ui.Color(0xFFFF3B5C)
+        : const ui.Color(0xFFFFB84D);
+    final label = failure == ChainFailure.negated ? '发动无效' : '效果无效';
+    final card = ui.RRect.fromRectAndRadius(
+      const ui.Rect.fromLTWH(0, 0, w, h),
+      const ui.Radius.circular(14),
+    );
+    // 压暗卡面，保留底下卡图可见。
+    canvas.drawRRect(card, ui.Paint()..color = const ui.Color(0x99050A12));
+    // 斜纹封条质感。
+    canvas.save();
+    canvas.clipRRect(card);
+    final stripe = ui.Paint()
+      ..color = accent.withValues(alpha: 0.14)
+      ..strokeWidth = 12;
+    for (var x = -h; x < w + h; x += 34) {
+      canvas.drawLine(
+        ui.Offset(x.toDouble(), h),
+        ui.Offset(x + h, 0),
+        stripe,
+      );
+    }
+    canvas.restore();
+    // 危险色外框。
+    canvas.drawRRect(
+      card.deflate(4),
+      ui.Paint()
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = 9
+        ..color = accent,
+    );
+    // 贯穿斜杠（禁用标志）。
+    canvas.save();
+    canvas.clipRRect(card);
+    canvas.drawLine(
+      const ui.Offset(12, h - 18),
+      const ui.Offset(w - 12, 18),
+      ui.Paint()
+        ..color = accent.withValues(alpha: 0.8)
+        ..strokeWidth = 10
+        ..strokeCap = ui.StrokeCap.round,
+    );
+    canvas.restore();
+    // 中心封条带。
+    final band = ui.RRect.fromRectAndRadius(
+      ui.Rect.fromCenter(
+        center: const ui.Offset(w / 2, h / 2),
+        width: w - 22,
+        height: 108,
+      ),
+      const ui.Radius.circular(12),
+    );
+    canvas.drawRRect(band, ui.Paint()..color = const ui.Color(0xE60A0E18));
+    canvas.drawRRect(
+      band,
+      ui.Paint()
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..color = accent,
+    );
+    // 禁止符号（圆圈 + 斜杠）。
+    final icon = ui.Offset(w / 2, h / 2 - 28);
+    canvas.drawCircle(
+      icon,
+      14,
+      ui.Paint()
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..color = accent,
+    );
+    canvas.drawLine(
+      icon.translate(-9, -9),
+      icon.translate(9, 9),
+      ui.Paint()
+        ..strokeWidth = 6
+        ..strokeCap = ui.StrokeCap.round
+        ..color = accent,
+    );
+    // 文案。
+    final builder =
+        ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              textAlign: ui.TextAlign.center,
+              fontSize: 44,
+              fontWeight: ui.FontWeight.w900,
+              maxLines: 1,
+            ),
+          )
+          ..pushStyle(
+            ui.TextStyle(
+              color: const ui.Color(0xFFF3F8FF),
+              shadows: [ui.Shadow(color: accent, blurRadius: 10)],
+            ),
+          )
+          ..addText(label);
+    final paragraph = builder.build()
+      ..layout(const ui.ParagraphConstraints(width: w - 24));
+    canvas.drawParagraph(paragraph, const ui.Offset(12, h / 2 - 2));
+    return recorder.endRecording().toImage(w.toInt(), h.toInt());
+  }
 
   /// CL 角标贴图（按序号 + 是否无效缓存）。
   static Future<ImageTexture> chain(int sequence, {bool negated = false}) {
@@ -170,6 +289,7 @@ class CardBadge extends TexturePlaneComponent {
   /// 热重载：清缓存并重烘（下次取用即重画）。
   static void invalidate() {
     _chainCache.clear();
+    _banCache.clear();
     _alert = null;
     _countCache.clear();
     _counterCache.clear();

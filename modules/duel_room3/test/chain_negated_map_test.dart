@@ -84,4 +84,51 @@ void main() {
     expect(negated['self_grave'], isTrue);
     expect(negated['opp_grave'], isFalse);
   });
+
+  test('chainFailureBy*：区分发动被无效与效果被无效，且只收失败环', () {
+    const chains = [
+      ChainLink(
+        code: 1,
+        controller: 0,
+        zone: CARD_ZONE_MZONE,
+        sequence: 0,
+        negated: true,
+      ),
+      ChainLink(
+        code: 2,
+        controller: 1,
+        zone: CARD_ZONE_HAND,
+        sequence: 2,
+        disabled: true,
+      ),
+      ChainLink(
+        code: 3,
+        controller: 0,
+        zone: CARD_ZONE_GRAVE,
+        sequence: 0,
+        disabled: true,
+      ),
+      ChainLink(code: 4, controller: 0, zone: CARD_ZONE_MZONE, sequence: 2),
+    ];
+    final byZone = chainFailureByZoneKey(chains);
+    expect(byZone['0_4_0'], ChainFailure.negated);
+    expect(byZone.containsKey('0_4_2'), isFalse, reason: '正常环不进失败映射');
+
+    final oppHand = chainFailureByHandSequence(
+      chains,
+      controller: 1,
+      myController: 0,
+    );
+    expect(oppHand[2], ChainFailure.disabled);
+    final selfHand = chainFailureByHandSequence(
+      chains,
+      controller: 0,
+      myController: 0,
+    );
+    expect(selfHand, isEmpty);
+
+    final byPile = chainFailureByPileLabel(chains, myController: 0);
+    expect(byPile['self_grave'], ChainFailure.disabled);
+    expect(byPile.containsKey('opp_grave'), isFalse);
+  });
 }

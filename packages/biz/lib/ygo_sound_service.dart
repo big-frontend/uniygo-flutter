@@ -101,6 +101,10 @@ class YgoSoundService {
   Future<void> playRecover() => _playDuel('recover.wav');
   Future<void> playChain() => _playDuel('chain.wav');
   Future<void> playChainEnd() => _playDuel('chain_end.wav');
+  /// 连锁失败提示音：发动被无效（MSG_CHAIN_NEGATED）。
+  Future<void> playChainNegated() => _playDuel('chain_negated.wav');
+  /// 连锁失败提示音：效果被无效（MSG_CHAIN_DISABLED），音色与发动无效区分。
+  Future<void> playChainDisabled() => _playDuel('chain_disabled.wav');
   Future<void> playDuelWin() => _playDuel('duel_win.wav');
   Future<void> playCoinToss() => _playDuel('coin_toss.wav');
   Future<void> playDice() => _playDuel('dice.wav');

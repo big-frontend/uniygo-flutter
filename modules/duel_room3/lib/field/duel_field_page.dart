@@ -839,30 +839,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           //
           // 左边距取 24、顶边取 56（设计 px）：前者与名牌同一条竖线，
           // 后者让开名牌的高度区间（14..46）。
-          if (chain.chains.isNotEmpty)
-            Positioned(
-              left: 24 * hudScale,
-              top: 56 * hudScale,
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 12 * hudScale,
-                  vertical: 6 * hudScale,
-                ),
-                decoration: HudTheme.glowPanel(
-                  glow: HudTheme.gold,
-                  radius: 16 * hudScale,
-                ),
-                child: Text(
-                  '连锁 ${chain.chains.length}',
-                  style: HudTheme.caption.copyWith(
-                    fontSize: 11 * hudScale,
-                    color: HudTheme.gold,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-
           // 右上按钮组（赛博开关 / 阶段操作 / 日志 / 投降）由页面上方的
           // [TopBar] 统一画成设计稿那排 34×34 方块——位置、描边、
           // 节距都跟 F00 对齐，不再单独摆一排浮动按钮。
@@ -955,10 +931,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
           // 非阻塞提醒（错过时点 / 连锁无效 / 引擎提示 / 指示物变化）。
           // 有选择窗口/RPS 时让位，避免盖在必答弹窗上。
           if (!select.isWaitingForInput)
-            Positioned(
-              top: 170 * hudScale,
-              left: 0,
-              right: 0,
+            Positioned.fill(
               child: Center(
                 child: NoticeToast(
                   scale: hudScale,

@@ -11,6 +11,7 @@ import 'package:duelink/duelink.dart'
         POS_FACEDOWN;
 
 import '../../util/duel_field_layout.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 
 /// 卡槽高亮态：驱动选择/放置类交互的槽位描边与发光。
 enum CardSlotHighlight {
@@ -99,6 +100,17 @@ class ZoneSlotSpec {
     }
     final namedKey = chainSlotKey ?? inspectZoneKey;
     return namedKey == null ? null : orders[namedKey];
+  }
+
+  /// 该槽位的连锁失败类型（发动被无效 / 效果被无效）；同 [chainOrderOf] 查法。
+  ChainFailure? failureOf(Map<String, ChainFailure> failures) {
+    if (failures.isEmpty) return null;
+    for (final key in slotKeys) {
+      final failure = failures[key];
+      if (failure != null) return failure;
+    }
+    final namedKey = chainSlotKey ?? inspectZoneKey;
+    return namedKey == null ? null : failures[namedKey];
   }
 }
 

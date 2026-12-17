@@ -59,6 +59,12 @@ mixin DuelFieldEffectMixin on FlameGame {
   /// 卡组槽位屏幕矩形（飞行起点）。
   Rect deckSlotWidgetRect(bool isSelf);
 
+  /// 该移动事件是否已由连锁暂存压住（改为放行时再补播）。
+  bool isDeferredMoveEvent(CardMoveEvent event);
+
+  /// 连锁暂存放行时补播飞牌动画（与常规移动同一条演出）。
+  void playDeferredCardMove(CardMoveEvent event) => _playCardMoveEvent(event);
+
   void resetCameraTransform();
 
   /// 抽卡飞行动画注册表（新对局统一清除）。
@@ -260,7 +266,11 @@ mixin DuelFieldEffectMixin on FlameGame {
     if (boardState.cardMoveTick != _lastCardMoveTick) {
       _lastCardMoveTick = boardState.cardMoveTick;
       final event = boardState.cardMoveEvent;
-      if (event != null) _playCardMoveEvent(event);
+      // 连锁组建期作为代价离场的卡：动画压到结果落定、卡真正离开时再播
+      // （否则卡还暂留在原位，却先飞出一条重复的牌影）。
+      if (event != null && !isDeferredMoveEvent(event)) {
+        _playCardMoveEvent(event);
+      }
     }
     _syncPileShuffle();
     _syncFieldEventEffects();

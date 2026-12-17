@@ -3,6 +3,7 @@ import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
 
 import 'card_component.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 
 /// 2D 卡面角标/状态覆盖层（[Component]）。
 ///
@@ -82,6 +83,23 @@ class CardBadge extends Component {
     ),
   );
 
+  static final _banNegatedTextPaint = TextPaint(
+    style: const TextStyle(
+      color: Color(0xFFFFF1F3),
+      fontSize: 10,
+      fontWeight: FontWeight.w900,
+      height: 1,
+    ),
+  );
+  static final _banDisabledTextPaint = TextPaint(
+    style: const TextStyle(
+      color: Color(0xFFFFF6E6),
+      fontSize: 10,
+      fontWeight: FontWeight.w900,
+      height: 1,
+    ),
+  );
+
   @override
   void render(Canvas canvas) {
     if (width <= 0 || height <= 0) return;
@@ -90,6 +108,91 @@ class CardBadge extends Component {
     _paintCount(canvas);
     _paintBorder(canvas);
     _paintChainBadge(canvas);
+    _paintBanOverlay(canvas);
+  }
+
+  /// 连锁失败 BAN 覆盖层：压暗卡面 + 危险色外框 + 斜纹封条 + 贯穿斜杠 +
+  /// 中心禁止符号与文案（红「发动无效」/ 琥珀「效果无效」）。
+  void _paintBanOverlay(Canvas canvas) {
+    final failure = owner.chainFailure;
+    if (failure == null) return;
+    final accent = failure == ChainFailure.negated
+        ? const Color(0xFFFF3B5C)
+        : const Color(0xFFFFB84D);
+    final label = failure == ChainFailure.negated ? '发动无效' : '效果无效';
+    // CardBadge 的绘制坐标与 _paintStats/_paintBorder 同一套：卡面左上角
+    // 为原点，范围 (0,0)..(width,height)。之前这里误按「以中心为原点」
+    // 画（Rect.fromCenter(center: Offset.zero)），整块 BAN 层会向左上
+    // 偏移半张卡，浮在卡外面而不是盖在卡上。
+    final rect = Rect.fromLTWH(0, 0, width, height);
+    final center = Offset(width / 2, height / 2);
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    canvas.save();
+    canvas.clipRRect(rrect);
+    // 压暗卡面（保留卡图可辨认）。
+    canvas.drawRect(rect, Paint()..color = const Color(0x99050A12));
+    // 斜纹封条质感。
+    final stripe = Paint()
+      ..color = accent.withValues(alpha: 0.14)
+      ..strokeWidth = 5;
+    for (var x = -height; x < width + height; x += 12) {
+      canvas.drawLine(Offset(x, height), Offset(x + height, 0), stripe);
+    }
+    // 贯穿斜杠（禁用标志）：左下 → 右上。
+    canvas.drawLine(
+      Offset(4, height - 6),
+      Offset(width - 4, 6),
+      Paint()
+        ..color = accent.withValues(alpha: 0.85)
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.restore();
+    // 危险色外框。
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(1), Radius.circular(radius)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..color = accent,
+    );
+    // 中心封条带。
+    final bandH = (height * 0.24).clamp(14.0, 22.0).toDouble();
+    final band = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: center, width: width - 6, height: bandH),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(band, Paint()..color = const Color(0xE60A0E18));
+    canvas.drawRRect(
+      band,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = accent,
+    );
+    // 禁止符号（圆圈 + 斜杠）。
+    final icon = Offset(15, center.dy);
+    canvas.drawCircle(
+      icon,
+      5.5,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = accent,
+    );
+    canvas.drawLine(
+      icon + const Offset(-3.8, -3.8),
+      icon + const Offset(3.8, 3.8),
+      Paint()
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round
+        ..color = accent,
+    );
+    // 文案。
+    (failure == ChainFailure.negated
+            ? _banNegatedTextPaint
+            : _banDisabledTextPaint)
+        .render(canvas, label, Vector2(center.dx + 8, center.dy), anchor: Anchor.center);
   }
 
   void _paintStats(Canvas canvas) {

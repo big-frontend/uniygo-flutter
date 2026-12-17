@@ -8,6 +8,7 @@ import '../../duel_field_game.dart';
 import 'card_chain_effect.dart';
 import 'card_back.dart';
 import 'card_badge.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 
 /// 单张卡的**纯 UI**：只回答「这张卡画成什么样」。
 ///
@@ -171,6 +172,11 @@ class CardComponent extends PositionComponent
   set chainSequence(int? value) => _chainEffect.sequence = value;
 
   int? get chainSequence => _chainEffect.sequence;
+
+  /// 连锁失败类型（发动被无效 / 效果被无效）；null = 正常。
+  ///
+  /// 非空时 [CardBadge] 在卡面上画 BAN 覆盖层（压暗 + 斜杠 + 封条文案）。
+  ChainFailure? chainFailure;
 
   /// 右上角红色圆圈提醒。
   bool alert = false;

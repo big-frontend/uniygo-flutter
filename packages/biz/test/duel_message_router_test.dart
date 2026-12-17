@@ -887,4 +887,111 @@ void main() {
       });
     });
   });
+
+  group('连锁栈状态（结算进度 + 失败类型）', () {
+    test('SOVLING/SOLVED 推进逐环进度，发动无效与效果无效分开记录', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final chainN = container.read(duelChainProvider.notifier);
+
+        // 两环：协议 chainIndex 从 1 起 → 内部下标 0/1。
+        chainN.applyChaining(
+          const MsgChaining(
+            code: 89631139,
+            location: CardLocation(controller: 0, location: 0x08, sequence: 0),
+          ),
+        );
+        chainN.applyChaining(
+          const MsgChaining(
+            code: 46986414,
+            location: CardLocation(controller: 1, location: 0x08, sequence: 1),
+          ),
+        );
+        expect(container.read(duelChainProvider).chains, hasLength(2));
+        expect(container.read(duelChainProvider).solvingIndex, isNull);
+
+        // 逆序处理：先 CL2。
+        chainN.handleChainSolving(const MsgChainSolving(chainIndex: 2));
+        expect(container.read(duelChainProvider).solvingIndex, 1);
+
+        // CL2 的效果被无效（MSG_CHAIN_DISABLED）：只标 disabled，不动 negated。
+        chainN.negateChain(1, disabled: true);
+        chainN.handleChainSolved(const MsgChainSolved(solvedIndex: 2));
+        final afterCl2 = container.read(duelChainProvider);
+        expect(afterCl2.solvingIndex, isNull);
+        expect(afterCl2.chains[1].disabled, isTrue);
+        expect(afterCl2.chains[1].negated, isFalse);
+        expect(afterCl2.chains[1].solved, isTrue);
+        expect(afterCl2.chains[0].solved, isFalse);
+
+        // 再处理 CL1：发动被无效（MSG_CHAIN_NEGATED）。
+        chainN.handleChainSolving(const MsgChainSolving(chainIndex: 1));
+        expect(container.read(duelChainProvider).solvingIndex, 0);
+        chainN.negateChain(0);
+        final afterNegate = container.read(duelChainProvider);
+        expect(afterNegate.chains[0].negated, isTrue);
+        expect(afterNegate.chains[0].disabled, isFalse);
+
+        // 连锁结束：清栈并复位结算进度。
+        chainN.handleChainEnd(null);
+        final ended = container.read(duelChainProvider);
+        expect(ended.chains, isEmpty);
+        expect(ended.solvingIndex, isNull);
+
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+  });
+
+
+  group('关系反馈时效（目标环/取对象连线不滞留）', () {
+    test('BECOME_TARGET / CARD_TARGET 2.4s 后自动清空，装备连线保留', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final boardN = container.read(duelBoardProvider.notifier);
+
+        boardN.applyBecomeTarget(
+          const MsgBecomeTarget(
+            count: 1,
+            locations: [
+              CardLocation(controller: 0, location: 0x04, sequence: 0),
+            ],
+          ),
+        );
+        boardN.applyCardTarget(
+          const MsgCardTarget(
+            source: CardLocation(controller: 0, location: 0x08, sequence: 0),
+            target: CardLocation(controller: 0, location: 0x04, sequence: 0),
+          ),
+        );
+        boardN.applyEquip(
+          const MsgEquip(
+            source: CardLocation(controller: 0, location: 0x08, sequence: 1),
+            target: CardLocation(controller: 0, location: 0x04, sequence: 0),
+          ),
+        );
+        expect(container.read(duelBoardProvider).effectTargetKeys, isNotEmpty);
+        expect(
+          container.read(duelBoardProvider).cardLinks
+              .where((l) => l.kind == DuelCardLinkKind.cardTarget),
+          hasLength(1),
+        );
+
+        // 到期：目标环与取对象连线消失，装备关系留下。
+        async.elapse(const Duration(milliseconds: 2400));
+        final after = container.read(duelBoardProvider);
+        expect(after.effectTargetKeys, isEmpty);
+        expect(
+          after.cardLinks.where((l) => l.kind == DuelCardLinkKind.cardTarget),
+          isEmpty,
+        );
+        expect(
+          after.cardLinks.where((l) => l.kind == DuelCardLinkKind.equip),
+          hasLength(1),
+        );
+        async.elapse(const Duration(seconds: 1));
+      });
+    });
+  });
+
 }

@@ -8,6 +8,7 @@ import '../card/card_component.dart';
 import 'hand_fan_card.dart';
 import 'hand_fan_effects.dart';
 import 'hand_fan_layout.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 
 /// 单侧手牌扇形组件（2D Flame 版）：己方底部 / 对方顶部各一个实例，
 /// 挂在 camera.viewport（屏幕空间，卡尺寸不随场地相机缩放）。
@@ -68,6 +69,7 @@ class HandFanComponent extends PositionComponent {
   Set<int> _highlightedIndices = const {};
   Set<int> _checkedIndices = const {};
   Map<int, int> _chainOrderByIndex = const {};
+  Map<int, ChainFailure> _chainFailureByIndex = const {};
   int _lastShuffleTick = 0;
 
   /// 当前 hover 的卡（同一时间最多一张；重叠扇形取最上层）。
@@ -165,6 +167,7 @@ class HandFanComponent extends PositionComponent {
     required Set<int> highlightedIndices,
     required Set<int> checkedIndices,
     required Map<int, int> chainOrderByIndex,
+    Map<int, ChainFailure> chainFailureByIndex = const {},
     required int shuffleTick,
   }) {
     if (listEquals(_codes, codes) &&
@@ -173,6 +176,7 @@ class HandFanComponent extends PositionComponent {
         setEquals(_highlightedIndices, highlightedIndices) &&
         setEquals(_checkedIndices, checkedIndices) &&
         mapEquals(_chainOrderByIndex, chainOrderByIndex) &&
+        mapEquals(_chainFailureByIndex, chainFailureByIndex) &&
         _lastShuffleTick == shuffleTick) {
       return;
     }
@@ -182,6 +186,7 @@ class HandFanComponent extends PositionComponent {
     _highlightedIndices = Set<int>.of(highlightedIndices);
     _checkedIndices = Set<int>.of(checkedIndices);
     _chainOrderByIndex = Map<int, int>.of(chainOrderByIndex);
+    _chainFailureByIndex = Map<int, ChainFailure>.of(chainFailureByIndex);
 
     // 张数对齐：多退少补（抽/丢/回收都会改变张数）。
     while (_cards.length < codes.length) {
@@ -212,7 +217,8 @@ class HandFanComponent extends PositionComponent {
         ..priority = i
         ..isVisible = !entry.concealed
         ..setFace(code: entry.code, faceDown: !faceUp)
-        ..chainSequence = chainOrderByIndex[i];
+        ..chainSequence = chainOrderByIndex[i]
+        ..chainFailure = chainFailureByIndex[i];
       if (stateChanged) _animateState(entry);
       _syncCardStyle(entry);
       _syncCardInput(entry);
@@ -431,8 +437,13 @@ class HandFanComponent extends PositionComponent {
 
   /// 选中卡的屏幕矩形（含选中上浮与放大），供 Flutter 操作菜单锚定。
   /// 无选中或下标越界时返回 null。
-  Rect? selectedCardRect() {
-    final index = _selectedIndex;
+  Rect? selectedCardRect() => cardRect(_selectedIndex);
+
+  /// 第 [index] 张卡的屏幕矩形（与选中态同一口径：含上浮/洗牌偏移与放大）。
+  ///
+  /// 供菜单**按显式下标**锚定：只读游戏侧缓存的 _selectedIndex 会慢一拍
+  /// （菜单已切到新卡、游戏状态还没刷新时，会锚到上一张卡的位置）。
+  Rect? cardRect(int? index) {
     if (index == null || index < 0 || index >= _cards.length) return null;
     final card = _cards[index];
     final lifted = Offset(

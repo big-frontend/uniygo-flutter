@@ -1,3 +1,5 @@
+import 'package:biz/util/chain_departure_stage.dart'
+    show ChainFailureMaps;
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/util/field_zone_key.dart';
 import 'package:duelink/duelink.dart'
@@ -10,6 +12,9 @@ import 'package:duelink/duelink.dart'
         CARD_ZONE_MZONE,
         CARD_ZONE_REMOVED,
         CARD_ZONE_SZONE;
+
+export 'package:biz/util/chain_departure_stage.dart'
+    show ChainFailureMaps;
 
 /// 连锁序号按显示目标拆分后的映射。
 ///
@@ -65,5 +70,43 @@ ChainOrderMaps buildChainOrderMaps(List<ChainLink> chains, int myController) {
     }
   }
 
+  return (field: field, selfHand: selfHand, oppHand: oppHand);
+}
+
+ChainFailureMaps buildChainFailureMaps(
+  List<ChainLink> chains,
+  int myController,
+) {
+  final field = <String, ChainFailure>{};
+  final selfHand = <int, ChainFailure>{};
+  final oppHand = <int, ChainFailure>{};
+  for (final link in chains) {
+    final failure = link.failure;
+    if (failure == null) continue;
+    final isSelf = link.controller == myController;
+    var zone = link.zone;
+    var sequence = link.sequence;
+    if ((zone & CARD_ZONE_FZONE) != 0) {
+      zone = CARD_ZONE_SZONE;
+      sequence = 5;
+    }
+    if ((zone & CARD_ZONE_MZONE) != 0 || (zone & CARD_ZONE_SZONE) != 0) {
+      field[zoneKeyOf(link.controller, zone, sequence)] = failure;
+      continue;
+    }
+    if ((zone & CARD_ZONE_HAND) != 0) {
+      (isSelf ? selfHand : oppHand)[link.sequence] = failure;
+      continue;
+    }
+    final side = isSelf ? 'self' : 'opp';
+    final String? pileKey = switch (zone) {
+      CARD_ZONE_DECK => '${side}_deck',
+      CARD_ZONE_GRAVE => '${side}_grave',
+      CARD_ZONE_REMOVED => '${side}_removed',
+      CARD_ZONE_EXTRA => '${side}_extra',
+      _ => null,
+    };
+    if (pileKey != null) field[pileKey] = failure;
+  }
   return (field: field, selfHand: selfHand, oppHand: oppHand);
 }

@@ -7,6 +7,7 @@ import 'package:cardlive/cardlive.dart';
 import '../components/board/board_component.dart';
 import '../components/center_timer_component.dart';
 import '../components/hand_fan/hand_fan_component.dart';
+import '../components/hand_fan/hand_fan_layout.dart';
 import '../components/lp/lp_component.dart';
 import '../components/phase_rail/phase_rail_component.dart';
 import '../components/player_status/player_status_card_component.dart';
@@ -167,24 +168,42 @@ mixin FieldSceneMixin on FlameGame {
     final self = selfLpComponent;
     final oppo = oppoLpComponent;
     if (size.x <= 0 || size.y <= 0) return;
-    final halfH = LpComponent.toastHeight / 2;
+    final zoom = camera.viewfinder.zoom.clamp(0.85, 1.3).toDouble();
+    // toast 视觉半高（含弹入 easeOutBack 的过冲余量）+ 间隙：锚点必须在
+    // 手牌「上浮 + 放大 + 凸弧」后的最高沿之上，否则抬起的手牌会盖住它。
+    final halfH = LpComponent.toastHeight / 2 * zoom + 8;
     final centerX = size.x / 2;
-    final ySelf =
-        size.y -
-        viewPadding.bottom -
-        HandFanComponent.barHeight -
-        HandFanComponent.bottomPadding -
-        LpComponent.gap -
-        halfH;
-    final yOpp =
-        viewPadding.bottom +
-        HandFanComponent.barHeight +
-        HandFanComponent.bottomPadding +
-        LpComponent.gap +
-        halfH;
+    final geometry = HandBarViewportGeometry.resolve(
+      viewport: Size(size.x, size.y),
+      safeRect: safeRect,
+    );
+    final selfBaseY = HandFanComponent.baseLineYFor(
+      isSelfSide: true,
+      viewportHeight: size.y,
+      edgeInset: geometry.edgeInset,
+    );
+    final oppBaseY = HandFanComponent.baseLineYFor(
+      isSelfSide: false,
+      viewportHeight: size.y,
+      edgeInset: geometry.edgeInset,
+    );
+    final halfScaledCard = HandFanLayout.cardHeight * HandFanLayout.activeScale / 2;
+    // 我方手牌向上抬起（凸弧 + activeLift + 放大）；取中心张最高沿。
+    final selfTop =
+        selfBaseY -
+        HandFanLayout.arcLift -
+        HandFanLayout.activeLift -
+        halfScaledCard;
+    // 对方手牌是关于屏幕中线镜像的：凸弧/上浮朝下，取最低沿。
+    final oppBottom =
+        oppBaseY +
+        HandFanLayout.arcLift +
+        HandFanLayout.activeLift +
+        halfScaledCard;
+    final ySelf = selfTop - LpComponent.gap - halfH;
+    final yOpp = oppBottom + LpComponent.gap + halfH;
     self.setAnchor(Vector2(centerX, ySelf));
     oppo.setAnchor(Vector2(centerX, yOpp));
-    final zoom = camera.viewfinder.zoom.clamp(0.85, 1.3).toDouble();
     self.zoom = zoom;
     oppo.zoom = zoom;
   }
@@ -192,4 +211,9 @@ mixin FieldSceneMixin on FlameGame {
   /// 当前选中手牌的屏幕矩形（操作菜单锚定用）。
   Rect? selectedHandCardRect() =>
       _sceneReady ? handFanSelfComponent.selectedCardRect() : null;
+
+  /// 第 [index] 张手牌的屏幕矩形：菜单直接按 selectedSequence 查询，
+  /// 不依赖游戏侧上一帧同步到的选中下标。
+  Rect? handCardRect(int index) =>
+      _sceneReady ? handFanSelfComponent.cardRect(index) : null;
 }

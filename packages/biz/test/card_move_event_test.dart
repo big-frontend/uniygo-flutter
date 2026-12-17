@@ -20,6 +20,7 @@ import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
+import 'package:duelink/duelink.dart' as dl show CardInfo;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -423,6 +424,128 @@ void main() {
         board().cardLinks.any((link) => link.targetKey == '1_4_1'),
         isFalse,
       );
+    });
+  });
+
+  group('叠放素材移动（isOverlay）不污染目的地区域', () {
+    test('超量素材叠放到额外卡组的宿主：不写进额外卡组列表、不发射送额外事件', () {
+      final n = container.read(duelBoardProvider.notifier);
+      n.applyMove(
+        MsgMove(
+          code: 52277807,
+          from: loc(1, CARD_ZONE_HAND, 0),
+          to: loc(1, CARD_ZONE_MZONE, 1),
+          reason: 0,
+        ),
+      );
+      expect(board().fieldCards['1_4_1']?.code, 52277807);
+      final tickBefore = board().cardMoveTick;
+
+      n.applyMove(
+        const MsgMove(
+          code: 52277807,
+          from: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_MZONE,
+            sequence: 1,
+          ),
+          to: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_EXTRA,
+            sequence: 11,
+            isOverlay: true,
+            overlaySequence: 0,
+          ),
+          reason: 2097160,
+        ),
+      );
+      // 素材离开场上，但绝不是「送进额外卡组」。
+      expect(board().fieldCards.containsKey('1_4_1'), isFalse);
+      expect(board().opponentExtraCodes, isNot(contains(52277807)));
+      expect(board().oppExtra, 15, reason: '额外卡组张数不应被素材撑大');
+      expect(board().cardMoveTick, tickBefore, reason: '叠放到额外宿主不生成飞牌事件');
+    });
+
+    test('叠放到场上宿主：只增宿主素材数，不覆盖宿主卡面；取下时只减素材数并进墓地', () {
+      final n = container.read(duelBoardProvider.notifier);
+      n.applyMove(
+        MsgMove(
+          code: 58069384,
+          from: loc(1, CARD_ZONE_HAND, 0),
+          to: loc(1, CARD_ZONE_MZONE, 2),
+          reason: 0,
+        ),
+      );
+      n.applyMove(
+        MsgMove(
+          code: 999,
+          from: loc(1, CARD_ZONE_HAND, 0),
+          to: loc(1, CARD_ZONE_MZONE, 3),
+          reason: 0,
+        ),
+      );
+      n.applyMove(
+        const MsgMove(
+          code: 999,
+          from: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_MZONE,
+            sequence: 3,
+          ),
+          to: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_MZONE,
+            sequence: 2,
+            isOverlay: true,
+            overlaySequence: 0,
+          ),
+          reason: 2097160,
+        ),
+      );
+      expect(board().fieldCards.containsKey('1_4_3'), isFalse);
+      expect(board().fieldCards['1_4_2']?.code, 58069384);
+      expect(board().fieldCards['1_4_2']?.overlayCount, 1);
+      expect(board().opponentExtraCodes, isEmpty);
+      expect(board().oppGrave, 0);
+
+      n.applyMove(
+        const MsgMove(
+          code: 999,
+          from: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_MZONE,
+            sequence: 2,
+            isOverlay: true,
+            overlaySequence: 0,
+          ),
+          to: CardLocation(
+            controller: 1,
+            location: CARD_ZONE_GRAVE,
+            sequence: 0,
+            position: POS_FACEUP_ATTACK,
+          ),
+          reason: 64,
+        ),
+      );
+      // 取下素材不删宿主，宿主素材数减一，素材进墓地。
+      expect(board().fieldCards['1_4_2']?.code, 58069384);
+      expect(board().fieldCards['1_4_2']?.overlayCount, 0);
+      expect(board().opponentGraveCodes, contains(999));
+      expect(board().oppGrave, 1);
+    });
+
+    test('确认展示带 OVERLAY 位的卡：不按宿主 location 写进额外列表', () {
+      final n = container.read(duelBoardProvider.notifier);
+      n.syncConfirmedCard(
+        const dl.CardInfo(
+          code: 52277807,
+          controller: 1,
+          location: CARD_ZONE_EXTRA | LOCATION_OVERLAY,
+          sequence: 11,
+        ),
+      );
+      expect(board().opponentExtraCodes, isNot(contains(52277807)));
+      expect(board().oppExtra, 15, reason: '额外卡组张数不应被素材撑大');
     });
   });
 }

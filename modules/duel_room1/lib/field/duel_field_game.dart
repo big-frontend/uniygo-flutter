@@ -4,6 +4,7 @@ import 'package:biz/card_image_loader.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/util/chain_departure_stage.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/field/duel_shuffle_provider.dart';
@@ -135,6 +136,14 @@ class DuelFieldGame extends FlameGame
     selfHand: const {},
     oppHand: const {},
   );
+  ChainFailureMaps _chainFailureMaps = (
+    field: const {},
+    selfHand: const {},
+    oppHand: const {},
+  );
+
+  /// 连锁演出暂存：发动代价的卡先留在原地，等失败/结算落定再放行。
+  final ChainDepartureStage _departureStage = ChainDepartureStage();
 
   @override
   ValueChanged<PlaymatAnchorData>? onAnchorsChanged;
@@ -191,6 +200,10 @@ class DuelFieldGame extends FlameGame
       ref.listenManual(duelLpProvider, push),
       ref.listenManual(duelChainProvider, push),
       ref.listenManual(selectProvider, push),
+      // 手牌选中（操作菜单 HandMenu.sequence）也驱动手牌组件：只开菜单
+      // 不会改 board/select，不订阅的话 applyState(selectedIndex) 永远拿旧
+      // 值——选中高亮不跟手，selectedCardRect() 还会锚到上一张卡上。
+      ref.listenManual(selectedHandSequenceProvider, push),
       ref.listenManual(cardConfirmProvider, push),
       ref.listenManual(duelRoomProvider.select((room) => room.selfType), push),
       ref.listenManual<DuelShuffleState>(duelShuffleProvider, (
@@ -284,6 +297,23 @@ class DuelFieldGame extends FlameGame
   void update(double dt) {
     super.update(dt);
     tickCameraShake(dt);
+    _tickChainDepartureStage(dt);
+  }
+
+  /// 暂存中的卡：失败 BAN 停留计时、到期放行并补播飞牌动画。
+  void _tickChainDepartureStage(double dt) {
+    final result = _departureStage.tick(dt);
+    if (result.displayChanged || result.failureChanged) {
+      _chainFailureMaps = _departureStage.failureMaps(boardState.myController);
+    }
+    if (isSceneReady && result.displayChanged) {
+      fieldCardsComponent.rebuild();
+      syncHandFans();
+      emitAnchors();
+    }
+    for (final event in _departureStage.takeReleasedMoves()) {
+      if (isSceneReady && world.isLoaded) playDeferredCardMove(event);
+    }
   }
 
   /// 每帧渲染入口。
@@ -308,6 +338,15 @@ class DuelFieldGame extends FlameGame
   Set<String> get placeTargetFieldKeys => _placeTargetFieldKeys;
   Set<String> get activatableZoneKeys => _activatableZoneKeys;
   Map<String, int> get chainOrderBySlotKey => _chainOrders.field;
+  Map<String, ChainFailure> get chainFailureBySlotKey =>
+      _chainFailureMaps.field;
+
+  /// 展示用棋盘（场上槽位/手牌读取这里；选择/判定仍读权威 [boardState]）。
+  DuelBoardState get displayBoardState => _departureStage.displayBoard;
+
+  @override
+  bool isDeferredMoveEvent(CardMoveEvent event) =>
+      _departureStage.takeDeferredMoveEvent(event);
   List<PlayerInfo> get _effectivePlayers =>
       statusState.players.isNotEmpty ? statusState.players : players;
 
@@ -354,6 +393,7 @@ class DuelFieldGame extends FlameGame
     final prevPlaceTargetFieldKeys = _placeTargetFieldKeys;
     final prevActivatableZoneKeys = _activatableZoneKeys;
     final prevChainField = _chainOrders.field;
+    final prevChainFailureField = _chainFailureMaps.field;
 
     boardState = board;
     statusState = status;
@@ -375,6 +415,9 @@ class DuelFieldGame extends FlameGame
       chainState.chains,
       boardState.myController,
     );
+    final displayBefore = _departureStage.displayBoard;
+    final stageUpdate = _departureStage.update(board: board, chain: chain);
+    _chainFailureMaps = _departureStage.failureMaps(boardState.myController);
 
     final changed =
         boardState.myController != prevBoard.myController ||
@@ -397,7 +440,11 @@ class DuelFieldGame extends FlameGame
         !setEquals(prevSelectableFieldKeys, _inlineSelectableFieldKeys) ||
         !setEquals(prevPlaceTargetFieldKeys, _placeTargetFieldKeys) ||
         !setEquals(prevActivatableZoneKeys, _activatableZoneKeys) ||
-        !mapEquals(prevChainField, _chainOrders.field);
+        !mapEquals(prevChainField, _chainOrders.field) ||
+        !mapEquals(prevChainFailureField, _chainFailureMaps.field) ||
+        stageUpdate.displayChanged ||
+        stageUpdate.failureChanged ||
+        !identical(displayBefore, _departureStage.displayBoard);
 
     _applySceneChanges(changed: changed);
   }
@@ -471,34 +518,52 @@ class DuelFieldGame extends FlameGame
   void syncHandFans() {
     if (!isSceneReady) return;
     final inlineActive = _selectPromptMode == SelectPromptMode.inline;
+    final my = boardState.myController;
+    final opp = 1 - my;
     final confirmedOnSelf =
-        confirmState.confirmedHandOwner == boardState.myController &&
+        confirmState.confirmedHandOwner == my &&
         confirmState.confirmedHandSequences.isNotEmpty;
     final confirmedOnOpp =
-        confirmState.confirmedHandOwner != boardState.myController &&
+        confirmState.confirmedHandOwner != my &&
         confirmState.confirmedHandSequences.isNotEmpty;
+    // 展示手牌 = 权威手牌 + 连锁暂存插回的发动卡：业务下标（选中/高亮/
+    // 勾选）仍来自权威快照，需要映射到展示下标后喂给手牌栏。
+    final shown = _departureStage.displayBoard;
+    Set<int> mapIndices(Iterable<int> source, int controller) => {
+      for (final i in source) _departureStage.displayHandIndex(controller, i),
+    };
+    final selected = _selectedHandSequence;
+    final highlightedSelf = confirmedOnSelf
+        ? confirmState.confirmedHandSequences
+        : inlineActive
+        ? _inlineSelectableHandSequences
+        : const <int>{};
+    final checkedSelf = inlineActive
+        ? _inlineSelectedHandSequences
+        : const <int>{};
+    final highlightedOpp = confirmedOnOpp
+        ? confirmState.confirmedHandSequences
+        : const <int>{};
     handFanSelfComponent.applyState(
-      codes: boardState.selfHand,
+      codes: shown.selfHand,
       faceUp: _selfIsDuelist,
-      selectedIndex: _selectedHandSequence,
-      highlightedIndices: confirmedOnSelf
-          ? confirmState.confirmedHandSequences
-          : inlineActive
-          ? _inlineSelectableHandSequences
-          : const {},
-      checkedIndices: inlineActive ? _inlineSelectedHandSequences : const {},
+      selectedIndex: selected == null
+          ? null
+          : _departureStage.displayHandIndex(my, selected),
+      highlightedIndices: mapIndices(highlightedSelf, my),
+      checkedIndices: mapIndices(checkedSelf, my),
       chainOrderByIndex: _chainOrders.selfHand,
+      chainFailureByIndex: _chainFailureMaps.selfHand,
       shuffleTick: _selfHandShuffleTick,
     );
     handFanOppComponent.applyState(
-      codes: boardState.opponentHand,
+      codes: shown.opponentHand,
       faceUp: false,
       selectedIndex: null,
-      highlightedIndices: confirmedOnOpp
-          ? confirmState.confirmedHandSequences
-          : const {},
+      highlightedIndices: mapIndices(highlightedOpp, opp),
       checkedIndices: const {},
       chainOrderByIndex: _chainOrders.oppHand,
+      chainFailureByIndex: _chainFailureMaps.oppHand,
       shuffleTick: _oppHandShuffleTick,
     );
   }

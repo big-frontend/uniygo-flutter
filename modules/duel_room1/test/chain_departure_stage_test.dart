@@ -1,0 +1,400 @@
+import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
+import 'package:biz/duel/states/field_card.dart';
+import 'package:biz/util/chain_departure_stage.dart';
+import 'package:duelink/duelink.dart'
+    show CARD_ZONE_GRAVE, CARD_ZONE_HAND, CARD_ZONE_MZONE, CARD_ZONE_SZONE;
+import 'package:flutter_test/flutter_test.dart';
+
+CardMoveEvent _move({
+  required int id,
+  required int code,
+  required int fromLocation,
+  required int toLocation,
+  int fromSeq = 0,
+  int toSeq = 0,
+  int controller = 0,
+}) => CardMoveEvent(
+  id: id,
+  code: code,
+  fromController: controller,
+  fromLocation: fromLocation,
+  fromSequence: fromSeq,
+  toController: controller,
+  toLocation: toLocation,
+  toSequence: toSeq,
+);
+
+void main() {
+  test('手牌发动（自身送墓代价）：离场先压住，结算成功后才放行并补播飞牌', () {
+    final stage = ChainDepartureStage();
+    const board0 = DuelBoardState(
+      myController: 0,
+      selfHand: [111, 222, 333],
+      opponentHand: [0, 0],
+    );
+    stage.update(board: board0, chain: const DuelChainState());
+    expect(stage.displayBoard.selfHand, [111, 222, 333]);
+
+    const link = ChainLink(
+      code: 222,
+      controller: 0,
+      zone: CARD_ZONE_HAND,
+      sequence: 1,
+    );
+    stage.update(
+      board: board0,
+      chain: const DuelChainState(chains: [link]),
+    );
+    final move = _move(
+      id: 1,
+      code: 222,
+      fromLocation: CARD_ZONE_HAND,
+      toLocation: CARD_ZONE_GRAVE,
+      fromSeq: 1,
+    );
+    final board1 = board0.copyWith(
+      selfHand: [111, 333],
+      selfGrave: 1,
+      selfGraveCodes: [222],
+      cardMoveTick: 1,
+      cardMoveEvent: move,
+    );
+    final u1 = stage.update(
+      board: board1,
+      chain: const DuelChainState(chains: [link]),
+    );
+    expect(u1.displayChanged, isTrue);
+    // 权威手牌已少一张，但展示手牌仍把 222 留在原位；墓地计数/顶牌未变。
+    expect(stage.displayBoard.selfHand, [111, 222, 333]);
+    expect(stage.displayBoard.selfGrave, 0);
+    expect(stage.displayBoard.selfGraveCodes, isEmpty);
+    expect(stage.takeDeferredMoveEvent(move), isTrue);
+
+    // 连锁开始结算：仍压住（还没轮到这个环的成败）。
+    stage.update(
+      board: board1,
+      chain: const DuelChainState(chains: [link], chainSealed: true),
+    );
+    stage.tick(0.5);
+    expect(stage.displayBoard.selfHand, [111, 222, 333]);
+
+    // 该环结算完成：短暂停留后放行。
+    stage.update(
+      board: board1,
+      chain: const DuelChainState(
+        chains: [
+          ChainLink(
+            code: 222,
+            controller: 0,
+            zone: CARD_ZONE_HAND,
+            sequence: 1,
+            solved: true,
+          ),
+        ],
+        chainSealed: true,
+      ),
+    );
+    stage.tick(ChainDepartureStage.solvedLinger + 0.05);
+    expect(stage.displayBoard.selfHand, [111, 333]);
+    expect(stage.displayBoard.selfGrave, 1);
+    expect(stage.displayBoard.selfGraveCodes, [222]);
+    expect(stage.takeReleasedMoves().map((e) => e.id), [1]);
+  });
+
+  test('效果被无效：从失败消息起就挂 BAN 标记，卡停留到 BAN 展示完再放行；标记 sticky 后自动过期', () {
+    final stage = ChainDepartureStage();
+    const board0 = DuelBoardState(myController: 0, selfHand: [111, 222]);
+    stage.update(board: board0, chain: const DuelChainState());
+    const link = ChainLink(
+      code: 222,
+      controller: 0,
+      zone: CARD_ZONE_HAND,
+      sequence: 1,
+    );
+    stage.update(
+      board: board0,
+      chain: const DuelChainState(chains: [link]),
+    );
+    final board1 = board0.copyWith(
+      selfHand: [111],
+      selfGrave: 1,
+      selfGraveCodes: [222],
+    );
+    stage.update(
+      board: board1,
+      chain: const DuelChainState(chains: [link]),
+    );
+    expect(stage.displayBoard.selfHand, [111, 222]);
+
+    // 对手的效果把这一环的效果无效了（卡片尚未轮到结算）。
+    const failedLink = ChainLink(
+      code: 222,
+      controller: 0,
+      zone: CARD_ZONE_HAND,
+      sequence: 1,
+      disabled: true,
+    );
+    final u = stage.update(
+      board: board1,
+      chain: const DuelChainState(chains: [failedLink]),
+    );
+    expect(u.failureChanged, isTrue);
+    final maps = stage.failureMaps(0);
+    expect(maps.selfHand[1], ChainFailure.disabled);
+    // 失败停留期间卡还在手上（BAN 覆盖层能画出来）。
+    stage.tick(0.5);
+    expect(stage.displayBoard.selfHand, [111, 222]);
+    stage.tick(ChainDepartureStage.failureLinger);
+    expect(stage.displayBoard.selfHand, [111]);
+    // 放行后原下标的 sticky 失败标记立即清掉：手牌会左移，留着会错贴到
+    // 下一张卡上（场上卡按槽位 key，不受影响，仍保留 sticky 到期）。
+    expect(stage.failureMaps(0).selfHand, isEmpty);
+    stage.tick(ChainDepartureStage.failureHoldSeconds);
+    expect(stage.failureMaps(0).selfHand, isEmpty);
+  });
+
+  test('场上代价卡（非链环素材）：结算开始后放行；环卡等该环结算完成', () {
+    final stage = ChainDepartureStage();
+    const cardA = FieldCard(
+      code: 10,
+      controller: 0,
+      zone: CARD_ZONE_MZONE,
+      sequence: 0,
+    );
+    const cardB = FieldCard(
+      code: 11,
+      controller: 0,
+      zone: CARD_ZONE_MZONE,
+      sequence: 1,
+    );
+    const board0 = DuelBoardState(
+      myController: 0,
+      fieldCards: {'0_4_0': cardA, '0_4_1': cardB},
+    );
+    stage.update(board: board0, chain: const DuelChainState());
+    const link = ChainLink(
+      code: 10,
+      controller: 0,
+      zone: CARD_ZONE_MZONE,
+      sequence: 0,
+    );
+    stage.update(
+      board: board0,
+      chain: const DuelChainState(chains: [link]),
+    );
+    final move = _move(
+      id: 2,
+      code: 11,
+      fromLocation: CARD_ZONE_MZONE,
+      toLocation: CARD_ZONE_GRAVE,
+      fromSeq: 1,
+    );
+    final board1 = board0.copyWith(
+      fieldCards: const {},
+      selfGrave: 2,
+      selfGraveCodes: [10, 11],
+      cardMoveTick: 2,
+      cardMoveEvent: move,
+    );
+    stage.update(
+      board: board1,
+      chain: const DuelChainState(chains: [link]),
+    );
+    expect(stage.displayBoard.fieldCards.keys, containsAll(['0_4_0', '0_4_1']));
+    expect(stage.displayBoard.selfGrave, 0);
+    expect(stage.takeDeferredMoveEvent(move), isTrue);
+
+    // 进入结算：非环素材（11）开始倒计时放行；环卡（10）还压着。
+    stage.update(
+      board: board1,
+      chain: const DuelChainState(chains: [link], chainSealed: true),
+    );
+    stage.tick(ChainDepartureStage.costLinger + 0.05);
+    expect(stage.displayBoard.fieldCards.keys, ['0_4_0']);
+    expect(stage.displayBoard.selfGrave, 1);
+    expect(stage.takeReleasedMoves().map((e) => e.id), [2]);
+
+    // 环卡结算完成才放行。
+    stage.update(
+      board: board1,
+      chain: const DuelChainState(
+        chains: [
+          ChainLink(
+            code: 10,
+            controller: 0,
+            zone: CARD_ZONE_MZONE,
+            sequence: 0,
+            solved: true,
+          ),
+        ],
+        chainSealed: true,
+      ),
+    );
+    stage.tick(ChainDepartureStage.solvedLinger + 0.05);
+    expect(stage.displayBoard.fieldCards, isEmpty);
+    expect(stage.displayBoard.selfGrave, 2);
+  });
+
+  test('结算阶段发生的离场（效果处理送墓）不被暂存，按权威状态即时出', () {
+    final stage = ChainDepartureStage();
+    const card = FieldCard(
+      code: 10,
+      controller: 0,
+      zone: CARD_ZONE_SZONE,
+      sequence: 0,
+    );
+    const board0 = DuelBoardState(myController: 0, fieldCards: {'0_8_0': card});
+    const link = ChainLink(
+      code: 10,
+      controller: 0,
+      zone: CARD_ZONE_SZONE,
+      sequence: 0,
+    );
+    stage.update(board: board0, chain: const DuelChainState());
+    stage.update(
+      board: board0,
+      chain: const DuelChainState(chains: [link], chainSealed: true),
+    );
+    final board1 = const DuelBoardState(
+      myController: 0,
+      fieldCards: {},
+      selfGrave: 1,
+      selfGraveCodes: [10],
+    );
+    stage.update(
+      board: board1,
+      chain: const DuelChainState(chains: [link], chainSealed: true),
+    );
+    expect(stage.displayBoard.fieldCards, isEmpty);
+    expect(stage.displayBoard.selfGrave, 1);
+  });
+
+  test('本轮连锁中新登场的卡马上被送墓（如召唤被无效）：等连锁结束再离场', () {
+    final stage = ChainDepartureStage();
+    const board0 = DuelBoardState(myController: 0);
+    stage.update(board: board0, chain: const DuelChainState());
+    const trapLink = ChainLink(
+      code: 99,
+      controller: 1,
+      zone: CARD_ZONE_SZONE,
+      sequence: 0,
+    );
+    stage.update(
+      board: board0,
+      chain: const DuelChainState(chains: [trapLink]),
+    );
+    const monster = FieldCard(
+      code: 77,
+      controller: 0,
+      zone: CARD_ZONE_MZONE,
+      sequence: 0,
+    );
+    const boardA = DuelBoardState(
+      myController: 0,
+      fieldCards: {'0_4_0': monster},
+    );
+    stage.update(
+      board: boardA,
+      chain: const DuelChainState(chains: [trapLink]),
+    );
+    expect(stage.displayBoard.fieldCards.containsKey('0_4_0'), isTrue);
+
+    final move = _move(
+      id: 9,
+      code: 77,
+      fromLocation: CARD_ZONE_MZONE,
+      toLocation: CARD_ZONE_GRAVE,
+    );
+    final boardB = const DuelBoardState(myController: 0).copyWith(
+      fieldCards: const {},
+      selfGrave: 1,
+      selfGraveCodes: [77],
+      cardMoveTick: 1,
+      cardMoveEvent: move,
+    );
+    // 进入结算后：召唤被无效 → 怪兽在结算期消失。先压住，不立刻送墓。
+    stage.update(
+      board: boardB,
+      chain: const DuelChainState(chains: [trapLink], chainSealed: true),
+    );
+    expect(stage.displayBoard.fieldCards.containsKey('0_4_0'), isTrue);
+    expect(stage.displayBoard.selfGrave, 0);
+    expect(stage.takeDeferredMoveEvent(move), isTrue);
+    stage.tick(1.0);
+    expect(stage.displayBoard.fieldCards.containsKey('0_4_0'), isTrue);
+
+    // 连锁结束才放行，补播离场。
+    stage.update(board: boardB, chain: const DuelChainState());
+    stage.tick(ChainDepartureStage.endLinger + 0.05);
+    expect(stage.displayBoard.fieldCards, isEmpty);
+    expect(stage.displayBoard.selfGrave, 1);
+    expect(stage.takeReleasedMoves().map((e) => e.id), [9]);
+  });
+
+  test('对方手牌隐藏（全 0 占位）被效果无效：按链环下标暂存，BAN 挂在真正发动的卡上', () {
+    final stage = ChainDepartureStage();
+    const board0 = DuelBoardState(
+      myController: 0,
+      selfHand: [1, 2],
+      opponentHand: [0, 0, 0, 0, 0],
+    );
+    stage.update(board: board0, chain: const DuelChainState());
+    // 对方在下标 1 发动 23434538（对方手牌只有 0 占位，值上分不出是哪张）。
+    const oppLink = ChainLink(
+      code: 23434538,
+      controller: 1,
+      zone: CARD_ZONE_HAND,
+      sequence: 1,
+    );
+    stage.update(
+      board: board0,
+      chain: const DuelChainState(chains: [oppLink]),
+    );
+    final move = _move(
+      id: 21,
+      code: 23434538,
+      fromLocation: CARD_ZONE_HAND,
+      toLocation: CARD_ZONE_GRAVE,
+      fromSeq: 1,
+      controller: 1,
+    );
+    final board1 = board0.copyWith(
+      opponentHand: [0, 0, 0, 0],
+      oppGrave: 1,
+      opponentGraveCodes: [23434538],
+      cardMoveTick: 1,
+      cardMoveEvent: move,
+    );
+    stage.update(
+      board: board1,
+      chain: const DuelChainState(chains: [oppLink]),
+    );
+    expect(stage.displayBoard.opponentHand.length, 5);
+    expect(stage.displayBoard.oppGrave, 0);
+    expect(stage.takeDeferredMoveEvent(move), isTrue);
+
+    // 结算阶段：效果被无效 → 下标 1 的卡挂上 BAN 标记；停留时间没到不放行。
+    const failedLink = ChainLink(
+      code: 23434538,
+      controller: 1,
+      zone: CARD_ZONE_HAND,
+      sequence: 1,
+      disabled: true,
+    );
+    stage.update(
+      board: board1,
+      chain: const DuelChainState(chains: [failedLink], chainSealed: true),
+    );
+    expect(stage.failureMaps(0).oppHand[1], ChainFailure.disabled);
+    stage.tick(0.5);
+    expect(stage.displayBoard.opponentHand.length, 5, reason: 'BAN 停留期间卡还在');
+
+    // 停留结束才飞走，且释放后旧下标的 sticky 标记立即清掉（不会错贴到下一张）。
+    stage.tick(ChainDepartureStage.failureLinger + 0.05);
+    expect(stage.displayBoard.opponentHand, [0, 0, 0, 0]);
+    expect(stage.failureMaps(0).oppHand, isEmpty);
+    expect(stage.takeReleasedMoves().map((e) => e.id), [21]);
+    expect(stage.failureMaps(0).oppHand, isEmpty);
+  });
+}

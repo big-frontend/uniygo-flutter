@@ -21,9 +21,6 @@ part 'duel_chain_provider.g.dart';
 /// override 隔离。
 @Riverpod(keepAlive: true)
 class DuelChainNotifier extends _$DuelChainNotifier {
-
-  /// 战报另立 provider：本类只做转发。
-  DuelLogNotifier get _log => ref.read(duelLogProvider.notifier);
   @override
   DuelChainState build() => const DuelChainState();
 
@@ -33,7 +30,7 @@ class DuelChainNotifier extends _$DuelChainNotifier {
 
   /// 新对局开始：清空上一局残留的连锁栈。
   void clearForNewDuel() {
-    state = state.copyWith(chains: const []);
+    state = state.copyWith(chains: const [], clearSolving: true);
   }
 
   /// MSG_CHAINING：入链，返回卡名供调用方拼战报。
@@ -49,25 +46,39 @@ class DuelChainNotifier extends _$DuelChainNotifier {
           sequence: msg.location.sequence,
         ),
       ],
+      // 入链即结束上一环的「结算中」状态（正常流程里入链都发生在结算前）。
+      clearSolving: true,
     );
     return _cardInfo.getCardInfo(msg.code)?.name ?? '卡片';
   }
 
   void handleChained(MsgChained msg) {
-    _log.addLog('连锁 ${msg.chainIndex + 1} 已入链。');
+    // 协议的 chainIndex 从 1 起（chaincount），战报里直接显示。
+
   }
 
+  /// MSG_CHAIN_SOLVING：协议 chainIndex 从 1 起，内部下标 -1。
   void handleChainSolving(MsgChainSolving msg) {
-    _log.addLog('正在处理连锁 ${msg.chainIndex + 1}。');
+    final index = msg.chainIndex - 1;
+    if (index < 0 || index >= state.chains.length) return;
+    state = state.copyWith(solvingIndex: index);
   }
 
+  /// MSG_CHAIN_SOLVED：该环处理完，标记 solved 并结束「结算中」高亮。
   void handleChainSolved(MsgChainSolved msg) {
-    _log.addLog('连锁 ${msg.solvedIndex + 1} 处理完成。');
+    final index = msg.solvedIndex - 1;
+    if (index < 0 || index >= state.chains.length) return;
+    final chains = [...state.chains];
+    chains[index] = chains[index].copyWith(solved: true);
+    state = state.copyWith(
+      chains: chains,
+      clearSolving: state.solvingIndex == index,
+    );
   }
 
   /// MSG_CHAIN_END：连锁全部处理完，清空连锁栈。
   void handleChainEnd(dynamic data) {
-    state = state.copyWith(chains: const []);
+    state = state.copyWith(chains: const [], clearSolving: true);
   }
 
   void setChainSealed(bool sealed) {

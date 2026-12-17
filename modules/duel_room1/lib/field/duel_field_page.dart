@@ -25,7 +25,9 @@ import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/states/inspector_state.dart';
 import 'package:biz/duel/field/random_event_provider.dart';
+import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/widgets/notice_toast.dart';
 import 'package:biz/widgets/random_event_overlay.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/util/field_zone_key.dart';
@@ -438,7 +440,9 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
             if (selectedSeq == null || entries.isEmpty) {
               return const SizedBox.shrink();
             }
-            final rect = _flameGame?.selectedHandCardRect();
+            // 按菜单选中的下标直接查矩形：只开菜单不改 board/select，
+            // 游戏侧缓存的 selectedIndex 可能还是上一张卡（菜单会锚到旧卡）。
+            final rect = _flameGame?.handCardRect(selectedSeq);
             if (rect == null) return const SizedBox.shrink();
             final menuWidth = menuWidthFor(_layout);
             return Positioned.fromRect(
@@ -550,6 +554,27 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
                       info: overlayPanels.inspectorInfo,
                     )),
                 ],
+              ),
+            );
+          },
+        ),
+        // 非阻塞提醒（错过时点 / 连锁无效 / 引擎提示 / 指示物变化）。
+        // 有必答选择窗口时让位，避免盖在弹窗上；与 room3 用同一个
+        // [NoticeToast] 组件，提醒数据由战报层（duelLogProvider）写入并定时清空。
+        Consumer(
+          builder: (context, ref, _) {
+            final waiting = ref.watch(
+              selectProvider.select((s) => s.isWaitingForInput),
+            );
+            if (waiting) return const SizedBox.shrink();
+            final notice = ref.watch(
+              duelLogProvider.select((s) => s.notice),
+            );
+            // 居中展示：屏幕正中（而非顶部），有必答弹窗时上方已隐藏。
+            return Positioned.fill(
+              top: 10,
+              child: Center(
+                child: NoticeToast(scale: 1, notice: notice),
               ),
             );
           },

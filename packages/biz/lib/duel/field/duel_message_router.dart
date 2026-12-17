@@ -438,47 +438,6 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         }
         _sound.playCardDraw();
         break;
-      case MSG_BATTLE: // 战斗结算
-        console.log(
-          'handleServerMessage: MSG_BATTLE（战斗结算） innerMsg=${gameMsg.innerMsg}',
-        );
-
-        /// MSG_BATTLE：攻守写回 board，演出信息牌也由 board 持有。
-        ///
-        /// 顺序不能反：演出牌的名字/攻守是照场上（board）最新卡面算的。
-        final msg = innerMsg as MsgBattle;
-        _boardN.applyBattle(msg);
-        console.log(
-          'MSG_BATTLE: atk=${msg.attacker.controller}/${msg.attacker.location}/${msg.attacker.sequence} '
-          'A=${msg.attackerAttack} D=${msg.attackerDefense} P=${msg.attackerPosition}; '
-          'def=${msg.defender.controller}/${msg.defender.location}/${msg.defender.sequence} '
-          'A=${msg.defenderAttack} D=${msg.defenderDefense} P=${msg.defenderPosition}; '
-          'hasDefender=${msg.hasDefender}',
-        );
-        _boardN.applyBattlePresentation(msg);
-        final presentation = _board.battlePresentation;
-        final attackerZoneKey = _board.battlePresentation?.attackerZoneKey;
-        // 攻击方归属：由攻击方槽位的控制者解析玩家名前缀。
-        final attackerController = ref
-            .read(duelBoardProvider)
-            .fieldCards[attackerZoneKey]
-            ?.controller;
-        if (msg.hasDefender) {
-          _logN.addLog(
-            '${presentation?.attackerName} ${_battleValueLabel(msg.attackerAttack, msg.attackerDefense, msg.attackerPosition)} '
-            'VS '
-            '${presentation?.defenderName} ${_battleValueLabel(msg.defenderAttack, msg.defenderDefense, msg.defenderPosition)}。',
-            player: attackerController,
-          );
-        } else {
-          _logN.addLog(
-            '${presentation?.attackerName} 进行直接攻击结算。',
-            player: attackerController,
-          );
-        }
-        _sound.playBattle();
-        break;
-
       case MSG_BECOME_TARGET: // 成为效果对象
         final msg = innerMsg as MsgBecomeTarget;
         console.log(
@@ -518,6 +477,46 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         _boardN.scheduleBattlePresentationClear(
           delay: const Duration(milliseconds: 600),
         );
+        break;
+      case MSG_BATTLE: // 战斗结算
+        console.log(
+          'handleServerMessage: MSG_BATTLE（战斗结算） innerMsg=${gameMsg.innerMsg}',
+        );
+
+        /// MSG_BATTLE：攻守写回 board，演出信息牌也由 board 持有。
+        ///
+        /// 顺序不能反：演出牌的名字/攻守是照场上（board）最新卡面算的。
+        final msg = innerMsg as MsgBattle;
+        _boardN.applyBattle(msg);
+        console.log(
+          'MSG_BATTLE: atk=${msg.attacker.controller}/${msg.attacker.location}/${msg.attacker.sequence} '
+              'A=${msg.attackerAttack} D=${msg.attackerDefense} P=${msg.attackerPosition}; '
+              'def=${msg.defender.controller}/${msg.defender.location}/${msg.defender.sequence} '
+              'A=${msg.defenderAttack} D=${msg.defenderDefense} P=${msg.defenderPosition}; '
+              'hasDefender=${msg.hasDefender}',
+        );
+        _boardN.applyBattlePresentation(msg);
+        final presentation = _board.battlePresentation;
+        final attackerZoneKey = _board.battlePresentation?.attackerZoneKey;
+        // 攻击方归属：由攻击方槽位的控制者解析玩家名前缀。
+        final attackerController = ref
+            .read(duelBoardProvider)
+            .fieldCards[attackerZoneKey]
+            ?.controller;
+        if (msg.hasDefender) {
+          _logN.addLog(
+            '${presentation?.attackerName} ${_battleValueLabel(msg.attackerAttack, msg.attackerDefense, msg.attackerPosition)} '
+                'VS '
+                '${presentation?.defenderName} ${_battleValueLabel(msg.defenderAttack, msg.defenderDefense, msg.defenderPosition)}。',
+            player: attackerController,
+          );
+        } else {
+          _logN.addLog(
+            '${presentation?.attackerName} 进行直接攻击结算。',
+            player: attackerController,
+          );
+        }
+        _sound.playBattle();
         break;
       case MSG_SUMMONING: // 正在召唤
         console.log(
@@ -1193,6 +1192,8 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         );
         _chainN.setChainSealed(false);
         final chainMsg = innerMsg as MsgChaining;
+        // 卡名缓存可能尚未命中：异步补齐，连锁栈面板随卡信息版本刷新卡名。
+        unawaited(_cardInfoN.ensureCardInfo(chainMsg.code));
         final name = _chainN.applyChaining(chainMsg);
         _logN.addLog('连锁发动 $name。', player: chainMsg.location.controller);
         // 连锁发动额外给一条顶部提醒：战报行容易被日志抽屉淹没，3D 场地
@@ -1204,29 +1205,31 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         console.log(
           'handleServerMessage: MSG_CHAINED（连锁入链） innerMsg=${gameMsg.innerMsg}',
         );
-        _chainN.handleChained(innerMsg as MsgChained);
+        final msg = innerMsg as MsgChained;
+        _logN.addLog('连锁 ${msg.chainIndex} 已入链。');
+        _chainN.handleChained(msg);
         break;
       case MSG_CHAIN_SOLVING: // 连锁结算中
         console.log(
           'handleServerMessage: MSG_CHAIN_SOLVING（连锁结算中） innerMsg=${gameMsg.innerMsg}',
         );
         _chainN.setChainSealed(true);
-        _chainN.handleChainSolving(innerMsg as MsgChainSolving);
+        final solvingMsg = innerMsg as MsgChainSolving;
+        _logN.addLog('正在处理连锁 ${solvingMsg.chainIndex}。');
+        _chainN.handleChainSolving(solvingMsg);
+        // 逆解逐环推进：提醒现在处理的是哪一环、哪张卡，配合连锁栈面板的
+        // 「结算中」高亮，不再只剩一条没有进度的 CL 角标。
+        _logN.showNotice(
+          '处理连锁 ${solvingMsg.chainIndex}：${_chainLinkName(solvingMsg.chainIndex)}',
+        );
         break;
       case MSG_CHAIN_SOLVED: // 连锁结算完成
         console.log(
           'handleServerMessage: MSG_CHAIN_SOLVED（连锁结算完成） innerMsg=${gameMsg.innerMsg}',
         );
-        _chainN.handleChainSolved(innerMsg as MsgChainSolved);
-        break;
-      case MSG_CHAIN_END: // 连锁结束
-        console.log(
-          'handleServerMessage: MSG_CHAIN_END（连锁结束） innerMsg=${gameMsg.innerMsg}',
-        );
-        _chainN.handleChainEnd(innerMsg);
-        // 连锁结束复位封印标志，避免残留 true 影响后续连锁叠层的显示判断。
-        _chainN.setChainSealed(false);
-        _sound.playChainEnd();
+        final msg = innerMsg as MsgChainSolved;
+        _logN.addLog('连锁 ${msg.solvedIndex} 处理完成。');
+        _chainN.handleChainSolved(msg);
         break;
       case MSG_CHAIN_NEGATED: // 连锁被无效
         console.log(
@@ -1236,9 +1239,13 @@ class DuelMessageRouter extends _$DuelMessageRouter {
           final msg = innerMsg as MsgChainNegated;
           // 引擎的 chaincount 从 1 起（current_chain[chaincount - 1]）。
           _chainN.negateChain(msg.chainIndex - 1);
-          final text = '连锁 ${msg.chainIndex} 被无效';
+          // 区分失败种类：MSG_CHAIN_NEGATED = 发动被无效（不进入处理），
+          // MSG_CHAIN_DISABLED = 效果被无效（仍占连锁位但处理无效）。
+          final text =
+              '连锁 ${msg.chainIndex} 发动被无效：${_chainLinkName(msg.chainIndex)}';
           _logN.addLog('$text。');
           _logN.showNotice(text, kind: DuelNoticeKind.danger);
+          unawaited(_sound.playChainNegated());
         }
         break;
       case MSG_CHAIN_DISABLED: // 连锁效果被无效
@@ -1248,9 +1255,24 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         {
           final msg = innerMsg as MsgChainDisabled;
           _chainN.negateChain(msg.chainIndex - 1, disabled: true);
-          final text = '连锁 ${msg.chainIndex} 的效果被无效';
+          final text =
+              '连锁 ${msg.chainIndex} 效果被无效：${_chainLinkName(msg.chainIndex)}';
           _logN.addLog('$text。');
           _logN.showNotice(text, kind: DuelNoticeKind.danger);
+          unawaited(_sound.playChainDisabled());
+        }
+        break;
+      case MSG_CHAIN_END: // 连锁结束
+        console.log(
+          'handleServerMessage: MSG_CHAIN_END（连锁结束） innerMsg=${gameMsg.innerMsg}',
+        );
+        final hadChain = ref.read(duelChainProvider).chains.isNotEmpty;
+        _chainN.handleChainEnd(innerMsg);
+        // 连锁结束复位封印标志，避免残留 true 影响后续连锁叠层的显示判断。
+        _chainN.setChainSealed(false);
+        _sound.playChainEnd();
+        if (hadChain) {
+          _logN.showNotice('连锁处理结束', kind: DuelNoticeKind.success);
         }
         break;
       case MSG_MISSED_EFFECT: // 错过时点
@@ -1324,6 +1346,15 @@ class DuelMessageRouter extends _$DuelMessageRouter {
       default: // 未处理的对局事件
         console.log('Unhandled  event: ${gameMsg.func}');
     }
+  }
+
+  /// 连锁链上第 [chainCount] 环（1 起）的卡名；越界/未知退回「卡片 #code」。
+  String _chainLinkName(int chainCount) {
+    final chains = ref.read(duelChainProvider).chains;
+    final index = chainCount - 1;
+    if (index < 0 || index >= chains.length) return '卡片';
+    final code = chains[index].code;
+    return _cardInfoN.getCardInfo(code)?.name ?? '卡片 #$code';
   }
 
   /// MSG_CONFIRM_* 的展示归属文案（只用于战报）。
