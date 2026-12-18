@@ -13,7 +13,7 @@ import '../../models/field_layout.dart';
 import '../../util/raycast_3d.dart';
 import '../../util/tween_3d.dart';
 import '../card/card_component.dart';
-import '../card/card_diff.dart';
+import 'card_diff.dart';
 import '../card/card_motion.dart';
 import '../card/card_state.dart';
 import '../pile/pile_component.dart';
@@ -314,6 +314,16 @@ class ZoneGridComponent extends Component3D {
     _byKey[zoneKey]?.card.selectable = value;
   }
 
+  /// 已选中/已勾选态：整卡描边高亮（比可选中更亮）。
+  void setSelected(String zoneKey, bool value) {
+    final pile = _pilesByKey[zoneKey];
+    if (pile != null) {
+      pile.setSelected(value);
+      return;
+    }
+    _byKey[zoneKey]?.card.selected = value;
+  }
+
   /// 鼠标悬停的卡槽（null 清除）：只把边框提亮一档，不移动卡。
   ///
   /// 3D 场地是透视投影、卡在屏幕上偏小，没有 hover 反馈时点击像碰运气
@@ -460,6 +470,7 @@ class ZoneGridComponent extends Component3D {
         code: entry.value.code,
         faceDown: Field3DLayout.isFacedown(entry.value.position),
       );
+      _applyStats(motion.card, motion.slot, entry.value);
       motion.card.overlayCount = entry.value.overlayCount;
       motion.card.counters = entry.value.counters;
       // 额外怪兽区的角标是**素材数**：素材变化要立刻反映到右下角。
@@ -574,6 +585,7 @@ class ZoneGridComponent extends Component3D {
       faceDown: Field3DLayout.isFacedown(card.position),
       overlayCount: card.overlayCount,
     );
+    _applyStats(component, slot, card);
     component.counters = card.counters;
     if (slot.role == ZoneRole.extraMonster) {
       component.count = card.overlayCount;
@@ -595,6 +607,16 @@ class ZoneGridComponent extends Component3D {
     if (animate && !slot.isSideZone) {
       motion.playEntrance(CardEntrance.appear);
     }
+  }
+
+  /// 表侧怪兽 ATK/DEF 角标：由卡槽角色与 [FieldCard] 的表示形式/数值驱动。
+  void _applyStats(CardComponent component, ZoneSlot3D slot, FieldCard card) {
+    component.setStats(
+      visible: Field3DLayout.isMonsterRole(slot.role),
+      defense: Field3DLayout.isDefensePosition(card.position),
+      attack: card.attack,
+      defenseValue: card.defense,
+    );
   }
 
   // ───────────────────────── 动画（对外按 key 调用）─────────────────────────

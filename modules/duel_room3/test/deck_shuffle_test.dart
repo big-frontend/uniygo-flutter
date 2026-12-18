@@ -30,6 +30,7 @@ void main() {
       0,
     ).firstWhere((slot) => slot.label == 'self_deck');
     final pile = PileComponent(slot: deckSlot, myController: 0);
+    pile.applyState(count: 6);
     final at = deckSlot.center;
     await pile.playShuffle();
 
@@ -101,5 +102,22 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  test('洗牌张数跟随牌堆实际张数且不设上限', () async {
+    final runtime = VfxRuntime.instance;
+    runtime.configure(CameraComponent3D());
+    await runtime.onLoad();
+    final deckSlot = Field3DLayout.buildSlots(
+      0,
+    ).firstWhere((slot) => slot.label == 'self_deck');
+    final pile = PileComponent(slot: deckSlot, myController: 0);
+    pile.applyState(count: 8);
+    await pile.playShuffle();
+    final plates = runtime.children
+        .whereType<MeshComponent>()
+        .where((c) => c.mesh is PlaneMesh)
+        .toList();
+    expect(plates, hasLength(8));
   });
 }

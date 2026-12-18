@@ -27,7 +27,6 @@ class CardImage extends Component {
     this.decodeWidth = 256,
     int code = 0,
     bool faceDown = false,
-    this.fallbackPainter,
   }) {
     _code = code;
     _faceDown = faceDown;
@@ -42,10 +41,6 @@ class CardImage extends Component {
 
   /// 请求解码宽度（只影响内存解码尺寸，不改变磁盘缓存）。
   final int? decodeWidth;
-
-  /// 表侧但图片未命中且 [asyncFaceLoad] 为 false 时的绘制回调
-  /// （r1 用它画普通卡背，避免飞行卡停在占位块）。
-  final void Function(Canvas canvas, Rect rect, RRect rrect)? fallbackPainter;
 
   int _code = 0;
   bool _faceDown = false;
@@ -217,12 +212,8 @@ class CardImage extends Component {
       );
       canvas.restore();
       canvas.drawRRect(rrect, _faceBorderPaint);
-    } else if (!asyncFaceLoad && fallbackPainter != null) {
-      canvas.save();
-      canvas.clipRRect(rrect);
-      fallbackPainter!(canvas, rect, rrect);
-      canvas.restore();
     } else {
+      // 可见卡加载中显示 code 占位图；不使用卡背兜底（里侧卡由 CardBack 负责）。
       canvas.drawRRect(rrect, _placeholderPaint);
       _codePaint.render(
         canvas,

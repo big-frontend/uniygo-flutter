@@ -31,7 +31,6 @@ class CardMotion {
 
   int _cardPosition;
   double _yawAngle;
-  double _flipSquash = 1;
 
   /// 按压反馈是否在播（幂等守卫：一轮 1 → 0.94 → 1 没走完时再点直接忽略）。
   /// 可空存储：热重载新增字段时老实例上是 null，非空 bool 读它会在下一次
@@ -292,37 +291,14 @@ class CardMotion {
           to: Vector3.all(endScale),
           duration: duration,
           ease: ease,
-          apply: (v) =>
-              card.scale.setFrom(Vector3(v.x, v.y, v.z * _flipSquash)),
+          apply: (v) => card.scale.setFrom(Vector3(v.x, v.y, v.z)),
           onComplete: onDone,
         ),
       );
     }
 
-    void flipToBack(double half) {
-      engine.addScalar(
-        ScalarTween(
-          from: 1,
-          to: 0,
-          duration: half,
-          ease: easeInOutCubic,
-          apply: (v) => _flipSquash = v,
-          onComplete: () {
-            card.setFace(code: card.code, faceDown: true);
-            engine.addScalar(
-              ScalarTween(
-                from: 0,
-                to: 1,
-                duration: half,
-                ease: easeInOutCubic,
-                apply: (v) => _flipSquash = v,
-              ),
-            );
-          },
-        ),
-      );
-    }
-
+    // 移动过程中尽量保持卡牌当前可见面（明牌继续显示卡面、里侧保持卡背）；
+    // 落进卡组/额外卡组的盖放状态由牌堆自身渲染，不在离场途中提前翻回卡背。
     switch (exit) {
       case CardExit.grave:
         move(
@@ -333,10 +309,8 @@ class CardMotion {
         );
       case CardExit.deck:
         move(duration: 0.26, ease: easeInCubic, endScale: 0.55);
-        flipToBack(0.13);
       case CardExit.extra:
         move(duration: 0.26, ease: easeInCubic, endScale: 0.62);
-        flipToBack(0.13);
     }
   }
 }

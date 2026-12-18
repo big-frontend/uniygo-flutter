@@ -40,6 +40,14 @@ class TexturePlaneComponent extends MeshComponent {
   bool _visible = false;
   double _opacity = 1;
   bool _hasTexture = false;
+  ui.Color _tint = const ui.Color(0xFFFFFFFF);
+
+  /// 叠加在贴图上的材质颜色（默认白色；用于纯白遮罩贴图着色）。
+  set tint(ui.Color value) {
+    if (_tint == value) return;
+    _tint = value;
+    _applyOpacity();
+  }
 
   bool get visible => _visible;
 
@@ -104,9 +112,8 @@ class TexturePlaneComponent extends MeshComponent {
   }
 
   void _applyOpacity() {
-    _material.albedoColor =
-        (!_hasTexture ? const ui.Color(0x00000000) : const ui.Color(0xFFFFFFFF))
-            .withValues(alpha: _opacity);
+    final base = _hasTexture ? _tint : const ui.Color(0x00000000);
+    _material.albedoColor = base.withValues(alpha: base.a * _opacity);
   }
 
   @override

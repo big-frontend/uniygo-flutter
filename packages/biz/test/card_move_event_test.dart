@@ -235,6 +235,30 @@ void main() {
       expect(board().cardMoveEvent!.code, 46986414);
     });
 
+    test('msg.code<=0 时从己方手牌补可见卡码', () {
+      final notifier = container.read(duelBoardProvider.notifier);
+      notifier.applyDraw(const MsgDraw(player: 0, count: 2, cards: [111, 222]));
+      move(0, loc(0, CARD_ZONE_HAND, 1), loc(0, CARD_ZONE_MZONE, 0));
+      expect(board().cardMoveEvent!.code, 222);
+    });
+
+    test('MSG_CONFIRM_CARDS 只替换一个占位码，不缩短抽牌事件张数', () {
+      final notifier = container.read(duelBoardProvider.notifier);
+      notifier.applyDraw(const MsgDraw(player: 1, count: 2, cards: [111, 222]));
+      notifier.emitDrawAnimation(player: 1, codes: const [0, 0], turnCount: 1);
+      notifier.revealDeckToHandDraw(const [
+        dl.CardInfo(
+          code: 111,
+          controller: 1,
+          location: CARD_ZONE_HAND,
+          sequence: 0,
+        ),
+      ]);
+      final event = board().drawAnimationEvent!;
+      expect(event.codes, [111, 0]);
+      expect(event.revealCard, isTrue);
+    });
+
     test('applyMove 只发一次通知（表现层同帧拿到离场去向）', () {
       // 回归：曾经拆成「删旧位置 → 写新位置 → 写 cardMoveEvent」三次
       // state= 赋值，第一条通知到达时事件还没生成，3D 立牌只能落到

@@ -114,6 +114,17 @@ void main() {
   });
 
   group('悬停让位 setHover', () {
+    test('可选中与已选中态独立，已选中使用更亮整卡高亮', () {
+      final fan = fanOf();
+      fan.setSelectable({0, 1});
+      fan.setSelected({1});
+      expect(fan.selectableSequences, {0, 1});
+      expect(fan.selectedSequences, {1});
+      fan.setSelected(const {});
+      expect(fan.selectedSequences, isEmpty);
+      expect(fan.selectableSequences, {0, 1});
+    });
+
     test('悬停切换：hoveredIndex 跟随最新一张，离开清空', () {
       final fan = fanOf();
       expect(fan.hoveredIndex, isNull);

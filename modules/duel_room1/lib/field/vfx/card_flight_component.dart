@@ -70,14 +70,15 @@ class CardFlightComponent extends PositionComponent {
     super.onLoad();
     for (var i = 0; i < codes.length; i++) {
       final index = i;
-      // 卡面只查缓存：飞行转瞬即逝，异步等网络不如卡背占位流畅。
+      // 可见卡优先展示卡面：缓存命中会同步换面；未命中时先画卡背兜底，
+      // 异步加载完成后切到卡面，不再整段飞行都只看到卡背。
       final card = CardComponent(
         code: codes[i],
         faceDown: !(faceUp && codes[i] > 0),
         width: cardSize.width,
         height: cardSize.height,
         anchor: Anchor.center,
-        asyncFaceLoad: false,
+        asyncFaceLoad: faceUp && codes[i] > 0,
       )..position = Vector2(source.center.dx, source.center.dy);
       final delay = i * stagger;
       final move = MoveEffect.to(

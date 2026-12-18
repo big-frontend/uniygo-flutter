@@ -736,20 +736,21 @@ class BoardVfxComponent extends Component3D {
     required int code,
     required bool faceDown,
   }) {
-    void apply(ImageTexture texture, {bool fallback = false}) {
+    void apply(ImageTexture texture, {bool isFinal = true}) {
       if (visual.done) return;
-      if (fallback && visual.textured) return;
-      visual.textured = true;
+      if (!isFinal && visual.textured) return;
+      if (isFinal) visual.textured = true;
       visual.material
         ..albedoColor = const ui.Color(0xFFFFFFFF)
         ..albedoTexture = texture;
     }
 
     if (!faceDown && code > 0) {
+      CardTextureCache.instance
+          .placeholderTexture(code)
+          .then((texture) => apply(texture, isFinal: false));
       CardTextureCache.instance.ensure(code, (texture) => apply(texture));
-      CardTextureCache.instance.cardBack().then(
-        (texture) => apply(texture, fallback: true),
-      );
+      // 可见卡优先异步加载卡面：加载中显示 code 占位图，不用卡背兜底。
       return;
     }
     CardTextureCache.instance.cardBack().then((texture) => apply(texture));

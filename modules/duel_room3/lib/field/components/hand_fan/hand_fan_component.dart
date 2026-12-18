@@ -304,10 +304,23 @@ class HandFanComponent extends Component3D {
     }
   }
 
+  /// 手牌已选中/已勾选态：比可选中更亮的描边高亮。
+  void setSelected(Set<int> sequences) {
+    for (var i = 0; i < _entries.length; i++) {
+      _entries[i].card.selected = sequences.contains(i);
+    }
+  }
+
   /// 当前带青色描边的手牌下标（测试 / 调试用）。
   Set<int> get selectableSequences => {
     for (var i = 0; i < _entries.length; i++)
       if (_entries[i].card.selectable) i,
+  };
+
+  /// 当前已选中/已勾选描边的手牌下标（测试/调试用）。
+  Set<int> get selectedSequences => {
+    for (var i = 0; i < _entries.length; i++)
+      if (_entries[i].card.selected) i,
   };
 
   /// 按**下标**同步手牌：张数变化只增删尾部，不重建中间那几张。

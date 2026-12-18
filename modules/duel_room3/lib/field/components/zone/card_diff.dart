@@ -10,16 +10,19 @@ library;
 
 import 'package:biz/duel/states/field_card.dart';
 
-import 'card_state.dart';
+import '../card/card_state.dart';
 
-/// 两张卡在**渲染相关字段**上是否等价（卡号 / 表示形式 / 素材数）。
+/// 两张卡在**渲染相关字段**上是否等价（卡号 / 表示形式 / 素材数 / 指示物 /
+/// 攻守数值）。
 ///
-/// 数值（攻守）与禁用态不影响立牌外观，不进比较——否则每次数值刷新都会
-/// 触发一次重排动画。
+/// 攻守数值会影响表侧怪兽 ATK/DEF 角标，必须进比较；禁用态不影响立牌外观，
+/// 仍不进比较。
 bool sameCardContent(FieldCard a, FieldCard b) =>
     a.code == b.code &&
     a.position == b.position &&
     a.overlayCount == b.overlayCount &&
+    a.attack == b.attack &&
+    a.defense == b.defense &&
     _sameCounters(a.counters, b.counters);
 
 bool _sameCounters(Map<int, int> a, Map<int, int> b) {

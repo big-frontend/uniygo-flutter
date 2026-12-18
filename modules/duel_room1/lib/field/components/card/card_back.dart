@@ -6,10 +6,11 @@ import 'package:flutter/material.dart';
 import 'card_component.dart';
 import 'card_paint.dart';
 
-/// 2D 卡背/牌堆背/外发光层（[Component]）。
+/// 2D 卡背/牌堆背（[Component]）。
 ///
-/// 与表侧卡面的 [CardImage] 分工：本组件只负责外发光以及里侧卡背 /
-/// 卡组顶牌堆背的 Canvas 绘制，渲染顺序排在卡面图片之前。
+/// 与表侧卡面的 [CardImage] 分工：本组件只负责里侧卡背 / 卡组顶牌堆背的
+/// Canvas 绘制，渲染顺序排在卡面图片之前；外发光、状态层和前景图由
+/// [CardForeground] 负责。
 class CardBack extends Component {
   CardBack({
     required this.owner,
@@ -25,8 +26,6 @@ class CardBack extends Component {
   final double radius;
 
   static final _imagePaint = Paint();
-  static final _glowPaint = Paint()
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
   static final _deckBackGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -49,10 +48,11 @@ class CardBack extends Component {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.1;
 
-  /// 绘制外发光；守备横置时与卡体一起旋转/缩放。
+  /// 绘制里侧卡背；守备横置时与卡体一起旋转/缩放。
   @override
   void render(Canvas canvas) {
     if (width <= 0 || height <= 0) return;
+    if (!owner.bodyVisible || !owner.faceDown) return;
     canvas.save();
     canvas.translate(width / 2, height / 2);
     if (owner.rotated) {
@@ -64,25 +64,13 @@ class CardBack extends Component {
       width: width,
       height: height,
     );
-    _paintGlow(canvas, rect);
-    if (owner.bodyVisible && owner.faceDown) {
-      final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-      if (owner.deckTop) {
-        paintDeckBack(canvas, rect, rrect);
-      } else {
-        paintCardBack(canvas, rect, rrect);
-      }
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    if (owner.deckTop) {
+      paintDeckBack(canvas, rect, rrect);
+    } else {
+      paintCardBack(canvas, rect, rrect);
     }
     canvas.restore();
-  }
-
-  void _paintGlow(Canvas canvas, Rect rect) {
-    final color = owner.glowColor;
-    if (color == null) return;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect.inflate(4), const Radius.circular(8)),
-      _glowPaint..color = color,
-    );
   }
 
   /// 里侧卡背：与 Widget 侧共用同一画法（烘成 Sprite 后缩放）。
@@ -134,14 +122,5 @@ class CardBack extends Component {
     canvas.drawPath(diamond, _deckDiamondStrokePaint);
     canvas.restore();
     canvas.drawRRect(rrect, _deckBorderPaint);
-  }
-
-  /// CardImage 在异步卡图未命中且禁止加载时调用（飞行卡走卡背兜底）。
-  static void paintFaceFallback(Canvas canvas, Rect rect, RRect rrect) {
-    final sprite = CardPaint.cardBackSprite();
-    canvas.save();
-    canvas.clipRRect(rrect);
-    canvas.drawImageRect(sprite.image, sprite.src, rect, _imagePaint);
-    canvas.restore();
   }
 }

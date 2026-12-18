@@ -23,13 +23,15 @@ class DeckShuffleEffect extends PositionComponent {
   double _progress = 0;
 
   /// 每张卡独立的随机相位，避免洗牌动作完全同步。
-  late final List<double> _phases = List.generate(
-    _cardCount,
-    (_) => _rand.nextDouble() * 2 * pi,
-  );
-  static const int _cardCount = 6;
+  late final List<double> _phases;
 
-  DeckShuffleEffect({super.position}) : super(anchor: Anchor.center);
+  final int cardCount;
+
+  DeckShuffleEffect({super.position, required int count})
+    : cardCount = count < 0 ? 0 : count,
+      super(anchor: Anchor.center) {
+    _phases = List.generate(cardCount, (_) => _rand.nextDouble() * 2 * pi);
+  }
 
   @override
   Future<void> onLoad() async {
@@ -48,7 +50,7 @@ class DeckShuffleEffect extends PositionComponent {
   void render(Canvas canvas) {
     super.render(canvas);
     final t = _progress.clamp(0.0, 1.0);
-    for (var i = 0; i < _cardCount; i++) {
+    for (var i = 0; i < cardCount; i++) {
       final state = _cardState(i, t);
       canvas.save();
       canvas.translate(state.dx, state.dy);
@@ -70,8 +72,8 @@ class DeckShuffleEffect extends PositionComponent {
   /// 0.35-0.70 交叉洗牌（每张卡随机相位左右往返，带垂直抖动）；
   /// 0.70-1.00 收拢（回到中心叠加成一摞）。
   _CardState _cardState(int index, double t) {
-    final half = index < _cardCount / 2 ? -1.0 : 1.0;
-    final within = index % (_cardCount ~/ 2);
+    final half = index < cardCount / 2 ? -1.0 : 1.0;
+    final within = index % max(1, cardCount ~/ 2);
     final phase = _phases[index];
 
     final open = _easeInOut((t / 0.35).clamp(0.0, 1.0));

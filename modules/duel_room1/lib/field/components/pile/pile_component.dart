@@ -50,7 +50,14 @@ class PileComponent extends SlotComponent {
   ///
   /// 动效以子组件挂在牌堆槽位中心，随牌堆位置一起移动；播完自行移除。
   void playShuffle() {
-    add(DeckShuffleEffect(position: Vector2(size.x / 2, size.y / 2)));
+    final count = _count ?? 0;
+    if (count <= 0) return;
+    add(
+      DeckShuffleEffect(
+        position: Vector2(size.x / 2, size.y / 2),
+        count: count,
+      ),
+    );
   }
 }
 

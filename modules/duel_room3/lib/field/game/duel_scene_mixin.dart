@@ -10,7 +10,6 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../components/arena_component.dart';
 import '../components/camera_rig.dart';
-import '../components/card/card_state.dart';
 import '../components/center_timer_component.dart';
 import '../components/debug/camera_debug_control.dart';
 import '../components/hand_fan/hand_fan_component.dart';

@@ -29,10 +29,11 @@ enum MoveEndpointSource {
   unresolvable,
 }
 
-/// 移动飞牌是否渲染卡面：对方卡移动一律卡背（隐私/视觉纪律），
-/// code=0 占位（涉及对方手牌等）恒卡背。
-bool cardMoveFaceUp(CardMoveEvent event, int myController) =>
-    event.code > 0 && event.fromController == myController;
+/// 移动飞牌是否渲染卡面：只看事件是否携带可见卡码。
+///
+/// 隐私边界已在 [DuelBoardState] 生成事件时处理（涉及对方手牌的移动
+/// code 恒为 0）；对方场上/墓地等公开卡 code>0，移动过程也显示卡面。
+bool cardMoveFaceUp(CardMoveEvent event, int myController) => event.code > 0;
 
 /// 端点 location → 矩形来源分类。
 MoveEndpointSource moveEndpointSource(int location) {

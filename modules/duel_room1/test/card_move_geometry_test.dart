@@ -124,9 +124,9 @@ void main() {
   });
 
   group('cardMoveFaceUp', () {
-    test('己方卡移动显示卡面；对方卡/code=0 显示卡背', () {
+    test('带可见卡码的移动显示卡面；code=0 显示卡背', () {
       expect(cardMoveFaceUp(event(), 0), isTrue);
-      expect(cardMoveFaceUp(event(fromController: 1), 0), isFalse);
+      expect(cardMoveFaceUp(event(fromController: 1), 0), isTrue);
       expect(cardMoveFaceUp(event(code: 0), 0), isFalse);
     });
   });

@@ -182,12 +182,16 @@ class PileComponent extends Component3D {
   static const int shuffleCards = PileEffects.shuffleCards;
   static const double shuffleDuration = PileEffects.shuffleDuration;
 
-  Future<void> playShuffle() => _effects.playShuffle(slot.center);
+  Future<void> playShuffle() {
+    if (_count <= 0) return Future<void>.value();
+    return _effects.playShuffle(slot.center, cardCount: _count);
+  }
 
   /// 卡组顶下压：280ms 压顶脉冲（实现见 [PileEffects.playDeckTopPulse]）。
   void playDeckTopPulse() => _effects.playDeckTopPulse(slot.center);
 
   void setSelectable(bool value) => _topCard.selectable = value;
+  void setSelected(bool value) => _topCard.selected = value;
   void setHovered(bool value) => _topCard.hovered = value;
   void setAlert(bool value) => _topCard.alert = value;
   void setChainSequence(int? sequence, {ChainFailure? failure}) {

@@ -8,7 +8,7 @@ import '../../../theme/hud_theme.dart';
 /// 职责与 3D 的 CardComponent（field/components/card/card_component.dart）
 /// 一一对应：
 /// 1. 图片渲染（明牌画卡图、里侧画卡背）；
-/// 2. 可选中态 → 整卡描边高亮；
+/// 2. 可选中：整卡描边；已选中：亮青描边 + 外发光；
 /// 3. 左上角连锁序列 CL 角标；
 /// 4. 右上角红色提醒点（可发动 / 需响应）；
 /// 5. 右下角数量角标（牌堆剩余 / 超量素材数）。
@@ -71,6 +71,9 @@ class CardWidget extends StatelessWidget {
   final BoxFit fit;
   final VoidCallback? onTap;
 
+  /// 与 r1 CardWidget 对齐的选中亮青。
+  static const _selectionCyan = Color(0xFF00F0FF);
+
   double get _w => width;
 
   double get _h => height ?? width * 86 / 59;
@@ -80,9 +83,9 @@ class CardWidget extends StatelessWidget {
     final ring =
         borderColor ??
         (selected
-            ? HudTheme.cyan
+            ? _selectionCyan
             : selectable
-            ? HudTheme.cyan.withValues(alpha: 0.55)
+            ? _selectionCyan.withValues(alpha: 0.55)
             : null);
     return SizedBox(
       width: _w,
@@ -110,7 +113,7 @@ class CardWidget extends StatelessWidget {
                       boxShadow: selected
                           ? [
                               BoxShadow(
-                                color: HudTheme.cyan.withValues(alpha: 0.55),
+                                color: _selectionCyan.withValues(alpha: 0.55),
                                 blurRadius: 8,
                               ),
                             ]

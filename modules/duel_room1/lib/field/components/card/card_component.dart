@@ -8,6 +8,7 @@ import '../../duel_field_game.dart';
 import 'card_chain_effect.dart';
 import 'card_back.dart';
 import 'card_badge.dart';
+import 'card_foreground.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 
 /// 单张卡的**纯 UI**：只回答「这张卡画成什么样」。
@@ -17,8 +18,8 @@ import 'package:biz/duel/states/duel_chain_state.dart';
 /// 2. 守备表示时整张卡横置 90°（沿用场地卡槽既有的 0.74 缩放）；
 /// 3. 表侧怪兽右上角 ATK/DEF 角标；
 /// 4. 左上角连锁序列徽标（序号消失后停留 1s 再淡出 0.3s）；
-/// 5. 右上角提示红点、右下角数量角标，以及可选的描边/置灰/外发光
-///    （手牌激活态的底层光晕也由这里画，保证发光与卡体同一变换）；
+/// 5. 右上角提示红点、右下角数量角标由 [CardBadge] 绘制；外发光、描边/
+///    置灰状态层与前景图由 [CardForeground] 负责；
 /// 6. 可选的主点击 / hover / 右键监听（与 CardWidget 同一职责边界：
 ///    卡只回答「我有没有被点到/悬浮」，选卡/检视/放置等语义由注入方闭包
 ///    决定）。
@@ -80,15 +81,15 @@ class CardComponent extends PositionComponent
       decodeWidth: 256,
       code: _code,
       faceDown: _faceDown,
-      fallbackPainter: CardBack.paintFaceFallback,
     )..priority = 1;
-    _cardBadge = CardBadge(
+    _cardBadge = CardBadge(owner: this, width: size.x, height: size.y);
+    _cardForeground = CardForeground(
       owner: this,
       width: size.x,
       height: size.y,
       radius: _radius,
     );
-    addAll([_cardBack, _cardImage, _cardBadge]);
+    addAll([_cardBack, _cardImage, _cardBadge, _cardForeground]);
   }
 
   // ───────────────────────── 卡面 ─────────────────────────
@@ -100,6 +101,7 @@ class CardComponent extends PositionComponent
   late final CardImage _cardImage;
   late final CardBack _cardBack;
   late final CardBadge _cardBadge;
+  late final CardForeground _cardForeground;
 
   int get code => _code;
   bool get faceDown => _faceDown;
@@ -175,8 +177,13 @@ class CardComponent extends PositionComponent
 
   /// 连锁失败类型（发动被无效 / 效果被无效）；null = 正常。
   ///
-  /// 非空时 [CardBadge] 在卡面上画 BAN 覆盖层（压暗 + 斜杠 + 封条文案）。
-  ChainFailure? chainFailure;
+  ChainFailure? _chainFailure;
+
+  /// 非空时由 [CardForeground] 绘制对应的 BAN 前景图。
+  ChainFailure? get chainFailure => _chainFailure;
+  set chainFailure(ChainFailure? value) {
+    _chainFailure = value;
+  }
 
   /// 右上角红色圆圈提醒。
   bool alert = false;

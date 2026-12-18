@@ -6,6 +6,7 @@ library;
 
 import 'package:duel_room1/field/util/duel_field_layout.dart';
 import 'package:duel_room1/field/components/zone/zone_slot_spec.dart';
+import 'package:duel_room1/field/components/pile/deck_shuffle_effect.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -62,5 +63,12 @@ void main() {
         expect(oppExtraPos.dy, oppExtra.boardY);
       });
     }
+  });
+
+  test('洗牌动效张数跟随卡组实际张数，不设上限', () {
+    expect(DeckShuffleEffect(count: 1).cardCount, 1);
+    expect(DeckShuffleEffect(count: 2).cardCount, 2);
+    expect(DeckShuffleEffect(count: 40).cardCount, 40);
+    expect(DeckShuffleEffect(count: 0).cardCount, 0);
   });
 }

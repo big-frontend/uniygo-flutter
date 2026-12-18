@@ -25,7 +25,18 @@ class CardTextureCache {
 
   /// 加载中的卡号 → 等待回调队列（同卡多立牌都要拿到纹理）。
   final Map<int, List<void Function(ImageTexture texture)>> _pending = {};
+
+  /// 程序化烘焙纹理缓存（角标/前景图等按 key 跨卡共享）。
+  final Map<Object, Future<ImageTexture>> _bakedTextures = {};
   ImageTexture? _cardBack;
+
+  /// 按 key 共享一张程序化烘焙纹理；相同 key 的卡片复用同一 Future/贴图。
+  Future<ImageTexture> bakedTexture(
+    Object key,
+    Future<ImageTexture> Function() create,
+  ) {
+    return _bakedTextures.putIfAbsent(key, create);
+  }
 
   /// 已缓存的纹理（未加载返回 null）。命中重插末尾（LRU）。
   ImageTexture? getCached(int code) {
@@ -101,11 +112,12 @@ class CardTextureCache {
     }
   }
 
-  /// Flutter 热重载：丢掉**程序化烘焙**的卡背 / 素材薄片，下次取用时按
-  /// 新代码重烘焙。卡图本身来自磁盘图片（[CardImageLoader]），不受影响，
-  /// 所以不动 `_textures`。
+  /// Flutter 热重载：丢掉**程序化烘焙**的卡背 / 角标 / 前景图等贴图，
+  /// 下次取用时按新代码重烘焙。卡图本身来自磁盘图片（[CardImageLoader]），
+  /// 不受影响，所以不动 `_textures`。
   void invalidateBaked() {
     _cardBack = null;
+    _bakedTextures.clear();
   }
 
   /// 卡背纹理（懒烘焙一次）。
@@ -115,6 +127,51 @@ class CardTextureCache {
     final texture = await ImageTexture.create(await _bakeCardBack());
     _cardBack = texture;
     return texture;
+  }
+
+  /// 可见卡面加载中的 code 占位贴图（按卡号共享）。
+  Future<ImageTexture> placeholderTexture(int code) {
+    return bakedTexture((
+      'placeholder',
+      code,
+    ), () async => ImageTexture.create(await _bakePlaceholder(code)));
+  }
+
+  static Future<ui.Image> _bakePlaceholder(int code) async {
+    const w = 264.0;
+    const h = 384.0;
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    final card = ui.RRect.fromRectAndRadius(
+      const ui.Rect.fromLTWH(0, 0, w, h),
+      const ui.Radius.circular(14),
+    );
+    canvas.drawRRect(card, ui.Paint()..color = const ui.Color(0xFFA1887F));
+    canvas.drawRRect(
+      card.deflate(3),
+      ui.Paint()
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..color = const ui.Color(0x99FFFFFF),
+    );
+    final text = '$code';
+    final fontSize = text.length <= 5 ? 64.0 : (text.length <= 7 ? 52.0 : 42.0);
+    final builder =
+        ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              textAlign: ui.TextAlign.center,
+              fontSize: fontSize,
+              fontWeight: ui.FontWeight.w800,
+              fontFamily: 'monospace',
+              maxLines: 1,
+            ),
+          )
+          ..pushStyle(ui.TextStyle(color: const ui.Color(0xFFFFFFFF)))
+          ..addText(text);
+    final paragraph = builder.build()
+      ..layout(const ui.ParagraphConstraints(width: w));
+    canvas.drawParagraph(paragraph, ui.Offset(0, (h - paragraph.height) / 2));
+    return recorder.endRecording().toImage(w.toInt(), h.toInt());
   }
 
   /// 烘焙卡背：深渐变底 + 斜纹 + 金框 + 中心徽记（简化自 room1 卡背）。
@@ -195,13 +252,11 @@ class CardTextureCache {
 class CardImage3D extends Component3D {
   CardImage3D({
     int code = 0,
-    bool faceDown = false,
     required this.width,
     required this.height,
     this.decodeWidth = 300,
   }) {
     _code = code;
-    _faceDown = faceDown;
   }
 
   final double width;
@@ -216,15 +271,23 @@ class CardImage3D extends Component3D {
   UnlitMaterial get material => _material;
 
   int _code = 0;
-  bool _faceDown = false;
+  bool _visible = true;
+  MeshComponent? _plane;
   double _opacity = 1;
   bool _disposed = false;
   bool _hasTexture = false;
   int _revision = 0;
 
   int get code => _code;
-  bool get faceDown => _faceDown;
   bool get hasTexture => _hasTexture;
+  bool get visible => _visible;
+
+  /// 是否显示卡面平面；里侧/未知卡的卡背由独立 CardBack 组件显示。
+  set visible(bool value) {
+    if (_visible == value) return;
+    _visible = value;
+    _plane?.scale = value ? Vector3.all(1) : Vector3.zero();
+  }
 
   set opacity(double value) {
     final v = value.clamp(0.0, 1.0);
@@ -239,11 +302,12 @@ class CardImage3D extends Component3D {
             .withValues(alpha: _opacity);
   }
 
-  /// 卡号 + 是否里侧；变化才重新取纹理。
-  void setFace({required int code, required bool faceDown}) {
-    if (code == _code && faceDown == _faceDown) return;
+  /// 卡号；变化才重新取卡面纹理。
+  void setFace({required int code}) {
+    if (code == _code) return;
     _code = code;
-    _faceDown = faceDown;
+    _hasTexture = false;
+    _applyMaterialColor();
     _loadFace();
   }
 
@@ -251,21 +315,18 @@ class CardImage3D extends Component3D {
     _revision++;
     final revision = _revision;
     final requestCode = _code;
-    final requestFaceDown = _faceDown;
-    bool valid() =>
-        !_disposed &&
-        revision == _revision &&
-        _code == requestCode &&
-        _faceDown == requestFaceDown;
+    bool valid() => !_disposed && revision == _revision && _code == requestCode;
 
-    if (requestFaceDown || requestCode <= 0) {
-      CardTextureCache.instance.cardBack().then((texture) {
-        if (!valid()) return;
-        _hasTexture = true;
-        _material.albedoTexture = texture;
-        _applyMaterialColor();
+    if (requestCode <= 0) return;
+    {
+      CardTextureCache.instance.placeholderTexture(requestCode).then((texture) {
+        if (!valid() || _hasTexture) return;
+        _material
+          ..albedoTexture = texture
+          ..albedoColor = const ui.Color(
+            0xFFFFFFFF,
+          ).withValues(alpha: _opacity);
       });
-    } else {
       CardTextureCache.instance.ensure(requestCode, (texture) {
         if (!valid()) return;
         _hasTexture = true;
@@ -285,11 +346,12 @@ class CardImage3D extends Component3D {
   Future<void> onLoad() async {
     await super.onLoad();
     _disposed = false;
-    add(
-      MeshComponent(
-        mesh: PlaneMesh(size: Vector2(width, height), material: _material),
-      ),
+    final plane = MeshComponent(
+      mesh: PlaneMesh(size: Vector2(width, height), material: _material),
     );
+    plane.scale = _visible ? Vector3.all(1) : Vector3.zero();
+    _plane = plane;
+    add(plane);
     _applyMaterialColor();
     _loadFace();
   }

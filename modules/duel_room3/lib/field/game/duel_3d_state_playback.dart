@@ -39,6 +39,7 @@ import 'package:duelink/duelink.dart'
         CARD_ZONE_EXTRA,
         CARD_ZONE_FZONE,
         CARD_ZONE_GRAVE,
+        CARD_ZONE_MZONE,
         CARD_ZONE_SZONE,
         POS_FACEDOWN_ATTACK,
         POS_FACEUP_ATTACK;
@@ -493,10 +494,16 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     if (next.board.cardMoveTick == prev.board.cardMoveTick) return;
     // 被连锁暂存压住的移动：此时不播，放行时由 tickChainDeparted 补播。
     if (_departureStage.takeDeferredMoveEvent(event)) return;
-    // 送墓 / 回卡组 / 回额外 由 applySnapshot 的离场轨迹负责。
-    if (event.toLocation == CARD_ZONE_GRAVE ||
-        event.toLocation == CARD_ZONE_DECK ||
-        event.toLocation == CARD_ZONE_EXTRA) {
+    // 场上卡送墓 / 回卡组 / 回额外由 applySnapshot 的离场轨迹负责；
+    // 手牌等非场上来源同样走飞牌，不能因为目的地是墓地就吞掉动画。
+    final fromField =
+        (event.fromLocation &
+            (CARD_ZONE_MZONE | CARD_ZONE_SZONE | CARD_ZONE_FZONE)) !=
+        0;
+    if (fromField &&
+        (event.toLocation == CARD_ZONE_GRAVE ||
+            event.toLocation == CARD_ZONE_DECK ||
+            event.toLocation == CARD_ZONE_EXTRA)) {
       return;
     }
     _playFlight(event, next.board);
@@ -729,7 +736,13 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
         index: i,
         faceCode: faceCode,
         duration: opening ? 0.4 : 0.32,
-        targetOverride: Field3DLayout.handFanTarget(i, count, self: isSelf),
+        // 落点按整手牌张数计算（而不是只按本次抽牌张数），否则中途抽 1 张
+        // 会飞到扇形中心而不是末尾槽位，多张连抽也会和目标卡位错开。
+        targetOverride: Field3DLayout.handFanTarget(
+          startIndex + i,
+          fan.codes.length,
+          self: isSelf,
+        ),
         onArrived: () => fan.reveal(startIndex + i),
       );
     }
@@ -945,7 +958,9 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     handFanSelf.setSelection(handPrompts);
     // 手牌可点同样要描边：就地选择的候选常常全在手牌里，只靠「微微抬起」
     // 在俯视机位下看不出来（玩家会以为没有提示）。
-    handFanSelf.setSelectable(handPrompts);
+    handFanSelf
+      ..setSelectable(selectableHandSequences)
+      ..setSelected(selectedHandSequences);
 
     // 场上卡描边 / 连锁角标 / 红点提醒
     //
@@ -1013,12 +1028,11 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // 的卡不在 board 里，按 board 遍历会让 CL 角标 / 描边 / 红点静默不生效。
     for (final key in zoneGrid.occupiedKeys) {
       if (zoneGrid.at(key) == null) continue;
-      final highlighted =
-          checked.contains(key) ||
-          confirmed.contains(key) ||
-          selectable.contains(key);
+      final isSelected = checked.contains(key) || confirmed.contains(key);
+      final isSelectable = selectable.contains(key);
       zoneGrid
-        ..setSelectable(key, highlighted)
+        ..setSelectable(key, isSelectable)
+        ..setSelected(key, isSelected)
         ..setChainSequence(key, chainByZone[key], failure: failureByZone[key])
         ..setAlert(key, activatable.contains(key));
     }

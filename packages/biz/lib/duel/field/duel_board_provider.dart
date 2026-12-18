@@ -33,9 +33,6 @@ part 'duel_board_provider.g.dart';
 /// override 隔离。
 @Riverpod(keepAlive: true)
 class DuelBoardNotifier extends _$DuelBoardNotifier {
-  /// 战报另立 provider：本类只做转发，不持有战报字段。
-  DuelLogNotifier get _log => ref.read(duelLogProvider.notifier);
-
   /// 卡信息加载/缓存另立 provider：本类只把回填结果写回场地。
   DuelCardInfoNotifier get _cardInfo => ref.read(duelCardInfoProvider.notifier);
   bool _disposed = false;
@@ -482,7 +479,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
                 msg.from.sequence,
               )]
               ?.code ??
-          0;
+          _visibleCodeAt(msg.from);
     }
     if (involvesOpponentHand) eventCode = 0;
     // 一次性合成新快照，**中间态不外发**。
@@ -500,8 +497,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
         msg.from.location,
         msg.from.sequence,
       );
-    } else if ((msg.from.location & (CARD_ZONE_MZONE | CARD_ZONE_SZONE)) !=
-        0) {
+    } else if ((msg.from.location & (CARD_ZONE_MZONE | CARD_ZONE_SZONE)) != 0) {
       // 叠放素材从场上宿主取下：宿主本身不动，只减素材数。
       final hostKey = state.fieldCardKey(
         msg.from.controller,
@@ -667,15 +663,47 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       if (card.controller == current.player &&
           (card.location & CARD_ZONE_HAND) != 0 &&
           card.code > 0) {
+        // 保留本次抽/检索事件的张数：只把其中一个占位码替换为揭示的卡码，
+        // 不能用单卡 codes 覆盖整批事件，否则动画移动数量会和实际手牌变化脱节。
+        final codes = List<int>.of(current.codes);
+        if (codes.isEmpty) {
+          codes.add(card.code);
+        } else {
+          final slot = codes.indexOf(0);
+          codes[slot >= 0 ? slot : 0] = card.code;
+        }
         state = state.copyWith(
-          drawAnimationEvent: current.copyWith(
-            codes: [card.code],
-            revealCard: true,
-          ),
+          drawAnimationEvent: current.copyWith(codes: codes, revealCard: true),
         );
         return;
       }
     }
+  }
+
+  /// 从公开/己方已知的来源位置补一个可见卡码（MSG_MOVE code<=0 时）。
+  ///
+  /// 对方手牌/卡组/额外卡组保持 0（隐私）；己方手牌与双方墓地/除外是
+  /// 场上可见或已公开事实，可用于让移动动画显示卡面而不是误判为卡背。
+  int _visibleCodeAt(CardLocation loc) {
+    final seq = loc.sequence;
+    if (seq < 0) return 0;
+    if ((loc.location & CARD_ZONE_HAND) != 0) {
+      if (loc.controller != state.myController) return 0;
+      return seq < state.selfHand.length ? state.selfHand[seq] : 0;
+    }
+    if ((loc.location & CARD_ZONE_GRAVE) != 0) {
+      final codes = loc.controller == state.myController
+          ? state.selfGraveCodes
+          : state.opponentGraveCodes;
+      return seq < codes.length ? codes[seq] : 0;
+    }
+    if ((loc.location & CARD_ZONE_REMOVED) != 0) {
+      final codes = loc.controller == state.myController
+          ? state.selfRemovedCodes
+          : state.opponentRemovedCodes;
+      return seq < codes.length ? codes[seq] : 0;
+    }
+    return 0;
   }
 
   /// MSG_SWAP：场上交换（位置变化由后续 MOVE 体现，这里只推「抖一下」）。
@@ -691,9 +719,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   /// 清掉 source/target 已经不在场上的关系，避免残留连线/目标环。
   DuelBoardState _pruneRelations(DuelBoardState next) {
     final validKeys = next.fieldCards.keys.toSet();
-    final targets = next.effectTargetKeys
-        .where(validKeys.contains)
-        .toSet();
+    final targets = next.effectTargetKeys.where(validKeys.contains).toSet();
     final links = next.cardLinks
         .where(
           (link) =>
@@ -708,7 +734,9 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     return next.copyWith(effectTargetKeys: targets, cardLinks: links);
   }
 
-  void _emitRelationEvent(DuelRelationEventType type, List<String> targets, {
+  void _emitRelationEvent(
+    DuelRelationEventType type,
+    List<String> targets, {
     String? sourceKey,
   }) {
     final id = state.relationTick + 1;
@@ -745,10 +773,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
         links.length == state.cardLinks.length) {
       return;
     }
-    state = state.copyWith(
-      effectTargetKeys: const {},
-      cardLinks: links,
-    );
+    state = state.copyWith(effectTargetKeys: const {}, cardLinks: links);
   }
 
   /// MSG_BECOME_TARGET：多张卡成为效果对象。
@@ -775,11 +800,9 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       cardLinks: {...state.cardLinks, link},
       effectTargetKeys: {...state.effectTargetKeys, targetKey},
     );
-    _emitRelationEvent(
-      DuelRelationEventType.cardTarget,
-      [targetKey],
-      sourceKey: sourceKey,
-    );
+    _emitRelationEvent(DuelRelationEventType.cardTarget, [
+      targetKey,
+    ], sourceKey: sourceKey);
     _scheduleRelationExpiry();
   }
 
@@ -795,37 +818,34 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     final links = {...state.cardLinks}..remove(link);
     final targets = {...state.effectTargetKeys}..remove(targetKey);
     state = state.copyWith(cardLinks: links, effectTargetKeys: targets);
-    _emitRelationEvent(
-      DuelRelationEventType.cancelTarget,
-      [targetKey],
-      sourceKey: sourceKey,
-    );
+    _emitRelationEvent(DuelRelationEventType.cancelTarget, [
+      targetKey,
+    ], sourceKey: sourceKey);
   }
 
   /// MSG_EQUIP：装备卡 source 装备到 target（同来源旧装备关系覆盖）。
   void applyEquip(MsgEquip msg) {
     final sourceKey = _relationKeyOf(msg.source);
     final targetKey = _relationKeyOf(msg.target);
-    final links = state.cardLinks
-        .where(
-          (link) =>
-              !(link.kind == DuelCardLinkKind.equip &&
-                  link.sourceKey == sourceKey),
-        )
-        .toSet()
-      ..add(
-        DuelCardLink(
-          kind: DuelCardLinkKind.equip,
-          sourceKey: sourceKey,
-          targetKey: targetKey,
-        ),
-      );
+    final links =
+        state.cardLinks
+            .where(
+              (link) =>
+                  !(link.kind == DuelCardLinkKind.equip &&
+                      link.sourceKey == sourceKey),
+            )
+            .toSet()
+          ..add(
+            DuelCardLink(
+              kind: DuelCardLinkKind.equip,
+              sourceKey: sourceKey,
+              targetKey: targetKey,
+            ),
+          );
     state = state.copyWith(cardLinks: links);
-    _emitRelationEvent(
-      DuelRelationEventType.equip,
-      [targetKey],
-      sourceKey: sourceKey,
-    );
+    _emitRelationEvent(DuelRelationEventType.equip, [
+      targetKey,
+    ], sourceKey: sourceKey);
   }
 
   /// MSG_SWAP_GRAVE_DECK：墓地与卡组交换（[player] 的一对区域之间飞牌）。

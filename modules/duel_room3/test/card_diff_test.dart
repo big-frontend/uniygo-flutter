@@ -1,8 +1,15 @@
 import 'package:biz/duel/states/field_card.dart';
-import 'package:duel_room3/field/components/card/card_diff.dart';
+import 'package:duel_room3/field/components/zone/card_diff.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-FieldCard card(String key, int code, {int position = 1, int overlay = 0}) {
+FieldCard card(
+  String key,
+  int code, {
+  int position = 1,
+  int overlay = 0,
+  int? attack,
+  int? defense,
+}) {
   final parts = key.split('_').map(int.parse).toList();
   return FieldCard(
     code: code,
@@ -11,6 +18,8 @@ FieldCard card(String key, int code, {int position = 1, int overlay = 0}) {
     sequence: parts[2],
     position: position,
     overlayCount: overlay,
+    attack: attack,
+    defense: defense,
   );
 }
 
@@ -52,5 +61,13 @@ void main() {
     final prev = {'0_4_0': card('0_4_0', 1000, overlay: 2)};
     final next = {'0_4_0': card('0_4_0', 1000, overlay: 2)};
     expect(diffFieldCards(prev, next).isEmpty, isTrue);
+  });
+
+  test('攻守数值变化 → updated（触发 ATK/DEF 角标刷新）', () {
+    final prev = {'0_4_0': card('0_4_0', 1000, attack: 1800, defense: 1200)};
+    final next = {'0_4_0': card('0_4_0', 1000, attack: 2500, defense: 1200)};
+    final diff = diffFieldCards(prev, next);
+    expect(diff.updated.keys, ['0_4_0']);
+    expect(diff.updated['0_4_0']!.attack, 2500);
   });
 }

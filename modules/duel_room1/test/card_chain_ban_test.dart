@@ -3,23 +3,29 @@ import 'dart:ui' as ui;
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:duel_room1/field/components/card/card_badge.dart';
 import 'package:duel_room1/field/components/card/card_component.dart';
+import 'package:duel_room1/field/components/card/card_foreground.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<List<int>> _renderCardFace(ChainFailure? failure) async {
+Future<List<int>> _renderCardFace(
+  ChainFailure? failure, {
+  bool useForeground = true,
+}) async {
   const w = 89.0;
   const h = 125.0;
   final card = CardComponent(code: 14558127, width: w, height: h);
   card.chainSequence = 2;
   card.chainFailure = failure;
-  final badge = CardBadge(owner: card, width: w, height: h, radius: 5);
+  final layer = useForeground
+      ? CardForeground(owner: card, width: w, height: h, radius: 5)
+      : CardBadge(owner: card, width: w, height: h);
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   canvas.drawRect(
     const Rect.fromLTWH(0, 0, w, h),
     Paint()..color = const Color(0xFF0A1018),
   );
-  badge.render(canvas);
+  layer.render(canvas);
   final image = await recorder.endRecording().toImage(w.toInt(), h.toInt());
   final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
   return data!.buffer.asUint8List().toList();
@@ -34,10 +40,7 @@ bool _hasPixel(List<int> rgba, bool Function(int r, int g, int b) test) {
 
 /// 覆盖层必须铺满整张卡：右缘与下缘都要能找到强调色像素（之前坐标按
 /// 「以卡心为原点」画，只有左上那一半能着墨）。
-bool _coversCardEdges(
-  List<int> rgba,
-  bool Function(int r, int g, int b) test,
-) {
+bool _coversCardEdges(List<int> rgba, bool Function(int r, int g, int b) test) {
   const w = 89;
   const h = 125;
   var rightEdge = false;
@@ -55,9 +58,23 @@ bool _coversCardEdges(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('CardBadge 不再绘制连锁失败 BAN 前景图', () async {
+    final rgba = await _renderCardFace(
+      ChainFailure.negated,
+      useForeground: false,
+    );
+    expect(
+      _hasPixel(rgba, (r, g, b) => r > 220 && g < 100 && b < 130),
+      isFalse,
+    );
+  });
+
   test('无失败时卡面不画 BAN 覆盖层', () async {
     final rgba = await _renderCardFace(null);
-    expect(_hasPixel(rgba, (r, g, b) => r > 220 && g < 100 && b < 130), isFalse);
+    expect(
+      _hasPixel(rgba, (r, g, b) => r > 220 && g < 100 && b < 130),
+      isFalse,
+    );
   });
 
   test('发动被无效：卡面画红色 BAN 覆盖层并铺满整卡', () async {
@@ -69,8 +86,7 @@ void main() {
 
   test('效果被无效：卡面画琥珀色 BAN 覆盖层并铺满整卡', () async {
     final rgba = await _renderCardFace(ChainFailure.disabled);
-    bool amber(int r, int g, int b) =>
-        r > 220 && g > 150 && g < 210 && b < 120;
+    bool amber(int r, int g, int b) => r > 220 && g > 150 && g < 210 && b < 120;
     expect(_hasPixel(rgba, amber), isTrue);
     expect(_coversCardEdges(rgba, amber), isTrue);
   });

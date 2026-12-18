@@ -3,7 +3,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'duel_board_provider.dart';
 import 'duel_card_info_provider.dart';
-import 'duel_log_provider.dart';
 import '../states/duel_chain_state.dart';
 
 part 'duel_chain_provider.g.dart';

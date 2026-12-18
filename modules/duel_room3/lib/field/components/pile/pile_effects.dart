@@ -20,14 +20,16 @@ class PileEffects {
   static const int shuffleCards = 6;
   static const double shuffleDuration = 0.55;
 
-  Future<void> playShuffle(Vector3 at) async {
+  Future<void> playShuffle(Vector3 at, {int cardCount = shuffleCards}) async {
+    final visibleCards = cardCount < 0 ? 0 : cardCount;
+    if (visibleCards <= 0) return;
     final vfx = VfxRuntime.instance;
     if (!vfx.isConfigured) return;
     final back = await CardTextureCache.instance.cardBack();
     final mats = <UnlitMaterial>[];
     final plates = <MeshComponent>[];
     final starts = <Vector3>[];
-    for (var i = 0; i < shuffleCards; i++) {
+    for (var i = 0; i < visibleCards; i++) {
       final mat = UnlitMaterial(albedoTexture: back);
       mats.add(mat);
       final base = at + Vector3(0, 0.045 + 0.006 * i, 0);
