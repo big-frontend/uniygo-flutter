@@ -190,7 +190,7 @@ class BattlePresentationComponent extends Component {
     }
 
     if (presentation.isDirectAttack) {
-      _drawDirectLabel(canvas, end);
+      _drawDirectLabel(canvas, end, towardTop: end.dy < start.dy);
       return;
     }
 
@@ -430,14 +430,18 @@ class BattlePresentationComponent extends Component {
     );
   }
 
-  void _drawDirectLabel(Canvas canvas, Offset center) {
+  void _drawDirectLabel(
+    Canvas canvas,
+    Offset center, {
+    required bool towardTop,
+  }) {
     const label = 'DIRECT';
     final metrics = _valuePaint.getLineMetrics(label);
     final width = metrics.width + 18;
     const height = 24.0;
     final rect = RRect.fromRectAndRadius(
       Rect.fromCenter(
-        center: Offset(center.dx, center.dy - 34),
+        center: Offset(center.dx, center.dy + (towardTop ? 34 : -34)),
         width: width,
         height: height,
       ),

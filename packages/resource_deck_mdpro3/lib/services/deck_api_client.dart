@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -21,6 +22,7 @@ class DeckApiClient {
   /// API 根地址。默认 MDPro3 卡组广场镜像（zgai.tech:38443，
   /// rarnu.xyz:38383 的 HTTPS 入口，同一后端）；原官方地址
   /// deck.moecube.com 的 DNS 记录已下线（全球 NXDOMAIN）。
+  /// native 连接通过同一后端的 rarnu.xyz 解析抵达，保留原域名的 TLS 校验。
   /// 可通过构造参数或 `--dart-define=DECK_SQUARE_URL=...` 指向自建
   /// 服务（如 servers/ygo_deck_server 的 /api/mdpro3 兼容层）。
   final String baseUrl;
@@ -31,11 +33,13 @@ class DeckApiClient {
     http.Client? client,
     String? baseUrl,
     this.timeout = const Duration(seconds: 30),
-  })  : _client = client ?? createDeckHttpClient(),
-        baseUrl = baseUrl ?? const String.fromEnvironment(
-          'DECK_SQUARE_URL',
-          defaultValue: 'https://zgai.tech:38443',
-        );
+  }) : _client = client ?? createDeckHttpClient(),
+       baseUrl =
+           baseUrl ??
+           const String.fromEnvironment(
+             'DECK_SQUARE_URL',
+             defaultValue: 'https://zgai.tech:38443',
+           );
 
   // ---------------------------------------------------------------------------
   // 请求头
@@ -107,7 +111,15 @@ class DeckApiClient {
       }
       if (data is Map<String, dynamic>) {
         // 平铺格式：{decks, page, size, total}（自建服务）或 {data: [...]}
-        return DeckListPage.fromJson(data);
+        final decks = data['decks'] ?? data['data'];
+        return DeckListPage.fromJson({
+          ...data,
+          if (decks is List)
+            'decks': decks
+                .whereType<Map<String, dynamic>>()
+                .map(_normalizeSummary)
+                .toList(),
+        });
       }
       throw const YgoCardDeckException(
         type: YgoCardDeckErrorType.parseError,
@@ -375,19 +387,19 @@ class DeckApiClient {
   /// 归一化 YGOMobile 风格摘要/详情字段名为 [DeckSummary] /
   /// [MdPro3DeckInfo] 期望的键；平铺格式（自建服务）的键原样保留。
   static Map<String, dynamic> _normalizeSummary(Map<String, dynamic> r) => {
-        'deckId': r['deckId'] ?? r['id'] ?? '',
-        'name': r['name'] ?? r['deckName'] ?? '',
-        'contributor': r['contributor'] ?? r['deckContributor'] ?? '',
-        'userId': r['userId'] ?? 0,
-        'likeCount': r['likeCount'] ?? r['deckLike'] ?? r['likes'] ?? 0,
-        'isPublic': r['isPublic'] ?? true,
-        'rank': r['rank'] ?? r['deckRank'] ?? 0,
-        'coverCode': _coverOf(r),
-        'createdAt': r['createdAt'] ?? _isoOf(r['deckUploadDate']),
-        'updatedAt':
-            r['updatedAt'] ?? _isoOf(r['deckUpdateDate'] ?? r['lastDate']),
-        'description': r['description'] ?? '',
-      };
+    'deckId': r['deckId'] ?? r['id'] ?? '',
+    'name': r['name'] ?? r['deckName'] ?? '',
+    'contributor': r['contributor'] ?? r['deckContributor'] ?? '',
+    'userId': r['userId'] ?? 0,
+    'likeCount': r['likeCount'] ?? r['deckLike'] ?? r['likes'] ?? 0,
+    'isPublic': r['isPublic'] ?? true,
+    'rank': r['rank'] ?? r['deckRank'] ?? 0,
+    'coverCode': _coverOf(r),
+    'coverCodes': _coversOf(r),
+    'createdAt': r['createdAt'] ?? _isoOf(r['deckUploadDate']),
+    'updatedAt': r['updatedAt'] ?? _isoOf(r['deckUpdateDate'] ?? r['lastDate']),
+    'description': r['description'] ?? '',
+  };
 
   /// 封面卡：优先 coverCode / deckCoverCard1（都是卡牌编号）。
   ///
@@ -399,13 +411,37 @@ class DeckApiClient {
       final v = r[key];
       if (v is int && v > 0) return v;
     }
-    return null;
+    return _coversOf(r).firstOrNull;
+  }
+
+  static List<int> _coversOf(Map<String, dynamic> r) {
+    final explicit = r['coverCodes'];
+    if (explicit is List) {
+      final codes = explicit
+          .whereType<int>()
+          .where((code) => code > 0)
+          .toList();
+      if (codes.isNotEmpty) return codes;
+    }
+    final numbered = <int, int>{};
+    for (final entry in r.entries) {
+      final match = RegExp(r'^deckCoverCard([1-9]\d*)$').firstMatch(entry.key);
+      final code = entry.value;
+      if (match != null && code is int && code > 0) {
+        numbered[int.parse(match.group(1)!)] = code;
+      }
+    }
+    if (numbered.isNotEmpty) {
+      final positions = numbered.keys.toList()..sort();
+      return [for (final position in positions) numbered[position]!];
+    }
+    final cover = r['coverCode'];
+    return cover is int && cover > 0 ? [cover] : [];
   }
 
   static String? _isoOf(dynamic epochMillis) {
     if (epochMillis is int && epochMillis > 0) {
-      return DateTime.fromMillisecondsSinceEpoch(epochMillis)
-          .toIso8601String();
+      return DateTime.fromMillisecondsSinceEpoch(epochMillis).toIso8601String();
     }
     return null;
   }
@@ -514,6 +550,13 @@ class DeckApiClient {
 
   YgoCardDeckException _mapError(Object e) {
     if (e is YgoCardDeckException) return e;
+    if (e is TimeoutException) {
+      return YgoCardDeckException(
+        type: YgoCardDeckErrorType.timeout,
+        message: 'Request timed out',
+        cause: e,
+      );
+    }
     if (e is http.ClientException) {
       return YgoCardDeckException(
         type: YgoCardDeckErrorType.networkError,

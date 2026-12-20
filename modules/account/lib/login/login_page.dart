@@ -388,17 +388,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ),
               ),
             ),
-            Positioned(
-              right: 22,
-              top: 332,
-              child: DuelHit(
-                onTap: _backToSplash,
-                child: Text(
-                  '← 返回开屏',
-                  style: DuelType.sans(8.6, color: DuelColors.textDim),
-                ),
-              ),
-            ),
           ],
         ),
       ),

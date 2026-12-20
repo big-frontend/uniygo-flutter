@@ -285,42 +285,7 @@ class _DeckSquareTile extends StatelessWidget {
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [
-            SizedBox(
-              width: 60,
-              height: 68,
-              child: Stack(
-                children: [
-                  const Positioned(
-                    left: 0,
-                    top: 0,
-                    child: _DeckCover(
-                      width: 44,
-                      height: 64,
-                      shade: Color(0xFF17364B),
-                    ),
-                  ),
-                  const Positioned(
-                    left: 10,
-                    top: 4,
-                    child: _DeckCover(
-                      width: 44,
-                      height: 64,
-                      shade: Color(0xFF244A5F),
-                    ),
-                  ),
-                  Positioned(
-                    left: 22,
-                    top: 8,
-                    child: _DeckCover(
-                      code: deck.coverCode,
-                      width: 44,
-                      height: 64,
-                      shade: const Color(0xFF31566B),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _StackedDeckCover(deck: deck),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -383,6 +348,39 @@ class _DeckSquareTile extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _StackedDeckCover extends StatelessWidget {
+  const _StackedDeckCover({required this.deck});
+  final DeckSummary deck;
+
+  @override
+  Widget build(BuildContext context) {
+    final codes = deck.coverCodes.isNotEmpty
+        ? deck.coverCodes.take(4).toList()
+        : [if (deck.coverCode != null) deck.coverCode!];
+    final count = codes.isEmpty ? 1 : codes.length;
+    return SizedBox(
+      width: 62,
+      height: 70,
+      child: Stack(
+        children: [
+          // 第一张在最前，后续封面依次露出左侧边缘。
+          for (var index = count - 1; index >= 0; index--)
+            Positioned(
+              left: (count - index - 1) * 6.0,
+              top: (count - index - 1) * 2.0,
+              child: _DeckCover(
+                code: codes.isEmpty ? null : codes[index],
+                width: 44,
+                height: 64,
+                shade: const Color(0xFF17364B),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _DeckCover extends StatelessWidget {

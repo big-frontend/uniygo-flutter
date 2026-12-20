@@ -1,18 +1,20 @@
+import 'dart:math' as math;
+import 'dart:ui' show Color;
+
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/graphics.dart';
-import 'package:flame_3d/model.dart'
-    show AnimationState, Model, ModelComponent;
+import 'package:flame_3d/model.dart' show AnimationState, Model, ModelComponent;
 
 import 'glb_mesh_loader.dart';
-import 'dart:math' as math;
+
 /// glb 模型版召唤演出 rig。
 ///
 /// 时间线分两段：
 /// 1. 召唤演出（约 [summonDuration] 秒）：升起螺旋 → 展开盘旋 →
 ///    落地闪光；
 /// 2. 待机动画（无限）：慢速转盘展示 + 上下浮动 + 呼吸缩放，
-///    让静态 glb 模型持续「活」着。
+///    有骨骼动画时同时播放 Idle。
 ///
 /// [loop] 为 true 时演出结束进入待机循环（鉴赏模式）；
 /// 否则演出结束即回调 [onCompleted] 并自行移除。
@@ -22,6 +24,7 @@ class GlbModelRig extends Object3D {
     required this.onCompleted,
     Vector3? basePosition,
     this.loop = false,
+    this.faceCamera = false,
     this.targetHeight = 1.7,
   }) : basePosition = basePosition ?? Vector3.zero();
 
@@ -29,7 +32,7 @@ class GlbModelRig extends Object3D {
   /// 如 models/cyber_dragon.glb。
   final String assetPath;
 
-  /// 演出结束回调（组件随即自行移除）。[loop] 模式下不会 be 调用。
+  /// 演出结束回调（组件随即自行移除）。[loop] 模式下不会调用。
   final void Function() onCompleted;
 
   /// 演出基准位置（世界坐标）；时间线在此基础上叠加位移。
@@ -37,6 +40,9 @@ class GlbModelRig extends Object3D {
 
   /// 鉴赏模式：召唤演出结束后进入无限待机动画。
   final bool loop;
+
+  /// 对齐以 +Z 为正面的模型，转盘在正面附近放慢。
+  final bool faceCamera;
 
   /// 模型归一化后的目标高度（世界单位）。
   final double targetHeight;
@@ -51,7 +57,7 @@ class GlbModelRig extends Object3D {
   /// 落地沉降量（待机浮动围绕落点）。
   static const double _landSink = 0.35;
 
-  /// 待机动画起始 yaw（接续召唤收尾的 5π+0.4，避免跳变）。
+  /// 默认待机朝向，启用 faceCamera 时将该角度补偿为零。
   static const double _idleBaseYaw = 5 * math.pi + 0.4;
 
   ModelComponent? _model;
@@ -75,6 +81,23 @@ class GlbModelRig extends Object3D {
     final centerZ = (bounds.min.z + bounds.max.z) / 2;
     _model = ModelComponent(
       model: model,
+      // flame_3d 不渲染 GLB 自发光。用模型根节点中的标记定位掌心光源，
+      // 让光源随模型一起缩放、旋转，照亮手指和相邻装甲。
+      children: [
+        for (final node in model.nodes.values)
+          if (node.name == 'SparkLight.L' || node.name == 'SparkLight.R')
+            LightComponent.point(
+              position: node.transform.getTranslation(),
+              color: const Color(0xFF66F6FF),
+              intensity: 0.52,
+            )
+          else if (node.name == 'FireLight.L' || node.name == 'FireLight.R')
+            LightComponent.point(
+              position: node.transform.getTranslation(),
+              color: const Color(0xFFFF631C),
+              intensity: 0.35,
+            ),
+      ],
       scale: Vector3.all(fitScale),
       position: Vector3(
         -centerX * fitScale,
@@ -82,6 +105,9 @@ class GlbModelRig extends Object3D {
         -centerZ * fitScale,
       ),
     );
+    if (_model!.animationNames.contains('Summon')) {
+      _model!.playAnimationByName('Summon');
+    }
     await add(_model!);
   }
 
@@ -127,14 +153,11 @@ class GlbModelRig extends Object3D {
   /// 被跳过。返回一个覆盖演出活动范围的局部盒，让剔除按当前帧
   /// 变换正常工作。
   @override
-  Aabb3 computeLocalAabb() => Aabb3.minMax(
-        Vector3.all(-_effectRadius),
-        Vector3.all(_effectRadius),
-      );
+  Aabb3 computeLocalAabb() =>
+      Aabb3.minMax(Vector3.all(-_effectRadius), Vector3.all(_effectRadius));
 
   /// 演出活动半径：模型归一化高度 1.7 + 升起行程 3.2 + 余量。
   static const double _effectRadius = 6.0;
-
 
   static double _easeOutCubic(double t) => 1 - math.pow(1 - t, 3).toDouble();
 
@@ -175,7 +198,9 @@ class GlbModelRig extends Object3D {
       spin = 4 * math.pi + math.pi * k;
       scale = 1.0;
     } else {
-      final k = _easeOutCubic((_t - _flourishEnd) / (summonDuration - _flourishEnd));
+      final k = _easeOutCubic(
+        (_t - _flourishEnd) / (summonDuration - _flourishEnd),
+      );
       rootY = -_landSink * k;
       spin = 5 * math.pi + 0.4 * k;
       scale = 1.0 - 0.15 * k;
@@ -185,11 +210,16 @@ class GlbModelRig extends Object3D {
       basePosition.y + rootY,
       basePosition.z,
     );
-    transform.rotation.setFrom(Quaternion.euler(spin, 0, 0));
+    transform.rotation.setFrom(
+      Quaternion.euler(faceCamera ? spin - _idleBaseYaw : spin, 0, 0),
+    );
     transform.scale.splat(scale);
 
     if (_t >= summonDuration) {
       _summonDone = true;
+      if (loop && _model!.animationNames.contains('Idle')) {
+        _model!.playAnimationByName('Idle');
+      }
       if (!loop) {
         _completed = true;
         onCompleted();
@@ -202,7 +232,10 @@ class GlbModelRig extends Object3D {
   void _updateIdle(double dt) {
     _idleT += dt;
     final bob = math.sin(_idleT * 1.5) * 0.05;
-    final yaw = _idleBaseYaw + _idleT * 0.55 + math.sin(_idleT * 1.1) * 0.06;
+    final phase = _idleT * 0.55;
+    final yaw = faceCamera
+        ? phase - 0.93 * math.sin(phase)
+        : _idleBaseYaw + phase + math.sin(_idleT * 1.1) * 0.06;
     final breathe = 0.85 * (1.0 + math.sin(_idleT * 2.1) * 0.02);
     transform.position.setValues(
       basePosition.x,

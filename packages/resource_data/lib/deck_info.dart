@@ -247,6 +247,9 @@ class DeckSummary {
   /// 封面卡牌编号
   final int? coverCode;
 
+  /// 按封面 1、2、3… 排列的卡牌编号，用于堆叠封面。
+  final List<int> coverCodes;
+
   /// 创建/更新时间
   final String? createdAt;
   final String? updatedAt;
@@ -262,6 +265,7 @@ class DeckSummary {
     this.isPublic = true,
     this.rank = 0,
     this.coverCode,
+    this.coverCodes = const [],
     this.createdAt,
     this.updatedAt,
     this.description = '',
@@ -275,6 +279,7 @@ class DeckSummary {
     'isPublic': isPublic,
     'rank': rank,
     'coverCode': coverCode,
+    'coverCodes': coverCodes,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
     'description': description,
@@ -288,6 +293,12 @@ class DeckSummary {
     isPublic: (json['isPublic'] ?? true) as bool,
     rank: (json['rank'] ?? 0) as int,
     coverCode: json['coverCode'] as int?,
+    coverCodes:
+        (json['coverCodes'] as List?)
+            ?.whereType<int>()
+            .where((code) => code > 0)
+            .toList() ??
+        const [],
     createdAt: json['createdAt'] as String?,
     updatedAt: json['updatedAt'] as String?,
     description: (json['description'] ?? '') as String,

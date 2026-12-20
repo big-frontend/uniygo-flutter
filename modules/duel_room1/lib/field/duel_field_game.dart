@@ -297,6 +297,9 @@ class DuelFieldGame extends FlameGame
   void update(double dt) {
     super.update(dt);
     tickCameraShake(dt);
+    if (isSceneReady && boardState.battlePresentation?.isDirectAttack == true) {
+      syncBattlePresentation();
+    }
     _tickChainDepartureStage(dt);
   }
 

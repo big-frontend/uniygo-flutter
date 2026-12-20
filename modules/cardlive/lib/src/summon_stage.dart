@@ -56,6 +56,7 @@ class _SummonStageState extends State<SummonStage> {
               ),
               onDone: () {}, // loop 模式下不会触发
               loop: true,
+              previewFov: widget.monster.previewFov,
               metalColor: widget.monster.metalColor,
               jointColor: widget.monster.jointColor,
               glowColor: widget.monster.glowColor,

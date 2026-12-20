@@ -58,24 +58,38 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
     body: DeckDesignCanvas(
       child: ColoredBox(
         color: DeckCenterTheme.background,
-        child: Column(
+        child: Stack(
           children: [
-            _HubHeader(
-              selectedIndex: _tab,
-              onSelect: _selectTab,
-              onNewDeck:
-                  widget.onNewDeck ??
-                  () => MyDecksPage.createDeck(context, ref),
+            Column(
+              children: [
+                _HubHeader(selectedIndex: _tab, onSelect: _selectTab),
+                Expanded(
+                  child: IndexedStack(
+                    index: _tab,
+                    children: [
+                      widget.myDecksPage ?? const MyDecksPage(),
+                      widget.marketPage ?? const DeckSquarePage(),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            Expanded(
-              child: IndexedStack(
-                index: _tab,
-                children: [
-                  widget.myDecksPage ?? const MyDecksPage(),
-                  widget.marketPage ?? const DeckSquarePage(),
-                ],
+            if (_tab == 0)
+              Positioned(
+                right: 24,
+                bottom: 24,
+                child: FloatingActionButton(
+                  key: const ValueKey('new-deck-button'),
+                  onPressed:
+                      widget.onNewDeck ??
+                      () => MyDecksPage.createDeck(context, ref),
+                  backgroundColor: DeckCenterTheme.cyan,
+                  foregroundColor: DeckCenterTheme.background,
+                  shape: const CircleBorder(),
+                  tooltip: '新建卡组',
+                  child: const Icon(Icons.add),
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -84,23 +98,15 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
 }
 
 class _HubHeader extends StatelessWidget {
-  const _HubHeader({
-    required this.selectedIndex,
-    required this.onSelect,
-    required this.onNewDeck,
-  });
+  const _HubHeader({required this.selectedIndex, required this.onSelect});
 
   final int selectedIndex;
   final ValueChanged<int> onSelect;
-  final VoidCallback onNewDeck;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => SizedBox(
     key: const ValueKey('deck-hub-header'),
     height: 45,
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: DeckCenterTheme.border)),
-    ),
     child: Stack(
       children: [
         Positioned(
@@ -123,14 +129,15 @@ class _HubHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              Text('卡组中心', style: DeckCenterTheme.textStyle(15)),
             ],
           ),
         ),
         Positioned(
-          left: 304,
+          left: 0,
+          right: 0,
           top: 9,
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _TopTab(
                 key: const ValueKey('my-decks-tab'),
@@ -146,32 +153,6 @@ class _HubHeader extends StatelessWidget {
                 onTap: () => onSelect(1),
               ),
             ],
-          ),
-        ),
-        Positioned(
-          right: 18,
-          top: 9,
-          child: SizedBox(
-            width: 116,
-            height: 28,
-            child: Material(
-              color: DeckCenterTheme.cyan,
-              borderRadius: BorderRadius.circular(2),
-              child: InkWell(
-                key: const ValueKey('new-deck-button'),
-                onTap: onNewDeck,
-                child: Center(
-                  child: Text(
-                    '＋ 新建卡组',
-                    style: DeckCenterTheme.textStyle(
-                      9,
-                      color: DeckCenterTheme.background,
-                      weight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ),
         ),
       ],

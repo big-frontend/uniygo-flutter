@@ -7,7 +7,7 @@
 /// - 场地 2D 播放器 [FieldSummonPlayer]（决斗内小特效）；
 /// - 全屏鉴赏动效（[SummonController] + [SummonOverlay]/[SummonInline]）；
 /// - flame_3d 3D 演出（[Summon3DGame]/[Summon3DOverlay]，不支持 Web）；
-/// - 鉴赏画廊 [CardLivePage]。
+/// - 多怪兽共享舞台 [CardLivePage]（flutter_scene）。
 library;
 
 // 核心
@@ -36,3 +36,4 @@ export 'src/threed/summon_3d_overlay.dart';
 export 'src/widgets/summon_overlay.dart';
 export 'src/widgets/summon_inline.dart';
 export 'src/card_live_page.dart';
+export 'src/stage/stage_controller.dart';

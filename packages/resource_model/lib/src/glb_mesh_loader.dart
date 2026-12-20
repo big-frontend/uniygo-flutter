@@ -7,6 +7,9 @@ import 'package:flame_3d/model.dart';
 import 'package:flame_3d/parser.dart';
 import 'package:flame_3d/resources.dart';
 
+int _activeLoads = 0;
+late String _previousPrefix;
+
 /// 用 flame_3d 内建解析器加载 resource_model 包内的 glb/gltf 模型。
 ///
 /// 为什么要包一层：
@@ -15,8 +18,7 @@ import 'package:flame_3d/resources.dart';
 ///    实际键名带 packages/resource_model/ 前缀（如
 ///    packages/resource_model/assets/models/cyber_dragon.glb），裸路径加载
 ///    必然报 Unable to load asset。这里解析期间临时切换前缀，
-///    finally 还原（仓库内没有其他 Flame.assets 使用方，
-///    切换窗口无并发消费者）。
+///    最后一个并发加载结束后再还原原始前缀。
 /// 2. 索引回绕：flame_3d Surface 的索引缓冲是 Uint16List，单 Surface
 ///    顶点数超过 65535 时索引值按 2^16 回绕，渲染成破碎尖刺
 ///    （电子龙 32 万顶点正属此列）。解析后检测超大 Surface 并重拆，
@@ -25,15 +27,17 @@ import 'package:flame_3d/resources.dart';
 /// [packageAssetPath] 相对 resource_model 资产根（assets/ 目录之后），
 /// 如 models/cyber_dragon.glb。
 Future<Model> loadModelResource(String packageAssetPath) async {
-  final previous = Flame.assets.prefix;
-  Flame.assets.prefix = 'packages/resource_model/assets/';
+  if (_activeLoads++ == 0) {
+    _previousPrefix = Flame.assets.prefix;
+    Flame.assets.prefix = 'packages/resource_model/assets/';
+  }
   try {
     final model = await ModelParser.parse(packageAssetPath);
     await _fixOversizedSurfaces(model, packageAssetPath);
     _clampHighMetallic(model);
     return model;
   } finally {
-    Flame.assets.prefix = previous;
+    if (--_activeLoads == 0) Flame.assets.prefix = _previousPrefix;
   }
 }
 

@@ -166,27 +166,30 @@ class _CardImageState extends State<CardImage> {
         ),
       ),
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (progress != null)
-              SizedBox(
-                width: widget.width * 0.3,
-                height: widget.width * 0.3,
-                child: CircularProgressIndicator(
-                  value: progress,
-                  strokeWidth: 2,
-                  color: Colors.white54,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (progress != null)
+                SizedBox(
+                  width: widget.width * 0.3,
+                  height: widget.width * 0.3,
+                  child: CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 2,
+                    color: Colors.white54,
+                  ),
                 ),
-              ),
-            if (widget.showCodeFallback) ...[
-              if (progress != null) const SizedBox(height: 4),
-              Text(
-                '${widget.code}',
-                style: const TextStyle(fontSize: 8, color: Colors.white38),
-              ),
+              if (widget.showCodeFallback) ...[
+                if (progress != null) const SizedBox(height: 4),
+                Text(
+                  '${widget.code}',
+                  style: const TextStyle(fontSize: 8, color: Colors.white38),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

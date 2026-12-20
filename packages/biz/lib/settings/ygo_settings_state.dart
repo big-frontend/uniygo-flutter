@@ -19,7 +19,7 @@ class YgoSettingsState {
     this.autoTurnOrder = false,
     this.fullscreen = true,
     this.soundEnabled = true,
-    this.aiServer233 = false,
+    this.aiServer233 = true,
     this.aiModel = AiModel.onDevice,
     this.duelRoomRenderer = DuelRoomRenderer.room2d,
   });

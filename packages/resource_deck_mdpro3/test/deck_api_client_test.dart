@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -61,7 +62,8 @@ const _detailEnvelope = {
     'deckCoverCard1': 60145298,
     'deckCase': 0,
     'deckProtector': 0,
-    'deckYdk': '#created by ygomobile\n'
+    'deckYdk':
+        '#created by ygomobile\n'
         '#main\n'
         '60145298\n60145298\n21637502\n'
         '#extra\n'
@@ -92,15 +94,15 @@ const _flatList = {
 };
 
 DeckApiClient _clientWith(Object body, {int status = 200}) => DeckApiClient(
-      baseUrl: 'https://example.test',
-      client: MockClient(
-        (request) async => http.Response(
-          jsonEncode(body),
-          status,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        ),
-      ),
-    );
+  baseUrl: 'https://example.test',
+  client: MockClient(
+    (request) async => http.Response(
+      jsonEncode(body),
+      status,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    ),
+  ),
+);
 
 void main() {
   group('YGOMobile 信封格式', () {
@@ -117,16 +119,40 @@ void main() {
       expect(first.contributor, '周顺拐');
       expect(first.likeCount, 4);
       expect(first.coverCode, 60145298);
+      expect(first.coverCodes, [60145298]);
       expect(first.updatedAt, isNotNull);
 
       // deckCoverCard1 为 0 且只有卡套 deckCase 时：卡套非卡牌编号，
       // 不作为封面卡图使用，coverCode 为 null（展示层渲染占位图）。
       expect(page.decks[1].coverCode, isNull);
+      expect(page.decks[1].coverCodes, isEmpty);
+    });
+
+    test('封面编号按数字顺序保留，忽略空封面与卡套', () async {
+      final page = await _clientWith({
+        'decks': [
+          {
+            'deckId': 'stack',
+            'deckCoverCard4': 44,
+            'deckCoverCard2': 22,
+            'deckCoverCard1': 11,
+            'deckCoverCard3': 33,
+            'deckCoverCard5': 0,
+            'deckCoverCard10': 100,
+            'deckCase': 999,
+          },
+        ],
+      }).fetchDeckList();
+      expect(page.decks.single.coverCode, 11);
+      expect(page.decks.single.coverCodes, [11, 22, 33, 44, 100]);
+      final roundTrip = page.decks.single.toJson();
+      expect(roundTrip['coverCodes'], [11, 22, 33, 44, 100]);
     });
 
     test('fetchDeckDetail 解析 deckYdk 卡表', () async {
-      final deck =
-          await _clientWith(_detailEnvelope).fetchDeckDetail('f3787c0258');
+      final deck = await _clientWith(
+        _detailEnvelope,
+      ).fetchDeckDetail('f3787c0258');
       expect(deck.deckId, 'f3787c0258');
       expect(deck.name, '不可见白森俱舍');
       expect(deck.contributor, '周顺拐');
@@ -183,7 +209,11 @@ void main() {
     });
 
     test('likeDeck 业务码非 0 时抛出服务端消息', () async {
-      final api = _clientWith({'code': 10, 'message': '点赞过于频繁，请于 10 分钟后再试', 'data': null});
+      final api = _clientWith({
+        'code': 10,
+        'message': '点赞过于频繁，请于 10 分钟后再试',
+        'data': null,
+      });
       expect(
         () => api.likeDeck('f3787c0258'),
         throwsA(
@@ -201,16 +231,39 @@ void main() {
       expect(page.total, 1);
       expect(page.decks.single.name, '青眼白龙demo');
       expect(page.decks.single.coverCode, 89631139);
+      expect(page.decks.single.coverCodes, [89631139]);
     });
   });
 
   group('错误处理', () {
+    test('请求超时映射为 timeout，便于界面提供明确提示', () async {
+      final api = DeckApiClient(
+        baseUrl: 'https://example.test',
+        client: MockClient((_) async => throw TimeoutException('test timeout')),
+      );
+      addTearDown(api.dispose);
+      await expectLater(
+        api.fetchDeckList(),
+        throwsA(
+          isA<YgoCardDeckException>().having(
+            (e) => e.type,
+            'type',
+            YgoCardDeckErrorType.timeout,
+          ),
+        ),
+      );
+    });
     test('HTTP 5xx 抛 serverError', () {
       final api = _clientWith({}, status: 500);
       expect(
         () => api.fetchDeckList(),
-        throwsA(isA<YgoCardDeckException>().having(
-            (e) => e.type, 'type', YgoCardDeckErrorType.serverError)),
+        throwsA(
+          isA<YgoCardDeckException>().having(
+            (e) => e.type,
+            'type',
+            YgoCardDeckErrorType.serverError,
+          ),
+        ),
       );
     });
 
@@ -219,10 +272,7 @@ void main() {
         baseUrl: 'https://example.test',
         client: MockClient((request) async => http.Response('ok', 200)),
       );
-      expect(
-        () => api.fetchDeckList(),
-        throwsA(isA<YgoCardDeckException>()),
-      );
+      expect(() => api.fetchDeckList(), throwsA(isA<YgoCardDeckException>()));
     });
   });
 }

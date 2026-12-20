@@ -152,15 +152,7 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
               selfType: room.selfType,
               isSelfReady: room.isSelfReady,
               isAllReady: room.isAllReady,
-              autoHandEnabled: autoSettings.autoHand,
-              autoTurnOrderEnabled: autoSettings.autoTurnOrder,
               toggleReady: (context) => _onToggleReady(context, ref),
-              onToggleAutoHand: (v) => unawaited(
-                _onToggleAutomation(ref, v, roomCtl.setAutoHandEnabled),
-              ),
-              onToggleAutoTurnOrder: (v) => unawaited(
-                _onToggleAutomation(ref, v, roomCtl.setAutoTurnOrderEnabled),
-              ),
               onBecomeDuelist: roomCtl.becomeDuelist,
               onBecomeObserver: roomCtl.becomeObserver,
             ),
@@ -299,11 +291,7 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
     required PlayerType selfType,
     required bool isSelfReady,
     required bool isAllReady,
-    required bool autoHandEnabled,
-    required bool autoTurnOrderEnabled,
     required ValueChanged<BuildContext> toggleReady,
-    required ValueChanged<bool> onToggleAutoHand,
-    required ValueChanged<bool> onToggleAutoTurnOrder,
     required VoidCallback onBecomeDuelist,
     required VoidCallback onBecomeObserver,
   }) {
@@ -323,25 +311,6 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 4,
-              children: [
-                AutomationSwitch(
-                  label: '自动猜拳',
-                  value: autoHandEnabled,
-                  enabled: !isSelfReady,
-                  onChanged: (value) => onToggleAutoHand(value),
-                ),
-                AutomationSwitch(
-                  label: '自动随机先后手',
-                  value: autoTurnOrderEnabled,
-                  enabled: !isSelfReady,
-                  onChanged: (value) => onToggleAutoTurnOrder(value),
-                ),
-              ],
-            ),
             const SizedBox(height: 10),
             LayoutBuilder(
               builder: (context, constraints) => Wrap(

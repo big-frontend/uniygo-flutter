@@ -1,4 +1,5 @@
 import 'package:deck_editor3/src/deck_hub_page.dart';
+import 'package:deck_editor3/src/deck_square/deck_detail_page.dart';
 import 'package:deck_editor3/src/my_decks/my_decks_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,10 +35,11 @@ void main() {
 
     expect(find.byKey(const ValueKey('deck-hub-header')), findsOneWidget);
     expect(find.byKey(const ValueKey('deck-hub-back')), findsOneWidget);
-    expect(find.text('卡组中心'), findsOneWidget);
+    expect(find.text('卡组中心'), findsNothing);
     expect(find.text('我的卡组'), findsOneWidget);
     expect(find.text('卡组市场'), findsOneWidget);
-    expect(find.text('＋ 新建卡组'), findsOneWidget);
+    expect(find.byTooltip('新建卡组'), findsOneWidget);
+    expect(find.text('新建卡组'), findsNothing);
     expect(
       tester.getSize(find.byKey(const ValueKey('deck-hub-header'))).height,
       45,
@@ -125,8 +127,64 @@ void main() {
 
     expect(find.byKey(const ValueKey('empty-decks')), findsOneWidget);
     expect(find.text('暂无卡组'), findsOneWidget);
-    expect(find.text('点击右上角新建卡组，或导入 YDK'), findsOneWidget);
+    expect(find.text('点击右下角新建卡组，或导入 YDK'), findsOneWidget);
     expect(find.byKey(const ValueKey('empty-import-ydk')), findsOneWidget);
+  });
+
+  test('内置详情保留三区卡表和数量', () {
+    final deck = DeckInfo(
+      deckName: '内置英雄',
+      isBuiltin: true,
+      mainDeck: const [DeckCard(code: 1, count: 3)],
+      extraDeck: const [DeckCard(code: 2, count: 2)],
+      sideDeck: const [DeckCard(code: 3)],
+    );
+    final page = DeckDetailPage.local(deck: deck);
+    expect(page.initialDeck!.name, deck.deckName);
+    expect(page.initialDeck!.mainCount, 3);
+    expect(page.initialDeck!.extraCount, 2);
+    expect(page.initialDeck!.sideCount, 1);
+    expect(page.initialDeck!.allCodes, {1, 2, 3});
+    expect(deck.isBuiltin, isTrue);
+  });
+
+  testWidgets('内置卡片点击查看只读详情，复制入口独立工作', (tester) async {
+    await setLandscape(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: MyDecksContent(
+              decks: [DeckInfo(deckName: '内置英雄', isBuiltin: true)],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('复制为自建卡组'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(DeckDetailPage), findsNothing);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('内置英雄'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckDetailPage), findsOneWidget);
+    expect(find.text('内置卡组 · 只读'), findsOneWidget);
+    expect(find.byKey(const Key('deck-detail-main-grid')), findsOneWidget);
+    expect(find.byKey(const Key('deck-detail-extra-grid')), findsOneWidget);
+    expect(find.byKey(const Key('deck-detail-side-grid')), findsOneWidget);
+    expect(find.byKey(const Key('deck-detail-like')), findsNothing);
+    expect(find.text('赞 0'), findsNothing);
+    expect(find.byKey(const Key('deck-detail-copy-ydk')), findsOneWidget);
+    expect(find.byKey(const Key('deck-detail-save-local')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('deck-detail-back')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckDetailPage), findsNothing);
+    expect(find.text('内置英雄'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 

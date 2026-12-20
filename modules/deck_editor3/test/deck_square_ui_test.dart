@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/deck_info.dart';
+import 'package:resource_data/ygo_card_deck_exception.dart';
+import 'package:deck_editor3/src/deck_square/square_error_message.dart';
+import 'package:biz/widgets/card_image.dart';
 
 class _FakeSquareController extends SquareController {
   _FakeSquareController(this.initial);
@@ -13,12 +16,14 @@ class _FakeSquareController extends SquareController {
   final SquareState initial;
   String? submittedKeyword;
   SquareSort? submittedSort;
+  int _refreshCalls = 0;
 
   @override
   SquareState build() => initial;
 
   @override
   Future<void> refresh({String? keyword, SquareSort? sort}) async {
+    _refreshCalls++;
     submittedKeyword = keyword;
     submittedSort = sort;
   }
@@ -29,6 +34,49 @@ class _FakeSquareController extends SquareController {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('连接失败显示可读提示，隐藏底层异常并可重试', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final controller = _FakeSquareController(
+      SquareState(
+        error: squareErrorMessage(
+          const YgoCardDeckException(
+            type: YgoCardDeckErrorType.networkError,
+            message: 'Connection refused https://zgai.tech:38443',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [squareControllerProvider.overrideWith(() => controller)],
+        child: const MaterialApp(home: Scaffold(body: DeckSquarePage())),
+      ),
+    );
+    expect(find.text('暂时无法连接卡组市场，请检查网络后重试。'), findsOneWidget);
+    expect(find.textContaining('Connection refused'), findsNothing);
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(controller._refreshCalls, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('网络、超时和服务端错误保留不同的用户提示', () {
+    for (final type in [
+      YgoCardDeckErrorType.timeout,
+      YgoCardDeckErrorType.serverError,
+    ]) {
+      final message = squareErrorMessage(
+        YgoCardDeckException(type: type, message: 'internal'),
+      );
+      expect(
+        message,
+        contains(type == YgoCardDeckErrorType.timeout ? '超时' : '服务暂时不可用'),
+      );
+      expect(message, isNot(contains('internal')));
+    }
+  });
 
   testWidgets('卡组市场按设计展示 4×2 卡片并保留搜索排序交互', (tester) async {
     await tester.binding.setSurfaceSize(const Size(844, 346));
@@ -116,5 +164,39 @@ void main() {
     expect(find.byKey(const Key('deck-detail-main-grid')), findsOneWidget);
     expect(find.byKey(const Key('deck-detail-extra-grid')), findsOneWidget);
     expect(find.byKey(const Key('deck-detail-side-grid')), findsOneWidget);
+  });
+
+  testWidgets('堆叠封面按 1 至 4 展示不同卡图，兼容单封面和空封面', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(844, 346));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final controller = _FakeSquareController(
+      const SquareState(
+        decks: [
+          DeckSummary(deckId: 'stack', coverCodes: [11, 22, 33, 44, 55]),
+          DeckSummary(deckId: 'single', coverCode: 66),
+          DeckSummary(deckId: 'empty'),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [squareControllerProvider.overrideWith(() => controller)],
+        child: const MaterialApp(home: Scaffold(body: DeckSquarePage())),
+      ),
+    );
+    List<int> covers(String id) => tester
+        .widgetList<CardImage>(
+          find.descendant(
+            of: find.byKey(Key('deck-square-card-$id')),
+            matching: find.byType(CardImage),
+          ),
+        )
+        .map((image) => image.code)
+        .toList();
+    // Stack 从后往前绘制，第一张封面最后绘制。
+    expect(covers('stack'), [44, 33, 22, 11]);
+    expect(covers('single'), [66]);
+    expect(covers('empty'), isEmpty);
+    expect(tester.takeException(), isNull);
   });
 }

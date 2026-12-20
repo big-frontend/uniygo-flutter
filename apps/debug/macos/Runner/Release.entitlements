@@ -7,5 +7,7 @@
 	<!-- 出口网络（同 DebugProfile）：不开沙箱也是默认沙箱化的。 -->
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<key>com.apple.security.files.user-selected.read-only</key>
+	<true/>
 </dict>
 </plist>

@@ -5,23 +5,20 @@ import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/components.dart';
 import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
-import 'package:flame_3d/model.dart';
-
 import 'package:resource_model/resource_model.dart';
 
-import '../../cardlive.dart';
-
-/// 电子龙召唤演出的独立 3D 场景（透明 overlay 叠在 2D 场地上方）。
+/// 怪兽召唤演出的独立 3D 场景（透明 overlay 叠在 2D 场地上方）。
 ///
 /// 与决斗场地的 Flame 游戏完全隔离：自己的 [World3D] +
 /// [CameraComponent3D] + 灯光，默认只活一次演出（约
-/// [CyberDragonRig.duration] 秒），演完经 [onDone] 通知页面移除
+/// [GlbModelRig.summonDuration] 秒），演完经 [onDone] 通知页面移除
 /// overlay；[loop] 为 true 时循环播放（cardlive 鉴赏模式）。
 class Summon3DGame extends FlameGame3D<World3D, CameraComponent3D> {
   Summon3DGame({
     required this.dragonTarget,
     required this.onDone,
     this.loop = false,
+    this.previewFov,
     this.metalColor,
     this.jointColor,
     this.glowColor,
@@ -30,13 +27,15 @@ class Summon3DGame extends FlameGame3D<World3D, CameraComponent3D> {
   }) : super(
          world: World3D(),
          camera: CameraComponent3D(
-           position: Vector3(0, 1.6, 5.4),
+           position: loop && previewFov != null
+               ? Vector3(0, 0.6, 5.62)
+               : Vector3(0, 1.6, 5.4),
            target: Vector3(0, -0.1, 0),
            fovY: 45,
          ),
        );
 
-  /// 龙落地的世界坐标（由页面把卡槽屏幕坐标换算到 z=0 平面）。
+  /// 怪兽落地的世界坐标（由页面把卡槽屏幕坐标换算到 z=0 平面）。
   final Vector3 dragonTarget;
 
   /// 演出结束回调（页面移除 overlay）。[loop] 模式下不会被调用。
@@ -44,6 +43,10 @@ class Summon3DGame extends FlameGame3D<World3D, CameraComponent3D> {
 
   /// 鉴赏模式：演出循环播放。
   final bool loop;
+
+  /// 鉴赏时模型落定后的视场角，留空时保持默认镜头。
+  final double? previewFov;
+  double _previewTime = 0;
 
   /// 可选换色（null 时用电子龙默认配色）。
   final Color? metalColor;
@@ -102,19 +105,50 @@ class Summon3DGame extends FlameGame3D<World3D, CameraComponent3D> {
   Color backgroundColor() => const Color(0x00000000);
 
   @override
+  void update(double dt) {
+    super.update(dt);
+    final fov = previewFov;
+    if (!loop || fov == null || size.x <= 0 || size.y <= 0) return;
+
+    // 升起时为头盔留出空间，落定后平滑推近。窄屏下为双翼和武器留出空间。
+    _previewTime += dt;
+    final t = ((_previewTime - GlbModelRig.summonDuration) / 0.6).clamp(
+      0.0,
+      1.0,
+    );
+    final vertical = lerpDouble(31, fov, t * t * (3 - 2 * t))!;
+    // 让短边的视场角保持不变。透视投影下视口尺寸与半角正切成正比。
+    camera.fovY = size.x >= size.y
+        ? vertical
+        : 360 /
+              math.pi *
+              math.atan(math.tan(vertical * math.pi / 360) * size.y / size.x);
+  }
+
+  @override
   Future<void> onLoad() async {
     await super.onLoad();
     await _ensureGpuBackend();
+    final closeUp = loop && previewFov != null;
     await world.addAll([
       // flame_3d 无 IBL：金属材质全靠直射光，而点光按 1/d² 衰减
       // （d≈5 时仅剩 ~1/25），强度需按这个量级给。
-      LightComponent.ambient(intensity: 0.75),
-      LightComponent.point(position: Vector3(2.5, 3.5, 3.5), intensity: 40),
+      LightComponent.ambient(intensity: closeUp ? 0.38 : 0.75),
+      LightComponent.point(
+        position: Vector3(2.5, 3.5, 3.5),
+        intensity: closeUp ? 68 : 40,
+      ),
       LightComponent.point(
         position: Vector3(-2.5, 1.0, -2.0),
         color: const Color(0xFF88AAFF),
         intensity: 22,
       ),
+      if (closeUp)
+        LightComponent.point(
+          position: Vector3(-2.2, 1.8, 1.1),
+          color: const Color(0xFFA2E4FF),
+          intensity: 19,
+        ),
       if (cardPassword != null)
         ResourceModel.createModelRig(
           password: cardPassword!,
@@ -124,7 +158,7 @@ class Summon3DGame extends FlameGame3D<World3D, CameraComponent3D> {
           metalColor: metalColor,
           jointColor: jointColor,
           glowColor: glowColor,
-        )
+        ),
     ]);
     onReady?.call();
   }

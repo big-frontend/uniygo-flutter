@@ -96,6 +96,18 @@ class _CreateRoomPageState extends State<CreateRoomPage>
         avoidKeyboard: true,
         child: Stack(
           children: [
+            Positioned.fill(
+              child: TabBarView(
+                controller: _tabs,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  MatchTab(autoStart: widget.autoStart),
+                  const FriendTab(),
+                  const TrainTab(),
+                  const FreeTab(),
+                ],
+              ),
+            ),
             // 页壳左上角只留一个回退 icon，避免压住各页签的舞台。
             Positioned(
               left: 12,
@@ -115,20 +127,8 @@ class _CreateRoomPageState extends State<CreateRoomPage>
                 ),
               ),
             ),
-            Positioned.fill(
-              child: TabBarView(
-                controller: _tabs,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  MatchTab(autoStart: widget.autoStart),
-                  const FriendTab(),
-                  const TrainTab(),
-                  const FreeTab(),
-                ],
-              ),
-            ),
             // 加入房间挂在页壳上：四个页签都能扫码/粘贴邀码进房。
-            JoinRoomButton(fallbackEnv: _joinFallbackEnv,),
+            JoinRoomButton(fallbackEnv: _joinFallbackEnv),
             Positioned(left: 0, right: 0, bottom: 0, child: _bottomTabs()),
           ],
         ),

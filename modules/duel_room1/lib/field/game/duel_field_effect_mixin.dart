@@ -413,15 +413,16 @@ mixin DuelFieldEffectMixin on FlameGame {
         final end = worldPositionForZoneKey(presentation.defenderZoneKey!);
         if (end != null) defender = Offset(end.x, end.y);
       } else {
-        final boardPos = boardPositionForZoneKey(presentation.attackerZoneKey);
-        if (boardPos != null) {
+        if (attacker != null && size.x > 0 && size.y > 0) {
           final towardTop =
               parseZoneKey(presentation.attackerZoneKey)?.controller ==
               boardState.myController;
-          final targetY = towardTop
-              ? -DuelFieldLayout.stY - 72
-              : DuelFieldLayout.stY + 72;
-          directTarget = Offset(boardPos.x, targetY);
+          // 玩家目标固定在屏幕边缘中心，再转换到光束所在的世界坐标。
+          // 不沿用攻击卡的列坐标，也不随相机缩放/平移偏离屏幕中心。
+          final target = camera.globalToLocal(
+            Vector2(size.x / 2, towardTop ? 0 : size.y),
+          );
+          directTarget = Offset(target.x, target.y);
         }
       }
     }

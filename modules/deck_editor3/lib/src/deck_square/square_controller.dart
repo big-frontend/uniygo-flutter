@@ -1,6 +1,9 @@
+import 'dart:developer' as console;
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:resource_data/deck_info.dart' show DeckSummary;
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
+import 'square_error_message.dart';
 
 part 'square_controller.g.dart';
 
@@ -95,8 +98,9 @@ class SquareController extends _$SquareController {
         total: result.total,
         loading: false,
       );
-    } catch (e) {
-      state = state.copyWith(loading: false, error: '加载失败：$e');
+    } catch (e, stack) {
+      console.log('卡组市场请求失败', error: e, stackTrace: stack);
+      state = state.copyWith(loading: false, error: squareErrorMessage(e));
     }
   }
 }

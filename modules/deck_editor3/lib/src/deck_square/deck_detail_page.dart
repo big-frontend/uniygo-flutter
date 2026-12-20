@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
 import 'package:biz/service_singleton.dart';
 import 'package:biz/widgets/card_detail_dialog.dart';
 import 'package:biz/widgets/card_image.dart';
@@ -11,16 +14,30 @@ import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 import '../deck_theme.dart';
 import '../my_decks/my_decks_controller.dart';
 
-/// 市场卡组详情：构成、统计、点赞、复制 YDK 与保存到本地。
+/// 卡组详情：构成、统计、复制 YDK 与保存到本地；市场卡组支持点赞。
 class DeckDetailPage extends ConsumerStatefulWidget {
   const DeckDetailPage({
     super.key,
     required this.deckId,
     this.initialDeck,
     this.api,
-  });
+  }) : _isLocal = false;
+
+  /// 本地卡组直接展示卡表，不请求市场接口。
+  DeckDetailPage.local({super.key, required DeckInfo deck})
+    : deckId = '',
+      initialDeck = MdPro3DeckInfo(
+        deckId: '',
+        name: deck.deckName,
+        mainDeck: deck.mainDeck,
+        extraDeck: deck.extraDeck,
+        sideDeck: deck.sideDeck,
+      ),
+      api = null,
+      _isLocal = true;
 
   final String deckId;
+  final bool _isLocal;
 
   /// 已有详情时可直接展示（也让纯 UI widget test 不依赖网络）。
   final MdPro3DeckInfo? initialDeck;
@@ -41,23 +58,35 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
   void initState() {
     super.initState();
     _deck = widget.initialDeck;
-    if (_deck == null) _load();
+    if (_deck == null) {
+      _load();
+    } else {
+      unawaited(_warmCards(_deck!));
+    }
+  }
+
+  Future<void> _warmCards(MdPro3DeckInfo deck) async {
+    if (deck.allCodes.isEmpty) return;
+    final data = ServiceSingleton.instance.dataService;
+    await Future.wait(
+      deck.allCodes.map((code) async {
+        try {
+          await data.getCard(code);
+        } catch (error, stack) {
+          developer.log('卡片信息加载失败：$code', error: error, stackTrace: stack);
+        }
+      }),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
     try {
       final deck = await _api.fetchDeckDetail(widget.deckId);
-      final codes = [
-        ...deck.mainDeck.map((card) => card.code),
-        ...deck.extraDeck.map((card) => card.code),
-        ...deck.sideDeck.map((card) => card.code),
-      ];
-      final data = ServiceSingleton.instance.dataService;
-      for (final code in codes.toSet()) {
-        // ignore: unawaited_futures
-        data.getCard(code);
+      if (mounted) {
+        setState(() => _deck = deck);
+        unawaited(_warmCards(deck));
       }
-      if (mounted) setState(() => _deck = deck);
     } catch (error) {
       if (mounted) setState(() => _error = '加载失败：$error');
     }
@@ -98,7 +127,7 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
           liked: _liked,
           copying: _copying,
           onBack: () => Navigator.of(context).maybePop(),
-          onLike: _like,
+          onLike: widget._isLocal ? null : _like,
           onExport: _exportYdk,
           onSave: _copying ? null : _useDeck,
         ),
@@ -205,10 +234,15 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
     return (monster: monster, spell: spell, trap: trap);
   }
 
-  void _showCardInfo(int code) {
+  Future<void> _showCardInfo(int code) async {
     final data = ServiceSingleton.instance.dataService;
-    final info = data.getCardCached(code);
-    if (info == null) return;
+    final CardInfo? info;
+    try {
+      info = data.getCardCached(code) ?? await data.getCard(code);
+    } catch (_) {
+      return;
+    }
+    if (info == null || !mounted) return;
     CardDetailDialog.show(
       context,
       card: info,
@@ -304,7 +338,7 @@ class _DetailHeader extends StatelessWidget {
   final bool liked;
   final bool copying;
   final VoidCallback onBack;
-  final VoidCallback onLike;
+  final VoidCallback? onLike;
   final VoidCallback onExport;
   final VoidCallback? onSave;
 
@@ -344,21 +378,25 @@ class _DetailHeader extends StatelessWidget {
           top: 33,
           width: 180,
           child: Text(
-            '贡献者  ${deck.contributor}',
+            onLike == null ? '内置卡组 · 只读' : '贡献者  ${deck.contributor}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: DeckCenterTheme.textStyle(7.5, color: DeckCenterTheme.muted),
           ),
         ),
-        Positioned(
-          left: 250,
-          top: 18,
-          child: Text(
-            '赞 ${deck.likeCount + (liked ? 1 : 0)}',
-            style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.danger),
+        if (onLike != null)
+          Positioned(
+            left: 250,
+            top: 18,
+            child: Text(
+              '赞 ${deck.likeCount + (liked ? 1 : 0)}',
+              style: DeckCenterTheme.textStyle(
+                8,
+                color: DeckCenterTheme.danger,
+              ),
+            ),
           ),
-        ),
-        if (deck.rank > 0)
+        if (onLike != null && deck.rank > 0)
           Positioned(
             left: 312,
             top: 18,
@@ -367,17 +405,18 @@ class _DetailHeader extends StatelessWidget {
               style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.gold),
             ),
           ),
-        Positioned(
-          left: 544,
-          top: 10,
-          child: _HeaderButton(
-            key: const Key('deck-detail-like'),
-            width: 74,
-            label: liked ? '已点赞' : '点赞',
-            color: DeckCenterTheme.danger,
-            onPressed: liked ? null : onLike,
+        if (onLike != null)
+          Positioned(
+            left: 544,
+            top: 10,
+            child: _HeaderButton(
+              key: const Key('deck-detail-like'),
+              width: 74,
+              label: liked ? '已点赞' : '点赞',
+              color: DeckCenterTheme.danger,
+              onPressed: liked ? null : onLike,
+            ),
           ),
-        ),
         Positioned(
           left: 626,
           top: 10,

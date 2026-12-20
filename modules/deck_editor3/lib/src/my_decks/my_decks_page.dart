@@ -1,3 +1,4 @@
+import 'package:biz/widgets/card_image.dart';
 import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import '../deck_theme.dart';
+import '../deck_square/deck_detail_page.dart';
 import 'my_decks_controller.dart';
 import 'deck_editor_page.dart';
 
@@ -155,7 +157,11 @@ class _DeckListTile extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(
           children: [
-            const _DeckCover(width: 22, height: 32),
+            _DeckCover(
+              code: deck.mainDeck.firstOrNull?.code,
+              width: 22,
+              height: 32,
+            ),
             const SizedBox(width: 12),
             SizedBox(
               width: 360,
@@ -340,7 +346,7 @@ class MyDecksContent extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '点击右上角新建卡组，或导入 YDK',
+              '点击右下角新建卡组，或导入 YDK',
               style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.muted),
             ),
             if (onImport != null)
@@ -375,7 +381,7 @@ class MyDecksContent extends StatelessWidget {
           _SectionHeader(
             title: '内置示例',
             count: builtin.length,
-            description: '只读 · 可复制为自建卡组',
+            description: '点击查看详情 · 可复制为自建卡组',
             color: DeckCenterTheme.green,
           ),
           const SizedBox(height: 5),
@@ -456,81 +462,103 @@ class _BuiltinDeckCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Container(
-    key: const ValueKey('builtin-deck-card'),
-    width: 252,
-    height: 80,
-    padding: const EdgeInsets.all(10),
-    decoration: DeckCenterTheme.panelDecoration(
-      color: DeckCenterTheme.panelAlt,
-    ),
-    child: Row(
-      children: [
-        const _CardPreviewStrip(count: 4, width: 24, height: 40, gap: -10),
-        const SizedBox(width: 18),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+  Widget build(BuildContext context, WidgetRef ref) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => DeckDetailPage.local(deck: deck),
+        ),
+      ),
+      child: Container(
+        key: const ValueKey('builtin-deck-card'),
+        width: 252,
+        height: 80,
+        padding: const EdgeInsets.all(10),
+        decoration: DeckCenterTheme.panelDecoration(
+          color: DeckCenterTheme.panelAlt,
+        ),
+        child: Row(
+          children: [
+            _DeckCover(
+              code: deck.mainDeck.firstOrNull?.code,
+              width: 28,
+              height: 40,
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      deck.deckName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: DeckCenterTheme.textStyle(9),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          deck.deckName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DeckCenterTheme.textStyle(9),
+                        ),
+                      ),
+                      Text(
+                        '内置',
+                        style: DeckCenterTheme.textStyle(
+                          7,
+                          color: DeckCenterTheme.green,
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 3),
                   Text(
-                    '内置',
+                    _counts(deck),
                     style: DeckCenterTheme.textStyle(
                       7,
-                      color: DeckCenterTheme.green,
+                      color: DeckCenterTheme.muted,
+                    ),
+                  ),
+                  const Spacer(),
+                  InkWell(
+                    onTap: () => _copy(context, ref),
+                    child: Text(
+                      '复制为自建卡组',
+                      style: DeckCenterTheme.textStyle(
+                        7.5,
+                        color: DeckCenterTheme.cyan,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 3),
-              Text(
-                _counts(deck),
-                style: DeckCenterTheme.textStyle(
-                  7,
-                  color: DeckCenterTheme.muted,
-                ),
-              ),
-              const Spacer(),
-              InkWell(
-                onTap: () => _copy(context, ref),
-                child: Text(
-                  '复制为自建卡组',
-                  style: DeckCenterTheme.textStyle(
-                    7.5,
-                    color: DeckCenterTheme.cyan,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     ),
   );
 }
 
 class _DeckCover extends StatelessWidget {
-  const _DeckCover({required this.width, required this.height});
+  const _DeckCover({this.code, required this.width, required this.height});
+  final int? code;
   final double width;
   final double height;
   @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(
-      color: const Color(0xFF17364B),
-      borderRadius: BorderRadius.circular(2),
-    ),
-  );
+  Widget build(BuildContext context) => code != null
+      ? CardImage(
+          key: ValueKey(code),
+          code: code!,
+          width: width,
+          height: height,
+        )
+      : Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: const Color(0xFF17364B),
+            borderRadius: BorderRadius.circular(2),
+          ),
+        );
 }
 
 class _CardPreviewStrip extends StatelessWidget {
