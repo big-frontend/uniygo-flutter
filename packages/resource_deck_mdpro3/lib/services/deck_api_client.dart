@@ -19,10 +19,7 @@ import 'http_client_factory.dart';
 class DeckApiClient {
   final http.Client _client;
 
-  /// API 根地址。默认 MDPro3 卡组广场镜像（zgai.tech:38443，
-  /// rarnu.xyz:38383 的 HTTPS 入口，同一后端）；原官方地址
-  /// deck.moecube.com 的 DNS 记录已下线（全球 NXDOMAIN）。
-  /// native 连接通过同一后端的 rarnu.xyz 解析抵达，保留原域名的 TLS 校验。
+  /// API 根地址。默认使用 http://rarnu.xyz:38383。
   /// 可通过构造参数或 `--dart-define=DECK_SQUARE_URL=...` 指向自建
   /// 服务（如 servers/ygo_deck_server 的 /api/mdpro3 兼容层）。
   final String baseUrl;
@@ -38,7 +35,7 @@ class DeckApiClient {
            baseUrl ??
            const String.fromEnvironment(
              'DECK_SQUARE_URL',
-             defaultValue: 'https://zgai.tech:38443',
+             defaultValue: 'http://rarnu.xyz:38383',
            );
 
   // ---------------------------------------------------------------------------

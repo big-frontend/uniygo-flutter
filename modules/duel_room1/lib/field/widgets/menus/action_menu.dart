@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
-import 'package:biz/duel/states/duel_menu.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
 
@@ -48,17 +47,6 @@ class ActionMenu extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  '可执行操作',
-                  style: TextStyle(
-                    color: Color(0xFF00F0FF),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    fontFamily: 'Orbitron',
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 10),
                 Flexible(
                   child: SingleChildScrollView(
                     child: Column(

@@ -35,8 +35,8 @@ typedef ChainFailureMaps = ({
 /// - 连锁结束（chains 清空）：没有失败标记的快速放行；有失败标记的按
 ///   失败停留时长放行。
 ///
-/// 放行时把当时记录的 [CardMoveEvent] 交还调用方补播飞牌动画；失败标记
-/// 再做一段 sticky（[failureHoldSeconds]），BAN 不会随 CHAIN_END 秒消。
+/// 放行前清理离场卡的失败标记，再把 [CardMoveEvent] 交还调用方补播飞牌。
+/// 留在原位的卡仍保留 sticky（[failureHoldSeconds]），不会随 CHAIN_END 秒消。
 class ChainDepartureStage {
   /// 展示用棋盘（只暂存了卡位/手牌/牌堆计数，其余同权威状态）。
   DuelBoardState displayBoard = const DuelBoardState();
@@ -57,6 +57,8 @@ class ChainDepartureStage {
   /// 失败标记 sticky 表（key 空间同场槽 / 手牌下标）。
   final Map<String, _StickyFailure> _fieldFailures = {};
   final Map<(int, int), _StickyFailure> _handFailures = {};
+  // 同轮连锁的后续快照仍含旧失败环，不能把离场卡的标记重新挂回源槽位。
+  final Set<(int, int, int)> _departedFailureLocations = {};
   double _now = 0;
 
   /// 失败后停留多久再放行（让 BAN 覆盖层在卡上停留）。
@@ -85,6 +87,7 @@ class ChainDepartureStage {
     _chainAppearedKeys.clear();
     _fieldFailures.clear();
     _handFailures.clear();
+    _departedFailureLocations.clear();
     _authBoard = const DuelBoardState();
     _chain = const DuelChainState();
     displayBoard = const DuelBoardState();
@@ -151,6 +154,7 @@ class ChainDepartureStage {
 
     // 新的一轮连锁开始：上一轮的失败标记不再粘在新卡上。
     if (_chain.chains.isEmpty && chain.chains.isNotEmpty) {
+      _departedFailureLocations.clear();
       if (_fieldFailures.isNotEmpty || _handFailures.isNotEmpty) {
         _fieldFailures.clear();
         _handFailures.clear();
@@ -202,6 +206,17 @@ class ChainDepartureStage {
     _authBoard = board;
     _chain = chain;
 
+    final move = board.cardMoveTick != prevBoard.cardMoveTick
+        ? board.cardMoveEvent
+        : null;
+    if (move != null && !_held.any((held) => held.moveEvent?.id == move.id)) {
+      failureChanged |= _clearDepartureFailure(
+        move.fromController,
+        move.fromLocation,
+        move.fromSequence,
+      );
+    }
+
     // 3) 刷新放行条件（已失败/已结算/连锁结束/进入结算）。
     _refreshReleases(chain.chains.isEmpty);
 
@@ -224,6 +239,9 @@ class ChainDepartureStage {
     if ((zone & CARD_ZONE_FZONE) != 0) {
       zone = CARD_ZONE_SZONE;
       sequence = 5;
+    }
+    if (_departedFailureLocations.contains((link.controller, zone, sequence))) {
+      return false;
     }
     final expireAt = _now + failureHoldSeconds;
     if (zone == CARD_ZONE_HAND) {
@@ -256,6 +274,28 @@ class ChainDepartureStage {
       _fieldFailures[label] = _StickyFailure(failure, expireAt);
     }
     return changed;
+  }
+
+  bool _clearDepartureFailure(int controller, int zone, int sequence) {
+    if ((zone & CARD_ZONE_FZONE) != 0) {
+      zone = CARD_ZONE_SZONE;
+      sequence = 5;
+    }
+    _departedFailureLocations.add((controller, zone, sequence));
+    if (zone == CARD_ZONE_HAND) {
+      return _handFailures.remove((controller, sequence)) != null;
+    }
+    final side = controller == _authBoard.myController ? 'self' : 'opp';
+    final key = switch (zone) {
+      CARD_ZONE_MZONE ||
+      CARD_ZONE_SZONE => zoneKeyOf(controller, zone, sequence),
+      CARD_ZONE_DECK => '${side}_deck',
+      CARD_ZONE_EXTRA => '${side}_extra',
+      CARD_ZONE_GRAVE => '${side}_grave',
+      CARD_ZONE_REMOVED => '${side}_removed',
+      _ => null,
+    };
+    return key != null && _fieldFailures.remove(key) != null;
   }
 
   bool _captureDepartures(
@@ -634,14 +674,13 @@ class ChainDepartureStage {
       if (held.releasing && releaseIn != null) {
         held.releaseIn = releaseIn - dt;
         if (held.releaseIn! <= 0) {
+          failureChanged |= _clearDepartureFailure(
+            held.controller,
+            held.originZone,
+            held.sequence,
+          );
           final event = held.moveEvent;
           if (event != null) _releasedMoves.add(event);
-          // 手牌离场后后续手牌会整体左移：原下标的 sticky 失败标记若留着，
-          // 剩余停留时间会错贴到下一张卡上。放行时一并清掉。
-          if (held.isHand) {
-            _handFailures.remove((held.controller, held.handSeq!));
-            failureChanged = true;
-          }
           _held.removeAt(i);
           released = true;
         }

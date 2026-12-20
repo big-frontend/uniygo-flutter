@@ -309,7 +309,7 @@ class DuelFieldGame extends FlameGame
     if (result.displayChanged || result.failureChanged) {
       _chainFailureMaps = _departureStage.failureMaps(boardState.myController);
     }
-    if (isSceneReady && result.displayChanged) {
+    if (isSceneReady && (result.displayChanged || result.failureChanged)) {
       fieldCardsComponent.rebuild();
       syncHandFans();
       emitAnchors();

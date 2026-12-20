@@ -400,7 +400,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
                   offset: const Offset(-8, 0),
                   safePadding: _layout.safePadding,
                 ),
-                portalFollower: PhaseActionMenu(actions: entries),
+                portalFollower: PhaseActionMenu(
+                  actions: entries,
+                  onClose: () => ref.read(actionMenuProvider.notifier).close(),
+                ),
                 child: const SizedBox.shrink(),
               ),
             );

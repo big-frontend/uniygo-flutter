@@ -7,7 +7,7 @@ import 'package:resource_data/ygo_card_deck_exception.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 import 'package:test/test.dart';
 
-/// 真实抓取的 YGOMobile 信封格式（zgai.tech:38443 / rarnu.xyz:38383）
+/// 真实抓取的 YGOMobile 信封格式（rarnu.xyz:38383）
 const _listEnvelope = {
   'code': 0,
   'message': '',
@@ -105,6 +105,26 @@ DeckApiClient _clientWith(Object body, {int status = 200}) => DeckApiClient(
 );
 
 void main() {
+  test('默认使用 rarnu.xyz:38383 的 MDPro3 HTTP 接口', () async {
+    final api = DeckApiClient(
+      client: MockClient((request) async {
+        expect(request.url.scheme, 'http');
+        expect(request.url.host, 'rarnu.xyz');
+        expect(request.url.port, 38383);
+        expect(request.url.path, '/api/mdpro3/deck/list');
+        expect(request.headers['ReqSource'], 'MDPro3');
+        return http.Response(
+          jsonEncode(_listEnvelope),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    addTearDown(api.dispose);
+    final page = await api.fetchDeckList();
+    expect(page.decks, hasLength(2));
+  });
+
   group('YGOMobile 信封格式', () {
     test('fetchDeckList 解析 records 分页', () async {
       final page = await _clientWith(_listEnvelope).fetchDeckList();

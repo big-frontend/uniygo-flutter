@@ -1,8 +1,10 @@
 import 'package:deck_editor3/src/deck_square/deck_detail_page.dart';
+import 'package:deck_editor3/src/deck_square/deck_card_grid.dart';
 import 'package:deck_editor3/src/deck_square/deck_square_page.dart';
 import 'package:deck_editor3/src/deck_square/square_controller.dart';
 import 'package:deck_editor3/src/deck_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/deck_info.dart';
@@ -34,6 +36,94 @@ class _FakeSquareController extends SquareController {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('额外卡组可用鼠标滚轮和拖动查看末尾卡片，保留完整卡片高度', (tester) async {
+    final cards = List.generate(15, (i) => DeckCard(code: 100 + i));
+    int? tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 382,
+              height: 74,
+              child: DeckCardGrid(
+                cards: cards,
+                rows: 1,
+                onCardTap: (code) => tapped = code,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final grid = find.byType(GridView);
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: grid, matching: find.byType(Scrollable)),
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('deck-detail-card-100'))).height,
+      64,
+    );
+    expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    await tester.drag(
+      grid,
+      const Offset(-160, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, greaterThan(0));
+    scrollable.position.jumpTo(0);
+    await tester.pump();
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(grid),
+        scrollDelta: const Offset(0, 1000),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, scrollable.position.maxScrollExtent);
+    final last = find.byKey(const Key('deck-detail-card-114'));
+    expect(last.hitTestable(), findsOneWidget);
+    final viewport = tester.getRect(grid);
+    final lastRect = tester.getRect(last);
+    expect(lastRect.left, greaterThanOrEqualTo(viewport.left));
+    expect(lastRect.right, lessThanOrEqualTo(viewport.right));
+    await tester.tap(last);
+    expect(tapped, 114);
+    await tester.drag(grid, const Offset(250, 0));
+    await tester.pumpAndSettle();
+    expect(
+      scrollable.position.pixels,
+      lessThan(scrollable.position.maxScrollExtent),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('详情三区提供可见滚动条并支持鼠标拖动', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: DeckDetailPage(
+            deckId: 'empty',
+            initialDeck: MdPro3DeckInfo(deckId: 'empty'),
+          ),
+        ),
+      ),
+    );
+    final grid = find.byKey(const Key('deck-detail-extra-grid'));
+    expect(
+      find.descendant(of: grid, matching: find.byType(Scrollbar)),
+      findsOneWidget,
+    );
+    final main = tester.getRect(find.byKey(const Key('deck-detail-main-grid')));
+    final extra = tester.getRect(grid);
+    expect(main.height, greaterThanOrEqualTo(144));
+    expect(extra.height, greaterThanOrEqualTo(74));
+    expect(extra.bottom, lessThanOrEqualTo(390));
+  });
 
   testWidgets('连接失败显示可读提示，隐藏底层异常并可重试', (tester) async {
     await tester.binding.setSurfaceSize(const Size(844, 390));

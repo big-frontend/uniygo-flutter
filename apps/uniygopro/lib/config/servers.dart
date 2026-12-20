@@ -16,7 +16,7 @@
 /// - duels.link:2333（MDPro3 手册记载）
 /// - koishi.momobako.com:7210/1311（MDPro3 手册称 OCG/TCG 口，
 ///   实测 TLS/裸TCP/裸WS 均无响应）
-/// - MDPro3 的 zgai.tech:38443 是 HTTP API（非 ygopro 房间协议），
+/// - MDPro3 的 rarnu.xyz:38383 是 HTTP API（非 ygopro 房间协议），
 ///   不在此列表。
 ///
 /// MyCard 系服务（竞技/娱乐匹配、mycard 自由房间环境）需要 MyCard

@@ -1,4 +1,5 @@
 import 'dart:developer' as console;
+import 'package:flutter/foundation.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:resource_data/deck_info.dart' show DeckSummary;
@@ -100,6 +101,7 @@ class SquareController extends _$SquareController {
       );
     } catch (e, stack) {
       console.log('卡组市场请求失败', error: e, stackTrace: stack);
+      if (kDebugMode) debugPrint('[DeckSquare] 请求失败: $e\n$stack');
       state = state.copyWith(loading: false, error: squareErrorMessage(e));
     }
   }

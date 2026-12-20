@@ -3,7 +3,6 @@ import 'dart:developer' as developer;
 
 import 'package:biz/service_singleton.dart';
 import 'package:biz/widgets/card_detail_dialog.dart';
-import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +11,7 @@ import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import '../deck_theme.dart';
+import 'deck_card_grid.dart';
 import '../my_decks/my_decks_controller.dart';
 
 /// 卡组详情：构成、统计、复制 YDK 与保存到本地；市场卡组支持点赞。
@@ -162,8 +162,8 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
           left: 24,
           top: 132,
           width: 796,
-          height: 134,
-          child: _DeckGrid(
+          height: 144,
+          child: DeckCardGrid(
             key: const Key('deck-detail-main-grid'),
             cards: deck.mainDeck,
             rows: 2,
@@ -183,8 +183,8 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
           left: 24,
           top: 298,
           width: 382,
-          height: 64,
-          child: _DeckGrid(
+          height: 74,
+          child: DeckCardGrid(
             key: const Key('deck-detail-extra-grid'),
             cards: deck.extraDeck,
             rows: 1,
@@ -204,8 +204,8 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
           left: 430,
           top: 298,
           width: 390,
-          height: 64,
-          child: _DeckGrid(
+          height: 74,
+          child: DeckCardGrid(
             key: const Key('deck-detail-side-grid'),
             cards: deck.sideDeck,
             rows: 1,
@@ -500,82 +500,6 @@ class _ZoneTitle extends StatelessWidget {
       size,
       color: color,
       weight: FontWeight.w600,
-    ),
-  );
-}
-
-class _DeckGrid extends StatelessWidget {
-  const _DeckGrid({
-    super.key,
-    required this.cards,
-    required this.rows,
-    required this.onCardTap,
-  });
-  final List<DeckCard> cards;
-  final int rows;
-  final void Function(int code) onCardTap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (cards.isEmpty) {
-      return Align(
-        alignment: Alignment.topLeft,
-        child: Text(
-          '（空）',
-          style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.faint),
-        ),
-      );
-    }
-    return GridView.builder(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.zero,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: rows,
-        mainAxisExtent: 44,
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-      ),
-      itemCount: cards.length,
-      itemBuilder: (context, index) =>
-          _DetailCard(card: cards[index], onTap: onCardTap),
-    );
-  }
-}
-
-class _DetailCard extends StatelessWidget {
-  const _DetailCard({required this.card, required this.onTap});
-  final DeckCard card;
-  final void Function(int code) onTap;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    key: Key('deck-detail-card-${card.code}'),
-    onTap: () => onTap(card.code),
-    child: Stack(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(1),
-          child: CardImage(code: card.code, width: 44, height: 64),
-        ),
-        if (card.count > 1)
-          Positioned(
-            right: 2,
-            bottom: 2,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-              color: DeckCenterTheme.background.withValues(alpha: .86),
-              child: Text(
-                '×${card.count}',
-                style: DeckCenterTheme.textStyle(
-                  7,
-                  color: DeckCenterTheme.cyan,
-                  weight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-      ],
     ),
   );
 }
