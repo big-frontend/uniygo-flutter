@@ -5,15 +5,17 @@ name: Beta Release Uniygopro(内测渠道)
 # 渠道路由：
 #   国内  Android/iOS → 蒲公英（Pgyer）
 #   海外  Android/iOS → Firebase App Distribution
-#   海外  桌面端/Web   → GitHub Releases + website 介绍页
+#   海外  Web         → Firebase Hosting（勾选 build_web）
+#   海外  桌面端      → GitHub Releases + website 介绍页
 #
 # 所需 Secrets：
 #   蒲公英：
 #     PGYER_API_KEY              蒲公英 API Key
-#   Firebase App Distribution：
+#   Firebase App Distribution / Hosting：
 #     FIREBASE_TOKEN             firebase login:ci 产出
 #     FIREBASE_ANDROID_APP_ID    形如 1:xxxxxxxx:android:xxxxxxxx
 #     FIREBASE_IOS_APP_ID        形如 1:xxxxxxxx:ios:xxxxxxxx
+#     FIREBASE_PROJECT_ID        Firebase Hosting 项目 ID（Web 部署）
 #   iOS 签名（同 upload-pgyer）：
 #     IOS_P12_BASE64 / IOS_P12_PASSWORD / IOS_MOBILEPROVISION_BASE64 / IOS_TEAM_ID
 #
@@ -49,6 +51,11 @@ on:
         description: '构建桌面端（Windows/Linux/macOS）→ GitHub Releases'
         required: true
         default: false
+        type: boolean
+      build_web:
+        description: '构建 Web 并部署到 Firebase Hosting（海外，仅 overseas/both 渠道）'
+        required: true
+        default: true
         type: boolean
       tag_name:
         description: '预发布版本名（如 1.2.3-beta.1），同时用作 Git tag；留空自动用 beta-<提交SHA>'
@@ -93,6 +100,15 @@ jobs:
         with:
           submodules: recursive
 
+      # 释放 runner 上与本项目无关的预装组件，避免 Gradle 写缓存时磁盘耗尽导致
+      # 「Could not add entry ... to cache jarAnalysis.bin」失败。
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/chromium
+          sudo apt-get clean
+          df -h /
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -108,6 +124,13 @@ jobs:
 
       # 发布签名材料已入库（android/key.properties + upload-keystore.jks），
       # build.gradle.kts 检测到 key.properties 自动启用发布签名。
+
+      # 清理可能损坏的 Gradle Java 增量编译缓存，并关闭 daemon 避免本次构建并发写坏缓存。
+      - name: Clean Gradle compile cache
+        run: |
+          rm -rf ~/.gradle/caches/*/javaCompile ~/.gradle/caches/build-cache-1
+          mkdir -p ~/.gradle
+          echo 'org.gradle.daemon=false' >> ~/.gradle/gradle.properties
 
       - name: Install dependencies
         run: flutter pub get
@@ -408,6 +431,67 @@ jobs:
           name: desktop-${{ matrix.target }}
           path: artifacts/*
           retention-days: 30
+
+  # ============================================================
+  # Web：Flutter Web → Firebase Hosting（海外，仅 overseas/both）
+  # 构建与部署在同一 job 内完成，不再上传/下载 web 构建产物
+  # ============================================================
+  web:
+    name: Web Beta (Firebase Hosting)
+    runs-on: ubuntu-latest
+    if: ${{ inputs.build_web && (inputs.channel == 'overseas' || inputs.channel == 'both') }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+        working-directory: ${{ env.APP_DIR }}
+
+      - name: Build Web (Release)
+        run: |
+          # Firebase Hosting 部署在根路径，无需 base-href
+          flutter build web --release
+        working-directory: ${{ env.APP_DIR }}
+
+      - name: Trim web build
+        run: |
+          # 1) Web 端 cardlive 不渲染 3D（kIsWeb 分支），GLB 不会被请求；剔除超大 GLB
+          find ${{ env.APP_DIR }}/build/web -name "*.glb" -size +25M -delete
+          # 2) Web 端不支持残局 Puzzle（duelink_ai_edo / ocgcore_edo），剔除其资产
+          rm -rf ${{ env.APP_DIR }}/build/web/assets/packages/ocgcore_edo
+          echo "=== 清理后统计 ==="
+          echo "lua 文件数: $(find ${{ env.APP_DIR }}/build/web -name '*.lua' | wc -l)"
+          echo "总文件数: $(find ${{ env.APP_DIR }}/build/web -type f | wc -l)"
+          echo "GLB: $(find ${{ env.APP_DIR }}/build/web -name '*.glb' -exec du -h {} \;)"
+
+      - name: Deploy to Firebase Hosting
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_TOKEN:-}" ]; then
+            echo "::error::缺少 secret: FIREBASE_TOKEN（npm i -g firebase-tools && firebase login:ci 获取）"
+            exit 1
+          fi
+          if [ -z "${FIREBASE_PROJECT_ID:-}" ]; then
+            echo "::error::缺少 secret: FIREBASE_PROJECT_ID（Firebase 控制台 → 项目设置 → 项目 ID）"
+            exit 1
+          fi
+          cd "$APP_DIR"
+          # firebase.json 的 public 指向 build/web，rewrites 保证 SPA 路由回退到 index.html
+          npx -y firebase-tools@15.28.1 deploy --only hosting --project "${FIREBASE_PROJECT_ID}" --token "${FIREBASE_TOKEN}" --non-interactive
+          echo "::notice::Firebase Hosting 部署完成: https://${FIREBASE_PROJECT_ID}.web.app/"
 
   # ============================================================
   # Release：收集 Android / iOS / 桌面端产物 → 创建 GitHub Release

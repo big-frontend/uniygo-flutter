@@ -38,7 +38,7 @@
 
 | 渠道 | 触发方式 | Android | iOS / iPadOS | 桌面端 | Web |
 |---|---|---|---|---|---|
-| 正式 | tag (`v*`) | Google Play + 国内 8 家商店 + GitHub Release | App Store + GitHub Release | 各商店 + GitHub Release | Cloudflare Pages |
-| 内测 | 手动 beta-release | 蒲公英（国内）/ Firebase（海外）+ GitHub Release | 蒲公英 / Firebase + GitHub Release | GitHub Release（预发布） | — |
+| 正式 | tag (`v*`) | Google Play + 国内 8 家商店 + GitHub Release | App Store + GitHub Release | 各商店 + GitHub Release | Cloudflare Workers（国内） |
+| 内测 | 手动 beta-release | 蒲公英（国内）/ Firebase（海外）+ GitHub Release | 蒲公英 / Firebase + GitHub Release | GitHub Release（预发布） | Firebase Hosting（海外） |
 
 国内 Android 商店（华为 / 小米 / OPPO / vivo / 荣耀 / 应用宝 / 360 / 百度）由于无统一开放上传 API，需人工上传到各开放平台后台。

@@ -4,8 +4,8 @@ name: Deploy MkDocs Beta Site
 # 部署前会用 gh CLI 拉取最新的预发布版本及资产，注入 docs/beta/index.md。
 #
 # 注意：本 workflow 部署到 GitHub Pages 站点。
-# Flutter Web 应用已改由 deploy-web.yml 部署到 Cloudflare + Firebase，
-# 不再占用 GitHub Pages，两者互不冲突。
+# Flutter Web 应用已分别由 prod-release.yml / beta-release.yml 部署到
+# Cloudflare Workers（正式）/ Firebase Hosting（内测），不再占用 GitHub Pages，两者互不冲突。
 
 on:
   push:
