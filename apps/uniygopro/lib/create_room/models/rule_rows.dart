@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/room_rule_config.dart';
 import 'rule_row_spec.dart';
+import '../free/community_room_rules.dart' show koishiBanlistLabels;
 
 /// 规则面板共用的选项表（与设计稿一致）。
 const List<String> kRuleModes = ['单局', '三局两胜', '双打 2v2'];
@@ -36,26 +37,24 @@ int _indexOf(List<String> options, String value) {
 RuleRowSpec cardRuleRow(
   RoomRuleConfig v,
   ValueChanged<RoomRuleConfig> onChanged,
-) =>
-    RuleRowSpec(
-      key: 'rule',
-      label: '卡片允许',
-      options: kRuleCardRules,
-      selected: v.rule.clamp(0, kRuleCardRules.length - 1),
-      onSelected: (i) => onChanged(v.copyWith(rule: i)),
-    );
+) => RuleRowSpec(
+  key: 'rule',
+  label: '卡片允许',
+  options: kRuleCardRules,
+  selected: v.rule.clamp(0, kRuleCardRules.length - 1),
+  onSelected: (i) => onChanged(v.copyWith(rule: i)),
+);
 
 RuleRowSpec masterRuleRow(
   RoomRuleConfig v,
   ValueChanged<RoomRuleConfig> onChanged,
-) =>
-    RuleRowSpec(
-      key: 'master',
-      label: '大师规则',
-      options: kRuleMasterRules,
-      selected: v.master.clamp(0, kRuleMasterRules.length - 1),
-      onSelected: (i) => onChanged(v.copyWith(master: i)),
-    );
+) => RuleRowSpec(
+  key: 'master',
+  label: '大师规则',
+  options: kRuleMasterRules,
+  selected: v.master.clamp(0, kRuleMasterRules.length - 1),
+  onSelected: (i) => onChanged(v.copyWith(master: i)),
+);
 
 RuleRowSpec lpRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
     RuleRowSpec(
@@ -63,7 +62,8 @@ RuleRowSpec lpRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
       label: '初始 LP',
       options: kRuleLps,
       selected: _indexOf(kRuleLps, v.lp.toString()),
-      onSelected: (i) => onChanged(v.copyWith(lp: int.tryParse(kRuleLps[i]) ?? 8000)),
+      onSelected: (i) =>
+          onChanged(v.copyWith(lp: int.tryParse(kRuleLps[i]) ?? 8000)),
     );
 
 RuleRowSpec handRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
@@ -72,7 +72,8 @@ RuleRowSpec handRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
       label: '初始手牌',
       options: kRuleHands,
       selected: _indexOf(kRuleHands, v.hand.toString()),
-      onSelected: (i) => onChanged(v.copyWith(hand: int.tryParse(kRuleHands[i]) ?? 5)),
+      onSelected: (i) =>
+          onChanged(v.copyWith(hand: int.tryParse(kRuleHands[i]) ?? 5)),
     );
 
 RuleRowSpec drawRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
@@ -81,7 +82,8 @@ RuleRowSpec drawRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
       label: '每回合抽卡',
       options: kRuleDraws,
       selected: _indexOf(kRuleDraws, v.draw.toString()),
-      onSelected: (i) => onChanged(v.copyWith(draw: int.tryParse(kRuleDraws[i]) ?? 1)),
+      onSelected: (i) =>
+          onChanged(v.copyWith(draw: int.tryParse(kRuleDraws[i]) ?? 1)),
     );
 
 RuleRowSpec timeRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
@@ -90,7 +92,8 @@ RuleRowSpec timeRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
       label: '每回合时限',
       options: kRuleTimes,
       selected: ruleTimeIndex(v.time),
-      onSelected: (i) => onChanged(v.copyWith(time: ruleTimeSeconds(kRuleTimes[i]))),
+      onSelected: (i) =>
+          onChanged(v.copyWith(time: ruleTimeSeconds(kRuleTimes[i]))),
     );
 
 RuleRowSpec banlistRow(
@@ -107,6 +110,16 @@ RuleRowSpec banlistRow(
   );
 }
 
+RuleRowSpec koishiBanlistRow(
+  RoomRuleConfig v,
+  ValueChanged<RoomRuleConfig> onChanged,
+) => RuleRowSpec(
+  key: 'banlist',
+  label: '禁限卡表',
+  options: koishiBanlistLabels,
+  selected: v.koishiNoBanlist ? 1 : 0,
+  onSelected: (index) => onChanged(v.copyWith(koishiNoBanlist: index == 1)),
+);
 
 RuleRowSpec modeRow(
   RoomRuleConfig v,
@@ -128,35 +141,33 @@ RuleRowSpec envRow(
   RoomRuleConfig v,
   ValueChanged<RoomRuleConfig> onChanged,
   List<String> names,
-) =>
-    RuleRowSpec(
-      key: 'env',
-      label: '环境',
-      options: names,
-      selected: names.isEmpty ? 0 : v.env.clamp(0, names.length - 1),
-      onSelected: (i) => onChanged(v.copyWith(env: i)),
-    );
+) => RuleRowSpec(
+  key: 'env',
+  label: '环境',
+  options: names,
+  selected: names.isEmpty ? 0 : v.env.clamp(0, names.length - 1),
+  onSelected: (i) => onChanged(v.copyWith(env: i)),
+);
 
 RuleRowSpec serverRow(List<String> names, int env) => RuleRowSpec(
-      key: 'server',
-      label: '服务器',
-      options: [
-        if (names.isNotEmpty) names[env.clamp(0, names.length - 1)] else '—',
-      ],
-      selected: 0,
-    );
+  key: 'server',
+  label: '服务器',
+  options: [
+    if (names.isNotEmpty) names[env.clamp(0, names.length - 1)] else '—',
+  ],
+  selected: 0,
+);
 
 /// 大师规则 / LP / 手牌 / 抽卡 / 时限（三个页签通用）。
 List<RuleRowSpec> baseRuleRows(
   RoomRuleConfig v,
   ValueChanged<RoomRuleConfig> onChanged, {
   bool includeCardRule = true,
-}) =>
-    [
-      if (includeCardRule) cardRuleRow(v, onChanged),
-      masterRuleRow(v, onChanged),
-      lpRow(v, onChanged),
-      handRow(v, onChanged),
-      drawRow(v, onChanged),
-      timeRow(v, onChanged),
-    ];
+}) => [
+  if (includeCardRule) cardRuleRow(v, onChanged),
+  masterRuleRow(v, onChanged),
+  lpRow(v, onChanged),
+  handRow(v, onChanged),
+  drawRow(v, onChanged),
+  timeRow(v, onChanged),
+];

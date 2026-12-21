@@ -76,6 +76,7 @@ class Room233Password {
     int drawCount = 1,
     bool noCheckDeck = false,
     bool noShuffleDeck = false,
+    List<String> additionalRules = const [],
   }) {
     final tokens = _buildTokens((
       mode: mode,
@@ -89,6 +90,7 @@ class Room233Password {
       noShuffleDeck: noShuffleDeck,
       lfTableIndex: lfTableIndex,
     ));
+    tokens.addAll(additionalRules);
     final name = roomName.trim();
     if (tokens.isEmpty) {
       return _clip(name, _maxRoomStringLength);
@@ -115,6 +117,7 @@ class Room233Password {
     int drawCount = 1,
     bool noCheckDeck = false,
     bool noShuffleDeck = false,
+    List<String> additionalRules = const [],
   }) {
     final tokens = _buildTokens((
       mode: mode,
@@ -128,6 +131,7 @@ class Room233Password {
       noShuffleDeck: noShuffleDeck,
       lfTableIndex: lfTableIndex,
     ));
+    tokens.addAll(additionalRules);
     return tokens.isEmpty ? _aiPrefix : _aiPrefix + ',' + tokens.join(',');
   }
 

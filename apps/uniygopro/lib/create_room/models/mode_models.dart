@@ -267,7 +267,7 @@ abstract final class DuelModes {
     DuelModeEntry(
       id: 'free-koishi',
       title: 'Koishi 通用环境',
-      subtitle: '加入公共房 · 无需登录',
+      subtitle: '可建房 · 无需登录',
       rightText: '默认',
       action: DuelModeAction.freeRoom,
       environment: DuelEnvironment.koishi,
@@ -276,7 +276,7 @@ abstract final class DuelModes {
       configSubtitle: '选择环境后加入或自建房间',
       rows: [
         ModeDetailRow('默认环境', 'koishi.momobako.com:7211'),
-        ModeDetailRow('可建房', 'mycard · mercury233'),
+        ModeDetailRow('可建房', 'Koishi · mycard · mercury233'),
         ModeDetailRow('登录', '游客可加入公共房'),
       ],
       note: '房间参数走 RoomOptions：赛制 / 初始 LP / 手牌 / 回合时限',

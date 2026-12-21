@@ -27,7 +27,7 @@ Future<void> initDatabase(String dbPath) async {
   console.log('Checking database file at $dbPath');
   if (!await databaseFactory.databaseExists(dbPath)) {
     ByteData data = await rootBundle.load(
-      'packages/ygo_card_mycard/assets/$dbPath',
+      'packages/resource_card_mycard/assets/$dbPath',
     );
     await databaseFactory.writeDatabaseBytes(
       dbPath,

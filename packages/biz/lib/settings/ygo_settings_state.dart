@@ -1,5 +1,6 @@
 import 'ai_settings.dart';
 import 'duel_room_renderer.dart';
+import 'duel_server.dart';
 
 /// 决斗相关的全局设置项（跨对局持久化）。
 ///
@@ -22,6 +23,7 @@ class YgoSettingsState {
     this.aiServer233 = true,
     this.aiModel = AiModel.onDevice,
     this.duelRoomRenderer = DuelRoomRenderer.room2d,
+    this.duelServer = DuelServerPreference.mercury233,
   });
 
   /// 连锁 1 也显示连锁叠层动画（默认只显示 2 张及以上）。
@@ -62,6 +64,9 @@ class YgoSettingsState {
   /// 决斗房渲染实现（2D / 3D）。
   final DuelRoomRenderer duelRoomRenderer;
 
+  final DuelServerPreference duelServer;
+  DuelServerPreference get effectiveDuelServer => duelServer.effectiveFor();
+
   AiSettings get aiSettings =>
       AiSettings(useServer233: aiServer233, model: aiModel);
 
@@ -80,6 +85,7 @@ class YgoSettingsState {
     bool? aiServer233,
     AiModel? aiModel,
     DuelRoomRenderer? duelRoomRenderer,
+    DuelServerPreference? duelServer,
   }) {
     return YgoSettingsState(
       showChain1Animation: showChain1Animation ?? this.showChain1Animation,
@@ -96,6 +102,7 @@ class YgoSettingsState {
       aiServer233: aiServer233 ?? this.aiServer233,
       aiModel: aiModel ?? this.aiModel,
       duelRoomRenderer: duelRoomRenderer ?? this.duelRoomRenderer,
+      duelServer: duelServer ?? this.duelServer,
     );
   }
 
@@ -113,7 +120,8 @@ class YgoSettingsState {
       other.soundEnabled == soundEnabled &&
       other.aiServer233 == aiServer233 &&
       other.aiModel == aiModel &&
-      other.duelRoomRenderer == duelRoomRenderer;
+      other.duelRoomRenderer == duelRoomRenderer &&
+      other.duelServer == duelServer;
 
   @override
   int get hashCode => Object.hash(
@@ -129,5 +137,6 @@ class YgoSettingsState {
     aiServer233,
     aiModel,
     duelRoomRenderer,
+    duelServer,
   );
 }

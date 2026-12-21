@@ -107,6 +107,7 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
     notifier.setAiServer233(false);
     notifier.setAiModel(AiModel.onDevice);
     notifier.setDuelRoomRenderer(DuelRoomRenderer.room2d);
+    notifier.setDuelServer(YgoSettingsState.defaults.duelServer);
     await applyFullscreenSetting(true);
     if (!mounted) return;
     _toast('已恢复默认设置');
@@ -338,6 +339,20 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _sectionLabel('联机服务器'),
+              if (kIsWeb)
+                _sectionLabel('Koishi（Web 固定）')
+              else
+                _chipRow(
+                  '对战服务器',
+                  const ['Koishi', 'mercury233'],
+                  settings.duelServer.index,
+                  (index) => notifier.setDuelServer(
+                    DuelServerPreference.values[index],
+                  ),
+                  width: 100,
+                ),
+              _hDivider(),
               _sectionLabel('等候厅'),
               _switchRow('自动猜拳', settings.autoHand, notifier.setAutoHand),
               _hDivider(),
@@ -643,10 +658,17 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
       _aiOption(160, 83, 172, '本地 AI', local, () {
         notifier.setAiServer233(false);
       }),
-      _aiOption(340, 83, 278, '233 服 AI（远端）', !local, () {
-        notifier.setAiServer233(true);
-      }),
-      _note(121, '本地 AI 离线运行；233 服 AI 需联网，无需选择推理模型'),
+      _aiOption(
+        340,
+        83,
+        278,
+        '${settings.effectiveDuelServer.label} AI（远端）',
+        !local,
+        () {
+          notifier.setAiServer233(true);
+        },
+      ),
+      _note(121, '本地 AI 离线运行；服务器 AI 需联网，使用所选对战服务器'),
       _divider(145),
       if (local) ...[
         _label('推理模型', 155),
@@ -681,7 +703,7 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
           top: 243,
           width: 458,
           child: Text(
-            '选择「233 服 AI」时无需选择推理模型，模型由服务端决定',
+            '服务器 AI 无需选择推理模型，模型由服务端决定',
             style: DuelType.sans(8.5, color: DuelColors.accent),
           ),
         ),

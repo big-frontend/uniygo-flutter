@@ -3,6 +3,7 @@ library;
 
 import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/route.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:duelink_ai_edo/duelink_puzzle.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ygo_settings/theme/duel_sound.dart';
 import '../../config/route.dart';
 import '../../config/servers.dart';
-import '../../util/start_util.dart';
 import '../models/mode_models.dart';
 import '../widgets/floating_cards.dart';
 import '../widgets/mode_rail.dart';
@@ -22,14 +22,14 @@ import '../widgets/room_rule_panel.dart';
 import 'puzzle_panel.dart';
 import 'ai_duel_launch.dart';
 
-class TrainTab extends StatefulWidget {
+class TrainTab extends ConsumerStatefulWidget {
   const TrainTab({super.key});
 
   @override
-  State<TrainTab> createState() => _TrainTabState();
+  ConsumerState<TrainTab> createState() => _TrainTabState();
 }
 
-class _TrainTabState extends State<TrainTab> {
+class _TrainTabState extends ConsumerState<TrainTab> {
   late final DuelModeTab _tab = DuelModes.tabs[2];
 
   int _selected = DuelModes.tabs[2].defaultIndex;
@@ -48,7 +48,10 @@ class _TrainTabState extends State<TrainTab> {
     final index = _tab.entries.indexWhere((e) => identical(e, current));
     if (index >= 0) _selected = index;
     // 默认选「无禁限」（下拉最后一项）。
-    _config = _config.copyWith(banlist: BanlistUtil.noBanlistIndex);
+    _config = _config.copyWith(
+      banlist: BanlistUtil.noBanlistIndex,
+      koishiNoBanlist: true,
+    );
   }
 
   void _selectEntry(int index) {
@@ -56,7 +59,10 @@ class _TrainTabState extends State<TrainTab> {
     DuelSounds.tabSwitch();
     setState(() {
       _selected = index;
-      _config = RoomRuleConfig(banlist: BanlistUtil.noBanlistIndex);
+      _config = RoomRuleConfig(
+        banlist: BanlistUtil.noBanlistIndex,
+        koishiNoBanlist: true,
+      );
     });
     ModeSelection.instance.select(_entry);
   }
@@ -87,6 +93,10 @@ class _TrainTabState extends State<TrainTab> {
 
   @override
   Widget build(BuildContext context) {
+    final settings = ref.watch(ygoSettingsProvider);
+    final koishiAi =
+        settings.aiServer233 &&
+        settings.effectiveDuelServer == DuelServerPreference.koishi;
     return Stack(
       children: [
         ModeRail(
@@ -102,7 +112,10 @@ class _TrainTabState extends State<TrainTab> {
             _ => '敬请期待',
           },
           info: switch (_entry.id) {
-            'practice-ai' => '本地人机 · 无需联网',
+            'practice-ai' =>
+              settings.aiServer233
+                  ? '${settings.effectiveDuelServer.label} · 在线人机'
+                  : '本地人机 · 无需联网',
             'practice-puzzle' => '固定局面 · 一回合',
             _ => '教学关卡 · 开发中',
           },
@@ -118,11 +131,14 @@ class _TrainTabState extends State<TrainTab> {
           rows: [
             modeRow(_config, (v) => setState(() => _config = v)),
             ...baseRuleRows(_config, (v) => setState(() => _config = v)),
-            banlistRow(
-              _config,
-              (v) => setState(() => _config = v),
-              BanlistUtil.getMercury233Labels(),
-            ),
+            if (koishiAi)
+              koishiBanlistRow(_config, (v) => setState(() => _config = v))
+            else
+              banlistRow(
+                _config,
+                (v) => setState(() => _config = v),
+                BanlistUtil.getMercury233Labels(),
+              ),
           ],
           checks: [
             RuleCheckSpec(

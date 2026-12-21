@@ -9,6 +9,8 @@ import 'package:biz/route.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'community_room_rules.dart';
 
 import 'package:account/account.dart' show requireMyCardAccount;
 import '../../config/route.dart';
@@ -23,12 +25,13 @@ String randomRoomCode() {
   return List.generate(6, (_) => rnd.nextInt(10)).join();
 }
 
-/// 圆盘动作：按环境建房（Koishi 不能建房，退化为加入公共房）。
+/// 按所选环境建立房间，社区服使用完整房间串作为邀请凭证。
 Future<void> createFreeRoom(
   BuildContext context, {
   required DuelEnvironment env,
   required RoomRuleConfig config,
 }) async {
+  if (kIsWeb && env == DuelEnvironment.mercury233) env = DuelEnvironment.koishi;
   if (env == DuelEnvironment.mycard) {
     final account = await requireMyCardAccount(
       context,
@@ -40,6 +43,7 @@ Future<void> createFreeRoom(
       context,
       listen: false,
     ).read(myCardAccountProvider.notifier).fetchU16Secret();
+    if (!context.mounted) return;
     final externalId = account.externalId != 0
         ? account.externalId
         : account.id;
@@ -63,34 +67,35 @@ Future<void> createFreeRoom(
     return;
   }
 
-  if (env == DuelEnvironment.mercury233) {
-    // 233 的进房凭证是「token#房间名」明文房间串：房间列表不公开、同串即同房，
+  if (env == DuelEnvironment.mercury233 || env == DuelEnvironment.koishi) {
+    // 社区服的进房凭证是「token#房间名」明文房间串：同串即同房，
     // 因此房间名必须随机，避免两间规则相同的房撞成同一间。
     final modeLabel = switch (config.mode) {
       0 => '单局',
       1 => 'BO3',
       _ => '2v2',
     };
-    // 房间串总长上限 20：房间名用「模式-6位随机」，唯一且够短。
-    final roomString = Room233Password.encodeRoomPassword(
-      roomName: '$modeLabel-${randomRoomCode()}',
-      // 233 卡表序号（>0 → LFn，0 → NF，-1 → 不写）。
-      lfTableIndex: BanlistUtil.mercury233IndexAt(config.banlist),
-      mode: config.mode, // 0=单局 / 1=三局两胜 / 2=双打
-      duelRule: config.duelRuleValue,
-      rule: config.rule,
-      timeLimit: config.timeLimitValue,
-      startLp: config.startLpValue,
-      startHand: config.startHandValue,
-      drawCount: config.drawCountValue,
-      noCheckDeck: config.noCheck,
-      noShuffleDeck: config.noShuffle,
-    );
+    // 房间串总长上限 20：房间名用「6位随机-模式」。
+    final String roomString;
+    try {
+      roomString = communityRoomPassword(
+        env,
+        config,
+        // 随机部分放在最前，协议截短房间名时不会只剩相同的模式前缀。
+        roomName: '${randomRoomCode()}-$modeLabel',
+        lfTableIndex: env == DuelEnvironment.mercury233
+            ? BanlistUtil.mercury233IndexAt(config.banlist)
+            : -1,
+      );
+    } on ArgumentError catch (error) {
+      if (context.mounted) showSnackBar(context, '${error.message}');
+      return;
+    }
     // encodeRoomPassword 会自动截断房间名以满足 20 字符上限；
     // 返回空串说明 token 本身已占满上限，只能提示精简规则。
     if (roomString.isEmpty) {
       if (context.mounted) {
-        showSnackBar(context, '当前规则选项过多，无法生成 233 房间串');
+        showSnackBar(context, '当前规则选项过多，请精简后创建房间');
       }
       return;
     }
@@ -131,8 +136,7 @@ Future<void> createFreeRoom(
     return;
   }
 
-  // Koishi 只能加入公共房，建房动作退化为加入。
-  if (context.mounted) showSnackBar(context, 'Koishi 通用环境只能加入公共房');
+  if (context.mounted) showSnackBar(context, '该环境暂不支持创建房间');
 }
 
 /// 加入房间：Koishi 直接用密码；MyCard 用房间号 + u16Secret 编码；233 用房间串。
@@ -142,6 +146,10 @@ Future<void> joinFreeRoom(
   String roomId = '',
   String password = '',
 }) async {
+  if (kIsWeb && env.schema == 'tcp') {
+    showSnackBar(context, '此房间使用 TCP 服务器，请通过原生客户端加入');
+    return;
+  }
   var pass = password;
   String? username;
 
@@ -156,6 +164,7 @@ Future<void> joinFreeRoom(
       context,
       listen: false,
     ).read(myCardAccountProvider.notifier).fetchU16Secret();
+    if (!context.mounted) return;
     username = account.username;
     pass = MyCardRoomPassword.encodeJoin(
       roomId: roomId,
@@ -175,7 +184,11 @@ Future<void> joinFreeRoom(
     pass,
     username,
     // MyCard 私密房用用户输入的房间号；公开房（含 408）随机生成一个用于邀请展示。
-    roomId: roomId.isNotEmpty ? roomId : randomRoomCode(),
+    roomId: roomId.isNotEmpty
+        ? roomId
+        : env.usesRoomStringDsl
+        ? pass
+        : randomRoomCode(),
   );
 }
 

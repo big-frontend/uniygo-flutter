@@ -2,6 +2,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
+import '../util/banlist_util.dart';
 
 import '../../config/servers.dart';
 import 'package:ygo_settings/theme/duel_sound.dart';
@@ -13,21 +17,23 @@ import '../models/rule_rows.dart';
 import '../widgets/room_rule_panel.dart';
 import 'free_room_launch.dart';
 
-class FreeTab extends StatefulWidget {
+class FreeTab extends ConsumerStatefulWidget {
   const FreeTab({super.key});
 
   @override
-  State<FreeTab> createState() => _FreeTabState();
+  ConsumerState<FreeTab> createState() => _FreeTabState();
 }
 
-class _FreeTabState extends State<FreeTab> {
+class _FreeTabState extends ConsumerState<FreeTab> {
   late final DuelModeTab _tab = DuelModes.tabs[3];
 
   int _selected = DuelModes.tabs[3].defaultIndex;
   RoomRuleConfig _config = const RoomRuleConfig(mode: 0);
   bool _busy = false;
 
-  DuelModeEntry get _entry => _tab.entries[_selected];
+  List<DuelModeEntry> get _entries =>
+      kIsWeb ? _tab.entries.take(2).toList() : _tab.entries;
+  DuelModeEntry get _entry => _entries[_selected];
   DuelEnvironment get _env => _environmentOf(_config.env);
 
   @override
@@ -35,7 +41,12 @@ class _FreeTabState extends State<FreeTab> {
     super.initState();
     final current = ModeSelection.instance.current;
     final index = _tab.entries.indexWhere((e) => identical(e, current));
-    if (index >= 0) _selected = index;
+    _selected = index == 1
+        ? 1
+        : (ref.read(ygoSettingsProvider).effectiveDuelServer ==
+                  DuelServerPreference.koishi
+              ? 0
+              : 2);
     _config = RoomRuleConfig(env: _selected, mode: 0);
   }
 
@@ -55,6 +66,15 @@ class _FreeTabState extends State<FreeTab> {
       _selected = index;
       _config = _config.copyWith(env: index);
     });
+    if (index != 1) {
+      ref
+          .read(ygoSettingsProvider.notifier)
+          .setDuelServer(
+            index == 0
+                ? DuelServerPreference.koishi
+                : DuelServerPreference.mercury233,
+          );
+    }
     ModeSelection.instance.select(_entry);
   }
 
@@ -78,10 +98,21 @@ class _FreeTabState extends State<FreeTab> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      ygoSettingsProvider.select((settings) => settings.effectiveDuelServer),
+      (_, server) {
+        if (_selected == 1) return;
+        setState(() {
+          _selected = server == DuelServerPreference.koishi ? 0 : 2;
+          _config = _config.copyWith(env: _selected);
+        });
+        ModeSelection.instance.select(_entry);
+      },
+    );
     return Stack(
       children: [
         FreeEnvRail(
-          entries: _tab.entries,
+          entries: _entries,
           selected: _selected,
           onSelect: _selectEntry,
         ),
@@ -106,6 +137,14 @@ class _FreeTabState extends State<FreeTab> {
               (v) => _applyConfig(v),
               includeCardRule: false,
             ),
+            if (_env == DuelEnvironment.koishi)
+              koishiBanlistRow(_config, _applyConfig)
+            else if (_env == DuelEnvironment.mercury233)
+              banlistRow(
+                _config,
+                _applyConfig,
+                BanlistUtil.getMercury233Labels(),
+              ),
           ],
           checks: [
             RuleCheckSpec(
@@ -122,11 +161,10 @@ class _FreeTabState extends State<FreeTab> {
             ),
           ],
           collapsed: _config.collapsed,
-          onToggleCollapsed: () => _applyConfig(
-            _config.copyWith(collapsed: !_config.collapsed),
-          ),
-          checksTop: 180,
-          height: 204,
+          onToggleCollapsed: () =>
+              _applyConfig(_config.copyWith(collapsed: !_config.collapsed)),
+          checksTop: _env == DuelEnvironment.mycard ? 180 : 204,
+          height: _env == DuelEnvironment.mycard ? 204 : 228,
         ),
       ],
     );

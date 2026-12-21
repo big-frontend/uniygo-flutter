@@ -8,6 +8,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../config/route.dart';
@@ -23,17 +25,17 @@ import 'match/match_tab.dart';
 import 'models/mode_models.dart';
 import 'train/train_tab.dart';
 
-class CreateRoomPage extends StatefulWidget {
+class CreateRoomPage extends ConsumerStatefulWidget {
   const CreateRoomPage({super.key, this.autoStart = false});
 
   /// 从主页「开始匹配」进入时自动开始匹配。
   final bool autoStart;
 
   @override
-  State<CreateRoomPage> createState() => _CreateRoomPageState();
+  ConsumerState<CreateRoomPage> createState() => _CreateRoomPageState();
 }
 
-class _CreateRoomPageState extends State<CreateRoomPage>
+class _CreateRoomPageState extends ConsumerState<CreateRoomPage>
     with SingleTickerProviderStateMixin {
   static const List<String> _labels = ['匹配', '好友对战', '练习', '自由房间'];
 
@@ -67,11 +69,15 @@ class _CreateRoomPageState extends State<CreateRoomPage>
     super.dispose();
   }
 
-  /// 扫码/邀码加入的兜底环境：邀请二维码带服务器地址时用不到它；
-  /// 老二维码（只有 room）退回当前模式的环境，仍未定时按 233 处理
-  /// （233 房间串是唯一自解释的邀码）。
-  DuelEnvironment get _joinFallbackEnv =>
-      ModeSelection.instance.current.environment ?? DuelEnvironment.mercury233;
+  /// 带地址的邀请使用房主服务器；裸房间串使用设置里的社区服务器。
+  DuelEnvironment get _joinFallbackEnv {
+    final server = ref.watch(ygoSettingsProvider).duelServer;
+    final current = ModeSelection.instance.current.environment;
+    return current == DuelEnvironment.mycard ||
+            current == DuelEnvironment.env408
+        ? current!
+        : communityEnvironment(server);
+  }
 
   void _back() {
     DuelSounds.pageTransition();

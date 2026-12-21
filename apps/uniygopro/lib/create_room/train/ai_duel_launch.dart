@@ -10,6 +10,8 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../config/route.dart';
+import '../../util/snack_bar_util.dart';
+import '../free/community_room_rules.dart';
 import '../../config/servers.dart';
 import '../util/banlist_util.dart';
 import '../models/room_rule_config.dart';
@@ -28,39 +30,61 @@ Map<String, String> aiQueryOf(RoomRuleConfig config, {int agent = 0}) => {
   'agent': agent.toString(),
 };
 
-/// 人机对决：按设置页的 AI 偏好开局（本地引擎 / 233 服 AI）。
+/// 人机对决：按设置页的 AI 偏好开局（本地引擎 / 所选社区服 AI）。
 Future<void> startAiDuel(BuildContext context, RoomRuleConfig config) async {
   final container = ProviderScope.containerOf(context, listen: false);
   await container.read(ygoSettingsProvider.notifier).ensureLoaded();
   if (!context.mounted) return;
   final settings = container.read(ygoSettingsProvider);
-  final useServer233 = settings.aiServer233;
+  final useRemote = settings.aiServer233;
   final ai = settings.aiSettings;
-  // 233 服 AI 的推理模型由服务端决定，agent 固定 -1。
-  final agent = useServer233 ? -1 : ai.agent;
-  final env = useServer233 ? DuelEnvironment.mercury233 : DuelEnvironment.ai;
+  // 远端 AI 的推理模型由服务端决定，agent 固定 -1。
+  final agent = useRemote ? -1 : ai.agent;
+  final env = useRemote
+      ? communityEnvironment(settings.duelServer)
+      : DuelEnvironment.ai;
   final base = Uri.tryParse('${env.schema}://${env.host}:${env.port}');
   final account = container.read(myCardAccountProvider);
   final username = account?.username.isNotEmpty == true
       ? account?.username
       : "Guest";
+  final String password;
+  try {
+    password = useRemote
+        ? communityRoomPassword(
+            env,
+            config,
+            roomName: '',
+            ai: true,
+            lfTableIndex: env == DuelEnvironment.mercury233
+                ? BanlistUtil.mercury233IndexAt(config.banlist)
+                : -1,
+          )
+        : Room233Password.encodeAiHostPassword(
+            mode: config.mode,
+            duelRule: config.duelRuleValue,
+            rule: config.rule,
+            timeLimit: config.timeLimitValue,
+            startLp: config.startLpValue,
+            startHand: config.startHandValue,
+            drawCount: config.drawCountValue,
+            noCheckDeck: config.noCheck,
+            noShuffleDeck: config.noShuffle,
+            lfTableIndex: BanlistUtil.mercury233IndexAt(config.banlist),
+          );
+  } on ArgumentError catch (error) {
+    if (context.mounted) showSnackBar(context, '${error.message}');
+    return;
+  }
+  if (password.isEmpty) {
+    if (context.mounted) showSnackBar(context, '当前规则选项过多，请精简后创建人机房间');
+    return;
+  }
   context.go(
     Routes.duelRoom,
     extra: <String, Object?>{
       'uri': base?.replace(queryParameters: aiQueryOf(config, agent: agent)),
-      'serverPassword': Room233Password.encodeAiHostPassword(
-        // 233 卡表序号（>0 → LFn，0 → NF，-1 → 不写）。
-        lfTableIndex: BanlistUtil.mercury233IndexAt(config.banlist),
-        mode: config.mode, // 0=单局 / 1=三局两胜 / 2=双打
-        duelRule: config.duelRuleValue,
-        rule: config.rule,
-        timeLimit: config.timeLimitValue,
-        startLp: config.startLpValue,
-        startHand: config.startHandValue,
-        drawCount: config.drawCountValue,
-        noCheckDeck: config.noCheck,
-        noShuffleDeck: config.noShuffle,
-      ),
+      'serverPassword': password,
       'username': username,
       // 人机房间：等待室底栏据此提供「呼叫 AI」（发 /ai 让 AI 入座）。
       'aiRoom': true,

@@ -78,6 +78,7 @@ void main() {
 
   testWidgets('主页：新版页签 / 匹配条 / 设置弹窗与退出账号', (tester) async {
     SharedPreferences.setMockInitialValues({
+      'home_settings.ai_server_233': false,
       'mycard_account': jsonEncode({
         'id': 42,
         'username': 'kaiba',
@@ -163,10 +164,10 @@ void main() {
     expect(find.text('端侧模型'), findsOneWidget);
     expect(find.text('远端模型'), findsOneWidget);
 
-    await tester.tap(find.text('233 服 AI（远端）'));
+    await tester.tap(find.text('mercury233 AI（远端）'));
     await tester.pumpAndSettle();
     expect(find.text('推理模型'), findsNothing);
-    expect(find.text('选择「233 服 AI」时无需选择推理模型，模型由服务端决定'), findsOneWidget);
+    expect(find.text('服务器 AI 无需选择推理模型，模型由服务端决定'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // 退出账号只在「账号」页签提供，切回去再点。

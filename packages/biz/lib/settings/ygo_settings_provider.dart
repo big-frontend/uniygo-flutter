@@ -1,13 +1,16 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../ygo_sound_service.dart';
 import 'ai_settings.dart';
 import 'duel_room_renderer.dart';
+import 'duel_server.dart';
 import 'ygo_settings_state.dart';
 
 export 'ai_settings.dart';
 export 'duel_room_renderer.dart';
+export 'duel_server.dart';
 export 'ygo_settings_state.dart';
 
 part 'ygo_settings_provider.g.dart';
@@ -24,6 +27,7 @@ const _kSound = 'home_settings.sound_enabled';
 const _kAiServer233 = 'home_settings.ai_server_233';
 const _kAiModel = 'home_settings.ai_model';
 const _kRenderer = 'duel_room_renderer';
+const _kServer = 'duel_settings.server';
 
 /// 全局设置状态，带 SharedPreferences 持久化。
 ///
@@ -70,6 +74,9 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
       duelRoomRenderer:
           DuelRoomRenderer.values.asNameMap()[prefs.getString(_kRenderer)] ??
           state.duelRoomRenderer,
+      duelServer:
+          DuelServerPreference.values.asNameMap()[prefs.getString(_kServer)] ??
+          state.duelServer,
     );
   }
 
@@ -132,6 +139,12 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
   void setDuelRoomRenderer(DuelRoomRenderer value) {
     state = state.copyWith(duelRoomRenderer: value);
     _persistString(_kRenderer, value.name);
+  }
+
+  void setDuelServer(DuelServerPreference value) {
+    if (kIsWeb) return;
+    state = state.copyWith(duelServer: value);
+    _persistString(_kServer, value.name);
   }
 
   Future<void> _persistBool(String key, bool value) async {

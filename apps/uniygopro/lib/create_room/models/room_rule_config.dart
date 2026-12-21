@@ -20,6 +20,7 @@ class RoomRuleConfig {
     this.noCheck = false,
     this.noShuffle = false,
     this.autoDeath = false,
+    this.koishiNoBanlist = false,
   });
 
   final bool collapsed;
@@ -41,6 +42,7 @@ class RoomRuleConfig {
   final bool noCheck;
   final bool noShuffle;
   final bool autoDeath;
+  final bool koishiNoBanlist;
 
   // ── 协议数值（编解码用）────────────────────────────────────────
 
@@ -73,6 +75,7 @@ class RoomRuleConfig {
     bool? noCheck,
     bool? noShuffle,
     bool? autoDeath,
+    bool? koishiNoBanlist,
   }) {
     return RoomRuleConfig(
       collapsed: collapsed ?? this.collapsed,
@@ -88,37 +91,40 @@ class RoomRuleConfig {
       noCheck: noCheck ?? this.noCheck,
       noShuffle: noShuffle ?? this.noShuffle,
       autoDeath: autoDeath ?? this.autoDeath,
+      koishiNoBanlist: koishiNoBanlist ?? this.koishiNoBanlist,
     );
   }
 
   /// 持久化用（不含 [collapsed] 这类纯 UI 状态）。
   Map<String, dynamic> toJson() => {
-        'mode': mode,
-        'env': env,
-        'rule': rule,
-        'master': master,
-        'lp': lp,
-        'hand': hand,
-        'draw': draw,
-        'time': time,
-        'banlist': banlist,
-        'noCheck': noCheck,
-        'noShuffle': noShuffle,
-        'autoDeath': autoDeath,
-      };
+    'mode': mode,
+    'env': env,
+    'rule': rule,
+    'master': master,
+    'lp': lp,
+    'hand': hand,
+    'draw': draw,
+    'time': time,
+    'banlist': banlist,
+    'noCheck': noCheck,
+    'noShuffle': noShuffle,
+    'autoDeath': autoDeath,
+    'koishiNoBanlist': koishiNoBanlist,
+  };
 
   factory RoomRuleConfig.fromJson(Map<String, dynamic> json) => RoomRuleConfig(
-        mode: (json['mode'] ?? 0) as int,
-        env: (json['env'] ?? 0) as int,
-        rule: (json['rule'] ?? 0) as int,
-        master: (json['master'] ?? 0) as int,
-        lp: (json['lp'] ?? 1) as int,
-        hand: (json['hand'] ?? 1) as int,
-        draw: (json['draw'] ?? 0) as int,
-        time: (json['time'] ?? 2) as int,
-        banlist: (json['banlist'] ?? 0) as int,
-        noCheck: (json['noCheck'] ?? false) as bool,
-        noShuffle: (json['noShuffle'] ?? false) as bool,
-        autoDeath: (json['autoDeath'] ?? false) as bool,
-      );
+    mode: (json['mode'] ?? 0) as int,
+    env: (json['env'] ?? 0) as int,
+    rule: (json['rule'] ?? 0) as int,
+    master: (json['master'] ?? 0) as int,
+    lp: (json['lp'] ?? 1) as int,
+    hand: (json['hand'] ?? 1) as int,
+    draw: (json['draw'] ?? 0) as int,
+    time: (json['time'] ?? 2) as int,
+    banlist: (json['banlist'] ?? 0) as int,
+    noCheck: (json['noCheck'] ?? false) as bool,
+    noShuffle: (json['noShuffle'] ?? false) as bool,
+    autoDeath: (json['autoDeath'] ?? false) as bool,
+    koishiNoBanlist: (json['koishiNoBanlist'] ?? false) as bool,
+  );
 }

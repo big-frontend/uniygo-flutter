@@ -2,6 +2,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 
 import 'package:duel_room3/util/invite/duel_invite.dart';
 import 'package:duel_room3/util/invite/qr_scan_dialog.dart';
@@ -13,21 +16,25 @@ import '../../config/servers.dart';
 import '../../util/snack_bar_util.dart';
 import '../free/free_room_launch.dart';
 
-/// 从邀请信息推断进房环境：
-/// - 233 房间串（含 `#`）固定是 mercury233；
-/// - 二维码带了房主服务器地址时按 host/port 精确匹配；
-/// - 都没有则退回当前页签选中的环境（仅限可用邀请码加入的四种）。
+/// 邀请里的服务器地址优先；裸房间串跟随当前社区服务器设置。
 DuelEnvironment? resolveJoinEnvironment(
   DuelInvite invite,
-  DuelEnvironment fallback,
-) {
-  if (invite.roomId.contains('#')) return DuelEnvironment.mercury233;
-  final host = invite.host;
-  final port = invite.port;
-  if (host != null && port != null) {
+  DuelEnvironment fallback, {
+  DuelEnvironment community = DuelEnvironment.mercury233,
+  bool isWeb = kIsWeb,
+}) {
+  if (invite.hasServerHint) {
     for (final env in DuelEnvironment.values) {
-      if (env.host == host && env.port == port) return env;
+      if (env.host == invite.host && env.port == invite.port) {
+        return isWeb && env.schema == 'tcp' ? null : env;
+      }
     }
+    return null;
+  }
+  if (isWeb && community.schema == 'tcp') community = DuelEnvironment.koishi;
+  if (isWeb && fallback.schema == 'tcp') fallback = DuelEnvironment.koishi;
+  if (invite.roomId.contains('#')) {
+    return fallback.usesRoomStringDsl ? fallback : community;
   }
   return switch (fallback) {
     DuelEnvironment.koishi ||
@@ -49,14 +56,20 @@ Future<void> joinRoomByInviteText(
     showSnackBar(context, '邀请码无法识别');
     return;
   }
-  final env = resolveJoinEnvironment(invite, fallback);
+  final container = ProviderScope.containerOf(context, listen: false);
+  await container.read(ygoSettingsProvider.notifier).ensureLoaded();
+  if (!context.mounted) return;
+  final community = communityEnvironment(
+    container.read(ygoSettingsProvider).duelServer,
+  );
+  final effectiveFallback = fallback.usesRoomStringDsl ? community : fallback;
+  final env = resolveJoinEnvironment(
+    invite,
+    effectiveFallback,
+    community: community,
+  );
   if (env == null) {
-    showSnackBar(context, '该环境不支持用邀请码加入');
-    return;
-  }
-  if (env == DuelEnvironment.koishi) {
-    // Koishi 公共房没有"房主邀请"概念，密码由服务端分配，无法用邀码拉人。
-    showSnackBar(context, 'Koishi 公共房不支持邀请码加入');
+    showSnackBar(context, kIsWeb ? '此邀请的服务器不支持浏览器连接，请使用原生客户端' : '邀请码中的服务器暂不支持');
     return;
   }
   // MyCard 用房间 ID + u16Secret 现场编码；233/408 的房间串与邀码本身即密码。

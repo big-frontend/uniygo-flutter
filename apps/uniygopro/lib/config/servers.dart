@@ -23,6 +23,16 @@
 /// 账号登录（account_mycard；匹配用 u16Secret 时间轮换密钥）。
 library;
 
+import 'package:biz/settings/duel_server.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+DuelEnvironment communityEnvironment(
+  DuelServerPreference preference, {
+  bool isWeb = kIsWeb,
+}) => preference.effectiveFor(isWeb: isWeb) == DuelServerPreference.koishi
+    ? DuelEnvironment.koishi
+    : DuelEnvironment.mercury233;
+
 /// 服务器类型
 enum ServerType {
   /// 竞技匹配 — 自动撮合，天梯排名
@@ -120,8 +130,8 @@ enum DuelEnvironment {
 
   const DuelEnvironment(this.schema, this.displayName, this.host, this.port);
 
-  /// 是否允许创建房间（Koishi/先行卡/408 只允许加入）
-  bool get canCreate => this == mycard || this == mercury233;
+  /// 通用环境可通过房间串建立房间；特殊卡池环境保留独立入口。
+  bool get canCreate => this == mycard || this == mercury233 || this == koishi;
 
   /// 是否为 AI 本地人机对战环境
   bool get isAi => this == ai;
@@ -133,7 +143,7 @@ enum DuelEnvironment {
   bool get useEncodedPassword => this == mycard;
 
   bool get usesRoomStringDsl =>
-      this == mercury233 || this == mercury233_preRelease;
+      this == koishi || this == mercury233 || this == mercury233_preRelease;
 }
 
 /// 所有可用对战服务器列表。

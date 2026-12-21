@@ -2,6 +2,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import '../../config/servers.dart';
 
 import 'package:ygo_settings/theme/duel_sound.dart';
@@ -25,17 +27,14 @@ const List<(String, String)> _rules408 = [
   ('效果文本', '改订前'),
 ];
 
-class FriendTab extends StatefulWidget {
+class FriendTab extends ConsumerStatefulWidget {
   const FriendTab({super.key});
 
   @override
-  State<FriendTab> createState() => _FriendTabState();
+  ConsumerState<FriendTab> createState() => _FriendTabState();
 }
 
-class _FriendTabState extends State<FriendTab> {
-  List<String> get _banlistNames =>
-      BanlistUtil.getOptionNames();
-
+class _FriendTabState extends ConsumerState<FriendTab> {
   late final DuelModeTab _tab = DuelModes.tabs[1];
 
   int _selected = DuelModes.tabs[1].defaultIndex;
@@ -66,12 +65,11 @@ class _FriendTabState extends State<FriendTab> {
     if (_busy) return;
     _busy = true;
     try {
-      // 好友对战：单局 / 三局两胜 / 2v2 都走 233 服；408 走 408 服。
-      final env =
-          _entry.environment ??
-          (_entry.id == 'friend-408'
-              ? DuelEnvironment.env408
-              : DuelEnvironment.mercury233);
+      await ref.read(ygoSettingsProvider.notifier).ensureLoaded();
+      if (!mounted) return;
+      final env = _entry.id == 'friend-408'
+          ? DuelEnvironment.env408
+          : communityEnvironment(ref.read(ygoSettingsProvider).duelServer);
       final mode = switch (_entry.id) {
         'friend-tag' => 2, // 双打 2v2
         'friend-match' => 1, // 三局两胜
@@ -90,6 +88,7 @@ class _FriendTabState extends State<FriendTab> {
   @override
   Widget build(BuildContext context) {
     final is408 = _entry.id == 'friend-408';
+    final server = ref.watch(ygoSettingsProvider).effectiveDuelServer;
     return Stack(
       children: [
         ModeRail(
@@ -100,7 +99,7 @@ class _FriendTabState extends State<FriendTab> {
         ...floatingCards(),
         MatchDial(
           title: '创建房间',
-          info: is408 ? '408 特殊规则 · 创建房间' : '邀请好友 · 房主设规则',
+          info: is408 ? '408 特殊规则 · 创建房间' : '${server.label} · 邀请好友',
           hint: '点击创建房间',
           onTap: _run,
         ),
@@ -130,11 +129,14 @@ class _FriendTabState extends State<FriendTab> {
                 (v) => setState(() => _config = v),
                 includeCardRule: false,
               ),
-              banlistRow(
-                _config,
-                (v) => setState(() => _config = v),
-                is408 ? _banlistNames : BanlistUtil.getMercury233Labels(),
-              ),
+              if (server == DuelServerPreference.koishi)
+                koishiBanlistRow(_config, (v) => setState(() => _config = v))
+              else
+                banlistRow(
+                  _config,
+                  (v) => setState(() => _config = v),
+                  BanlistUtil.getMercury233Labels(),
+                ),
             ],
             checks: [
               RuleCheckSpec(

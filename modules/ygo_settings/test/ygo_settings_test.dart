@@ -2,6 +2,7 @@ import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/settings/ygo_settings_provider.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,8 +74,32 @@ void main() {
       expect(find.text('分辨率'), findsOneWidget);
     });
 
+    testWidgets('对局服务器：原生可切换持久化，Web 仅展示固定 Koishi', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'duel_settings.server': 'mercury233',
+      });
+      await tester.pumpWidget(buildDialog());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('对局'));
+      await tester.pumpAndSettle();
+      if (kIsWeb) {
+        expect(find.text('Koishi（Web 固定）'), findsOneWidget);
+        expect(find.text('mercury233'), findsNothing);
+      } else {
+        await tester.tap(find.text('Koishi'));
+        await tester.pumpAndSettle();
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('duel_settings.server'), 'koishi');
+        await tester.tap(find.text('mercury233'));
+        await tester.pumpAndSettle();
+        expect(prefs.getString('duel_settings.server'), 'mercury233');
+      }
+    });
+
     testWidgets('AI 设置页：来源 / 推理模型；选 233 后隐藏模型选择', (tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({
+        'home_settings.ai_server_233': false,
+      });
       await tester.pumpWidget(buildDialog());
       await tester.pump();
 
@@ -84,10 +109,10 @@ void main() {
       expect(find.text('推理模型'), findsOneWidget);
       expect(find.text('端侧模型'), findsOneWidget);
 
-      await tester.tap(find.text('233 服 AI（远端）'));
+      await tester.tap(find.text('${kIsWeb ? 'Koishi' : 'mercury233'} AI（远端）'));
       await tester.pumpAndSettle();
       expect(find.text('推理模型'), findsNothing);
-      expect(find.text('选择「233 服 AI」时无需选择推理模型，模型由服务端决定'), findsOneWidget);
+      expect(find.text('服务器 AI 无需选择推理模型，模型由服务端决定'), findsOneWidget);
     });
 
     testWidgets('账号页：登录态显示退出账号并写回 provider', (tester) async {

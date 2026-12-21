@@ -65,7 +65,7 @@ void main() {
 
     expect(
       container.read(ygoSettingsProvider),
-      const YgoSettingsState(replaySpeedFactor: 0.5),
+      const YgoSettingsState(replaySpeedFactor: 0.5, aiServer233: false),
     );
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('duel_settings.show_chain1_animation'), isFalse);

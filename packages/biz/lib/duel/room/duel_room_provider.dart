@@ -265,6 +265,10 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
   ) async {
     final options = state.roomOptions;
     if (options == null || options.noCheckDeck) return null;
+    // 资料缺失时无法可靠判断别名等规则，保留完整卡号交由服务器校验。
+    if ([...main, ...extra, ...side].any((card) => card.type == 0)) {
+      return null;
+    }
     try {
       final lfTable = _dataService.getLfTable(options.lfTableHash);
       if (lfTable == null) return null;
@@ -904,15 +908,18 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
   Future<List<CardInfo>> _resolveCards(List<DeckCard> deckCards) async {
     final result = <CardInfo>[];
     for (final dc in deckCards) {
+      CardInfo? card;
       try {
-        final card = await _dataService.getCard(dc.code);
-        if (card != null) {
-          for (var i = 0; i < dc.count; i++) {
-            result.add(card);
-          }
-        }
+        card = await _dataService.getCard(dc.code);
       } catch (e) {
         console.log('Failed to resolve card ${dc.code}: $e');
+      }
+      if (_disposed) return result;
+      // 提交协议只需要卡号，不能因本地资料未加载而删掉卡片。
+      final resolved =
+          card ?? CardInfo(code: dc.code, type: 0, name: '卡片 ${dc.code}');
+      for (var i = 0; i < dc.count; i++) {
+        result.add(resolved);
       }
     }
     return result;

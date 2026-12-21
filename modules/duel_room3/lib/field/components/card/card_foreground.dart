@@ -21,7 +21,7 @@ class CardForeground extends Component3D {
     : _cardSize = size,
       super(position: position) {
     _outerGlow = TexturePlaneComponent(
-      size: Vector2(size.x + _glowMargin * 2, size.y + _glowMargin * 2),
+      size: Vector2(size.x * (1 + 96 * 2 / 264), size.y * (1 + 96 * 2 / 384)),
       position: Vector3(0, 0, 0),
     );
     _highlight = TexturePlaneComponent(
@@ -31,8 +31,7 @@ class CardForeground extends Component3D {
     _ban = TexturePlaneComponent(size: size, position: Vector3(0, 0.002, 0));
   }
 
-  /// 与 2D 外发光柔光范围一致：256 卡图外留约 96px 的柔光区。
-  static const double _glowMargin = 0.24;
+  // 平面按遮罩贴图的卡体/留白比例缩放，确保透明中心与实际卡面重合。
 
   final Vector2 _cardSize;
   late final TexturePlaneComponent _outerGlow;
@@ -77,7 +76,7 @@ class CardForeground extends Component3D {
       _outerGlow.hide();
       return;
     }
-    _outerGlow.tint = color;
+    _outerGlow.tint = color.withValues(alpha: color.a * 0.45);
     if (!_outerGlow.visible) {
       _outerGlow.show(glowTexture);
     }
