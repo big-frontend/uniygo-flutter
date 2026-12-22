@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:resource_data/card_info.dart';
+import 'package:resource_data/env_config.dart';
 
 /// 卡牌详情弹窗
 /// 支持显示卡牌完整信息、禁限状态、添加到卡组
@@ -45,8 +46,7 @@ class CardDetailDialog extends StatelessWidget {
     final theme = Theme.of(context);
     final banlistStatus = this.banlistStatus;
     final imageUrl =
-        this.imageUrl ??
-        'https://cdn02.moecube.com:444/images/ygopro-images-zh-CN/${card.code}.jpg';
+        this.imageUrl ?? EnvConfig.production.getCardImageUrl(card.code);
     final screenSize = MediaQuery.of(context).size;
     final isSmallScreen = screenSize.width < 600;
 

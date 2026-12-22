@@ -1,5 +1,5 @@
+import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/material.dart';
-import 'package:resource_data/env_config.dart';
 import 'package:resource_model/resource_model.dart';
 
 import '../monster_catalog.dart';
@@ -101,28 +101,11 @@ class MonsterLibrary extends StatelessWidget {
                         padding: const EdgeInsets.all(10),
                         child: Row(
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: SizedBox(
-                                width: 48,
-                                height: 70,
-                                child: Image.network(
-                                  EnvConfig.production.getCardImageUrl(
-                                    monster.code,
-                                  ),
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 144,
-                                  errorBuilder: (_, _, _) => ColoredBox(
-                                    color: monster.accent.withValues(
-                                      alpha: 0.1,
-                                    ),
-                                    child: Icon(
-                                      Icons.auto_awesome,
-                                      color: monster.accent,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            CardImage(
+                              code: monster.code,
+                              width: 48,
+                              height: 70,
+                              fit: BoxFit.cover,
                             ),
                             const SizedBox(width: 12),
                             Expanded(

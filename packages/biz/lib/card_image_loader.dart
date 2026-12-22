@@ -97,6 +97,76 @@ class CardImageLoader {
     Duration(seconds: 2),
   ];
 
+  /// 决斗场地/手牌/选卡弹窗共用的目标解码宽度。
+  ///
+  /// 预热与正式加载必须使用同一宽度，才能命中同一个 Flutter ImageCache key，
+  /// 避免同一张卡按不同尺寸重复下载与解码。
+  static const int fieldDecodeWidth = 256;
+
+  final Set<String> _preloadedKeys = {};
+  final Map<String, Future<bool>> _preloading = {};
+
+  String _sizeKey(int code, int? targetWidth, int? targetHeight) =>
+      '$code@${targetWidth ?? '-'}x${targetHeight ?? '-'}';
+
+  Future<bool> _preloadOne(int code, int? targetWidth, int? targetHeight) {
+    final key = _sizeKey(code, targetWidth, targetHeight);
+    if (_preloadedKeys.contains(key)) return Future.value(true);
+    final inFlight = _preloading[key];
+    if (inFlight != null) return inFlight;
+    final future = () async {
+      final image = await load(
+        code,
+        targetWidth: targetWidth,
+        targetHeight: targetHeight,
+      );
+      if (image == null) return false;
+      image.dispose();
+      _preloadedKeys.add(key);
+      return true;
+    }();
+    _preloading[key] = future;
+    return future.whenComplete(() => _preloading.remove(key));
+  }
+
+  /// 批量预热卡图（等候室/开局前调用）：提前下载、解码并放入 Flutter
+  /// ImageCache，避免决斗中卡牌首次出现时才实时拉图导致占位/无图演出。
+  ///
+  /// - 已成功预热的 (code, 尺寸) 不重复请求；失败不记录，下次调用可重试；
+  /// - 并发受 [concurrency] 限制，避免一次打满网络/解码队列；
+  /// - 未注入 [urlResolver]（测试/未初始化）时直接返回，不做无意义请求。
+  Future<void> preload(
+    Iterable<int> codes, {
+    int? targetWidth,
+    int? targetHeight,
+    int concurrency = 3,
+  }) async {
+    if (urlResolver == null) return;
+    final unique = <int>{};
+    for (final code in codes) {
+      if (code > 0) unique.add(code);
+    }
+    final queue = <int>[];
+    for (final code in unique) {
+      if (!_preloadedKeys.contains(_sizeKey(code, targetWidth, targetHeight))) {
+        queue.add(code);
+      }
+    }
+    if (queue.isEmpty) return;
+    var next = 0;
+    Future<void> worker() async {
+      while (next < queue.length) {
+        final code = queue[next++];
+        await _preloadOne(code, targetWidth, targetHeight);
+      }
+    }
+
+    final workers = concurrency < 1 ? 1 : concurrency;
+    await Future.wait([
+      for (var i = 0; i < workers && i < queue.length; i++) worker(),
+    ]);
+  }
+
   /// 带退避重试的加载任务：失败（返回 null 或抛异常）后按 [delays] 依次
   /// 等待再试；[isCancelled] 为真时立刻放弃。全部失败返回 null。
   ///

@@ -436,7 +436,8 @@ mixin DuelFieldEffectMixin on FlameGame {
     );
   }
 
-  /// 召唤特效：等待卡图最多 350ms；命中缓存通常很快完成，未命中按无图入队。
+  /// 召唤特效：等待卡图最多 1.5s；卡组卡图已在等候室预热，命中缓存通常
+  /// 很快完成；对手首次出现的卡也留足网络/解码时间，超时才按无图入队。
   Future<void> _enqueueSummon(SummonEffectEvent event) async {
     final generation = _summonGeneration;
     void enqueue(ui.Image? cached) {
@@ -455,7 +456,9 @@ mixin DuelFieldEffectMixin on FlameGame {
     }
     final loadFuture = loadCardImage(event.code);
     try {
-      final image = await loadFuture.timeout(const Duration(milliseconds: 350));
+      final image = await loadFuture.timeout(
+        const Duration(milliseconds: 1500),
+      );
       enqueue(image);
       // summonSpecForEvent 会在 enqueue 内 clone 一份自持；
       // 这里释放本次加载返回的克隆。

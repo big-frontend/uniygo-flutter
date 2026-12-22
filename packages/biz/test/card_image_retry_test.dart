@@ -97,5 +97,24 @@ void main() {
       ]);
       expect(CardImageLoader.I.providerForUrl(''), isNull);
     });
+
+    test('preload：去重并跳过无效卡号；未配置图源时安全返回', () async {
+      final resolved = <int>[];
+      CardImageLoader.I.urlResolver = (code) {
+        resolved.add(code);
+        return '';
+      };
+      await CardImageLoader.I.preload([
+        0,
+        -1,
+        70095154,
+        70095154,
+        89631139,
+      ], targetWidth: CardImageLoader.fieldDecodeWidth);
+      expect(resolved, unorderedEquals([70095154, 89631139]));
+
+      CardImageLoader.I.urlResolver = null;
+      await CardImageLoader.I.preload([70095154]);
+    });
   });
 }

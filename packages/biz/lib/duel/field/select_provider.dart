@@ -206,7 +206,7 @@ class SelectNotifier extends _$SelectNotifier {
       // 返回的是调用方自持克隆，用完必须 dispose。
       unawaited(
         CardImageLoader.I
-            .loadWithRetry(code, targetWidth: 256)
+            .loadWithRetry(code, targetWidth: CardImageLoader.fieldDecodeWidth)
             .then((image) => image?.dispose()),
       );
     }
@@ -314,7 +314,6 @@ class SelectNotifier extends _$SelectNotifier {
   ///
   /// 返回是否真的代为应答。
   bool autoPassIfStalled(StocTimeLimit limit) {
-
     /// 计时只剩个位数时兜底推进题面。
     ///
     /// 服务器对「不响应」的处置是直接断开 socket（房间连同对局一起没了），

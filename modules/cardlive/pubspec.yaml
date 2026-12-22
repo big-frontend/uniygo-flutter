@@ -9,6 +9,8 @@ environment:
 resolution: workspace
 
 dependencies:
+  biz:
+    path: ../../packages/biz
   go_router: ^14.0.0
   flutter:
     sdk: flutter

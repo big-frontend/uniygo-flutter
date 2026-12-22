@@ -1,3 +1,5 @@
+import 'package:biz/card_image_loader.dart';
+import 'package:biz/widgets/card_image.dart';
 import 'package:cardlive/src/card_live_page.dart';
 import 'package:cardlive/src/stage/stage_controller.dart';
 import 'package:cardlive/src/monster_catalog.dart';
@@ -7,6 +9,8 @@ import 'package:resource_data/env_config.dart';
 
 void main() {
   testWidgets('卡库预览按原卡卡密选择大图', (tester) async {
+    CardImageLoader.I.urlResolver = EnvConfig.production.getCardImageUrl;
+    addTearDown(() => CardImageLoader.I.urlResolver = null);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1300, 850);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -32,11 +36,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(card);
       await tester.pumpAndSettle();
-      final preview = tester.widget<Image>(
-        find.descendant(of: find.byType(Dialog), matching: find.byType(Image)),
+      final preview = tester.widget<CardImage>(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(CardImage),
+        ),
       );
+      expect(preview.code, code);
       expect(
-        (preview.image as NetworkImage).url,
+        CardImageLoader.I.urlsFor(code).first,
         EnvConfig.production.getCardImageUrl(code),
       );
       await tester.tap(find.byTooltip('关闭预览'));

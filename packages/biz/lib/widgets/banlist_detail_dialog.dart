@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
+import 'package:resource_data/env_config.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:biz/widgets/card_detail_dialog.dart';
 
@@ -390,13 +391,12 @@ class _CardGrid extends StatelessWidget {
           childAspectRatio: 0.55,
         ),
         itemCount: items.length,
-        itemBuilder: (context, index) =>
-            _CardTile(
-              info: items[index],
-              allItems: items,
-              index: index,
-              cardLoader: cardLoader,
-            ),
+        itemBuilder: (context, index) => _CardTile(
+          info: items[index],
+          allItems: items,
+          index: index,
+          cardLoader: cardLoader,
+        ),
       ),
     );
   }
@@ -420,10 +420,10 @@ class _CardWrap extends StatelessWidget {
             .clamp(2, 6);
         // 除以列数本身得到每列宽度；旧实现 `crossAxisCount.clamp(0, maxCardWidth)`
         // 把「列数」按「宽度」clamp，语义错误。再用 maxCardWidth 给宽度封顶。
-        final width = ((constraints.maxWidth -
-                    spacing * (crossAxisCount - 1)) /
-                crossAxisCount)
-            .clamp(0.0, maxCardWidth);
+        final width =
+            ((constraints.maxWidth - spacing * (crossAxisCount - 1)) /
+                    crossAxisCount)
+                .clamp(0.0, maxCardWidth);
         final height = width / aspectRatio;
         return Wrap(
           spacing: spacing,
@@ -459,9 +459,6 @@ class _CardTile extends StatelessWidget {
     required this.cardLoader,
   });
 
-  static const _imageBaseUrl =
-      'https://cdn02.moecube.com:444/images/ygopro-images-zh-CN';
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -482,7 +479,7 @@ class _CardTile extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: Image.network(
-                '$_imageBaseUrl/${info.code}.jpg',
+                EnvConfig.production.getCardImageUrl(info.code),
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) => Container(
                   color: theme.colorScheme.surfaceContainerHighest,
@@ -674,17 +671,20 @@ class _ArrowButton extends StatelessWidget {
   }
 }
 
-@Preview(name: 'BanlistDetailDialog', size: Size(420, 560), brightness: Brightness.dark)
+@Preview(
+  name: 'BanlistDetailDialog',
+  size: Size(420, 560),
+  brightness: Brightness.dark,
+)
 Widget previewBanlistDetailDialog() => BanlistDetailDialog(
-      lfTable: const LfTable(
-        name: '2024.10 禁限卡表',
-        date: '2024-10-01',
-        lfInfos: {
-          1: LfInfo(code: 89631139, limit: LfType.forbidden, name: '青眼白龙'),
-          2: LfInfo(code: 46986414, limit: LfType.limited, name: '黑魔导'),
-          3: LfInfo(code: 15025844, limit: LfType.semiLimited, name: '神圣精灵'),
-        },
-      ),
-      cardLoader: (_) async => null,
-    );
-
+  lfTable: const LfTable(
+    name: '2024.10 禁限卡表',
+    date: '2024-10-01',
+    lfInfos: {
+      1: LfInfo(code: 89631139, limit: LfType.forbidden, name: '青眼白龙'),
+      2: LfInfo(code: 46986414, limit: LfType.limited, name: '黑魔导'),
+      3: LfInfo(code: 15025844, limit: LfType.semiLimited, name: '神圣精灵'),
+    },
+  ),
+  cardLoader: (_) async => null,
+);

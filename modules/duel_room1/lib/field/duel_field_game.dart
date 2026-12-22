@@ -584,7 +584,7 @@ class DuelFieldGame extends FlameGame
   Future<ui.Image?> loadCardImage(int code) =>
       CardImageLoader.I.load(code, targetWidth: _fieldCardDecodeWidth);
 
-  static const int _fieldCardDecodeWidth = 256;
+  static const int _fieldCardDecodeWidth = CardImageLoader.fieldDecodeWidth;
 
   /// 调试模式热重载时由 Flame 调用。
   ///

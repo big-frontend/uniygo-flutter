@@ -1,6 +1,6 @@
 import 'dart:math' as math;
+import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/material.dart';
-import 'package:resource_data/env_config.dart';
 import 'package:resource_model/resource_model.dart';
 import '../monster_catalog.dart';
 import '../stage/stage_controller.dart';
@@ -56,14 +56,12 @@ Future<void> showMonsterCardPreview(
                       360,
                       MediaQuery.sizeOf(context).height * 0.46,
                     ),
-                    child: Image.network(
-                      EnvConfig.production.getCardImageUrl(monster.code),
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Center(
-                        child: Icon(
-                          Icons.image_not_supported_outlined,
-                          size: 64,
-                        ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => CardImage(
+                        code: monster.code,
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ),

@@ -3,6 +3,7 @@ import 'package:applog/console.dart' as console;
 import 'dart:math';
 
 import 'package:biz/service_providers.dart';
+import 'package:biz/card_image_loader.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart';
@@ -191,6 +192,20 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
             state.selectedDeckName ??
             (decks.isEmpty ? null : decks.first.deckName),
       );
+      // 等候室拿到当前所选卡组后即预热卡图；决斗中首次出现的卡直接命中缓存。
+      DeckInfo? selected;
+      for (final deck in decks) {
+        if (deck.deckName == state.selectedDeckName) {
+          selected = deck;
+          break;
+        }
+      }
+      if (selected != null) {
+        _preloadCardCodes([
+          for (final card in selected.mainDeck) card.code,
+          for (final card in selected.extraDeck) card.code,
+        ]);
+      }
     } catch (e) {
       if (_disposed) return;
       state = state.copyWith(errorMessage: '卡组列表加载失败: $e');
@@ -234,6 +249,13 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
     if (_disposed) return (deck: null, error: null);
     final side = await _resolveCards(deckInfo.sideDeck);
     if (_disposed) return (deck: null, error: null);
+    if (state.selectedDeckName == deckName) {
+      // 切卡组/校验前就开始预热（含准备按钮触发的重新校验）。
+      _preloadCardCodes([
+        for (final card in main) card.code,
+        for (final card in extra) card.code,
+      ]);
+    }
 
     // ── 禁限卡表校验 ──
     final result = await _validateDeckLegality(main, extra, side);
@@ -248,6 +270,20 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
       return (deck: null, error: '卡组不合规: ${result.first}');
     }
     return (deck: (main: main, extra: extra, side: side), error: null);
+  }
+
+  void _preloadCardCodes(Iterable<int> codes) {
+    final valid = <int>{};
+    for (final code in codes) {
+      if (code > 0) valid.add(code);
+    }
+    if (valid.isEmpty) return;
+    unawaited(
+      CardImageLoader.I.preload(
+        valid,
+        targetWidth: CardImageLoader.fieldDecodeWidth,
+      ),
+    );
   }
 
   /// 对任意卡组构成执行与 [selectDeck] 相同的禁限卡表校验。

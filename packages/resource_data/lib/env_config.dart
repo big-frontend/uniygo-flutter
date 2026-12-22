@@ -24,10 +24,12 @@ class EnvConfig {
   static EnvConfig production = EnvConfig(
     type: EnvType.production,
     name: '正式环境',
-    // 原 cdntx.moecube.com 节点已不可用（TCP 能连上但不回数据，卡图请求全部超时）。
-    // 改用 233 的 ygopro 卡图 CDN（同为 400x580 中文卡图 JPEG）；
-    // 旧 moecube 地址保留为 CardImageLoader 的备用源。
-    cardImageUrl: 'https://cdn.233.momobako.com/ygopro/pics/{code}.jpg',
+    // Web 端卡图经浏览器 fetch/CanvasKit 读取，图源必须返回 CORS 头：
+    // 233 CDN 的 JPEG 不返回 Access-Control-Allow-Origin，浏览器会拦截；
+    // 改用 cdn02（与 neos-ts 相同，带 CORS、30 天缓存、WebP 体积更小）。
+    // 旧 moecube 的 cdntx 地址保留为 CardImageLoader 的备用源。
+    cardImageUrl:
+        'https://cdn02.moecube.com:444/images/ygopro-images-zh-CN/{code}.webp',
     cardDatabaseUrl:
         'https://cdn02.moecube.com:444/ygopro-database/zh-CN/cards.cdb',
     lflistUrl:
