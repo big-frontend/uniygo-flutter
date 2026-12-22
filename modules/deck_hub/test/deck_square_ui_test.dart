@@ -1,15 +1,15 @@
-import 'package:deck_editor3/src/widgets/deck_detail_page.dart';
-import 'package:deck_editor3/src/deck_square/deck_card_grid.dart';
-import 'package:deck_editor3/src/deck_square/deck_square_page.dart';
-import 'package:deck_editor3/src/deck_square/square_controller.dart';
-import 'package:deck_editor3/src/deck_theme.dart';
+import 'package:deck_hub/src/widgets/deck_detail_page.dart';
+import 'package:deck_hub/src/deck_square/deck_card_grid.dart';
+import 'package:deck_hub/src/deck_square/deck_square_page.dart';
+import 'package:deck_hub/src/deck_square/square_controller.dart';
+import 'package:deck_hub/src/deck_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/deck_info.dart';
 import 'package:resource_data/ygo_card_deck_exception.dart';
-import 'package:deck_editor3/src/deck_square/square_error_message.dart';
+import 'package:deck_hub/src/deck_square/square_error_message.dart';
 import 'package:biz/widgets/card_image.dart';
 
 class _FakeSquareController extends SquareController {

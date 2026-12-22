@@ -1,6 +1,6 @@
-import 'package:deck_editor3/src/deck_hub_page.dart';
-import 'package:deck_editor3/src/widgets/deck_detail_page.dart';
-import 'package:deck_editor3/src/my_decks/my_decks_page.dart';
+import 'package:deck_hub/src/deck_hub_page.dart';
+import 'package:deck_hub/src/widgets/deck_detail_page.dart';
+import 'package:deck_hub/src/my_decks/my_decks_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

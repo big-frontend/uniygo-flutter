@@ -1,8 +1,8 @@
-// 卡组中心（deck_editor3）调试入口：
+// 卡组中心（deck_hub）调试入口：
 //   flutter run -t lib/main_deck3.dart
 import 'package:biz/card_image_loader.dart';
 import 'package:biz/service_singleton.dart';
-import 'package:deck_editor3/deck_editor3.dart';
+import 'package:deck_hub/deck_hub.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:biz/service_loader.registrations.g.dart';

@@ -35,7 +35,7 @@ workspace:
   - apps/debug
   - apps/uniygopro
   - modules/deck_editor1
-  - modules/deck_editor3
+  - modules/deck_hub
   - apps/duelarena
   - apps/holoduel
   - apps/mdduel

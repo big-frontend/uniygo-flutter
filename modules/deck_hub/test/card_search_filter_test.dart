@@ -1,13 +1,9 @@
-import 'package:deck_editor3/src/editor/card_search_filter.dart';
+import 'package:deck_hub/src/editor/card_search_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/card_info.dart';
 
-CardInfo card(int type, {int attribute = 0, int race = 0}) => CardInfo(
-      code: 1,
-      type: type,
-      attribute: attribute,
-      race: race,
-    );
+CardInfo card(int type, {int attribute = 0, int race = 0}) =>
+    CardInfo(code: 1, type: type, attribute: attribute, race: race);
 
 void main() {
   group('CardSearchFilter 怪兽（属性+种族）', () {
@@ -22,10 +18,7 @@ void main() {
     });
 
     test('不命中其他属性/种族', () {
-      expect(
-        filter.matches(card(0x21, attribute: 0x04, race: 0x1)),
-        isFalse,
-      );
+      expect(filter.matches(card(0x21, attribute: 0x04, race: 0x1)), isFalse);
       expect(
         filter.matches(card(0x21, attribute: 0x02, race: 0x2000)),
         isFalse,

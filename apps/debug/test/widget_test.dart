@@ -9,6 +9,6 @@ void main() {
 
     expect(find.text('duel_room1 · 2D 场地预览'), findsOneWidget);
     expect(find.text('duel_room3 · 3D 场景调试台'), findsOneWidget);
-    expect(find.text('deck_editor3 · 卡组中心'), findsOneWidget);
+    expect(find.text('deck_hub · 卡组中心'), findsOneWidget);
   });
 }

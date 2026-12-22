@@ -12,7 +12,7 @@ YGO 客户端的调试预览包：脱离完整 app，独立运行各模块的可
 
     flutter run -t lib/main_duel1.dart        # duel_room1 2D 场地
     flutter run -t lib/main_preview3d.dart    # duel_room3 3D 场景
-    flutter run -t lib/main_deck3.dart        # deck_editor3 卡组中心
+    flutter run -t lib/main_deck3.dart        # deck_hub 卡组中心
 
 3D 场景预览（duel_room3）依赖 Flutter GPU，桌面端需显式开启：
 

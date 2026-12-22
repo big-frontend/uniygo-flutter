@@ -33,8 +33,8 @@ dependencies:
     path: ../../modules/cardlive
   deck_editor1:
     path: ../../modules/deck_editor1
-  deck_editor3:
-    path: ../../modules/deck_editor3
+  deck_hub:
+    path: ../../modules/deck_hub
   duel_room1:
     path: ../../modules/duel_room1
   duel_room2:

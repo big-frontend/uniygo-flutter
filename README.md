@@ -22,7 +22,7 @@ https://uniygopro.electrolytej.workers.dev/
 `*.g.dart` 已加入 .gitignore，**不要手写、不要提交**，一律由生成器产出。
 
 含代码生成的包：
-- `packages/biz`、`modules/deck_editor3` — riverpod_generator（`@riverpod` / `@Riverpod(keepAlive: true)`）
+- `packages/biz`、`modules/deck_hub` — riverpod_generator（`@riverpod` / `@Riverpod(keepAlive: true)`）
 - `apps/uniygopro` — service_loader_gen
 
 clone 后或修改注解代码后，在对应包目录执行：

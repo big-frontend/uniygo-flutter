@@ -15,7 +15,7 @@ import '../home/home_page.dart';
 import '../create_room/create_room_page.dart';
 import '../splash/splash_page.dart';
 import 'package:deck_editor1/deck_editor1.dart' show DeckEditorPage;
-import 'package:deck_editor3/deck_editor3.dart';
+import 'package:deck_hub/deck_hub.dart';
 import 'package:ygo_settings/ygo_settings.dart';
 
 /// 启动时恢复偏好（main.dart 初始化期调用）。

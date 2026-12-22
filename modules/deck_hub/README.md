@@ -1,4 +1,4 @@
-# deck_editor3 —— 卡组中心
+# deck_hub —— 卡组中心
 
 卡组市场（MDPro3 卡组广场协议）+ 我的卡组 + 全新组卡编辑器。库模块，
 由宿主（uniygopro 路由 `/deck-hub`）挂载。
@@ -35,7 +35,7 @@ flutter run -t lib/main_deck3.dart --dart-define=DECK_SQUARE_URL=http://127.0.0.
 
 ```
 lib/
-  deck_editor3.dart          导出 DeckHubPage
+  deck_hub.dart          导出 DeckHubPage
   src/
     deck_state/              Riverpod：square / my_decks / editor + 纯规则 editor_rules
     pages/                   hub / square / detail / my_decks / editor

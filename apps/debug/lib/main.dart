@@ -3,12 +3,12 @@
 // 也可直接指定入口运行（跳过 Hub）：
 //   flutter run -t lib/main_duel1.dart        (duel_room1 2D 场地)
 //   flutter run -t lib/main_preview3d.dart    (duel_room3 3D 场景)
-//   flutter run -t lib/main_deck3.dart        (deck_editor3 卡组中心)
+//   flutter run -t lib/main_deck3.dart        (deck_hub 卡组中心)
 import 'package:biz/card_image_loader.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:debug/duel_1_preview_page.dart';
 import 'package:debug/duel_3d_preview_page.dart';
-import 'package:deck_editor3/deck_editor3.dart';
+import 'package:deck_hub/deck_hub.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:biz/service_loader.registrations.g.dart';
@@ -40,7 +40,7 @@ class DebugHubPage extends StatelessWidget {
   static final List<_HubEntry> _entries = [
     _HubEntry('duel_room1 · 2D 场地预览', () => const Duel1PreviewPage()),
     _HubEntry('duel_room3 · 3D 场景调试台', () => const Duel3DPreviewPage()),
-    _HubEntry('deck_editor3 · 卡组中心', () => const DeckHubPage()),
+    _HubEntry('deck_hub · 卡组中心', () => const DeckHubPage()),
   ];
 
   @override
