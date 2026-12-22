@@ -140,12 +140,14 @@ jobs:
         run: flutter build apk --release
         working-directory: ${{ env.APP_DIR }}
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-apk
-          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 30
+      # 暂时停用 artifact 上传：GitHub Actions 存储配额不足。
+      # 恢复时同步取消 github-release 中对应 download-artifact 的注释。
+      # - name: Upload APK artifact
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: android-apk
+      #     path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+      #     retention-days: 30
 
       # ---------- 国内：蒲公英 ----------
       - name: Upload to Pgyer (国内)
@@ -285,12 +287,14 @@ jobs:
             -exportOptionsPlist /tmp/ExportOptions.plist -exportPath build/ios/ipa
         working-directory: ${{ env.APP_DIR }}
 
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-ipa
-          path: ${{ env.APP_DIR }}/build/ios/ipa/*.ipa
-          retention-days: 30
+      # 暂时停用 artifact 上传：GitHub Actions 存储配额不足。
+      # 恢复时同步取消 github-release 中对应 download-artifact 的注释。
+      # - name: Upload IPA artifact
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: ios-ipa
+      #     path: ${{ env.APP_DIR }}/build/ios/ipa/*.ipa
+      #     retention-days: 30
 
       # ---------- 国内：蒲公英 ----------
       - name: Upload to Pgyer (国内)
@@ -425,12 +429,14 @@ jobs:
             "${{ github.workspace }}/artifacts/${APP_NAME}-${{ matrix.target }}.dmg"
           tar -czf "${{ github.workspace }}/artifacts/${APP_NAME}-${{ matrix.target }}.tar.gz" "${APP_NAME_CAP}.app"
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-${{ matrix.target }}
-          path: artifacts/*
-          retention-days: 30
+      # 暂时停用 artifact 上传：GitHub Actions 存储配额不足。
+      # 恢复时同步取消 github-release 中对应 download-artifact 的注释。
+      # - name: Upload artifact
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: desktop-${{ matrix.target }}
+      #     path: artifacts/*
+      #     retention-days: 30
 
   # ============================================================
   # Web：Flutter Web → Firebase Hosting（海外，仅 overseas/both）
@@ -505,29 +511,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download Android artifact
-        if: always() && inputs.build_android
-        uses: actions/download-artifact@v4
-        with:
-          name: android-apk
-          path: artifacts
-          merge-multiple: true
-
-      - name: Download iOS artifact
-        if: always() && inputs.build_ios
-        uses: actions/download-artifact@v4
-        with:
-          name: ios-ipa
-          path: artifacts
-          merge-multiple: true
-
-      - name: Download desktop artifacts
-        if: always() && inputs.build_desktop
-        uses: actions/download-artifact@v4
-        with:
-          pattern: desktop-*
-          path: artifacts
-          merge-multiple: true
+      # 各构建 job 的 artifact 上传已因存储配额停用；恢复上传后一并取消注释。
+      # - name: Download Android artifact
+      #   if: always() && inputs.build_android
+      #   uses: actions/download-artifact@v4
+      #   with:
+      #     name: android-apk
+      #     path: artifacts
+      #     merge-multiple: true
+      #
+      # - name: Download iOS artifact
+      #   if: always() && inputs.build_ios
+      #   uses: actions/download-artifact@v4
+      #   with:
+      #     name: ios-ipa
+      #     path: artifacts
+      #     merge-multiple: true
+      #
+      # - name: Download desktop artifacts
+      #   if: always() && inputs.build_desktop
+      #   uses: actions/download-artifact@v4
+      #   with:
+      #     pattern: desktop-*
+      #     path: artifacts
+      #     merge-multiple: true
 
       - name: List artifacts
         run: ls -la artifacts/ || true
@@ -593,8 +600,9 @@ jobs:
           name: Beta ${{ inputs.tag_name || github.sha }}
           body_path: ${{ runner.temp }}/release_notes.md
           prerelease: true
-          files: |
-            artifacts/*
+          # artifact 上传已停用，暂不挂载 Release 附件；恢复后取消注释。
+          # files: |
+          #   artifacts/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
