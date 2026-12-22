@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:biz/duel/states/duel_menu.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'action_menu.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
@@ -49,9 +48,9 @@ class ActionPopover extends StatelessWidget {
 class _PopoverArrowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xE6080D16);
+    final paint = Paint()..color = DuelTheme.panelGlass;
     final border = Paint()
-      ..color = DuelTheme.accent
+      ..color = DuelTheme.brass
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 

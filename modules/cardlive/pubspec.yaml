@@ -21,7 +21,8 @@ dependencies:
   flutter_animate: ^4.5.0
   flame: ^1.38.0
   flame_3d: 0.3.2
-  flutter_scene: 0.21.1
+  # 0.22.0 修复多次构建共用着色器产物导致 Web 缺少 shader entry。
+  flutter_scene: 0.22.0
   # flutter_scene 的 image 依赖使用 decodeLazy，旧 workspace lock 的
   # archive 4.2.0 不含该接口；声明下限确保增量升级也能编译。
   archive: ^4.7.1
@@ -30,6 +31,7 @@ dependencies:
   file_selector: ^1.1.0
   url_launcher: ^6.3.3
 dev_dependencies:
+  http: ^1.2.1
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

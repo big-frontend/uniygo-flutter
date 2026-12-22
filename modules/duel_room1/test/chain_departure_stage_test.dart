@@ -26,6 +26,135 @@ CardMoveEvent _move({
 );
 
 void main() {
+  for (final combineChainingAndMove in [false, true]) {
+    test('手牌效果丢弃另一张卡：只暂存弃牌，不重复发动卡（合并快照=$combineChainingAndMove）', () {
+      final stage = ChainDepartureStage();
+      const before = DuelBoardState(selfHand: [111, 222, 333]);
+      const link = ChainLink(
+        code: 222,
+        controller: 0,
+        zone: CARD_ZONE_HAND,
+        sequence: 1,
+      );
+      const chaining = DuelChainState(chains: [link]);
+      stage.update(board: before, chain: const DuelChainState());
+      if (!combineChainingAndMove) {
+        stage.update(board: before, chain: chaining);
+      }
+      final move = _move(
+        id: 1,
+        code: 111,
+        fromLocation: CARD_ZONE_HAND,
+        toLocation: CARD_ZONE_GRAVE,
+      );
+      final after = before.copyWith(
+        selfHand: [222, 333],
+        selfGrave: 1,
+        selfGraveCodes: [111],
+        cardMoveTick: 1,
+        cardMoveEvent: move,
+      );
+      stage.update(board: after, chain: chaining);
+      expect(stage.displayBoard.selfHand, [111, 222, 333]);
+      expect(
+        stage.displayBoard.selfHand.where((code) => code == 222),
+        hasLength(1),
+      );
+      expect(stage.displayHandIndex(0, 0), 1);
+      expect(stage.takeDeferredMoveEvent(move), isTrue);
+      stage.update(
+        board: after,
+        chain: const DuelChainState(chains: [link], chainSealed: true),
+      );
+      stage.tick(ChainDepartureStage.costLinger + 0.05);
+      expect(stage.displayBoard.selfHand, [222, 333]);
+      expect(stage.displayBoard.selfGraveCodes, [111]);
+      expect(stage.takeReleasedMoves().map((move) => move.id), [1]);
+    });
+  }
+
+  test('无移动事件时按明牌差异暂存弃牌，不将仍在手中的发动卡插回', () {
+    final stage = ChainDepartureStage();
+    const before = DuelBoardState(selfHand: [111, 222, 333]);
+    const chaining = DuelChainState(
+      chains: [
+        ChainLink(code: 222, controller: 0, zone: CARD_ZONE_HAND, sequence: 1),
+      ],
+    );
+    stage.update(board: before, chain: const DuelChainState());
+    stage.update(board: before, chain: chaining);
+    stage.update(
+      board: before.copyWith(
+        selfHand: [222, 333],
+        selfGrave: 1,
+        selfGraveCodes: [111],
+      ),
+      chain: chaining,
+    );
+    expect(stage.displayBoard.selfHand, [111, 222, 333]);
+  });
+
+  test('丢弃同名卡时以移动事件下标为准，保留原手牌顺序', () {
+    final stage = ChainDepartureStage();
+    const before = DuelBoardState(selfHand: [222, 111, 222, 333]);
+    const chaining = DuelChainState(
+      chains: [
+        ChainLink(code: 222, controller: 0, zone: CARD_ZONE_HAND, sequence: 0),
+      ],
+    );
+    stage.update(board: before, chain: const DuelChainState());
+    stage.update(board: before, chain: chaining);
+    final move = _move(
+      id: 1,
+      code: 222,
+      fromLocation: CARD_ZONE_HAND,
+      toLocation: CARD_ZONE_GRAVE,
+      fromSeq: 2,
+    );
+    stage.update(
+      board: before.copyWith(
+        selfHand: [222, 111, 333],
+        cardMoveTick: 1,
+        cardMoveEvent: move,
+      ),
+      chain: chaining,
+    );
+    expect(stage.displayBoard.selfHand, [222, 111, 222, 333]);
+    expect(stage.displayHandIndex(0, 0), 0);
+    expect(stage.displayHandIndex(0, 2), 3);
+    expect(stage.takeDeferredMoveEvent(move), isTrue);
+  });
+
+  test('对方手牌效果丢弃另一张隐藏卡，按移动下标暂存并保持卡号隐藏', () {
+    final stage = ChainDepartureStage();
+    const before = DuelBoardState(opponentHand: [0, 0, 0]);
+    const chaining = DuelChainState(
+      chains: [
+        ChainLink(code: 222, controller: 1, zone: CARD_ZONE_HAND, sequence: 1),
+      ],
+    );
+    stage.update(board: before, chain: const DuelChainState());
+    stage.update(board: before, chain: chaining);
+    final move = _move(
+      id: 1,
+      code: 0,
+      fromLocation: CARD_ZONE_HAND,
+      toLocation: CARD_ZONE_GRAVE,
+      controller: 1,
+    );
+    stage.update(
+      board: before.copyWith(
+        opponentHand: [0, 0],
+        cardMoveTick: 1,
+        cardMoveEvent: move,
+      ),
+      chain: chaining,
+    );
+    expect(stage.displayBoard.opponentHand, [0, 0, 0]);
+    expect(stage.displayHandIndex(1, 0), 1);
+    expect(stage.takeDeferredMoveEvent(move), isTrue);
+  });
+
   for (final failure in ChainFailure.values) {
     test('场上卡 $failure：放行飞牌前清除无效样式，后续快照不重新挂回', () {
       final stage = ChainDepartureStage();

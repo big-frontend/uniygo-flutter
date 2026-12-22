@@ -184,7 +184,7 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
       _syncActors();
       if (!widget.controller.contains(actor)) return;
       final entry = _nodes[actor.id]!;
-      entry.position.setFrom(entry.destination);
+      entry.stagePosition.setFrom(entry.destination);
       final sequence = entry.entrance;
       if (sequence == null) {
         _arrival(entry);
@@ -224,9 +224,7 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
         (_lastCamera?.position.y ?? 1) < 0.1;
     _venue?.visible = !inspectBelow;
     for (final node in _nodes.values) {
-      for (final child in node.children) {
-        if (!identical(child, node.model)) child.visible = !inspectBelow;
-      }
+      node.setBaseVisible(!inspectBelow);
     }
     final remove = <int>[];
     for (final node in _nodes.values) {
@@ -259,7 +257,7 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
       }
       final arrival = node.arrival;
       if (arrival != null) {
-        arrival.tick(node.age - previousAge, node.position);
+        arrival.tick(node.age - previousAge, node.stagePosition);
         if (arrival.done || node.exitAge != null) {
           _scene!.remove(arrival);
           node.arrival = null;
@@ -283,20 +281,20 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
           : 1.0;
       final exit = (1 - (node.exitAge ?? 0) / 0.35).clamp(0.001, 1.0);
       final scale = math.max(0.001, enter * exit);
-      node.position +=
-          (node.destination - node.position) * (1 - math.exp(-dt * 7));
+      node.stagePosition +=
+          (node.destination - node.stagePosition) * (1 - math.exp(-dt * 7));
       node.localTransform = vm.Matrix4.translationValues(
-        node.position.x,
+        node.stagePosition.x,
         (1 - enter) * 0.8 - (1 - exit) * 1.5,
-        node.position.z,
+        node.stagePosition.z,
       )..scaleByDouble(scale, scale, scale, 1);
       final entrance = node.entrance;
       if (entrance != null) {
-        node.model.localTransform = entrance.transform(node.age, node.position);
+        node.setMotionPose(entrance.transform(node.age, node.stagePosition));
         entrance.effects.visible = true;
-        entrance.tickEffects(node.age, node.position);
+        entrance.tickEffects(node.age, node.stagePosition);
       } else if (node.exitAge == null) {
-        node.model.localTransform = vm.Matrix4.rotationY(math.pi);
+        node.setMotionPose(vm.Matrix4.rotationY(math.pi));
       }
       if (_cameraActor == node && node.age >= node.cameraEnd) {
         _cameraActor = null;

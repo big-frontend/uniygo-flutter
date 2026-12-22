@@ -5,7 +5,8 @@ import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duel_room1/lobby/lobby_page.dart';
-import 'package:biz/widgets/overlay_panel.dart';
+import 'package:duel_room1/lobby/widgets/room_info_panel.dart';
+import 'package:duel_room1/lobby/widgets/playerslot.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -89,25 +90,27 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  Widget buildSubject({VoidCallback? onOpenSettings}) {
+  Widget buildSubject({VoidCallback? onOpenSettings, DuelRoomState? snapshot}) {
     YgoSoundService.enabled = false;
     addTearDown(() => YgoSoundService.enabled = true);
 
-    final state = DuelRoomState(
-      stage: RoomInLobby(
-        selfType: PlayerType.player1,
-        isHost: true,
-        options: const RoomOptions(),
-      ),
-      selfType: PlayerType.player1,
-      isHost: true,
-      players: const [
-        PlayerInfo(name: 'Player1', pos: 0, ready: false, host: true),
-      ],
-      observerCount: 0,
-      availableDecks: const [],
-      selectedDeckName: null,
-    );
+    final state =
+        snapshot ??
+        DuelRoomState(
+          stage: RoomInLobby(
+            selfType: PlayerType.player1,
+            isHost: true,
+            options: const RoomOptions(),
+          ),
+          selfType: PlayerType.player1,
+          isHost: true,
+          players: const [
+            PlayerInfo(name: 'Player1', pos: 0, ready: false, host: true),
+          ],
+          observerCount: 0,
+          availableDecks: const [],
+          selectedDeckName: null,
+        );
 
     return ProviderScope(
       overrides: [
@@ -158,21 +161,73 @@ void main() {
     expect(find.text('settings-route'), findsOneWidget);
   });
 
-  group('LobbyPage 弹窗几何', () {
-    testWidgets('宽屏视口下弹窗宽度有上限，不无限铺开', (tester) async {
+  group('LobbyPage 自适应布局', () {
+    testWidgets('宽屏分栏且页面宽度有上限', (tester) async {
       setSize(tester, const Size(1600, 900));
       await tester.pumpWidget(buildSubject());
       await tester.pump();
 
-      final constrainedBox = tester.widget<ConstrainedBox>(
-        find
-            .ancestor(
-              of: find.byType(OverlayPanel),
-              matching: find.byType(ConstrainedBox),
-            )
-            .first,
+      final content = find.byKey(const ValueKey('lobby-layout'));
+      expect(tester.getSize(content).width, 984);
+      expect(
+        tester.getTopLeft(find.byType(RoomInfoPanel)).dx,
+        greaterThan(tester.getTopRight(find.byType(PlayerSlot).last).dx),
       );
-      expect(constrainedBox.constraints.maxWidth, 560.0);
+      expect(find.text('等待加入'), findsOneWidget);
+    });
+
+    testWidgets('窄屏双打可查看四个座位和长规则，准备操作固定', (tester) async {
+      setSize(tester, const Size(360, 560));
+      await tester.pumpWidget(
+        buildSubject(
+          snapshot: DuelRoomState(
+            stage: const RoomInLobby(
+              selfType: PlayerType.player3,
+              isHost: false,
+              options: RoomOptions(mode: RoomMode.tag),
+            ),
+            selfType: PlayerType.player3,
+            roomId: 'ABCDEF',
+            roomName: '很长的自定义决斗房间名称',
+            players: const [
+              PlayerInfo(name: 'Player1', host: true),
+              PlayerInfo(name: '决斗者的昵称比卡片长很多很多', pos: 2, ready: true),
+            ],
+            availableDecks: [DeckInfo(deckName: '星空')],
+            selectedDeckName: '星空',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerSlot), findsNWidgets(4));
+      expect(find.text('取消准备'), findsOneWidget);
+      expect(find.text('邀请码  ABCDEF'), findsOneWidget);
+      final button = find.byKey(const ValueKey('waiting-room-ready'));
+      final before = tester.getCenter(button);
+      await tester.ensureVisible(find.text('双打模式 · OCG'));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(button), before);
+      expect(button.hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('观战身份只展示加入对战入口', (tester) async {
+      setSize(tester, const Size(812, 375));
+      await tester.pumpWidget(
+        buildSubject(
+          snapshot: const DuelRoomState(
+            stage: RoomInLobby(
+              selfType: PlayerType.observer,
+              isHost: false,
+              options: RoomOptions(),
+            ),
+            selfType: PlayerType.observer,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('加入对战').hitTestable(), findsOneWidget);
+      expect(find.text('出战卡组'), findsNothing);
+      expect(find.text('准备'), findsNothing);
     });
 
     testWidgets('控制条固定、内容滚动', (tester) async {

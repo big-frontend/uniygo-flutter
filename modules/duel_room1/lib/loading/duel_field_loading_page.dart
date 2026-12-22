@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../theme/celestial_art.dart';
+import '../widgets/arena.dart';
 
 import 'package:flutter/material.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
@@ -32,26 +34,62 @@ class _DuelFieldLoadingPageState extends State<DuelFieldLoadingPage> {
   }
 
   @override
-  Widget build(BuildContext context) => const ColoredBox(
-    color: Color(0xFF080E18),
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: DuelTheme.accent,
-            ),
+  Widget build(BuildContext context) => Arena(
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(
+        begin: MediaQuery.disableAnimationsOf(context) ? 1.0 : 0.0,
+        end: 1,
+      ),
+      duration: const Duration(milliseconds: 620),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: 820,
+          height: 320,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              for (final right in [false, true])
+                Positioned(
+                  left: right ? null : 80 * t,
+                  right: right ? 80 * t : null,
+                  child: CustomPaint(
+                    size: const Size.square(230),
+                    painter: DragonCrest(
+                      right ? DuelTheme.rose : DuelTheme.aqua,
+                      flip: right,
+                    ),
+                  ),
+                ),
+              Transform.scale(
+                scale: 1.28 - .28 * t,
+                child: Text(
+                  'DUEL',
+                  style: DuelTheme.display.copyWith(
+                    fontSize: 55,
+                    fontStyle: FontStyle.italic,
+                    color: DuelTheme.gold,
+                    shadows: const [
+                      Shadow(color: DuelTheme.brass, blurRadius: 24),
+                    ],
+                  ),
+                ),
+              ),
+              const Positioned(
+                bottom: 15,
+                child: Text(
+                  '正在载入决斗场地…',
+                  style: TextStyle(
+                    color: DuelTheme.textBody,
+                    fontSize: 16,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ),
+            ],
           ),
-          SizedBox(height: 14),
-          Text(
-            '正在载入决斗场地…',
-            style: TextStyle(color: Color(0xFF8CA6C4), fontSize: 13),
-          ),
-        ],
+        ),
       ),
     ),
   );

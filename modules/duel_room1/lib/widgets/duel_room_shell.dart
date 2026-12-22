@@ -33,7 +33,7 @@ class DuelRoomShell extends StatelessWidget {
     controller: controller,
     child: Scaffold(
       key: const ValueKey('duel-room-page'),
-      backgroundColor: Colors.brown.shade900,
+      backgroundColor: DuelTheme.background,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -80,11 +80,11 @@ class DuelRoomBackButton extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: DuelTheme.panelGlass,
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0x4D00F0FF)),
+                      border: Border.all(color: DuelTheme.brass),
                     ),
                     child: const Icon(
                       Icons.arrow_back,
-                      color: DuelTheme.accent,
+                      color: DuelTheme.gold,
                       size: 18,
                     ),
                   ),

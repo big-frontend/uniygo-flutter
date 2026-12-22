@@ -1,145 +1,161 @@
 import 'package:duelink/duelink.dart';
-// characters 扩展由 flutter/material 间接导出，无需显式 import。
 import 'package:flutter/material.dart';
+import '../../theme/celestial_art.dart';
+import '../../theme/duel_theme.dart';
 
-/// 玩家槽位：头像/名称/房主标记/准备状态/踢人。
-/// 猜拳结果不在这里展示（由 HandPage 的结果区承担）。
 class PlayerSlot extends StatelessWidget {
-  final PlayerInfo? player;
-  final String placeholder;
-  final bool isHostSlot;
-  final bool isMe;
-  final bool canKick;
-  final VoidCallback onKick;
-
   const PlayerSlot({
     super.key,
+    required this.seat,
     required this.player,
-    required this.placeholder,
-    this.isHostSlot = false,
-    this.isMe = false,
-    this.canKick = false,
+    required this.isMe,
+    required this.canKick,
     required this.onKick,
   });
-
-  /// 头像首字符：空名回退 '?'；按字素簇取首字符，
-  /// 避免按 UTF-16 码元切下标 0 截断 emoji/生僻字的代理对。
-  static String _initialOf(String? name) {
-    if (name == null || name.isEmpty) return '?';
-    return name.characters.first.toUpperCase();
-  }
+  final int seat;
+  final PlayerInfo? player;
+  final bool isMe, canKick;
+  final VoidCallback onKick;
 
   @override
   Widget build(BuildContext context) {
+    final right = seat.isOdd;
+    final tone = right ? DuelTheme.rose : DuelTheme.aqua;
+    final accent = player == null ? DuelTheme.textMuted : tone;
+    final ready = player?.ready == true;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: isMe
-            ? Colors.amber.withValues(alpha: 0.15)
-            : Colors.blueGrey.shade700,
-        borderRadius: BorderRadius.circular(8),
-        border: isMe
-            ? Border.all(color: Colors.amber.withValues(alpha: 0.4))
-            : null,
+        borderRadius: BorderRadius.circular(9),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(accent.withAlpha(48), DuelTheme.panel),
+            DuelTheme.background,
+          ],
+        ),
+        border: Border.all(color: accent.withAlpha(130)),
       ),
-      child: Column(
+      child: Stack(
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: isMe
-                    ? Colors.amber.shade700
-                    : Colors.teal.shade700,
-                child: Text(
-                  _initialOf(player?.name),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+          Positioned(
+            right: -5,
+            bottom: 0,
+            child: Opacity(
+              opacity: player == null ? .3 : .88,
+              child: CustomPaint(
+                size: const Size.square(149),
+                painter: DragonCrest(accent, flip: !right),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            player == null ? placeholder : (player?.name ?? ''),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: isMe
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                        if (isHostSlot) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.amber.shade700,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text(
-                              '房主',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (player != null)
-                      Text(
-                        player!.ready ? '已准备' : '未准备',
-                        style: TextStyle(
-                          color: player!.ready
-                              ? Colors.greenAccent
-                              : Colors.blueGrey.shade400,
-                          fontSize: 12,
-                        ),
-                      ),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    DuelTheme.background.withAlpha(159),
                   ],
                 ),
               ),
-              if (player != null)
-                Icon(
-                  player!.ready ? Icons.check_circle : Icons.cancel,
-                  color: player!.ready
-                      ? Colors.greenAccent
-                      : Colors.blueGrey.shade500,
-                  size: 20,
-                ),
-              if (canKick)
-                IconButton(
-                  tooltip: '踢出玩家',
-                  icon: Icon(
-                    Icons.person_remove,
-                    color: Colors.redAccent.withValues(alpha: 0.7),
-                    size: 20,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 10, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'P${seat + 1}${isMe ? "   ·   我" : ""}',
+                          style: DuelTheme.caption.copyWith(
+                            color: accent,
+                            letterSpacing: 1.4,
+                            fontSize: 13,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (player?.host == true) ...[
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.workspace_premium_rounded,
+                          size: 15,
+                          color: DuelTheme.gold,
+                        ),
+                        const Text(
+                          '房主',
+                          style: TextStyle(color: DuelTheme.gold, fontSize: 12),
+                        ),
+                      ],
+
+                      if (canKick)
+                        IconButton(
+                          tooltip: '踢出玩家',
+                          onPressed: onKick,
+                          icon: const Icon(
+                            Icons.person_remove_outlined,
+                            size: 18,
+                            color: DuelTheme.textBody,
+                          ),
+                        ),
+                    ],
                   ),
-                  onPressed: onKick,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 44,
-                    minHeight: 44,
+                ),
+                const SizedBox(height: 29),
+                Tooltip(
+                  message: player?.name ?? '',
+                  child: Text(
+                    player?.name ?? '等待加入',
+                    style: TextStyle(
+                      color: player == null
+                          ? DuelTheme.textSecondary
+                          : Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 21,
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 5),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-            ],
+                const SizedBox(height: 7),
+                Row(
+                  children: [
+                    Icon(
+                      ready ? Icons.check_circle : Icons.circle_outlined,
+                      size: 14,
+                      color: ready ? DuelTheme.ready : DuelTheme.textSecondary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      player == null
+                          ? '空席'
+                          : ready
+                          ? '已准备'
+                          : '未准备',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: ready
+                            ? DuelTheme.ready
+                            : DuelTheme.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),

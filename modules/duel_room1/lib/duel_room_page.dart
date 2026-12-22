@@ -22,7 +22,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:duel_room1/constants.dart';
 import 'package:duel_room1/end/end_page.dart';
 import 'package:duel_room1/field/duel_field_page.dart';
 import 'package:duel_room1/hand/hand_page.dart';
@@ -95,7 +94,10 @@ class DuelRoomPage extends StatelessWidget {
             // 应用退出时触发，房间 scope 销毁时断连兜底失效。
             roomConnectionLifetimeProvider.overrideWith(roomConnectionLifetime),
           ],
-          child: _DuelRoomView(args: args),
+          child: Theme(
+            data: DuelTheme.roomTheme(Theme.of(context)),
+            child: _DuelRoomView(args: args),
+          ),
         ),
       ),
     );
@@ -255,7 +257,9 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
 
     ref.read(duelRoomProvider.notifier).start();
     // 房间邀码：建房/进房链路带入（没有的房间类型为 null）。
-    ref.read(duelRoomProvider.notifier).setRoomId(roomId);
+    ref.read(duelRoomProvider.notifier)
+      ..setRoomId(roomId)
+      ..setRoomName(args['roomName'] as String?);
     ref.read(duelChatProvider.notifier).start();
     final router = ref.read(duelMessageRouterProvider.notifier);
     router.start();
@@ -450,6 +454,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
       ],
     );
 
+    final drawerVisible = _logDrawerOpen && !showResult;
     final content = Stack(
       fit: StackFit.expand,
       children: [
@@ -459,10 +464,10 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
           top: 0,
           bottom: 0,
           child: InteractionIsolation(
-            active: _logDrawerOpen && !showResult,
+            active: drawerVisible,
             excludeSemantics: true,
             child: AnimatedSlide(
-              offset: _logDrawerOpen ? Offset.zero : const Offset(1, 0),
+              offset: drawerVisible ? Offset.zero : const Offset(1, 0),
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
               child: Consumer(
@@ -507,7 +512,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
             if (showResult) return;
             // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
             // 这里不再叠加房间退出确认。
-            final mode = ref.watch(selectPromptModeProvider);
+            final mode = ref.read(selectPromptModeProvider);
             if (mode == SelectPromptMode.modal) return;
             backHomeDialog(
               context: context,
@@ -555,14 +560,14 @@ class _DuelRoomLogButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: DuelTheme.panelGlass,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0x4D00F0FF)),
+                  border: Border.all(color: DuelTheme.brass),
                 ),
                 child: Badge(
                   isLabelVisible: unread > 0,
                   label: Text('$unread'),
                   child: const Icon(
                     Icons.forum_outlined,
-                    color: DuelTheme.accent,
+                    color: DuelTheme.gold,
                     size: 18,
                   ),
                 ),

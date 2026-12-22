@@ -23,16 +23,16 @@ class PlayerStatusCardComponent extends PositionComponent
 
   final bool isSelf;
 
-  static const _accent = DuelTheme.accent;
-  static const _oppBorder = Color(0xFFFF4B82);
-  static const _oppLp = Color(0xFFFF9FBB);
+  static const _accent = DuelTheme.aqua;
+  static const _oppBorder = DuelTheme.rose;
+  static const _oppLp = DuelTheme.rose;
 
   static final _fillPaint = Paint()..color = DuelTheme.panelGlass;
 
   static final _namePaint = TextPaint(
     style: const TextStyle(
       color: Colors.white,
-      fontSize: 11,
+      fontSize: 13,
       fontWeight: FontWeight.w800,
       fontFamily: 'Orbitron',
     ),
@@ -73,7 +73,7 @@ class PlayerStatusCardComponent extends PositionComponent
   late final TextPaint _lpTextPaint = TextPaint(
     style: TextStyle(
       color: isSelf ? _accent : _oppLp,
-      fontSize: 18,
+      fontSize: 17,
       fontWeight: FontWeight.w900,
       fontFamily: 'Orbitron',
     ),
@@ -133,11 +133,21 @@ class PlayerStatusCardComponent extends PositionComponent
     }
     final name = isSelf ? game.selfName : game.oppName;
     final lp = isSelf ? game.lpState.selfLp : game.lpState.opponentLp;
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
+    final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : '?';
     if (_avatarText.text != initial) _avatarText.text = initial;
-    if (_nameText.text != name) _nameText.text = name;
-    final lpLabel = '$lp';
-    if (_lpText.text != lpLabel) _lpText.text = lpLabel;
+    if (_nameText.text != name) {
+      _nameText.text = name;
+      _nameText.scale = Vector2.all(
+        _nameText.width > 130 ? 130 / _nameText.width : 1.0,
+      );
+    }
+    final lpLabel = 'LP  $lp';
+    if (_lpText.text != lpLabel) {
+      _lpText.text = lpLabel;
+      _lpText.scale = Vector2.all(
+        _lpText.width > 132 ? 132 / _lpText.width : 1.0,
+      );
+    }
   }
 
   /// 贴到各自额外卡组外侧（屏幕坐标）：我方左下、对方右上。
@@ -166,6 +176,7 @@ class PlayerStatusCardComponent extends PositionComponent
   @override
   void render(Canvas canvas) {
     if (!game.handBarsVisible) return;
+    final color = isSelf ? _accent : _oppBorder;
     final borderColor = isSelf
         ? _accent.withValues(alpha: 0.3)
         : _oppBorder.withValues(alpha: 0.34);
@@ -173,7 +184,7 @@ class PlayerStatusCardComponent extends PositionComponent
     // 底板。
     final rect = RRect.fromRectAndRadius(
       Offset.zero & size.toSize(),
-      const Radius.circular(16),
+      const Radius.circular(8),
     );
     canvas.drawRRect(rect, _fillPaint);
     canvas.drawRRect(
@@ -184,6 +195,22 @@ class PlayerStatusCardComponent extends PositionComponent
         ..strokeWidth = 1.0,
     );
 
+    final lp = game.lpState;
+    final life = isSelf ? lp.selfLp : lp.opponentLp;
+    final fraction = lp.startLp == 0
+        ? 0.0
+        : (life / lp.startLp).clamp(0.0, 1.0);
+    final meter = Rect.fromLTWH(9, size.y - 6, size.x - 18, 3);
+    canvas.drawRect(meter, Paint()..color = DuelTheme.panelBorder);
+    canvas.drawRect(
+      Rect.fromLTWH(
+        meter.left,
+        meter.top,
+        meter.width * fraction,
+        meter.height,
+      ),
+      Paint()..color = fraction <= .2 ? DuelTheme.danger : color,
+    );
     final cx = size.x / 2;
     final avatarRadius = PlayerStatusLayout.avatarRadius;
     final avatarCenter = Offset(cx, PlayerStatusLayout.avatarCenterY);
@@ -201,15 +228,15 @@ class PlayerStatusCardComponent extends PositionComponent
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: isSelf
-              ? const [_accent, Color(0xFF0077FF)]
-              : const [Color(0xFFFF6698), Color(0xFF9F2257)],
+              ? const [_accent, Color(0xFF104862)]
+              : const [DuelTheme.rose, Color(0xFF702636)],
         ).createShader(avatarRect),
     );
     canvas.drawCircle(
       avatarCenter,
       avatarRadius,
       Paint()
-        ..color = isSelf ? _accent : const Color(0xFFFF6698)
+        ..color = isSelf ? _accent : DuelTheme.rose
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2,
     );
@@ -233,7 +260,7 @@ class _StatusFlashOverlay extends PositionComponent {
     if (k <= 0) return;
     final rect = RRect.fromRectAndRadius(
       Offset.zero & owner.size.toSize(),
-      const Radius.circular(16),
+      const Radius.circular(8),
     );
     canvas.drawRRect(rect, Paint()..color = color.withValues(alpha: 0.34 * k));
     canvas.drawRRect(

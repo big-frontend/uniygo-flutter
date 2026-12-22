@@ -5,25 +5,14 @@ import 'package:biz/ygo_sound_service.dart';
 import 'package:biz/duel/states/playmat_anchor_data.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
-import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:biz/duel/field/duel_card_info_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:biz/duel/field/duel_chain_provider.dart';
-import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/util/action_resolve.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
-import 'package:biz/duel/field/inspector_provider.dart';
-// 只为 teamDisplayName / teamOfSeat 等顶层纯函数（DuelFieldState 本身
-// 已不再是 provider，页面不再读整份快照）。
-import 'package:biz/duel/states/duel_field_helpers.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
-import 'package:biz/duel/field/duel_shuffle_provider.dart';
-import 'package:biz/duel/states/duel_shuffle_state.dart';
-import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
-import 'package:biz/duel/states/inspector_state.dart';
 import 'package:biz/duel/field/random_event_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
@@ -35,7 +24,6 @@ import 'package:duelink/duelink.dart';
 import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:duel_room1/field/widgets/confirm/duel_confirm_dialog.dart';
 import 'package:duel_room1/field/duel_select_prompt.dart';
-import 'package:duelink/duelink.dart' show PlayerInfo, PlayerType, RoomInDuel;
 import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:resource_data/card_info.dart' as pkg;
 import 'package:flutter/material.dart';
@@ -57,7 +45,6 @@ import 'package:duel_room1/platform/platform_adaptive.dart';
 import 'package:duel_room1/duel_room_exit.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 
-import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
@@ -120,17 +107,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
 
   DuelStatusState get _status => ref.read(duelStatusProvider);
 
-  DuelLpState get _lp => ref.read(duelLpProvider);
-
-  DuelShuffleState get _shuffle => ref.read(duelShuffleProvider);
-
-  DuelChainState get _chain => ref.read(duelChainProvider);
-
   SelectState get _select => ref.read(selectProvider);
-
-  InspectorState get _overlay => ref.read(inspectorProvider);
-
-  CardConfirmState get _confirm => ref.read(cardConfirmProvider);
 
   /// 卡信息缓存（getCardInfo / ensureCardInfo）与战报归 board 子 notifier。
   DuelBoardNotifier get _boardN => ref.read(duelBoardProvider.notifier);

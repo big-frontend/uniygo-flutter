@@ -1,81 +1,61 @@
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
+import '../../theme/duel_theme.dart';
+import '../../widgets/stage_selection_panel_host.dart';
 
-import 'package:duel_room1/widgets/stage_selection_panel_host.dart';
+extension HandFace on HandType {
+  String get label => switch (this) {
+    HandType.scissors => '剪刀',
+    HandType.rock => '石头',
+    HandType.paper => '布',
+    HandType.unknown => '未知',
+  };
+  IconData get icon => switch (this) {
+    HandType.scissors => Icons.content_cut_rounded,
+    HandType.rock => Icons.sports_mma_outlined,
+    HandType.paper => Icons.pan_tool_outlined,
+    HandType.unknown => Icons.question_mark,
+  };
+  Color get tone => switch (this) {
+    HandType.scissors => DuelTheme.aqua,
+    HandType.rock => DuelTheme.gold,
+    HandType.paper => DuelTheme.rose,
+    HandType.unknown => DuelTheme.textMuted,
+  };
+}
 
 class HandSelect extends StatelessWidget {
   final void Function(HandType) onSendHand;
   final bool enabled;
+  final HandType? selected;
 
-  const HandSelect({super.key, required this.onSendHand, this.enabled = true});
+  const HandSelect({
+    super.key,
+    required this.onSendHand,
+    this.enabled = true,
+    this.selected,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.amber.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
-      ),
-      // 标题由 HandPage 提供，这里只保留出拳按钮。
-      // Column/Row 均包容内容（min）：宿主面板居中展示，不撑满屏幕。
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        runAlignment: WrapAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          _handButton(HandType.scissors, '✌️', '剪刀', onSendHand),
-          _handButton(HandType.rock, '✊', '石头', onSendHand),
-          _handButton(HandType.paper, '🖐️', '布', onSendHand),
-        ],
-      ),
-    );
-  }
-
-  Widget _handButton(
-    HandType hand,
-    String emoji,
-    String label,
-    void Function(HandType) onTap,
-  ) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        label: label,
-        child: InteractionIsolation(
-          active: enabled,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: ValueKey('hand-select-${hand.name}'),
-              onTap: enabled ? () => onTap(hand) : null,
-              canRequestFocus: enabled,
-              borderRadius: BorderRadius.circular(6),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Opacity(
-                    opacity: enabled ? 1 : 0.45,
-                    child: Text(emoji, style: const TextStyle(fontSize: 28)),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: Colors.blueGrey.shade300,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final hand in [
+        HandType.scissors,
+        HandType.rock,
+        HandType.paper,
+      ]) ...[
+        if (hand != HandType.scissors) const SizedBox(width: 14),
+        Expanded(
+          child: DuelChoice(
+            key: ValueKey('hand-select-${hand.name}'),
+            icon: hand.icon,
+            label: hand.label,
+            tone: hand.tone,
+            selected: selected == hand,
+            onTap: enabled ? () => onSendHand(hand) : null,
           ),
         ),
-      ),
-    );
-  }
+      ],
+    ],
+  );
 }

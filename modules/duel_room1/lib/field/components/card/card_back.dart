@@ -25,7 +25,7 @@ class CardBack extends Component {
   final double height;
   final double radius;
 
-  static final _imagePaint = Paint();
+  static final _imagePaint = Paint()..filterQuality = FilterQuality.low;
   static final _deckBackGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -33,18 +33,18 @@ class CardBack extends Component {
     stops: const [0.0, 0.52, 1.0],
   );
   static final _deckStripePaint = Paint()
-    ..color = const Color(0x2800F0FF)
+    ..color = const Color(0x204DDBEB)
     ..strokeWidth = 2.0;
   static final _deckRingPaint = Paint()
-    ..color = const Color(0x6600F0FF)
+    ..color = const Color(0x88F3CF8B)
     ..style = PaintingStyle.stroke;
   static final _deckDiamondFillPaint = Paint()..color = const Color(0x2200F0FF);
   static final _deckDiamondStrokePaint = Paint()
-    ..color = const Color(0xAA9AEFFF)
+    ..color = const Color(0xDDF3CF8B)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.2;
   static final _deckBorderPaint = Paint()
-    ..color = const Color(0xAA9AEFFF)
+    ..color = const Color(0xDDF3CF8B)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.1;
 

@@ -45,10 +45,9 @@ class PhaseRailComponent extends PositionComponent
   static const _accent = DuelTheme.accent;
 
   // ── 渲染缓存 ──
-  static final _dockFillPaint = Paint()
-    ..color = Colors.black.withValues(alpha: 0.28);
+  static final _dockFillPaint = Paint()..color = DuelTheme.panelGlass;
   static final _dockBorderPaint = Paint()
-    ..color = Colors.white.withValues(alpha: 0.07)
+    ..color = DuelTheme.brass.withAlpha(127)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.0;
   static final _connectorPaint = Paint()
@@ -67,6 +66,7 @@ class PhaseRailComponent extends PositionComponent
     ..color = _accent.withValues(alpha: 0.40)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.0;
+  static final _activePhasePaint = Paint()..color = DuelTheme.gold;
   static final _currentFillPaint = Paint()
     ..color = Colors.black.withValues(alpha: 0.55);
   static final _currentBorderPaint = Paint()
@@ -78,8 +78,8 @@ class PhaseRailComponent extends PositionComponent
 
   static final _futureTextPaint = TextPaint(
     style: TextStyle(
-      color: Colors.white.withValues(alpha: 0.30),
-      fontSize: 8.5,
+      color: DuelTheme.textSecondary,
+      fontSize: 10,
       fontWeight: FontWeight.w900,
       fontFamily: 'Orbitron',
       letterSpacing: 1.0,
@@ -88,7 +88,7 @@ class PhaseRailComponent extends PositionComponent
   static final _pastTextPaint = TextPaint(
     style: TextStyle(
       color: _accent.withValues(alpha: 0.80),
-      fontSize: 8.5,
+      fontSize: 10,
       fontWeight: FontWeight.w900,
       fontFamily: 'Orbitron',
       letterSpacing: 1.0,
@@ -96,8 +96,8 @@ class PhaseRailComponent extends PositionComponent
   );
   static final _currentTextPaint = TextPaint(
     style: const TextStyle(
-      color: Colors.white,
-      fontSize: 9.5,
+      color: DuelTheme.background,
+      fontSize: 11,
       fontWeight: FontWeight.w900,
       fontFamily: 'Orbitron',
       letterSpacing: 1.0,
@@ -181,7 +181,7 @@ class PhaseRailComponent extends PositionComponent
         width: PhaseRailLayout.turnBadgeWidth + 8,
         height: PhaseRailLayout.heightWithSurrenderBadgeAndButton + 8,
       ),
-      const Radius.circular(14),
+      const Radius.circular(9),
     );
     canvas.drawRRect(dockRect, _dockFillPaint);
     canvas.drawRRect(dockRect, _dockBorderPaint);
@@ -202,7 +202,7 @@ class PhaseRailComponent extends PositionComponent
           width: PhaseRailLayout.pillWidth,
           height: PhaseRailLayout.pillHeight,
         ),
-        const Radius.circular(PhaseRailLayout.pillHeight / 2),
+        const Radius.circular(4),
       );
       if (i == currentIndex) {
         _renderCurrentPill(canvas, pill);
@@ -244,7 +244,7 @@ class PhaseRailComponent extends PositionComponent
 
   static final _surrenderDisabledTextPaint = TextPaint(
     style: TextStyle(
-      color: Colors.white.withValues(alpha: 0.30),
+      color: DuelTheme.textSecondary,
       fontSize: 10,
       fontWeight: FontWeight.w900,
       fontFamily: 'Noto Sans SC',
@@ -309,7 +309,7 @@ class PhaseRailComponent extends PositionComponent
   );
   static final _turnTextOppPaint = TextPaint(
     style: const TextStyle(
-      color: Color(0xFFFF9FBB),
+      color: DuelTheme.rose,
       fontSize: 9,
       fontWeight: FontWeight.w900,
       fontFamily: 'Orbitron',
@@ -323,7 +323,7 @@ class PhaseRailComponent extends PositionComponent
     final status = game.statusState;
     final isMyTurn = status.currentPlayer == game.boardState.myController;
     final active = status.turnCount > 0;
-    final accent = isMyTurn ? _accent : const Color(0xFFFF4B82);
+    final accent = isMyTurn ? _accent : DuelTheme.rose;
     final rect = RRect.fromRectAndRadius(
       Rect.fromCenter(
         center: Offset(0, PhaseRailLayout.turnBadgeCenterY),
@@ -377,7 +377,7 @@ class PhaseRailComponent extends PositionComponent
       canvas.drawRRect(rect, _futureFillPaint);
       canvas.drawRRect(rect, _futureBorderPaint);
     }
-    final iconColor = _enabled ? _accent : Colors.white.withValues(alpha: 0.30);
+    final iconColor = _enabled ? _accent : DuelTheme.textSecondary;
     final iconPaint = Paint()
       ..color = iconColor
       ..strokeWidth = 1.6
@@ -421,8 +421,7 @@ class PhaseRailComponent extends PositionComponent
       pill,
       _effects.glowPaint..color = _accent.withValues(alpha: pulse),
     );
-    canvas.drawRRect(pill, _currentFillPaint);
-    canvas.drawRRect(pill, _currentBorderPaint);
+    canvas.drawRRect(pill, _activePhasePaint);
     _currentTextPaint.render(
       canvas,
       PhaseRailLayout.shortLabels[PhaseRailLayout.orderIndex(_phase)],

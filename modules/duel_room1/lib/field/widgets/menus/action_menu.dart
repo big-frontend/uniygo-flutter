@@ -34,12 +34,12 @@ class ActionMenu extends StatelessWidget {
             width: width,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xE6080D16),
+              color: DuelTheme.panelGlass,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: DuelTheme.accent, width: 1.4),
+              border: Border.all(color: DuelTheme.brass, width: 1.4),
               boxShadow: [
                 BoxShadow(
-                  color: DuelTheme.accent.withValues(alpha: 0.25),
+                  color: DuelTheme.brass.withValues(alpha: 0.25),
                   blurRadius: 28,
                 ),
               ],
@@ -64,18 +64,16 @@ class ActionMenu extends StatelessWidget {
                             style: TextButton.styleFrom(
                               minimumSize: const Size(44, 44),
                               foregroundColor: Colors.white,
-                              backgroundColor: const Color(0x4D00F0FF),
+                              backgroundColor: DuelTheme.panelHigh,
                               side: const BorderSide(
-                                color: DuelTheme.accent,
-                                width: 1.5,
+                                color: DuelTheme.panelBorder,
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               textStyle: const TextStyle(
-                                fontFamily: 'Orbitron',
                                 fontWeight: FontWeight.w800,
-                                fontSize: 12,
+                                fontSize: 14,
                               ),
                             ),
                             child: Text(

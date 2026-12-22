@@ -7,8 +7,7 @@ import 'package:duel_room1/theme/duel_theme.dart';
 /// 决斗日志 + 聊天合并抽屉（右侧滑入面板）。
 ///
 /// 交互对齐 room3 的 _LogDrawer：单列表分段——上半决斗日志、中间
-/// 「—— 聊天 ——」分隔、下半聊天消息，底部聊天输入框；视觉保持 room1
-/// 赛博风（Orbitron 金标题 + 青色描边 + 背景模糊）。
+/// 「—— 聊天 ——」分隔、下半聊天消息，底部聊天输入框；视觉与对战面板共用深色玻璃底。
 ///
 /// 本组件只是面板本体：非模态常驻在 DuelRoomPage 的 Stack 右侧
 ///（AnimatedSlide 开合），无遮罩、面板外点击穿透、点外部不关闭；
@@ -39,7 +38,7 @@ class DuelLogDrawer extends StatefulWidget {
   /// 响应式面板宽度：窄屏收缩到不占满屏幕（桌面/宽窗口保持 320 不变）。
   static double widthFor(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
-    final byFraction = w * 0.42;
+    final byFraction = w < 580 ? w * .78 : w * .52;
     return byFraction < panelWidth ? byFraction : panelWidth;
   }
 
@@ -48,7 +47,6 @@ class DuelLogDrawer extends StatefulWidget {
 }
 
 class _DuelLogDrawerState extends State<DuelLogDrawer> {
-  static const goldGlow = DuelTheme.gold;
   static const cyanGlow = DuelTheme.accent;
   static const panelDark = DuelTheme.panelGlass; // rgba(8, 14, 24, 0.9)
   static const logGrey = DuelTheme.textSecondary;
@@ -92,7 +90,6 @@ class _DuelLogDrawerState extends State<DuelLogDrawer> {
     final logs = widget.logs;
     final messages = widget.messages;
 
-    // 抽屉经 showGeneralDialog 挂在根 Navigator 的 Overlay 上，
     // 路由内容没有 Material 祖先：TextField/IconButton 等 Material
     // 组件必须有，这里用透明 Material 补上（不改变视觉）。
     return Material(
@@ -105,7 +102,7 @@ class _DuelLogDrawerState extends State<DuelLogDrawer> {
             width: DuelLogDrawer.widthFor(context),
             decoration: const BoxDecoration(
               color: panelDark,
-              border: Border(left: BorderSide(color: Color(0x4D00F0FF))),
+              border: Border(left: BorderSide(color: DuelTheme.brass)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black87,
@@ -122,35 +119,24 @@ class _DuelLogDrawerState extends State<DuelLogDrawer> {
                     padding: const EdgeInsets.fromLTRB(12, 10, 4, 6),
                     child: Row(
                       children: [
-                        const Text(
-                          '❖ DUEL LOG',
-                          style: TextStyle(
-                            color: goldGlow,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            fontFamily: 'Orbitron',
-                          ),
+                        const Icon(
+                          Icons.forum_outlined,
+                          color: DuelTheme.gold,
+                          size: 20,
                         ),
                         const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                          child: const Text(
-                            'LIVE',
+                        const Expanded(
+                          child: Text(
+                            '战报与聊天',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.redAccent,
-                              fontSize: 10,
+                              color: DuelTheme.ivory,
+                              fontSize: 17,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
-                        const Spacer(),
                         IconButton(
                           icon: const Icon(
                             Icons.close,
@@ -163,7 +149,7 @@ class _DuelLogDrawerState extends State<DuelLogDrawer> {
                       ],
                     ),
                   ),
-                  const Divider(color: Color(0x3300F0FF), height: 1),
+                  const Divider(color: DuelTheme.panelBorder, height: 1),
                   // reverse:true + 逆序数据源：新日志/新聊天自动钉在列表底部，
                   // 无需滚动控制器。日志与聊天两条流都向中间分隔线汇聚。
                   Expanded(
@@ -184,7 +170,7 @@ class _DuelLogDrawerState extends State<DuelLogDrawer> {
                               child: Text(
                                 '—— 聊天 ——',
                                 style: TextStyle(
-                                  color: Colors.white24,
+                                  color: DuelTheme.textSecondary,
                                   fontSize: 12,
                                 ),
                               ),
@@ -194,7 +180,7 @@ class _DuelLogDrawerState extends State<DuelLogDrawer> {
                           const Text(
                             '等待决斗开始...',
                             style: TextStyle(
-                              color: Colors.white24,
+                              color: DuelTheme.textSecondary,
                               fontSize: 13,
                             ),
                           )
@@ -209,7 +195,9 @@ class _DuelLogDrawerState extends State<DuelLogDrawer> {
                       vertical: 6,
                     ),
                     decoration: const BoxDecoration(
-                      border: Border(top: BorderSide(color: Color(0x3300F0FF))),
+                      border: Border(
+                        top: BorderSide(color: DuelTheme.panelBorder),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -223,7 +211,7 @@ class _DuelLogDrawerState extends State<DuelLogDrawer> {
                             decoration: InputDecoration(
                               hintText: '发送聊天…',
                               hintStyle: const TextStyle(
-                                color: Color(0xFF5A6B82),
+                                color: DuelTheme.textSecondary,
                               ),
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
@@ -242,11 +230,15 @@ class _DuelLogDrawerState extends State<DuelLogDrawer> {
                         ),
                         const SizedBox(width: 6),
                         IconButton(
+                          tooltip: '发送',
                           icon: const Icon(Icons.send, size: 20),
-                          color: Colors.amber,
+                          color: DuelTheme.gold,
                           onPressed: _send,
                           padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
+                          constraints: const BoxConstraints(
+                            minHeight: 44,
+                            minWidth: 44,
+                          ),
                         ),
                       ],
                     ),

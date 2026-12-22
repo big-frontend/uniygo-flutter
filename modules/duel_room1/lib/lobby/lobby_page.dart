@@ -4,28 +4,19 @@ import 'package:biz/service_providers.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/route.dart';
-import 'package:biz/widgets/automation_switch.dart';
 import 'package:duel_room1/lobby/widgets/deck_selector.dart';
 import 'package:duel_room1/lobby/widgets/playerslot.dart';
-import 'package:duel_room1/lobby/widgets/room_button.dart';
 import 'package:duelink/duelink.dart' hide ConnectionState;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:duel_room1/layout/duel_room_layout.dart';
-import 'package:biz/widgets/overlay_panel.dart';
 import 'package:duel_room1/lobby/widgets/room_info_panel.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
+import 'package:duel_room1/widgets/arena.dart';
 
-/// 等待室弹窗（Riverpod 版）：只占屏幕中央的一块半透明圆角面板，
-/// 弹窗之外完全透明、不拦截指针，背后的决斗场地直接可见可交互
-/// （对齐 godot RoomOverlay 根节点 MOUSE_FILTER_IGNORE 的穿透行为）。
-///
-/// 面板内容：PlayerPanel + RoomInfoPanel + ControlBar。
-/// 日志/聊天与猜拳/选先攻不在本页：它们由 DuelRoomPage 直接挂载
-/// （日志/聊天合并为 DuelLogDrawer 抽屉，AppBar actions 的按钮开合；
-/// 猜拳/选先攻为中央阶段面板）。
+/// 决斗准备页，操作栏常驻，座位与规则可一起滚动。
 class LobbyPage extends ConsumerStatefulWidget {
   const LobbyPage({super.key});
 
@@ -53,33 +44,6 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
         setState(() => _deckListLoadFinished = true);
       }
     }());
-  }
-
-  /// 自动化开关切换：先等 notifier 裁决，被接受才播放提示音。
-  ///
-  /// 已准备状态下 notifier 会拒绝变更（返回 false），旧实现先响音后
-  /// 调用 action，被拒绝的切换也会发出声音；同时持久化失败已在
-  /// notifier 内走 errorMessage 渠道，这里兜底 catch，避免未处理异常。
-  Future<void> _onToggleAutomation(
-    WidgetRef ref,
-    bool value,
-    Future<bool> Function(bool) action,
-  ) async {
-    // await（SharedPreferences 往返）之前先捕获声音服务：
-    // 等待期间房间页可能销毁，事后再 ref.read 会抛异常。
-    final sound = ref.read(ygoSoundServiceProvider);
-    bool accepted;
-    try {
-      accepted = await action(value);
-    } catch (_) {
-      accepted = false;
-    }
-    if (!accepted) return;
-    if (value) {
-      sound.playToggleOn();
-    } else {
-      sound.playToggleOff();
-    }
   }
 
   /// 编辑当前所选卡组：打开卡组编辑器，保存后刷新卡组校验。
@@ -122,285 +86,299 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
     }
   }
 
+  Future<void> _copyInvite(String id) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: id));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('已复制房间邀请码')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('无法复制，请手动记录邀请码')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final room = ref.watch(duelRoomProvider);
-    final autoSettings = ref.watch(
-      ygoSettingsProvider.select(
-        (s) => (autoHand: s.autoHand, autoTurnOrder: s.autoTurnOrder),
-      ),
-    );
-    final roomCtl = ref.read(duelRoomProvider.notifier);
-    final dataService = ref.watch(dataServiceProvider);
-    final opts = room.roomOptions;
-    final mySlotVal = room.selfType.slot;
-    final spec = DuelRoomLayout.of(context);
-    return _WaitingRoomPanelFrame(
-      child: Padding(
-        padding: EdgeInsets.all(spec.pagePadding),
-        child: _WaitingRoomPanelLayout(
-          content: _buildRoomContent(
-            room: room,
-            roomCtl: roomCtl,
-            dataService: dataService,
-            opts: opts,
-            mySlotVal: mySlotVal,
-          ),
-          controlBar: KeyedSubtree(
-            key: const ValueKey('waiting-room-controls'),
-            child: _buildControlBar(
-              isHost: room.isHost,
-              selfType: room.selfType,
-              isSelfReady: room.isSelfReady,
-              isAllReady: room.isAllReady,
-              toggleReady: (context) => _onToggleReady(context, ref),
-              onBecomeDuelist: roomCtl.becomeDuelist,
-              onBecomeObserver: roomCtl.becomeObserver,
+    final controller = ref.read(duelRoomProvider.notifier);
+    final stage = room.stage;
+    final opts =
+        room.roomOptions ?? (stage is RoomInLobby ? stage.options : null);
+    final name = room.roomName?.trim();
+    final id = room.roomId;
+    final players = ArenaPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ArenaSection(
+            Icons.groups_2_outlined,
+            '决斗者',
+            trailing: Text(
+              '${room.players.length} / ${opts?.mode == RoomMode.tag ? 4 : 2}    ·    观战 ${room.observerCount}',
+              style: const TextStyle(
+                color: DuelTheme.textSecondary,
+                fontSize: 13,
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 16),
+          _matchup(room, controller, 0),
+          if (opts?.mode == RoomMode.tag ||
+              room.players.any((p) => p.pos >= 2 && p.pos <= 3)) ...[
+            const SizedBox(height: 10),
+            _matchup(room, controller, 2),
+          ],
+          if (room.selfType.isDuelist) ...[
+            const SizedBox(height: 24),
+            DeckSelector(
+              enabled: !room.isSelfReady,
+              decks: room.availableDecks,
+              deckListLoading: !_deckListLoadFinished,
+              selectedDeckName: room.selectedDeckName,
+              selfType: room.selfType,
+              onSelectDeck: (value) async {
+                if (value == null) return;
+                final result = await controller.selectDeck(value);
+                if (mounted && result.error != null) {
+                  controller.setErrorText(result.error!);
+                }
+              },
+              onEditDeck: () => _onEditDeck(context, ref),
+              invalidationResult: room.invalidationDeckResult,
+            ),
+          ],
+        ],
       ),
     );
-  }
-
-  Widget _buildRoomContent({
-    required DuelRoomState room,
-    required DuelRoomNotifier roomCtl,
-    required dynamic dataService,
-    required RoomOptions? opts,
-    required int mySlotVal,
-  }) {
-    return Column(
-      key: const ValueKey('waiting-room-content'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // 不设底色：等待室已改为半透明弹窗，面板背景由弹窗容器提供。
-        Container(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+    final rules = opts == null
+        ? null
+        : RoomInfoPanel(
+            opts: opts,
+            lfTable: controller.getLfTable(opts.lfTableHash),
+            cardLoader: ref.watch(dataServiceProvider).getCard,
+          );
+    return Arena(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= 860;
+          final inset = wide ? 60.0 : 16.0;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              box.maxHeight > 590 ? 32 : 8,
+              inset,
+              box.maxHeight > 590 ? 28 : 8,
+            ),
+            child: ConstrainedBox(
+              key: const ValueKey('lobby-layout'),
+              constraints: const BoxConstraints(maxWidth: 984),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.sports_esports,
-                        size: 16,
-                        color: Colors.blueGrey.shade300,
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        key: const ValueKey('waiting-room-content'),
+                        children: [
+                          Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 55,
+                                ),
+                                child: Center(
+                                  child: ArenaHeading(
+                                    name?.isNotEmpty == true ? name! : '决斗准备',
+                                    'DUEL ROOM',
+                                    size: wide ? 38 : 27,
+                                  ),
+                                ),
+                              ),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: IconButton(
+                                  key: const ValueKey('waiting-settings'),
+                                  tooltip: '设置',
+                                  style: IconButton.styleFrom(
+                                    foregroundColor: DuelTheme.textBody,
+                                    backgroundColor: DuelTheme.panelHigh,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.settings_outlined,
+                                    size: 21,
+                                  ),
+                                  onPressed: () =>
+                                      context.push(Routes.settings),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (id != null && id.isNotEmpty)
+                            TextButton.icon(
+                              onPressed: () => _copyInvite(id),
+                              style: TextButton.styleFrom(
+                                foregroundColor: DuelTheme.gold,
+                              ),
+                              label: Text(
+                                '邀请码  $id',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              icon: const Icon(Icons.copy_rounded, size: 15),
+                            )
+                          else
+                            const SizedBox(height: 22),
+                          if (wide && rules != null)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(flex: 60, child: players),
+                                const SizedBox(width: 20),
+                                Expanded(flex: 36, child: rules),
+                              ],
+                            )
+                          else ...[
+                            players,
+                            if (rules != null) ...[
+                              const SizedBox(height: 14),
+                              rules,
+                            ],
+                          ],
+                          const SizedBox(height: 16),
+                        ],
                       ),
-                      Text(
-                        '玩家: ${room.players.length}人',
-                        style: TextStyle(
-                          color: Colors.blueGrey.shade300,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.visibility,
-                        size: 16,
-                        color: Colors.blueGrey.shade300,
-                      ),
-                      Text(
-                        '观战: ${room.observerCount}人',
-                        style: TextStyle(
-                          color: Colors.blueGrey.shade300,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    key: const ValueKey('waiting-settings'),
-                    tooltip: '设置',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      Icons.settings_outlined,
-                      size: 18,
-                      color: Colors.blueGrey.shade300,
                     ),
-                    onPressed: () => context.push(Routes.settings),
                   ),
+                  _controls(room, controller, box.maxWidth),
                 ],
               ),
-              ...room.players.map(
-                (item) => Container(
-                  margin: const EdgeInsets.only(top: 8),
-                  child: PlayerSlot(
-                    player: item,
-                    placeholder: '玩家 ${item.pos + 1}',
-                    // 房主徽章以 PlayerInfo.host 为准（按座位 0 惯例填充），
-                    // 不能由「我的视角」反推，否则非房主视角下人人都像房主。
-                    isHostSlot: item.host,
-                    isMe: item.pos == mySlotVal,
-                    // 仅房主可踢人：不能踢自己，也不能踢房主。
-                    canKick: room.isHost && item.pos != mySlotVal && !item.host,
-                    onKick: () => roomCtl.kickPlayer(item.pos),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              DeckSelector(
-                enabled: !room.isSelfReady,
-                decks: room.availableDecks,
-                deckListLoading: !_deckListLoadFinished,
-                selectedDeckName: room.selectedDeckName,
-                selfType: room.selfType,
-                onSelectDeck: (value) {
-                  if (value == null) return;
-                  // selectDeck 的失败（卡组加载失败/不存在）
-                  // 不回写 invalidationDeckResult，不经
-                  // errorMessage 渠道就会静默丢弃。
-                  unawaited(() async {
-                    final r = await roomCtl.selectDeck(value);
-                    final error = r.error;
-                    if (error != null) {
-                      roomCtl.setErrorText(error);
-                    }
-                  }());
-                },
-                onEditDeck: room.selectedDeckName == null
-                    ? null
-                    : () => _onEditDeck(context, ref),
-                invalidationResult: room.invalidationDeckResult,
-              ),
-            ],
-          ),
-        ),
-        if (opts != null)
-          // 卡表已是同步读取：直接传值，不再走 FutureBuilder。
-          RoomInfoPanel(
-            opts: opts,
-            lfTable: roomCtl.getLfTable(opts.lfTableHash),
-            lfTableLoading: false,
-            lfTableFailed: false,
-            cardLoader: dataService.getCard,
-          ),
-      ],
+            ),
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildControlBar({
-    required bool isHost,
-    required PlayerType selfType,
-    required bool isSelfReady,
-    required bool isAllReady,
-    required ValueChanged<BuildContext> toggleReady,
-    required VoidCallback onBecomeDuelist,
-    required VoidCallback onBecomeObserver,
-  }) {
-    /// godot RoomOverlay 按钮的强调色。
-    const _accentReady = DuelTheme.ready; // 准备：绿
-    // tag 模式 2/3 号位（player3/player4）同样是决斗者。
-    final isPlayer = selfType.isDuelist;
-    // 不设底色：等待室已改为半透明弹窗，面板背景由弹窗容器提供。
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: Colors.blueGrey.shade700)),
-      ),
-      child: SafeArea(
-        top: false,
-        // 两行布局：第一行自动化开关，第二行操作按钮。
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+  Widget _matchup(DuelRoomState room, DuelRoomNotifier controller, int first) {
+    Widget seat(int index) {
+      final player = room.players.where((p) => p.pos == index).firstOrNull;
+      final me = room.selfType.slot == index;
+      return PlayerSlot(
+        player: player,
+        seat: index,
+        isMe: me,
+        canKick: player != null && room.isHost && !me && !player.host,
+        onKick: () => controller.kickPlayer(index),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 400) {
+          return Column(
+            children: [
+              seat(first),
+              const SizedBox(height: 10),
+              seat(first + 1),
+            ],
+          );
+        }
+        return Row(
           children: [
-            const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, constraints) => Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
+            Expanded(child: seat(first)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              child: Text(
+                'VS',
+                style: DuelTheme.display.copyWith(
+                  fontSize: 22,
+                  color: DuelTheme.gold,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+            Expanded(child: seat(first + 1)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _controls(
+    DuelRoomState room,
+    DuelRoomNotifier controller,
+    double width,
+  ) {
+    final player = room.selfType.isDuelist;
+    return Padding(
+      key: const ValueKey('waiting-room-controls'),
+      padding: EdgeInsets.only(right: width < 540 ? 52 : 0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!player && room.selfType != PlayerType.observer)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text(
+                '正在连接房间…',
+                style: TextStyle(color: DuelTheme.textBody),
+              ),
+            )
+          else ...[
+            if (room.isSelfReady)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  room.isAllReady ? '全员就绪，等待开局…' : '已准备，等待其他决斗者…',
+                  style: const TextStyle(color: DuelTheme.ready),
+                ),
+              ),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: player ? 412 : 230),
+              child: Row(
                 children: [
-                  if (isPlayer)
-                    RoomButton(
-                      key: const ValueKey('waiting-room-ready'),
-                      maxWidth: constraints.maxWidth,
-                      // 自动开局只在房主端生效（notifier 内按 isHost
-                      // 门控），非房主即使开过偏好也不会自动开始，
-                      // 标签同步隐藏避免误导。
-                      label: isSelfReady ? '取消准备' : '准备',
-                      icon: isSelfReady ? Icons.cancel : Icons.check_circle,
-                      accent: _accentReady,
-                      active: isSelfReady,
-                      onPressed: () => toggleReady(context),
+                  if (player) ...[
+                    Expanded(
+                      flex: 4,
+                      child: ArenaAction(
+                        label: '观战',
+                        icon: Icons.visibility_outlined,
+                        primary: false,
+                        onPressed: controller.becomeObserver,
+                      ),
                     ),
-                  if (isPlayer)
-                    RoomButton(
-                      maxWidth: constraints.maxWidth,
-                      label: '观战',
-                      icon: Icons.visibility,
-                      accent: const Color(0xFF8CA6C4),
-                      onPressed: onBecomeObserver,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 6,
+                      child: ArenaAction(
+                        key: const ValueKey('waiting-room-ready'),
+                        label: room.isSelfReady ? '取消准备' : '准备',
+                        icon: room.isSelfReady
+                            ? Icons.undo_rounded
+                            : Icons.check_rounded,
+                        onPressed: () => _onToggleReady(context, ref),
+                      ),
                     ),
-                  if (selfType == PlayerType.observer)
-                    RoomButton(
-                      maxWidth: constraints.maxWidth,
-                      label: '加入对战',
-                      icon: Icons.person_add,
-                      accent: Colors.amber,
-                      onPressed: onBecomeDuelist,
+                  ] else
+                    Expanded(
+                      child: ArenaAction(
+                        label: '加入对战',
+                        icon: Icons.person_add_alt_1,
+                        onPressed: controller.becomeDuelist,
+                      ),
                     ),
                 ],
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WaitingRoomPanelLayout extends StatelessWidget {
-  const _WaitingRoomPanelLayout({required this.content, this.controlBar});
-
-  final Widget content;
-  final Widget? controlBar;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: SingleChildScrollView(child: content)),
-        ?controlBar,
-      ],
-    );
-  }
-}
-
-class _WaitingRoomPanelFrame extends StatelessWidget {
-  const _WaitingRoomPanelFrame({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final spec = DuelRoomLayout.of(context);
-    final legacyMaxWidth = (spec.viewport.width - 32).clamp(0.0, 560.0);
-    final legacyMaxHeight = (spec.viewport.height - 32).clamp(
-      0.0,
-      double.infinity,
-    );
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.all(spec.pagePadding),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: legacyMaxWidth,
-              maxHeight: legacyMaxHeight,
-            ),
-            child: OverlayPanel(child: child),
-          ),
-        ),
+        ],
       ),
     );
   }

@@ -414,15 +414,30 @@ class ChainDepartureStage {
   ) {
     final need = before.length - after.length;
     if (need <= 0) return;
-    // 关键：对方手牌全是 0 占位（隐私）、己方也可能有同码复数张，单纯靠
+    final chosen = <int>{};
+    final linkForSeq = <int, int>{};
+    // MSG_MOVE 给出的离手位置优先于发动卡的位置：手牌效果可能丢弃
+    // 另一张卡作代价，发动卡本身仍在手中，不能将它重复插回展示手牌。
+    if (moveEvent != null &&
+        moveEvent.fromController == controller &&
+        moveEvent.fromLocation == CARD_ZONE_HAND) {
+      final seq = moveEvent.fromSequence;
+      if (seq >= 0 &&
+          seq < before.length &&
+          (before[seq] <= 0 ||
+              moveEvent.code <= 0 ||
+              before[seq] == moveEvent.code)) {
+        chosen.add(seq);
+      }
+    }
+    // 对方手牌全是 0 占位（隐私）、己方也可能有同码复数张，单纯靠
     // 双指针 diff 只能得出「末尾少了一张」（如 [0,0,0,0,0]→[0,0,0,0]
     // 永远判成下标 4 被移除），而真正发动的那张在链环 location.sequence
     // 上（例如下标 1）。下标错了 → 暂存插回错位置，链环 BAN 标记查不到
     // 这张卡，卡也会提前离开手上，看不到「效果被无效」动画。
-    // 因此先用链上未结算的手牌环定位真正离场的下标，不足再 diff 兜底。
-    final chosen = <int>{};
-    final linkForSeq = <int, int>{};
+    // 无明确移动事件时，才用链上未结算的手牌环定位，不足再 diff 兜底。
     for (var li = 0; li < chain.chains.length; li++) {
+      if (chosen.length >= need) break;
       final link = chain.chains[li];
       if (link.solved || link.failure != null) continue;
       if (link.controller != controller) continue;
@@ -438,6 +453,12 @@ class ChainDepartureStage {
       // 明牌手牌时核对卡号，避免把更早的、已不在手上的旧环算进来。
       final codeAt = before[seq];
       if (codeAt > 0 && link.code > 0 && codeAt != link.code) continue;
+      // 明牌数量未减少，说明该发动卡还在手上；真正离手的是其他代价卡。
+      if (codeAt > 0 &&
+          after.where((code) => code == codeAt).length >=
+              before.where((code) => code == codeAt).length) {
+        continue;
+      }
       chosen.add(seq);
       linkForSeq[seq] = li;
       if (chosen.length >= need) break;
@@ -446,11 +467,11 @@ class ChainDepartureStage {
       // 顺序保持下的移除项：双指针找出没被匹配到的旧下标（跳过已选）。
       var j = 0;
       for (var i = 0; i < before.length && chosen.length < need; i++) {
+        if (chosen.contains(i)) continue;
         if (j < after.length && before[i] == after[j]) {
           j++;
           continue;
         }
-        if (chosen.contains(i)) continue;
         if (_held.any(
           (h) => h.isHand && h.controller == controller && h.handSeq == i,
         )) {
@@ -521,7 +542,8 @@ class ChainDepartureStage {
       if (code <= 0 && fallback == null) fallback = i;
     }
     if (fallback != null) return fallback;
-    if (chainWasEmpty && chain.chains.length == 1) {
+    // 手牌可按位置精确匹配，不把首环的其他弃牌代价误认成发动卡本身。
+    if (handSequence == null && chainWasEmpty && chain.chains.length == 1) {
       final only = chain.chains.first;
       if (only.controller == controller &&
           !only.solved &&

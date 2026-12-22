@@ -1,4 +1,5 @@
 import 'package:flutter/painting.dart';
+import '../../theme/celestial_art.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 卡背的统一画法（纯 Canvas，Flame 组件与 Flutter Widget 共用）。
@@ -15,11 +16,11 @@ abstract final class CardBackArt {
   static const _backGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFF1A1B3A), Color(0xFF0A0B1E)],
+    colors: [Color(0xFF13374A), Color(0xFF060D20)],
   );
 
   static final Paint _stripePaint = Paint()
-    ..color = const Color(0xFF3A3D6E).withValues(alpha: 0.35)
+    ..color = const Color(0xFF465378).withValues(alpha: 0.35)
     ..strokeWidth = 0.6
     ..style = PaintingStyle.stroke;
 
@@ -82,7 +83,13 @@ abstract final class CardBackArt {
 
     // 中心徽记：金环 + 青色细环 + 旋转 45° 菱形。
     final center = rect.center;
-    final radius = rect.shortestSide * 0.22;
+    final radius = rect.shortestSide * 0.28;
+    CelestialArt.dial(
+      canvas,
+      center,
+      radius * 1.36,
+      DuelTheme.gold.withAlpha(130),
+    );
     canvas.drawCircle(center, radius, _ringPaint);
     canvas.drawCircle(center, radius - 2.0, _ringGlowPaint);
 
@@ -95,5 +102,19 @@ abstract final class CardBackArt {
       _diamondPaint,
     );
     canvas.restore();
+    CelestialArt.star(
+      canvas,
+      center,
+      radius * .91,
+      Paint()..color = DuelTheme.ivory,
+    );
+    for (final sign in [-1.0, 1.0]) {
+      CelestialArt.star(
+        canvas,
+        center + Offset(0, sign * rect.height * .36),
+        radius * .27,
+        Paint()..color = DuelTheme.gold,
+      );
+    }
   }
 }

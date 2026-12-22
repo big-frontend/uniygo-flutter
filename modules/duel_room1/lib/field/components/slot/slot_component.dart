@@ -22,8 +22,8 @@ class SlotComponent extends PositionComponent {
   // TextPaint 内部按文本缓存 TextPainter，避免每帧重新 layout。
   static final _labelPaint = TextPaint(
     style: TextStyle(
-      color: Colors.white.withValues(alpha: 0.35),
-      fontSize: 9,
+      color: DuelTheme.textBody.withValues(alpha: 0.57),
+      fontSize: 10,
       fontWeight: FontWeight.w800,
       fontFamily: 'Orbitron',
     ),
@@ -50,6 +50,24 @@ class SlotComponent extends PositionComponent {
     const Radius.circular(10),
   );
   // 实例级复用 Paint：颜色/线宽随 hover、accent(isEMZ)、高亮态动态设置。
+  static final _corners = _cornerMarks();
+
+  static Path _cornerMarks() {
+    final path = Path();
+    for (final x in [-1.0, 1.0]) {
+      for (final y in [-1.0, 1.0]) {
+        final dx = x * (DuelFieldLayout.slotWidth / 2 - 3),
+            dy = y * (DuelFieldLayout.slotHeight / 2 - 3);
+        path
+          ..moveTo(dx - x * 8, dy)
+          ..lineTo(dx - x * 2, dy)
+          ..lineTo(dx, dy - y * 2)
+          ..lineTo(dx, dy - y * 8);
+      }
+    }
+    return path;
+  }
+
   final Paint _slotFillPaint = Paint();
   final Paint _slotStrokePaint = Paint()..style = PaintingStyle.stroke;
   final Paint _hoverGlowPaint = Paint()
@@ -135,7 +153,11 @@ class SlotComponent extends PositionComponent {
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2);
 
-    final Color accentColor = isEMZ ? DuelTheme.gold : DuelTheme.accent;
+    final Color accentColor = isEMZ || position.y == 0
+        ? DuelTheme.gold
+        : position.y < 0
+        ? DuelTheme.rose
+        : DuelTheme.aqua;
 
     // 2. 绘制发光底座
     if (_hovered) {
@@ -145,17 +167,25 @@ class SlotComponent extends PositionComponent {
       );
     }
 
-    // 3. 槽位边框与背景 (100% 匹配 HTML .slot-3d)
+    // 3. Make the frame legible across the engraved surface.
     canvas.drawRRect(
       _slotRRect,
       _slotFillPaint
-        ..color = accentColor.withValues(alpha: _hovered ? 0.18 : 0.04),
+        ..color = _hovered
+            ? accentColor.withAlpha(48)
+            : DuelTheme.background.withAlpha(154),
     );
     canvas.drawRRect(
       _slotRRect,
       _slotStrokePaint
         ..color = _hovered ? accentColor : accentColor.withValues(alpha: 0.35)
-        ..strokeWidth = _hovered ? 2.0 : 1.5,
+        ..strokeWidth = _hovered ? 2.0 : 1.0,
+    );
+    canvas.drawPath(
+      _corners,
+      _slotStrokePaint
+        ..color = accentColor.withAlpha(_hovered ? 255 : 157)
+        ..strokeWidth = 1.25,
     );
 
     canvas.restore();
@@ -219,7 +249,7 @@ class _SlotHighlightOverlay extends PositionComponent {
 
   void _renderHighlight(Canvas canvas) {
     final isChecked = highlight == CardSlotHighlight.checked;
-    final color = isChecked ? DuelTheme.gold : DuelTheme.accent;
+    final color = isChecked ? DuelTheme.gold : DuelTheme.aqua;
     canvas.drawRRect(
       _highlightGlowRRect,
       _highlightGlowPaint..color = color.withValues(alpha: 0.45),

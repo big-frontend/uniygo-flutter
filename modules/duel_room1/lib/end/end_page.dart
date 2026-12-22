@@ -6,12 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../duel_room_exit.dart';
-import 'package:duel_room1/layout/responsive_panel.dart';
+import '../theme/duel_theme.dart';
+import '../widgets/arena.dart';
+import '../theme/celestial_art.dart';
 
-/// 全屏居中模态半弹窗：决斗结果展示。
+/// 独立的全屏结算页。
 ///
-/// 仅当服务端下发 MSG_WIN（duelResult 非空）时由决斗页挂载；组件自持
-/// 全屏遮罩（ModalBarrier，点击不关闭）：
+/// 仅当服务端下发 MSG_WIN（duelResult 非空）时由决斗页挂载。
 /// - 换备阶段（match 局间）按钮为「进入换备阶段」，通过 [onDismissed]
 ///   通知父页按结果 identity 关闭弹窗；
 /// - 其他情况按钮为「返回首页」离房。
@@ -55,11 +56,18 @@ class _DuelResultPageState extends ConsumerState<DuelResultPage> {
     final isDuelist = ref.watch(
       duelRoomProvider.select((s) => s.selfType.isDuelist),
     );
-    final accent = isDraw
-        ? const Color(0xFF9E9E9E)
+    final accent = isDraw || !isDuelist
+        ? DuelTheme.aqua
         : didWin
-        ? const Color(0xFFD7B65A)
-        : const Color(0xFF7BA7D9);
+        ? DuelTheme.gold
+        : DuelTheme.rose;
+    final caption = isDraw
+        ? 'DRAW'
+        : !isDuelist
+        ? 'DUEL COMPLETE'
+        : didWin
+        ? 'VICTORY'
+        : 'DEFEAT';
     final title = isDraw
         ? '平局'
         : isDuelist
@@ -80,83 +88,143 @@ class _DuelResultPageState extends ConsumerState<DuelResultPage> {
         ? widget.onDismissed ?? () {}
         : widget.onAction ??
               () => unawaited(leaveRoomAfterNotJoined(context, ref));
-    return Stack(
-      children: [
-        // 模态遮罩：拦截点击，不关闭。
-        ModalBarrier(
-          dismissible: false,
-          color: Colors.black.withValues(alpha: 0.55),
-        ),
-        ResponsivePanel(
-          panelKey: const ValueKey('duel-result-panel'),
-          maxWidth: 520,
-          wrapWidth: true,
-          decoration: BoxDecoration(
-            color: const Color(0xEE10141C),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: accent.withValues(alpha: 0.75)),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.16),
-                blurRadius: 32,
-                spreadRadius: 2,
+    return Arena(
+      child: ConstrainedBox(
+        key: const ValueKey('duel-result-panel'),
+        constraints: const BoxConstraints(maxWidth: 660),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      _Insignia(
+                        color: accent,
+                        icon: isDraw
+                            ? Icons.balance_rounded
+                            : !isDuelist || didWin
+                            ? Icons.emoji_events_rounded
+                            : Icons.shield_outlined,
+                      ),
+                      const SizedBox(height: 12),
+                      ArenaHeading(title, caption, color: accent, size: 52),
+                      const SizedBox(height: 8),
+                      Text(
+                        subtitle,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: DuelTheme.textBody,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      ArenaPanel(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          children: [
+                            _ResultRow(
+                              label: selfName,
+                              value: selfLp,
+                              winner: !isDraw && didWin,
+                            ),
+                            const Divider(
+                              height: 25,
+                              color: DuelTheme.panelBorder,
+                            ),
+                            _ResultRow(
+                              label: opponentName,
+                              value: opponentLp,
+                              winner: !isDraw && !didWin,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        '结束原因：${_reasonText(reason)}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: DuelTheme.textSecondary,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 22),
+              SizedBox(
+                width: 268,
+                child: ArenaAction(
+                  key: const ValueKey('duel-result-action'),
+                  label: actionLabel,
+                  icon: isSideDecking
+                      ? Icons.swap_horiz_rounded
+                      : Icons.home_outlined,
+                  onPressed: onAction,
+                ),
               ),
             ],
           ),
-          header: const SizedBox.shrink(),
-          body: SingleChildScrollView(
-            child: Column(
-              children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70, fontSize: 14),
-                ),
-                const SizedBox(height: 20),
-                _ResultRow(label: selfName, value: selfLp, highlight: didWin),
-                const SizedBox(height: 12),
-                _ResultRow(label: opponentName, value: opponentLp),
-                const SizedBox(height: 20),
-                Text(
-                  '结束原因：${_reasonText(reason)}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          // 宽度由 ResponsivePanel 的 stretch 撑满；去掉 width: double.infinity
-          // 以免其无穷固有宽度让 IntrinsicWidth 无法收缩面板。
-          actions: FilledButton(
-            key: const ValueKey('duel-result-action'),
-            onPressed: onAction,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(44, 44),
-              backgroundColor: accent,
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            child: Text(actionLabel),
-          ),
         ),
-      ],
+      ),
     );
   }
+}
+
+class _Insignia extends StatelessWidget {
+  const _Insignia({required this.color, required this.icon});
+  final Color color;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _Laurel(color),
+    child: SizedBox(
+      width: 280,
+      height: 124,
+      child: Icon(
+        icon,
+        size: 58,
+        color: color,
+        shadows: [Shadow(color: color.withAlpha(158), blurRadius: 26)],
+      ),
+    ),
+  );
+}
+
+class _Laurel extends CustomPainter {
+  const _Laurel(this.color);
+  final Color color;
+  @override
+  void paint(Canvas c, Size size) {
+    final center = size.center(Offset.zero);
+    CelestialArt.dial(c, center, 61, color.withAlpha(190));
+    c.drawCircle(center, 40, Paint()..color = DuelTheme.panel);
+    for (final sign in [-1.0, 1.0]) {
+      c.save();
+      c.translate(center.dx, center.dy);
+      c.scale(sign, 1);
+      final brush = Paint();
+      for (int i = 0; i < 5; i++) {
+        final y = i * 12.0 - 32;
+        final path = Path()
+          ..moveTo(65, y + 9)
+          ..quadraticBezierTo(86, y, 137 - i * 8, y - 25 + i * 2)
+          ..lineTo(119 - i * 8, y - 3 + i * 2)
+          ..lineTo(65, y + 15)
+          ..close();
+        c.drawPath(path, brush..color = color.withAlpha(225 - i * 28));
+      }
+      CelestialArt.star(c, const Offset(87, -36), 7, brush..color = color);
+      c.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Laurel oldDelegate) => color != oldDelegate.color;
 }
 
 /// MSG_WIN 的 reason 码 → 可读文案。
@@ -232,53 +300,60 @@ String _reasonText(int? reason) {
 }
 
 class _ResultRow extends StatelessWidget {
-  final String label;
-  final int value;
-  final bool highlight;
-
   const _ResultRow({
     required this.label,
     required this.value,
-    this.highlight = false,
+    required this.winner,
   });
-
+  final String label;
+  final int value;
+  final bool winner;
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        color: highlight ? const Color(0x1FD7B65A) : const Color(0xFF171C27),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: highlight
-              ? const Color(0x80D7B65A)
-              : Colors.white.withValues(alpha: 0.08),
+    final color = winner ? DuelTheme.gold : DuelTheme.textBody;
+    return Row(
+      children: [
+        Icon(
+          winner ? Icons.emoji_events_outlined : Icons.person_outline_rounded,
+          color: color,
+          size: 24,
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 3,
+          child: Tooltip(
+            message: label,
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+              style: TextStyle(
+                color: color,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          Text(
-            'LP $value',
-            style: TextStyle(
-              color: highlight ? const Color(0xFFD7B65A) : Colors.white70,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          flex: 2,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'LP $value',
+                style: DuelTheme.display.copyWith(
+                  color: color,
+                  fontSize: 21,
+                  letterSpacing: 1,
+                ),
+              ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

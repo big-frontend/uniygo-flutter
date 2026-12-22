@@ -44,7 +44,7 @@ class _TurnOrderHintState extends State<TurnOrderHint> {
   @override
   Widget build(BuildContext context) {
     final isFirst = widget.isFirst;
-    final accent = isFirst ? Colors.cyanAccent : Colors.amberAccent;
+    final accent = isFirst ? DuelTheme.aqua : DuelTheme.rose;
     return AnimatedOpacity(
       opacity: _opacity,
       duration: _fadeDuration,
@@ -53,7 +53,7 @@ class _TurnOrderHintState extends State<TurnOrderHint> {
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
         decoration: BoxDecoration(
           color: DuelTheme.background.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(9),
           border: Border.all(color: accent.withValues(alpha: 0.85), width: 1.5),
           boxShadow: [
             BoxShadow(
@@ -78,7 +78,7 @@ class _TurnOrderHintState extends State<TurnOrderHint> {
                 color: accent,
                 fontSize: 26,
                 fontWeight: FontWeight.w800,
-                fontFamily: 'Orbitron',
+
                 letterSpacing: 2,
               ),
             ),
@@ -88,7 +88,7 @@ class _TurnOrderHintState extends State<TurnOrderHint> {
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.5),
                 fontSize: 12,
-                fontFamily: 'Orbitron',
+
                 letterSpacing: 1.5,
               ),
             ),

@@ -28,14 +28,22 @@ final class StageActorNode extends scene.Node {
           math.max(dimensions.x / 1.2, dimensions.z / 1.2),
         );
     final center = bounds.center;
-    model.localTransform = vm.Matrix4.identity()
+    final normalization = vm.Matrix4.identity()
       ..scaleByDouble(scale, scale, scale, 1)
-      ..translateByDouble(-center.x, -bounds.min.y, -center.z, 1)
-      ..multiply(model.localTransform);
-    return StageActorNode._(actor, model);
+      ..translateByDouble(-center.x, -bounds.min.y, -center.z, 1);
+    return StageActorNode._(actor, model, normalization);
   }
 
-  StageActorNode._(this.actor, this.model) : super(name: 'Actor ${actor.id}') {
+  StageActorNode._(this.actor, this.model, vm.Matrix4 normalization)
+    : super(name: 'Actor ${actor.id}') {
+    // 动作、尺寸归一化、GLB 导入变换各占一层；动画不能覆盖尺寸和坐标轴。
+    _turn = scene.Node(name: 'Monster ${actor.id}')
+      ..add(
+        scene.Node(name: 'Model fit', localTransform: normalization)
+          ..add(model),
+      );
+    // Scene 导入 GLB 后正面朝 -Z，转向位于 +Z 的舞台镜头。
+    _turn.localTransform = vm.Matrix4.rotationY(math.pi);
     for (final animation in model.parsedAnimations) {
       clips[animation.name] = model.createAnimationClip(animation)..weight = 0;
     }
@@ -63,9 +71,6 @@ final class StageActorNode extends scene.Node {
       idle?.weight = 0;
     }
 
-    _turn = scene.Node(name: 'Monster ${actor.id}')..add(model);
-    // Scene 导入 GLB 后正面朝 -Z，转向位于 +Z 的舞台镜头。
-    _turn.localTransform = vm.Matrix4.rotationY(math.pi);
     _halo = scene.UnlitMaterial();
     add(_turn);
     add(
@@ -153,8 +158,18 @@ final class StageActorNode extends scene.Node {
   double cameraEnd = 0;
   double age = 0;
   double? exitAge;
-  vm.Vector3 position = vm.Vector3.zero();
+  vm.Vector3 stagePosition = vm.Vector3.zero();
   vm.Vector3 destination = vm.Vector3.zero();
+
+  void setMotionPose(vm.Matrix4 pose) {
+    _turn.localTransform = pose;
+  }
+
+  void setBaseVisible(bool visible) {
+    for (final child in children) {
+      if (!identical(child, _turn)) child.visible = visible;
+    }
+  }
 
   /// 更新脚下光环颜色：选中时高亮，未选中时压暗，透明度始终保持 1。
   void setHalo({required Color accent, required bool selected}) {

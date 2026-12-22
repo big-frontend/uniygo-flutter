@@ -214,6 +214,27 @@ class CardComponent extends PositionComponent
   /// 卡体外发光（手牌激活态）；null = 不画。
   Color? glowColor;
 
+  /// 手牌栏先统一绘制所有卡的柔光，避免后绘卡的阴影/柔光盖到前卡。
+  /// 普通场卡仍由自己的前景层绘制。
+  bool glowRenderedByParent = false;
+
+  /// 在父组件的背景阶段绘制柔光，复用卡体变换与透明度。
+  void renderOuterGlow(Canvas canvas) {
+    if (!isVisible || _opacity <= 0.001) return;
+    decorator.applyChain((canvas) {
+      if (_opacity >= 0.999) {
+        _cardForeground.renderOuterGlow(canvas);
+        return;
+      }
+      canvas.saveLayer(
+        null,
+        Paint()..color = Colors.white.withValues(alpha: _opacity),
+      );
+      _cardForeground.renderOuterGlow(canvas);
+      canvas.restore();
+    }, canvas);
+  }
+
   /// 主点击监听器；null = 主点击不归本卡（飞牌、空槽位）。
   ///
   /// 与 CardWidget 一致：卡片只负责「我被点到了」，具体语义（选卡 /

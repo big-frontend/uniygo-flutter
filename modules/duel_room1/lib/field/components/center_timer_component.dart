@@ -23,13 +23,12 @@ class CenterTimerComponent extends PositionComponent
   static const _urgentColor = Color(0xFFFF4D4D);
   static const _normalColor = DuelTheme.gold;
 
-  static final _backdropPaint = Paint()
-    ..color = Colors.black.withValues(alpha: 0.55);
+  static final _backdropPaint = Paint()..color = DuelTheme.background;
 
   static TextPaint _textPaint(Color color) => TextPaint(
     style: TextStyle(
       color: color,
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: FontWeight.w900,
       fontFamily: 'Orbitron',
       letterSpacing: 1.2,

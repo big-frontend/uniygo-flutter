@@ -240,6 +240,7 @@ class HandFanComponent extends PositionComponent {
             anchor: Anchor.center,
           )
           ..priority = index
+          ..glowRenderedByParent = true
           ..hitPaddingX = _cardHitPadding
           ..hitPaddingY = _cardHitPadding;
     add(card);
@@ -453,6 +454,14 @@ class HandFanComponent extends PositionComponent {
       width: HandFanLayout.cardWidth * HandFanLayout.activeScale,
       height: HandFanLayout.cardHeight * HandFanLayout.activeScale,
     );
+  }
+
+  @override
+  void render(Canvas canvas) {
+    // 所有柔光先于任何卡面绘制；暗色选卡遮罩仍由各卡前景独立处理。
+    for (final entry in _cards) {
+      if (entry.card.isMounted) entry.card.renderOuterGlow(canvas);
+    }
   }
 
   @override

@@ -54,7 +54,7 @@ class CardForeground extends Component {
   @override
   void render(Canvas canvas) {
     if (width <= 0 || height <= 0) return;
-    _paintOuterGlow(canvas);
+    if (!owner.glowRenderedByParent) renderOuterGlow(canvas);
     _paintState(canvas);
     final failure = owner.chainFailure;
     if (failure == null) return;
@@ -63,7 +63,7 @@ class CardForeground extends Component {
 
   /// 外发光层：只画在卡体轮廓之外，避免前景层绘制时盖染卡面。
   /// 守备横置时与卡体一起旋转/缩放，保持原来的视觉位置。
-  void _paintOuterGlow(Canvas canvas) {
+  void renderOuterGlow(Canvas canvas) {
     final color = owner.glowColor;
     if (color == null) return;
     canvas.save();
