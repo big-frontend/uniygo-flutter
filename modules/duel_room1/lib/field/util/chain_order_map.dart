@@ -1,5 +1,4 @@
-import 'package:biz/util/chain_departure_stage.dart'
-    show ChainFailureMaps;
+import 'package:biz/util/chain_departure_stage.dart' show ChainFailureMaps;
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/util/field_zone_key.dart';
 import 'package:duelink/duelink.dart'
@@ -13,8 +12,7 @@ import 'package:duelink/duelink.dart'
         CARD_ZONE_REMOVED,
         CARD_ZONE_SZONE;
 
-export 'package:biz/util/chain_departure_stage.dart'
-    show ChainFailureMaps;
+export 'package:biz/util/chain_departure_stage.dart' show ChainFailureMaps;
 
 /// 连锁序号按显示目标拆分后的映射。
 ///

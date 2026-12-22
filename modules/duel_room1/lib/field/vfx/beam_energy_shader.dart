@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 光束能量着色器 [ui.FragmentProgram] 的加载、缓存与 uniform 更新。
 ///
@@ -31,7 +32,7 @@ class BeamEnergyShader {
   /// 与旧 LinearGradient 一致的配色：黄白（施法者）→ 橙（中段）→ 青（目标）。
   static const ui.Color _colorStart = ui.Color(0xFFFFF6AA);
   static const ui.Color _colorMid = ui.Color(0xFFF67B4B);
-  static const ui.Color _colorEnd = ui.Color(0xFF00F0FF);
+  static const ui.Color _colorEnd = DuelTheme.accent;
 
   ui.FragmentShader? _shader;
   bool _loadStarted = false;

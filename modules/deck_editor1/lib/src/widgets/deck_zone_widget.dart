@@ -1,14 +1,19 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:biz/widgets/card_image.dart';
 import 'package:resource_data/card_info.dart';
 import 'banlist_status_badge.dart';
-import 'package:biz/widgets/card_detail_dialog.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 
 enum DeckZoneType { main, extra, side }
 
 class DeckZoneWidget extends StatelessWidget {
   final DeckZoneType type;
   final List<CardInfo> cards;
-  final String Function(int code) cardImageUrlOf;
+
+  /// 兼容旧调用签名；图片统一由 biz 的 CardImage 按卡密加载。
+  final String Function(int code)? cardImageUrlOf;
   final String? Function(CardInfo card) banlistStatusOf;
   final void Function(CardInfo card, String zone) onAcceptCard;
   final void Function(String zone, CardInfo card) onRemoveCard;
@@ -17,7 +22,7 @@ class DeckZoneWidget extends StatelessWidget {
     super.key,
     required this.type,
     required this.cards,
-    required this.cardImageUrlOf,
+    this.cardImageUrlOf,
     required this.banlistStatusOf,
     required this.onAcceptCard,
     required this.onRemoveCard,
@@ -93,7 +98,6 @@ class DeckZoneWidget extends StatelessWidget {
                           return _DeckCardItem(
                             card: card,
                             type: type,
-                            cardImageUrlOf: cardImageUrlOf,
                             banlistStatusOf: banlistStatusOf,
                             onRemoveCard: onRemoveCard,
                           );
@@ -111,21 +115,18 @@ class DeckZoneWidget extends StatelessWidget {
 class _DeckCardItem extends StatelessWidget {
   final CardInfo card;
   final DeckZoneType type;
-  final String Function(int code) cardImageUrlOf;
   final String? Function(CardInfo card) banlistStatusOf;
   final void Function(String zone, CardInfo card) onRemoveCard;
 
   const _DeckCardItem({
     required this.card,
     required this.type,
-    required this.cardImageUrlOf,
     required this.banlistStatusOf,
     required this.onRemoveCard,
   });
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = cardImageUrlOf(card.code);
     final banlistStatus = banlistStatusOf(card);
 
     return LongPressDraggable<CardInfo>(
@@ -148,7 +149,12 @@ class _DeckCardItem extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: Image.network(imageUrl, fit: BoxFit.cover),
+              child: CardImage(
+                code: card.code,
+                width: 80,
+                height: 112,
+                fit: BoxFit.cover,
+              ),
             ),
           ),
         ),
@@ -166,22 +172,12 @@ class _DeckCardItem extends StatelessWidget {
           child: Stack(
             children: [
               Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Image.network(
-                    imageUrl,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => CardImage(
+                    code: card.code,
+                    width: constraints.maxWidth,
+                    height: constraints.maxHeight,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Center(
-                        child: Text(
-                          card.name.substring(0, _min(2, card.name.length)),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.white.withValues(alpha: 0.5),
-                          ),
-                        ),
-                      );
-                    },
                   ),
                 ),
               ),
@@ -229,14 +225,27 @@ class _DeckCardItem extends StatelessWidget {
   }
 
   void _showCardDetail(BuildContext context, CardInfo card) {
-    CardDetailDialog.show(
-      context,
-      card: card,
-      showAddButton: false,
-      banlistStatus: banlistStatusOf(card),
-      imageUrl: cardImageUrlOf(card.code),
+    final banlistStatus = banlistStatusOf(card);
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (dialogContext) {
+        final screen = MediaQuery.sizeOf(dialogContext);
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(16),
+          child: SizedBox(
+            width: math.min(screen.width - 32, 460),
+            height: math.min(screen.height - 32, 600),
+            child: CardDetailInspector(
+              code: card.code,
+              info: card,
+              banlistStatus: banlistStatus,
+              onClose: () => Navigator.of(dialogContext).pop(),
+            ),
+          ),
+        );
+      },
     );
   }
-
-  int _min(int a, int b) => a < b ? a : b;
 }

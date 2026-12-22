@@ -2,14 +2,13 @@
 library;
 
 import 'package:biz/duel/field/duel_log_provider.dart';
-import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/widgets/notice_toast.dart';
 import 'package:duel_room3/field/widgets/opponent_waiting_pill.dart';
 import 'package:duel_room3/field/widgets/selector/duel_rps_dialog.dart';
 import 'package:duelink/duelink.dart' show HandType;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:duel_room3/field/widgets/selector/announce_card_dialog.dart';
-import 'package:duel_room3/field/widgets/inspector/card_detail_inspector.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 import 'package:duel_room3/field/widgets/selector/counter_allocator_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

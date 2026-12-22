@@ -18,7 +18,11 @@ class LpComponent extends PositionComponent {
     : _anchor = anchor.clone(),
       // 手牌扇形（含上浮/放大）在 viewport 里先挂载；用更高 priority 保证
       // LP toast 永远盖在手牌之上，不再被抬起的手牌遮住。
-      super(anchor: Anchor.center, priority: 200, size: Vector2(toastWidth, toastHeight)) {
+      super(
+        anchor: Anchor.center,
+        priority: 200,
+        size: Vector2(toastWidth, toastHeight),
+      ) {
     position = _anchor;
   }
 

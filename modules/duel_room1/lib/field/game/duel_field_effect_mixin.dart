@@ -11,6 +11,7 @@ import 'package:duelink/duelink.dart'
     show CARD_ZONE_HAND, CARD_ZONE_MZONE, CARD_ZONE_SZONE;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 import '../components/hand_fan/hand_fan_component.dart';
 import '../components/player_status/player_status_card_component.dart';
@@ -301,7 +302,7 @@ mixin DuelFieldEffectMixin on FlameGame {
       }
       fieldRelationOverlay.flashSlots(
         keys,
-        color: const Color(0xFFFFD700),
+        color: DuelTheme.gold,
         duration: 0.55,
       );
     }
@@ -328,7 +329,7 @@ mixin DuelFieldEffectMixin on FlameGame {
       if (top != null && top.isReversed) {
         fieldRelationOverlay.flashSlots(
           [player == boardState.myController ? 'self_deck' : 'opp_deck'],
-          color: const Color(0xFF00F0FF),
+          color: DuelTheme.accent,
           duration: 0.65,
         );
       }
@@ -337,7 +338,7 @@ mixin DuelFieldEffectMixin on FlameGame {
       _lastReverseDeckTick = confirmState.reverseDeckTick;
       fieldRelationOverlay.flashSlots(
         const ['self_deck', 'opp_deck'],
-        color: const Color(0xFF00F0FF),
+        color: DuelTheme.accent,
         duration: 0.7,
       );
     }

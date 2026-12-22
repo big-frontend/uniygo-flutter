@@ -26,6 +26,12 @@ import 'home_models.dart';
 
 import 'watch_sheet.dart';
 
+/// 主页底栏页签：选中态决定文字颜色与下方短横线。
+enum _HomeTab { watch, decks, record, shop, events, gallery }
+
+/// 最近一次选中的主页页签：从卡组中心/鉴赏等页面返回时保持选中态。
+_HomeTab _lastHomeTab = _HomeTab.watch;
+
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
@@ -35,6 +41,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   bool _watchOpen = false;
+  _HomeTab _selectedTab = _lastHomeTab;
   final FocusNode _escapeFocus = FocusNode(debugLabel: 'home-escape');
 
   @override
@@ -75,7 +82,11 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _openWatch() {
     DuelSounds.dialogOpen();
-    setState(() => _watchOpen = true);
+    setState(() {
+      _selectedTab = _HomeTab.watch;
+      _lastHomeTab = _HomeTab.watch;
+      _watchOpen = true;
+    });
   }
 
   void _closeWatch() {
@@ -609,13 +620,74 @@ class _HomePageState extends ConsumerState<HomePage> {
   // ── 底部页签：比赛观看 + 卡组/战绩/商店/活动/鉴赏 ───────────────
   Widget _tabs() {
     const separators = [616.0, 656.0, 696.0, 736.0, 776.0];
-    final items = <({String label, double left, VoidCallback onTap})>[
-      (label: '卡组', left: 626, onTap: _openDeckHub),
-      (label: '战绩', left: 666, onTap: () => showSnackBar(context, '战绩即将开放')),
-      (label: '商店', left: 706, onTap: () => showSnackBar(context, '商店即将开放')),
-      (label: '活动', left: 746, onTap: () => showSnackBar(context, '活动页即将开放')),
-      (label: '鉴赏', left: 786, onTap: _openCardLive),
-    ];
+    final tabs =
+        <
+          ({
+            _HomeTab id,
+            String label,
+            double left,
+            double indicatorWidth,
+            VoidCallback onTap,
+          })
+        >[
+          (
+            id: _HomeTab.watch,
+            label: '比赛观看 ▾',
+            left: 546,
+            indicatorWidth: 60,
+            onTap: _openWatch,
+          ),
+          (
+            id: _HomeTab.decks,
+            label: '卡组',
+            left: 626,
+            indicatorWidth: 24,
+            onTap: () {
+              _tap();
+              _openDeckHub();
+            },
+          ),
+          (
+            id: _HomeTab.record,
+            label: '战绩',
+            left: 666,
+            indicatorWidth: 24,
+            onTap: () {
+              _tap();
+              showSnackBar(context, '战绩即将开放');
+            },
+          ),
+          (
+            id: _HomeTab.shop,
+            label: '商店',
+            left: 706,
+            indicatorWidth: 24,
+            onTap: () {
+              _tap();
+              showSnackBar(context, '商店即将开放');
+            },
+          ),
+          (
+            id: _HomeTab.events,
+            label: '活动',
+            left: 746,
+            indicatorWidth: 24,
+            onTap: () {
+              _tap();
+              showSnackBar(context, '活动页即将开放');
+            },
+          ),
+          (
+            id: _HomeTab.gallery,
+            label: '鉴赏',
+            left: 786,
+            indicatorWidth: 24,
+            onTap: () {
+              _tap();
+              _openCardLive();
+            },
+          ),
+        ];
 
     return Stack(
       children: [
@@ -628,26 +700,6 @@ class _HomePageState extends ConsumerState<HomePage> {
             color: const Color(0xFF2A4763),
           ),
         ),
-        Positioned(
-          left: 546,
-          top: 348,
-          child: DuelHit(
-            key: const ValueKey('home-watch'),
-            onTap: _openWatch,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(
-                '比赛观看 ▾',
-                style: DuelType.sans(12, color: DuelColors.accent),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 546,
-          top: 372,
-          child: Container(width: 60, height: 2, color: DuelColors.accent),
-        ),
         for (final x in separators)
           Positioned(
             left: x,
@@ -658,24 +710,49 @@ class _HomePageState extends ConsumerState<HomePage> {
               color: const Color(0xFF243B52),
             ),
           ),
-        for (final item in items)
+        for (final tab in tabs) ...[
           Positioned(
-            left: item.left,
+            left: tab.left,
             top: 348,
             child: DuelHit(
+              key: ValueKey(
+                tab.id == _HomeTab.watch
+                    ? 'home-watch'
+                    : 'home-tab-${tab.id.name}',
+              ),
               onTap: () {
-                _tap();
-                item.onTap();
+                if (_selectedTab != tab.id) {
+                  setState(() => _selectedTab = tab.id);
+                }
+                _lastHomeTab = tab.id;
+                tab.onTap();
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(
-                  item.label,
-                  style: DuelType.sans(12, color: DuelColors.textMuted),
+                  tab.label,
+                  style: DuelType.sans(
+                    12,
+                    color: _selectedTab == tab.id
+                        ? DuelColors.accent
+                        : DuelColors.textMuted,
+                  ),
                 ),
               ),
             ),
           ),
+          if (_selectedTab == tab.id)
+            Positioned(
+              left: tab.left,
+              top: 372,
+              child: Container(
+                key: ValueKey('home-tab-indicator-${tab.id.name}'),
+                width: tab.indicatorWidth,
+                height: 2,
+                color: DuelColors.accent,
+              ),
+            ),
+        ],
       ],
     );
   }

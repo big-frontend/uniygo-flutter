@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 
 import 'cyber_palette.dart';
 
@@ -59,5 +60,23 @@ abstract final class HudTheme {
     color: textSecondary,
     fontSize: 11,
     letterSpacing: 0.6,
+  );
+
+  /// 统一 CardDetailInspector 在 3D HUD 里的主题 token 映射。
+  static const cardDetailInspectorStyle = CardDetailInspectorStyle(
+    accent: cyan,
+    gold: gold,
+    textPrimary: textPrimary,
+    textSecondary: textSecondary,
+    attackColor: gold,
+    danger: danger,
+    panel: panelBg,
+    panelBorder: panelBorder,
+    radius: 14,
+    glow: false,
+    sectionGap: 8,
+    chipGap: 4,
+    nameFontSize: 13,
+    headerFontSize: 11,
   );
 }

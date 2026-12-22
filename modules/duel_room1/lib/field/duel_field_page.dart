@@ -44,7 +44,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
-import 'package:duel_room1/field/widgets/inspector/card_detail_drawer.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
+import 'package:duel_room1/field/widgets/inspector/card_detail_layout.dart';
 import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:duel_room1/field/widgets/menus/duel_field_popover_layout.dart';
 import 'package:duel_room1/field/widgets/menus/action_menu.dart';
@@ -58,6 +59,7 @@ import 'package:duel_room1/layout/duel_room_layout.dart';
 
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 决斗场地页：负责 biz/duel Provider 接线、Flame 游戏生命周期与整体布局。
 ///
@@ -341,7 +343,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     }
     return Portal(
       child: Scaffold(
-        backgroundColor: const Color(0xFF010308),
+        backgroundColor: DuelTheme.background,
         body: Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.none,
@@ -570,15 +572,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
               selectProvider.select((s) => s.isWaitingForInput),
             );
             if (waiting) return const SizedBox.shrink();
-            final notice = ref.watch(
-              duelLogProvider.select((s) => s.notice),
-            );
+            final notice = ref.watch(duelLogProvider.select((s) => s.notice));
             // 居中展示：屏幕正中（而非顶部），有必答弹窗时上方已隐藏。
             return Positioned.fill(
               top: 10,
-              child: Center(
-                child: NoticeToast(scale: 1, notice: notice),
-              ),
+              child: Center(child: NoticeToast(scale: 1, notice: notice)),
             );
           },
         ),
@@ -637,10 +635,12 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     final rect = cardDetailDrawerRect(spec);
     return Positioned.fromRect(
       rect: rect,
-      child: CardDetailDrawer(
-        cardInfo: inspectedCardInfo,
-        cardCode: inspectedCardCode,
+      child: CardDetailInspector(
+        code: inspectedCardCode,
+        info: inspectedCardInfo,
         onClose: _overlayN.dismissInspector,
+        style: DuelTheme.cardDetailInspectorStyle,
+        maxCardWidth: 126,
       ),
     );
   }

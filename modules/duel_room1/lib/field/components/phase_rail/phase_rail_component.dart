@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_effects.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 阶段轨道：棋盘右侧的垂直阶段按钮列（DP/SP/M1/BP/M2/EP），
 /// 顶部（DP 上方）挂回合徽章（T{n} · 我方/对方），
@@ -41,7 +42,7 @@ class PhaseRailComponent extends PositionComponent
   /// 轨道四周为辉光/底色预留的边距。
   static const _haloMargin = 10.0;
 
-  static const _accent = Color(0xFF00F0FF);
+  static const _accent = DuelTheme.accent;
 
   // ── 渲染缓存 ──
   static final _dockFillPaint = Paint()
@@ -110,13 +111,14 @@ class PhaseRailComponent extends PositionComponent
   double _lastAnchorX = double.nan;
   double _lastAnchorY = double.nan;
 
-  PhaseRailComponent() : super(
-         anchor: Anchor.center,
-         size: Vector2(
-           PhaseRailLayout.turnBadgeWidth + _haloMargin * 2,
-           PhaseRailLayout.heightWithSurrenderBadgeAndButton + _haloMargin * 2,
-         ),
-       );
+  PhaseRailComponent()
+    : super(
+        anchor: Anchor.center,
+        size: Vector2(
+          PhaseRailLayout.turnBadgeWidth + _haloMargin * 2,
+          PhaseRailLayout.heightWithSurrenderBadgeAndButton + _haloMargin * 2,
+        ),
+      );
 
   @override
   Future<void> onLoad() async {

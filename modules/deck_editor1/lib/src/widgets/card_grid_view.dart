@@ -1,19 +1,24 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:biz/widgets/card_image.dart';
 import 'package:resource_data/card_info.dart';
 import 'banlist_status_badge.dart';
-import 'package:biz/widgets/card_detail_dialog.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 
 class CardGridView extends StatelessWidget {
   final List<CardInfo> cards;
   final String? Function(CardInfo card) banlistStatusOf;
-  final String Function(int code) cardImageUrlOf;
+
+  /// 兼容旧调用签名；图片统一由 biz 的 CardImage 按卡密加载。
+  final String Function(int code)? cardImageUrlOf;
   final void Function(CardInfo card) onAddCard;
 
   const CardGridView({
     super.key,
     required this.cards,
     required this.banlistStatusOf,
-    required this.cardImageUrlOf,
+    this.cardImageUrlOf,
     required this.onAddCard,
   });
 
@@ -57,7 +62,6 @@ class CardGridView extends StatelessWidget {
         return _CardGridItem(
           card: card,
           banlistStatusOf: banlistStatusOf,
-          cardImageUrlOf: cardImageUrlOf,
           onAddCard: onAddCard,
         );
       },
@@ -68,13 +72,11 @@ class CardGridView extends StatelessWidget {
 class _CardGridItem extends StatelessWidget {
   final CardInfo card;
   final String? Function(CardInfo card) banlistStatusOf;
-  final String Function(int code) cardImageUrlOf;
   final void Function(CardInfo card) onAddCard;
 
   const _CardGridItem({
     required this.card,
     required this.banlistStatusOf,
-    required this.cardImageUrlOf,
     required this.onAddCard,
   });
 
@@ -82,7 +84,6 @@ class _CardGridItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final banlistStatus = banlistStatusOf(card);
-    final imageUrl = cardImageUrlOf(card.code);
 
     return LongPressDraggable<CardInfo>(
       data: card,
@@ -104,14 +105,19 @@ class _CardGridItem extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: Image.network(imageUrl, fit: BoxFit.cover),
+              child: CardImage(
+                code: card.code,
+                width: 80,
+                height: 112,
+                fit: BoxFit.cover,
+              ),
             ),
           ),
         ),
       ),
       childWhenDragging: Opacity(
         opacity: 0.3,
-        child: _buildCardContent(context, theme, banlistStatus, imageUrl),
+        child: _buildCardContent(context, theme, banlistStatus),
       ),
       onDragStarted: () {
         // 拖拽开始
@@ -121,16 +127,30 @@ class _CardGridItem extends StatelessWidget {
           onAddCard(card);
         },
         onDoubleTap: () {
-          CardDetailDialog.show(
-            context,
-            card: card,
-            showAddButton: false,
-            banlistStatus: banlistStatus,
-            imageUrl: imageUrl,
+          showDialog<void>(
+            context: context,
+            barrierColor: Colors.black54,
+            builder: (dialogContext) {
+              final screen = MediaQuery.sizeOf(dialogContext);
+              return Dialog(
+                backgroundColor: Colors.transparent,
+                insetPadding: const EdgeInsets.all(16),
+                child: SizedBox(
+                  width: math.min(screen.width - 32, 460),
+                  height: math.min(screen.height - 32, 600),
+                  child: CardDetailInspector(
+                    code: card.code,
+                    info: card,
+                    banlistStatus: banlistStatus,
+                    onClose: () => Navigator.of(dialogContext).pop(),
+                  ),
+                ),
+              );
+            },
           );
         },
         borderRadius: BorderRadius.circular(8),
-        child: _buildCardContent(context, theme, banlistStatus, imageUrl),
+        child: _buildCardContent(context, theme, banlistStatus),
       ),
     );
   }
@@ -139,7 +159,6 @@ class _CardGridItem extends StatelessWidget {
     BuildContext context,
     ThemeData theme,
     String? banlistStatus,
-    String imageUrl,
   ) {
     return Container(
       decoration: BoxDecoration(
@@ -160,19 +179,12 @@ class _CardGridItem extends StatelessWidget {
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: Image.network(
-                        imageUrl,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => CardImage(
+                        code: card.code,
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Center(
-                            child: Text(
-                              card.name.substring(0, _min(2, card.name.length)),
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          );
-                        },
                       ),
                     ),
                   ),
@@ -201,5 +213,3 @@ class _CardGridItem extends StatelessWidget {
     );
   }
 }
-
-int _min(int a, int b) => a < b ? a : b;

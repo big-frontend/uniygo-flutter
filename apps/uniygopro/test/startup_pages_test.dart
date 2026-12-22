@@ -15,6 +15,7 @@ import 'package:uniygopro/home/home_page.dart';
 import 'package:uniygopro/create_room/create_room_page.dart';
 import 'package:account/account.dart' show LoginPage;
 import 'package:uniygopro/splash/splash_page.dart';
+import 'package:ygo_settings/theme/duel_theme.dart';
 import 'package:ygo_settings/ygo_settings.dart';
 
 void _useDesktopSurface(WidgetTester tester) {
@@ -98,6 +99,17 @@ void main() {
       routes: [
         GoRoute(path: '/', builder: (_, _) => const HomePage()),
         GoRoute(
+          path: Routes.deckHub,
+          builder: (context, _) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('返回主页'),
+              ),
+            ),
+          ),
+        ),
+        GoRoute(
           path: Routes.settings,
           pageBuilder: (context, state) => CustomTransitionPage<void>(
             key: state.pageKey,
@@ -132,6 +144,54 @@ void main() {
     expect(find.text('活动'), findsOneWidget);
     expect(find.text('鉴赏'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    // 底栏选中态：默认比赛观看选中（青色 + 下划线），其余页签为灰色。
+    Color? tabColor(String label) =>
+        tester.widget<Text>(find.text(label)).style?.color;
+    expect(tabColor('比赛观看 ▾'), DuelColors.accent);
+    expect(tabColor('卡组'), DuelColors.textMuted);
+    expect(
+      find.byKey(const ValueKey('home-tab-indicator-watch')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('home-tab-indicator-record')),
+      findsNothing,
+    );
+
+    // 点击未实现页签：选中态随点击切换，原选中项恢复灰色且横线消失。
+    await tester.tap(find.text('战绩'));
+    await tester.pump();
+    expect(tabColor('战绩'), DuelColors.accent);
+    expect(tabColor('比赛观看 ▾'), DuelColors.textMuted);
+    expect(
+      find.byKey(const ValueKey('home-tab-indicator-record')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('home-tab-indicator-watch')),
+      findsNothing,
+    );
+    // 让「即将开放」SnackBar 计时结束，避免遗留计时器。
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // 选完卡组进入卡组中心再返回：底栏保持选中「卡组」，不回到比赛观看。
+    await tester.tap(find.text('卡组'));
+    await tester.pumpAndSettle();
+    expect(find.text('返回主页'), findsOneWidget);
+    await tester.tap(find.text('返回主页'));
+    await tester.pumpAndSettle();
+    expect(tabColor('卡组'), DuelColors.accent);
+    expect(tabColor('比赛观看 ▾'), DuelColors.textMuted);
+    expect(
+      find.byKey(const ValueKey('home-tab-indicator-decks')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('home-tab-indicator-watch')),
+      findsNothing,
+    );
 
     // 设置弹窗：默认画面页签 + 账号页退出
     await tester.tap(find.byKey(const ValueKey('home-settings')));

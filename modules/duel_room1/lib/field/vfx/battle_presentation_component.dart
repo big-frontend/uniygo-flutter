@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/util/field_zone_key.dart';
 import 'package:duel_room1/field/vfx/beam_energy_shader.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 攻击宣言 / 战斗演出的纯表现层：光束、弹丸、受击冲击圈与攻守信息牌。
 ///
@@ -159,7 +160,7 @@ class BattlePresentationComponent extends Component {
       _drawFocus(
         canvas,
         center: end,
-        color: const Color(0xFF00F0FF),
+        color: DuelTheme.accent,
         radius: _inDamageStep ? 54 : 42,
         intensity: _inDamageStep ? 1.0 : 0.72,
       );
@@ -206,7 +207,7 @@ class BattlePresentationComponent extends Component {
         alignRight: !_slotBelongsToSelf(presentation.defenderZoneKey!),
         title: presentation.defenderName ?? '怪兽',
         value: defenderValue,
-        accent: const Color(0xFF00F0FF),
+        accent: DuelTheme.accent,
       );
     }
   }
@@ -339,7 +340,7 @@ class BattlePresentationComponent extends Component {
     final pulse = (_impactTime * 3.8).clamp(0.0, 1.8).toDouble();
     final coreColor = isDirectAttack
         ? const Color(0xFFFFC857)
-        : const Color(0xFF00F0FF);
+        : DuelTheme.accent;
     final outerRadius = 18 + (pulse * 28);
 
     canvas.drawCircle(

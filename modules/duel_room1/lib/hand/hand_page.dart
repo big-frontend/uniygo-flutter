@@ -6,6 +6,7 @@ import 'package:duel_room1/widgets/stage_selection_panel_host.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// ② 猜拳页（含出拳结果）。
 class HandPage extends ConsumerStatefulWidget {
@@ -50,7 +51,7 @@ class _HandPageState extends ConsumerState<HandPage> {
     _wasResult = isResult;
 
     return ColoredBox(
-      color: const Color(0xFF0D1721),
+      color: DuelTheme.panelHigh,
       child: StageSelectionPanelHost(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
@@ -62,7 +63,7 @@ class _HandPageState extends ConsumerState<HandPage> {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Color(0xFFFFD700),
+                  color: DuelTheme.gold,
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),

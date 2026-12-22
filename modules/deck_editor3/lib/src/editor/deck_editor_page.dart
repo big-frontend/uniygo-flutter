@@ -1,6 +1,7 @@
 import 'package:biz/service_singleton.dart';
 import 'package:biz/widgets/banlist_detail_dialog.dart';
 import 'package:biz/widgets/card_image.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -848,19 +849,42 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
     }
   }
 
+  static const _detailInspectorStyle = CardDetailInspectorStyle(
+    accent: DeckCenterTheme.cyan,
+    gold: DeckCenterTheme.gold,
+    textPrimary: DeckCenterTheme.text,
+    textSecondary: DeckCenterTheme.muted,
+    attackColor: DeckCenterTheme.gold,
+    danger: DeckCenterTheme.danger,
+    panel: DeckCenterTheme.panelAlt,
+    panelBorder: DeckCenterTheme.border,
+    radius: 2,
+    glow: false,
+    headerPadding: EdgeInsets.fromLTRB(11, 9, 8, 9),
+    bodyPadding: EdgeInsets.fromLTRB(8, 6, 8, 8),
+    sectionGap: 5,
+    chipGap: 3,
+    headerFontSize: 10,
+    nameFontSize: 10,
+    bodyFontSize: 7,
+    chipFontSize: 6.5,
+    statFontSize: 8,
+  );
+
   Widget _buildDetail(EditorController controller) {
     final card = _focusedCard;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 36,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 11, top: 9),
-            child: Text('卡片详情', style: DeckCenterTheme.textStyle(10)),
-          ),
-        ),
-        if (card == null)
+    final header = SizedBox(
+      height: 36,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 11, top: 9),
+        child: Text('卡片详情', style: DeckCenterTheme.textStyle(10)),
+      ),
+    );
+    if (card == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
           Expanded(
             child: Center(
               child: _detailLoading
@@ -873,113 +897,73 @@ class _DeckEditor3PageState extends ConsumerState<DeckEditor3Page> {
                       ),
                     ),
             ),
-          )
-        else ...[
-          Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: CardImage(code: card.code, width: 78, height: 114),
-            ),
-          ),
-          const SizedBox(height: 9),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    card.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: DeckCenterTheme.textStyle(
-                      10,
-                      weight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                if (controller.banlistStatusOf(card.code) case final status?)
-                  BanlistCornerBadge(status: status),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            child: Text(
-              card.attack >= 0
-                  ? 'ATK ${card.attack} · DEF ${card.defense}'
-                  : '卡密 ${card.code}',
-              style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.cyan),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13),
-              child: SingleChildScrollView(
-                child: Text(
-                  card.desc,
-                  style: DeckCenterTheme.textStyle(
-                    7,
-                    color: DeckCenterTheme.body,
-                    height: 1.35,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(13, 4, 11, 12),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 96,
-                  height: 30,
-                  child: FilledButton(
-                    key: const Key('deck-editor-detail-action'),
-                    style: FilledButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      backgroundColor: _focusedFromDeck
-                          ? DeckCenterTheme.danger
-                          : DeckCenterTheme.cyan,
-                      foregroundColor: DeckCenterTheme.background,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                      textStyle: DeckCenterTheme.textStyle(
-                        8,
-                        color: DeckCenterTheme.background,
-                      ),
-                    ),
-                    onPressed: _focusedFromDeck
-                        ? () => _removeFocused(controller)
-                        : () => _addCard(controller, card),
-                    child: Text(_focusedFromDeck ? '－ 移出卡组' : '＋ 加入卡组'),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                SizedBox(
-                  width: 54,
-                  height: 30,
-                  child: OutlinedButton(
-                    key: const Key('deck-editor-copy-code'),
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      foregroundColor: DeckCenterTheme.muted,
-                      side: const BorderSide(color: DeckCenterTheme.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                      textStyle: DeckCenterTheme.textStyle(7),
-                    ),
-                    onPressed: () => _copyCardCode(card.code),
-                    child: const Text('复制卡密'),
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: CardDetailInspector(
+            code: card.code,
+            info: card,
+            banlistStatus: controller.banlistStatusOf(card.code),
+            style: _detailInspectorStyle,
+            maxCardWidth: 78,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(13, 4, 11, 12),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 96,
+                height: 30,
+                child: FilledButton(
+                  key: const Key('deck-editor-detail-action'),
+                  style: FilledButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    backgroundColor: _focusedFromDeck
+                        ? DeckCenterTheme.danger
+                        : DeckCenterTheme.cyan,
+                    foregroundColor: DeckCenterTheme.background,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    textStyle: DeckCenterTheme.textStyle(
+                      8,
+                      color: DeckCenterTheme.background,
+                    ),
+                  ),
+                  onPressed: _focusedFromDeck
+                      ? () => _removeFocused(controller)
+                      : () => _addCard(controller, card),
+                  child: Text(_focusedFromDeck ? '－ 移出卡组' : '＋ 加入卡组'),
+                ),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 54,
+                height: 30,
+                child: OutlinedButton(
+                  key: const Key('deck-editor-copy-code'),
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    foregroundColor: DeckCenterTheme.muted,
+                    side: const BorderSide(color: DeckCenterTheme.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    textStyle: DeckCenterTheme.textStyle(7),
+                  ),
+                  onPressed: () => _copyCardCode(card.code),
+                  child: const Text('复制卡密'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

@@ -1,6 +1,7 @@
 import 'package:deck_editor3/src/deck_hub_page.dart';
-import 'package:deck_editor3/src/deck_square/deck_detail_page.dart';
+import 'package:deck_editor3/src/widgets/deck_detail_page.dart';
 import 'package:deck_editor3/src/my_decks/my_decks_page.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,53 @@ void main() {
     expect(find.byKey(const ValueKey('empty-import-ydk')), findsOneWidget);
   });
 
+  testWidgets('内置卡组横向列表支持滚轮横向滚动与鼠标拖动', (tester) async {
+    await setLandscape(tester);
+    final decks = <DeckInfo>[
+      for (var i = 0; i < 8; i++)
+        DeckInfo(deckName: 'Sample $i', isBuiltin: true),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 844,
+              height: 345,
+              child: MyDecksContent(decks: decks),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final list = find.byKey(const ValueKey('builtin-decks-list'));
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: list, matching: find.byType(Scrollable)),
+    );
+    expect(scrollable.position.maxScrollExtent, greaterThan(0));
+
+    await tester.drag(
+      list,
+      const Offset(-200, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, greaterThan(0));
+
+    scrollable.position.jumpTo(0);
+    await tester.pump();
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(list),
+        scrollDelta: const Offset(0, 2000),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, scrollable.position.maxScrollExtent);
+    expect(tester.takeException(), isNull);
+  });
+
   test('内置详情保留三区卡表和数量', () {
     final deck = DeckInfo(
       deckName: '内置英雄',
@@ -139,7 +187,7 @@ void main() {
       extraDeck: const [DeckCard(code: 2, count: 2)],
       sideDeck: const [DeckCard(code: 3)],
     );
-    final page = DeckDetailPage.local(deck: deck);
+    final page = DeckDetailDialog.local(deck: deck);
     expect(page.initialDeck!.name, deck.deckName);
     expect(page.initialDeck!.mainCount, 3);
     expect(page.initialDeck!.extraCount, 2);
@@ -165,13 +213,13 @@ void main() {
     await tester.tap(find.text('复制为自建卡组'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.byType(DeckDetailPage), findsNothing);
+    expect(find.byType(DeckDetailDialog), findsNothing);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('内置英雄'));
     await tester.pumpAndSettle();
-    expect(find.byType(DeckDetailPage), findsOneWidget);
+    expect(find.byType(DeckDetailDialog), findsOneWidget);
     expect(find.text('内置卡组 · 只读'), findsOneWidget);
     expect(find.byKey(const Key('deck-detail-main-grid')), findsOneWidget);
     expect(find.byKey(const Key('deck-detail-extra-grid')), findsOneWidget);
@@ -182,7 +230,7 @@ void main() {
     expect(find.byKey(const Key('deck-detail-save-local')), findsOneWidget);
     await tester.tap(find.byKey(const Key('deck-detail-back')));
     await tester.pumpAndSettle();
-    expect(find.byType(DeckDetailPage), findsNothing);
+    expect(find.byType(DeckDetailDialog), findsNothing);
     expect(find.text('内置英雄'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

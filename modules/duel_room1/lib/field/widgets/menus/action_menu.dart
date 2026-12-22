@@ -5,6 +5,7 @@ import 'package:flutter/widget_previews.dart';
 
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 class ActionMenu extends StatelessWidget {
   final List<ActionMenuEntry> actions;
@@ -35,10 +36,10 @@ class ActionMenu extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color(0xE6080D16),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFF00F0FF), width: 1.4),
+              border: Border.all(color: DuelTheme.accent, width: 1.4),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF00F0FF).withValues(alpha: 0.25),
+                  color: DuelTheme.accent.withValues(alpha: 0.25),
                   blurRadius: 28,
                 ),
               ],
@@ -65,7 +66,7 @@ class ActionMenu extends StatelessWidget {
                               foregroundColor: Colors.white,
                               backgroundColor: const Color(0x4D00F0FF),
                               side: const BorderSide(
-                                color: Color(0xFF00F0FF),
+                                color: DuelTheme.accent,
                                 width: 1.5,
                               ),
                               shape: RoundedRectangleBorder(

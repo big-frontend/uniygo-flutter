@@ -33,6 +33,7 @@ mixin FieldSceneMixin on FlameGame {
   bool Function()? get isPhaseLampEnabled;
   VoidCallback? get onSurrenderTap;
   bool Function()? get isSurrenderEnabled;
+
   /// 把当前手牌显示状态推给刚装配的双方手牌组件（由 game 实现）。
   void syncHandFans();
   Rect get safeRect;
@@ -121,12 +122,13 @@ mixin FieldSceneMixin on FlameGame {
     phaseRailComponent.onTap = () {
       onPhaseLampTap?.call();
     };
-    phaseRailComponent.enabledGetter = () => isPhaseLampEnabled?.call() ?? false;
+    phaseRailComponent.enabledGetter = () =>
+        isPhaseLampEnabled?.call() ?? false;
     phaseRailComponent.onSurrenderTap = () {
       onSurrenderTap?.call();
     };
-    phaseRailComponent.surrenderEnabledGetter =
-        () => isSurrenderEnabled?.call() ?? false;
+    phaseRailComponent.surrenderEnabledGetter = () =>
+        isSurrenderEnabled?.call() ?? false;
     world.add(phaseRailComponent);
     world.add(CenterTimerComponent());
     primeVfxState();
@@ -187,7 +189,8 @@ mixin FieldSceneMixin on FlameGame {
       viewportHeight: size.y,
       edgeInset: geometry.edgeInset,
     );
-    final halfScaledCard = HandFanLayout.cardHeight * HandFanLayout.activeScale / 2;
+    final halfScaledCard =
+        HandFanLayout.cardHeight * HandFanLayout.activeScale / 2;
     // 我方手牌向上抬起（凸弧 + activeLift + 放大）；取中心张最高沿。
     final selfTop =
         selfBaseY -

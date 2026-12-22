@@ -74,7 +74,7 @@ void main() {
       expect(find.text('分辨率'), findsOneWidget);
     });
 
-    testWidgets('对局服务器：原生可切换持久化，Web 仅展示固定 Koishi', (tester) async {
+    testWidgets('对局服务器：原生可切换持久化，Web 隐藏服务器项', (tester) async {
       SharedPreferences.setMockInitialValues({
         'duel_settings.server': 'mercury233',
       });
@@ -83,9 +83,14 @@ void main() {
       await tester.tap(find.text('对局'));
       await tester.pumpAndSettle();
       if (kIsWeb) {
-        expect(find.text('Koishi（Web 固定）'), findsOneWidget);
+        expect(find.text('联机服务器'), findsNothing);
+        expect(find.text('对战服务器'), findsNothing);
+        expect(find.text('Koishi（Web 固定）'), findsNothing);
         expect(find.text('mercury233'), findsNothing);
+        expect(find.text('等候厅'), findsOneWidget);
       } else {
+        expect(find.text('联机服务器'), findsOneWidget);
+        expect(find.text('对战服务器'), findsOneWidget);
         await tester.tap(find.text('Koishi'));
         await tester.pumpAndSettle();
         final prefs = await SharedPreferences.getInstance();

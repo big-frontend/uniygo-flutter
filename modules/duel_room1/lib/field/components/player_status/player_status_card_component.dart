@@ -1,5 +1,6 @@
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 import '../../duel_field_game.dart';
 import 'player_status_layout.dart';
@@ -22,11 +23,11 @@ class PlayerStatusCardComponent extends PositionComponent
 
   final bool isSelf;
 
-  static const _accent = Color(0xFF00F0FF);
+  static const _accent = DuelTheme.accent;
   static const _oppBorder = Color(0xFFFF4B82);
   static const _oppLp = Color(0xFFFF9FBB);
 
-  static final _fillPaint = Paint()..color = const Color(0xE6080E18);
+  static final _fillPaint = Paint()..color = DuelTheme.panelGlass;
 
   static final _namePaint = TextPaint(
     style: const TextStyle(
@@ -47,16 +48,15 @@ class PlayerStatusCardComponent extends PositionComponent
   );
 
   /// 头像首字母使用 Flame 内置 [TextComponent]。
-  late final TextComponent<TextPaint> _avatarText =
-      TextComponent<TextPaint>(
-        text: '',
-        textRenderer: _avatarTextPaint,
-        anchor: Anchor.center,
-        position: Vector2(
-          PlayerStatusLayout.cardWidth / 2,
-          PlayerStatusLayout.avatarCenterY,
-        ),
-      );
+  late final TextComponent<TextPaint> _avatarText = TextComponent<TextPaint>(
+    text: '',
+    textRenderer: _avatarTextPaint,
+    anchor: Anchor.center,
+    position: Vector2(
+      PlayerStatusLayout.cardWidth / 2,
+      PlayerStatusLayout.avatarCenterY,
+    ),
+  );
 
   /// 玩家名使用 Flame 内置 [TextComponent]。
   late final TextComponent<TextPaint> _nameText = TextComponent<TextPaint>(
@@ -95,7 +95,7 @@ class PlayerStatusCardComponent extends PositionComponent
 
   /// 受到伤害/回复时整块名牌闪一下（红/绿），对齐 r3 状态名牌反馈。
   void flash({required bool heal}) {
-    _flashColor = heal ? const Color(0xFF7CFF9B) : const Color(0xFFFF4B6E);
+    _flashColor = heal ? const Color(0xFF7CFF9B) : DuelTheme.danger;
     _flashElapsed = 0;
   }
 
@@ -143,8 +143,7 @@ class PlayerStatusCardComponent extends PositionComponent
   /// 贴到各自额外卡组外侧（屏幕坐标）：我方左下、对方右上。
   void _syncLayout() {
     scale = Vector2.all(1.0);
-    final boardHalfW = DuelFieldLayout.lastColX +
-        DuelFieldLayout.slotWidth / 2;
+    final boardHalfW = DuelFieldLayout.lastColX + DuelFieldLayout.slotWidth / 2;
     final boardLeftScreen = game.worldToWidget(Vector2(-boardHalfW, 0)).dx;
     final boardRightScreen = game.worldToWidget(Vector2(boardHalfW, 0)).dx;
     final halfW = PlayerStatusLayout.cardWidth / 2;
@@ -187,10 +186,7 @@ class PlayerStatusCardComponent extends PositionComponent
 
     final cx = size.x / 2;
     final avatarRadius = PlayerStatusLayout.avatarRadius;
-    final avatarCenter = Offset(
-      cx,
-      PlayerStatusLayout.avatarCenterY,
-    );
+    final avatarCenter = Offset(cx, PlayerStatusLayout.avatarCenterY);
     final avatarRect = Rect.fromCircle(
       center: avatarCenter,
       radius: avatarRadius,
@@ -239,10 +235,7 @@ class _StatusFlashOverlay extends PositionComponent {
       Offset.zero & owner.size.toSize(),
       const Radius.circular(16),
     );
-    canvas.drawRRect(
-      rect,
-      Paint()..color = color.withValues(alpha: 0.34 * k),
-    );
+    canvas.drawRRect(rect, Paint()..color = color.withValues(alpha: 0.34 * k));
     canvas.drawRRect(
       rect,
       Paint()

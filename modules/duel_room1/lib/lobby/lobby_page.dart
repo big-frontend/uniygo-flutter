@@ -16,6 +16,7 @@ import 'package:go_router/go_router.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:biz/widgets/overlay_panel.dart';
 import 'package:duel_room1/lobby/widgets/room_info_panel.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 等待室弹窗（Riverpod 版）：只占屏幕中央的一块半透明圆角面板，
 /// 弹窗之外完全透明、不拦截指针，背后的决斗场地直接可见可交互
@@ -296,7 +297,7 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
     required VoidCallback onBecomeObserver,
   }) {
     /// godot RoomOverlay 按钮的强调色。
-    const _accentReady = Color(0xFF1A8C4C); // 准备：绿
+    const _accentReady = DuelTheme.ready; // 准备：绿
     // tag 模式 2/3 号位（player3/player4）同样是决斗者。
     final isPlayer = selfType.isDuelist;
     // 不设底色：等待室已改为半透明弹窗，面板背景由弹窗容器提供。

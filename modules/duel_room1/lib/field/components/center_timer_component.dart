@@ -1,5 +1,6 @@
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 import '../duel_field_game.dart';
 
@@ -20,7 +21,7 @@ class CenterTimerComponent extends PositionComponent
   static const _height = 30.0;
 
   static const _urgentColor = Color(0xFFFF4D4D);
-  static const _normalColor = Color(0xFFFFD700);
+  static const _normalColor = DuelTheme.gold;
 
   static final _backdropPaint = Paint()
     ..color = Colors.black.withValues(alpha: 0.55);

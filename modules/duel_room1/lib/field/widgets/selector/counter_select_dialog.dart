@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 指示物移除选择弹窗（MSG_SELECT_COUNTER）。
 ///
@@ -88,7 +89,7 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
               : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: satisfied
-                ? const Color(0xFF00F0FF)
+                ? DuelTheme.accent
                 : Colors.grey.shade800,
             foregroundColor: satisfied ? Colors.black : Colors.grey.shade500,
             disabledBackgroundColor: Colors.grey.shade800,

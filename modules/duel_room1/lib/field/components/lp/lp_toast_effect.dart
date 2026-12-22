@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:biz/duel/states/duel_lp_state.dart';
 import 'package:flame/components.dart';
 import 'package:flame/text.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 import 'lp_toast_feed.dart';
 
@@ -55,7 +56,7 @@ class LpToastEffect {
     );
     canvas.drawRRect(
       rect,
-      Paint()..color = const Color(0xE6080E18).withValues(alpha: 0.9 * opacity),
+      Paint()..color = DuelTheme.panelGlass.withValues(alpha: 0.9 * opacity),
     );
     canvas.drawRRect(
       rect,

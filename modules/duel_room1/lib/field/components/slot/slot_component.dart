@@ -7,6 +7,7 @@ import 'package:duel_room1/field/components/card/card_component.dart';
 import 'slot_hover_effect.dart';
 import 'package:duel_room1/field/components/zone/zone_slot_spec.dart';
 import 'package:duel_room1/field/util/duel_field_layout.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 场地卡槽：**格子**本身（边框/发光/hover 缩放/高亮/空位标签/空槽数量）。
 ///
@@ -134,9 +135,7 @@ class SlotComponent extends PositionComponent {
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2);
 
-    final Color accentColor = isEMZ
-        ? const Color(0xFFFFD700)
-        : const Color(0xFF00F0FF);
+    final Color accentColor = isEMZ ? DuelTheme.gold : DuelTheme.accent;
 
     // 2. 绘制发光底座
     if (_hovered) {
@@ -220,7 +219,7 @@ class _SlotHighlightOverlay extends PositionComponent {
 
   void _renderHighlight(Canvas canvas) {
     final isChecked = highlight == CardSlotHighlight.checked;
-    final color = isChecked ? const Color(0xFFFFD700) : const Color(0xFF00F0FF);
+    final color = isChecked ? DuelTheme.gold : DuelTheme.accent;
     canvas.drawRRect(
       _highlightGlowRRect,
       _highlightGlowPaint..color = color.withValues(alpha: 0.45),

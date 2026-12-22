@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 卡组顶部 / 额外卡组顶部 确认展示的浮动卡片。
 ///
@@ -119,13 +120,10 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                 decoration: BoxDecoration(
                   color: const Color(0xF2080C14),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFF00F0FF),
-                    width: 1.8,
-                  ),
+                  border: Border.all(color: DuelTheme.accent, width: 1.8),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF00F0FF).withValues(alpha: 0.4),
+                      color: DuelTheme.accent.withValues(alpha: 0.4),
                       blurRadius: 30,
                     ),
                   ],
@@ -147,7 +145,7 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: Color(0xFFD7E3F2),
+                        color: DuelTheme.textBody,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         fontFamily: 'Noto Sans SC',
@@ -160,7 +158,7 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                         child: Text(
                           '${index + 1} / ${widget.codes.length}',
                           style: const TextStyle(
-                            color: Color(0xFF8B9BB4),
+                            color: DuelTheme.textSecondary,
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
                             fontFamily: 'Orbitron',
@@ -191,7 +189,7 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                           child: Center(
                             child: Icon(
                               Icons.close,
-                              color: Color(0xFF8B9BB4),
+                              color: DuelTheme.textSecondary,
                               size: 14,
                             ),
                           ),

@@ -1,4 +1,4 @@
-import 'package:deck_editor3/src/my_decks/card_search_filter.dart';
+import 'package:deck_editor3/src/editor/card_search_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/card_info.dart';
 

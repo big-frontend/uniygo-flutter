@@ -2,6 +2,7 @@ import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duel_room1/platform/duel_immersive_mode.dart';
 import 'package:duel_room1/platform/platform_adaptive.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 bool shouldShowDuelRoomBackButton({
   required bool isInDuel,
@@ -77,13 +78,13 @@ class DuelRoomBackButton extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xE6080E18),
+                      color: DuelTheme.panelGlass,
                       shape: BoxShape.circle,
                       border: Border.all(color: const Color(0x4D00F0FF)),
                     ),
                     child: const Icon(
                       Icons.arrow_back,
-                      color: Color(0xFF00F0FF),
+                      color: DuelTheme.accent,
                       size: 18,
                     ),
                   ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:resource_data/deck_info.dart';
 import 'package:resource_data/ygo_card_deck_exception.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 import 'package:test/test.dart';
@@ -105,12 +106,12 @@ DeckApiClient _clientWith(Object body, {int status = 200}) => DeckApiClient(
 );
 
 void main() {
-  test('默认使用 rarnu.xyz:38383 的 MDPro3 HTTP 接口', () async {
+  test('默认使用 rarnu.xyz:38443 的 MDPro3 HTTPS 接口', () async {
     final api = DeckApiClient(
       client: MockClient((request) async {
-        expect(request.url.scheme, 'http');
+        expect(request.url.scheme, 'https');
         expect(request.url.host, 'rarnu.xyz');
-        expect(request.url.port, 38383);
+        expect(request.url.port, 38443);
         expect(request.url.path, '/api/mdpro3/deck/list');
         expect(request.headers['ReqSource'], 'MDPro3');
         return http.Response(
@@ -252,6 +253,85 @@ void main() {
       expect(page.decks.single.name, '青眼白龙demo');
       expect(page.decks.single.coverCode, 89631139);
       expect(page.decks.single.coverCodes, [89631139]);
+    });
+  });
+
+  group('上传卡组 payload', () {
+    test('同时携带自建服务字段与 YGOMobile 同步字段及兜底封面', () async {
+      Map<String, dynamic>? sent;
+      final api = DeckApiClient(
+        baseUrl: 'https://example.test',
+        client: MockClient((request) async {
+          sent = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({'code': 0, 'message': '', 'data': true}),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      addTearDown(api.dispose);
+      const deck = MdPro3DeckInfo(
+        deckId: 'deck-1',
+        name: '青眼白龙',
+        description: '',
+        mainDeck: [
+          DeckCard(code: 89631139, count: 2),
+          DeckCard(code: 70095154),
+        ],
+        extraDeck: [DeckCard(code: 23995346)],
+        sideDeck: [DeckCard(code: 59793705, count: 2)],
+      );
+
+      await api.uploadDeck(
+        deck: deck,
+        userId: 42,
+        contributor: 'kaiba',
+        token: 'tok',
+      );
+
+      expect(sent, isNotNull);
+      expect(sent!['contributor'], 'kaiba');
+      expect(sent!['deckContributor'], 'kaiba');
+      final payload = sent!['deck'] as Map<String, dynamic>;
+      expect(payload['name'], '青眼白龙');
+      expect(payload['deckName'], '青眼白龙');
+      expect(payload['deckCoverCard1'], 89631139);
+      expect(payload['coverCode'], 89631139);
+      expect(payload['deckCoverCard2'], 0);
+      expect(payload['deckCoverCard3'], 0);
+      expect(payload['deckYdk'], contains('#main\n89631139\n89631139\n'));
+      expect(payload['deckYdk'], contains('#extra\n23995346\n'));
+      expect(payload['deckYdk'], contains('!side\n59793705\n59793705\n'));
+      expect(payload['main'], isA<List>());
+      expect(payload['extra'], isA<List>());
+      expect(payload['side'], isA<List>());
+    });
+
+    test('显式 coverCode 优先于首卡', () async {
+      Map<String, dynamic>? sent;
+      final api = DeckApiClient(
+        baseUrl: 'https://example.test',
+        client: MockClient((request) async {
+          sent = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({'code': 0, 'message': '', 'data': true}),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      addTearDown(api.dispose);
+      const deck = MdPro3DeckInfo(
+        deckId: 'deck-2',
+        name: '英雄',
+        coverCode: 59793705,
+        mainDeck: [DeckCard(code: 89631139)],
+      );
+      await api.uploadDeck(deck: deck, userId: 1, contributor: 'u', token: 't');
+      final payload = sent!['deck'] as Map<String, dynamic>;
+      expect(payload['deckCoverCard1'], 59793705);
+      expect(payload['coverCode'], 59793705);
     });
   });
 

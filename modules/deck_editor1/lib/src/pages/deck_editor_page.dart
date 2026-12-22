@@ -103,7 +103,6 @@ class _DeckEditorPageState extends State<DeckEditorPage> {
             onShuffle: store.shuffleDeck,
             onSort: store.sortDeck,
             onClear: store.clearDeck,
-            cardImageUrlOf: store.getCardImageUrl,
             banlistStatusOf: store.getBanlistStatus,
             onAddCard: store.addCard,
             onRemoveCard: store.removeCard,
@@ -201,13 +200,11 @@ class _DeckEditorPageState extends State<DeckEditorPage> {
         ? CardGridView(
             cards: store.searchResults,
             banlistStatusOf: store.getBanlistStatus,
-            cardImageUrlOf: store.getCardImageUrl,
             onAddCard: store.addCard,
           )
         : CardListView(
             cards: store.searchResults,
             banlistStatusOf: store.getBanlistStatus,
-            cardImageUrlOf: store.getCardImageUrl,
             onAddCard: store.addCard,
           );
   }

@@ -35,6 +35,7 @@ import 'package:duel_room1/platform/duel_shortcuts.dart';
 import 'package:duel_room1/side_decking/side_decking_page.dart';
 import 'package:duel_room1/tab.dart';
 import 'package:duel_room1/turn/turn_page.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 import 'duel_room_exit.dart';
 
 class DuelResultDismissal {
@@ -409,7 +410,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
       children: [
         tab == DuelRoomTab.lobby
             ? const ColoredBox(
-                color: Color(0xFF0D1721),
+                color: DuelTheme.panelHigh,
                 child: LobbyPage(key: PageStorageKey('duel-room1-lobby')),
               )
             : const SizedBox.shrink(),
@@ -552,7 +553,7 @@ class _DuelRoomLogButton extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: const Color(0xE6080E18),
+                  color: DuelTheme.panelGlass,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: const Color(0x4D00F0FF)),
                 ),
@@ -561,7 +562,7 @@ class _DuelRoomLogButton extends StatelessWidget {
                   label: Text('$unread'),
                   child: const Icon(
                     Icons.forum_outlined,
-                    color: Color(0xFF00F0FF),
+                    color: DuelTheme.accent,
                     size: 18,
                   ),
                 ),

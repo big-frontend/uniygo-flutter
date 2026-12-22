@@ -1,5 +1,5 @@
 import 'package:biz/duel/states/duel_menu.dart';
-import 'package:duel_room1/field/widgets/inspector/card_detail_drawer.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -176,7 +176,7 @@ void main() {
           body: SizedBox(
             width: 640,
             height: 360,
-            child: CardDetailDrawer(cardCode: 1001, onClose: _noop),
+            child: CardDetailInspector(code: 1001, onClose: _noop),
           ),
         ),
       ),

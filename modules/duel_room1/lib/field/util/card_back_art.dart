@@ -1,4 +1,5 @@
 import 'package:flutter/painting.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 卡背的统一画法（纯 Canvas，Flame 组件与 Flutter Widget 共用）。
 ///
@@ -23,27 +24,27 @@ abstract final class CardBackArt {
     ..style = PaintingStyle.stroke;
 
   static final Paint _innerBorderPaint = Paint()
-    ..color = const Color(0xFFFFD700).withValues(alpha: 0.75)
+    ..color = DuelTheme.gold.withValues(alpha: 0.75)
     ..strokeWidth = 1.0
     ..style = PaintingStyle.stroke;
 
   static final Paint _innerThinPaint = Paint()
-    ..color = const Color(0xFFFFD700).withValues(alpha: 0.30)
+    ..color = DuelTheme.gold.withValues(alpha: 0.30)
     ..strokeWidth = 0.5
     ..style = PaintingStyle.stroke;
 
   static final Paint _ringPaint = Paint()
-    ..color = const Color(0xFFFFD700)
+    ..color = DuelTheme.gold
     ..strokeWidth = 1.4
     ..style = PaintingStyle.stroke;
 
   static final Paint _ringGlowPaint = Paint()
-    ..color = const Color(0xFF00F0FF).withValues(alpha: 0.55)
+    ..color = DuelTheme.accent.withValues(alpha: 0.55)
     ..strokeWidth = 0.8
     ..style = PaintingStyle.stroke;
 
   static final Paint _diamondPaint = Paint()
-    ..color = const Color(0xFF00F0FF).withValues(alpha: 0.85);
+    ..color = DuelTheme.accent.withValues(alpha: 0.85);
 
   /// 在 [rrect] 内绘制卡背；角部已按 [rrect] 的圆角裁切。
   static void paint(Canvas canvas, RRect rrect) {

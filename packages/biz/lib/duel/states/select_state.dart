@@ -187,7 +187,7 @@ class IdleAction {
 
   String label(int myController) => switch (type.index) {
     0 => '召唤',
-    1 => controller == myController ? '特殊召唤（己方）' : '特殊召唤（对方）',
+    1 => controller == myController ? '特殊召唤' : '特殊召唤（对方）',
     2 => '改变表示形式',
     3 || 4 => '盖放',
     5 => '发动效果',

@@ -2,15 +2,16 @@ import 'package:biz/widgets/card_image.dart';
 import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import '../deck_theme.dart';
-import '../deck_square/deck_detail_page.dart';
+import '../widgets/deck_detail_page.dart';
 import 'my_decks_controller.dart';
-import 'deck_editor_page.dart';
+import '../editor/deck_editor_page.dart';
 
 /// 我的卡组页：本地卡组 CRUD + YDK 导入导出 + 发布到市场。
 class MyDecksPage extends ConsumerWidget {
@@ -289,6 +290,11 @@ class _DeckListTile extends ConsumerWidget {
     try {
       final api = DeckApiClient();
       final deckId = await api.generateDeckId();
+      final coverCode = deck.mainDeck.isNotEmpty
+          ? deck.mainDeck.first.code
+          : deck.extraDeck.isNotEmpty
+          ? deck.extraDeck.first.code
+          : null;
       await api.uploadDeck(
         deck: MdPro3DeckInfo(
           deckId: deckId,
@@ -298,6 +304,7 @@ class _DeckListTile extends ConsumerWidget {
           mainDeck: deck.mainDeck,
           extraDeck: deck.extraDeck,
           sideDeck: deck.sideDeck,
+          coverCode: coverCode,
         ),
         userId: account.id,
         contributor: account.username,
@@ -385,21 +392,92 @@ class MyDecksContent extends StatelessWidget {
             color: DeckCenterTheme.green,
           ),
           const SizedBox(height: 5),
-          SizedBox(
-            height: 80,
-            child: ListView.separated(
-              key: const ValueKey('builtin-decks-list'),
-              scrollDirection: Axis.horizontal,
-              itemCount: builtin.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 14),
-              itemBuilder: (context, index) =>
-                  _BuiltinDeckCard(deck: builtin[index]),
-            ),
-          ),
+          SizedBox(height: 80, child: _BuiltinDecksScroller(decks: builtin)),
         ],
       ],
     );
   }
+}
+
+/// 内置卡组横向列表：Web/桌面支持竖向滚轮横向滚动、鼠标拖动与可拖滚动条。
+class _BuiltinDecksScroller extends StatefulWidget {
+  const _BuiltinDecksScroller({required this.decks});
+
+  final List<DeckInfo> decks;
+
+  @override
+  State<_BuiltinDecksScroller> createState() => _BuiltinDecksScrollerState();
+}
+
+class _BuiltinDecksScrollerState extends State<_BuiltinDecksScroller> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !_controller.hasClients) return;
+    final delta = event.scrollDelta.dx != 0
+        ? event.scrollDelta.dx
+        : event.scrollDelta.dy;
+    if (delta == 0) return;
+    final position = _controller.position;
+    if (position.maxScrollExtent <= 0) return;
+    final target = (position.pixels + delta).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (target == position.pixels) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      if (!_controller.hasClients) return;
+      final current = _controller.position;
+      _controller.jumpTo(
+        (_controller.offset + delta).clamp(
+          current.minScrollExtent,
+          current.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ScrollConfiguration(
+    behavior: ScrollConfiguration.of(context).copyWith(
+      scrollbars: false,
+      dragDevices: {
+        ...ScrollConfiguration.of(context).dragDevices,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.touch,
+        PointerDeviceKind.stylus,
+      },
+    ),
+    child: Listener(
+      onPointerSignal: _onPointerSignal,
+      child: Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        interactive: true,
+        thickness: 3,
+        radius: const Radius.circular(2),
+        scrollbarOrientation: ScrollbarOrientation.bottom,
+        child: ListView.separated(
+          key: const ValueKey('builtin-decks-list'),
+          controller: _controller,
+          primary: false,
+          physics: const ClampingScrollPhysics(),
+          scrollDirection: Axis.horizontal,
+          itemCount: widget.decks.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 14),
+          itemBuilder: (context, index) =>
+              _BuiltinDeckCard(deck: widget.decks[index]),
+        ),
+      ),
+    ),
+  );
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -467,7 +545,7 @@ class _BuiltinDeckCard extends ConsumerWidget {
     child: InkWell(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => DeckDetailPage.local(deck: deck),
+          builder: (_) => DeckDetailDialog.local(deck: deck),
         ),
       ),
       child: Container(

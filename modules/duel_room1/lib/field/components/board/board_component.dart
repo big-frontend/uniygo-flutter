@@ -1,6 +1,7 @@
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 import 'board_effects.dart';
 
 /// 决斗场地装饰组件（纯 2D）：棋盘地毯 + 参考网格线 + 中央辉光光束 + 背景尘埃。
@@ -39,7 +40,7 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
           center: Alignment.center,
           radius: 0.9,
           colors: [
-            const Color(0xFF00F0FF).withValues(alpha: 0.06),
+            DuelTheme.accent.withValues(alpha: 0.06),
             Colors.transparent,
           ],
         ).createShader(
@@ -48,25 +49,25 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
 
   /// 精细外边框：1.2px 的青色细线 (Matches thin border in image)
   static final _matBorderPaint = Paint()
-    ..color = const Color(0xFF00F0FF).withValues(alpha: 0.35)
+    ..color = DuelTheme.accent.withValues(alpha: 0.35)
     ..strokeWidth = 1.2
     ..style = PaintingStyle.stroke;
 
   /// 边框微弱外发光
   static final _matGlowPaint = Paint()
-    ..color = const Color(0xFF00F0FF).withValues(alpha: 0.1)
+    ..color = DuelTheme.accent.withValues(alpha: 0.1)
     ..strokeWidth = 3.0
     ..style = PaintingStyle.stroke
     ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
 
   /// 极其微弱的参考网格线
   static final _gridPaint = Paint()
-    ..color = const Color(0xFF00F0FF).withValues(alpha: 0.03)
+    ..color = DuelTheme.accent.withValues(alpha: 0.03)
     ..strokeWidth = 0.8;
 
   /// 背景环境尘埃
   static final _dustPaint = Paint()
-    ..color = const Color(0xFF00F0FF).withValues(alpha: 0.12);
+    ..color = DuelTheme.accent.withValues(alpha: 0.12);
 
   // 辉光光束：透明度随 pulse 呼吸，Paint 复用仅改 color。
   final _wideBloomPaint = Paint()
@@ -82,9 +83,9 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
     ..shader = LinearGradient(
       colors: [
         Colors.transparent,
-        const Color(0xFF00F0FF),
+        DuelTheme.accent,
         const Color(0xFFB026FF).withValues(alpha: 0.8),
-        const Color(0xFF00F0FF),
+        DuelTheme.accent,
         Colors.transparent,
       ],
       stops: const [0.1, 0.4, 0.5, 0.6, 0.9],
@@ -203,8 +204,7 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
     canvas.drawLine(
       Offset(-_matW * 0.8, 0),
       Offset(_matW * 0.8, 0),
-      _wideBloomPaint
-        ..color = const Color(0xFF00F0FF).withValues(alpha: 0.15 * pulse),
+      _wideBloomPaint..color = DuelTheme.accent.withValues(alpha: 0.15 * pulse),
     );
 
     // 4.2 中层扩散光 (Secondary Bloom)
@@ -212,7 +212,7 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
       Offset(-_matW * 0.9, 0),
       Offset(_matW * 0.9, 0),
       _secondaryBloomPaint
-        ..color = const Color(0xFF00F0FF).withValues(alpha: 0.25 * pulse),
+        ..color = DuelTheme.accent.withValues(alpha: 0.25 * pulse),
     );
 
     // 4.3 核心极细高亮线（固定渐变 shader）

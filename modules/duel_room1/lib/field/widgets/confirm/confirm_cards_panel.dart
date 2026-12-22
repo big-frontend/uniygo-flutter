@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/field/widgets/docked_panel_shell.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 确认卡列表面板（MSG_CONFIRM_CARDS 多张非场上卡）。
 ///
@@ -130,7 +131,7 @@ class _ConfirmCardTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: Color(0xFFD7E3F2),
+                color: DuelTheme.textBody,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 fontFamily: 'Noto Sans SC',

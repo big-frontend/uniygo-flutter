@@ -1,5 +1,6 @@
 import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 import '../../util/card_back_art.dart';
 
@@ -76,8 +77,8 @@ class CardWidget extends StatelessWidget {
 
   final VoidCallback? onTap;
 
-  static const _cyan = Color(0xFF00F0FF);
-  static const _gold = Color(0xFFFFD700);
+  static const _cyan = DuelTheme.accent;
+  static const _gold = DuelTheme.gold;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +222,7 @@ class CardBadge extends StatelessWidget {
         color: background,
         borderRadius: BorderRadius.circular(3),
         border: bordered
-            ? Border.all(color: const Color(0xFF00F0FF).withValues(alpha: 0.6))
+            ? Border.all(color: DuelTheme.accent.withValues(alpha: 0.6))
             : null,
       ),
       child: Text(
@@ -249,11 +250,11 @@ class CardAlertDot extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFFFF4B6E),
+        color: DuelTheme.danger,
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFFF4B6E).withValues(alpha: 0.8),
+            color: DuelTheme.danger.withValues(alpha: 0.8),
             blurRadius: 5,
           ),
         ],

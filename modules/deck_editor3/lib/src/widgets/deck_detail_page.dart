@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'dart:math' as math;
 
 import 'package:biz/service_singleton.dart';
-import 'package:biz/widgets/card_detail_dialog.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,12 +12,12 @@ import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import '../deck_theme.dart';
-import 'deck_card_grid.dart';
+import '../deck_square/deck_card_grid.dart';
 import '../my_decks/my_decks_controller.dart';
 
 /// 卡组详情：构成、统计、复制 YDK 与保存到本地；市场卡组支持点赞。
-class DeckDetailPage extends ConsumerStatefulWidget {
-  const DeckDetailPage({
+class DeckDetailDialog extends ConsumerStatefulWidget {
+  const DeckDetailDialog({
     super.key,
     required this.deckId,
     this.initialDeck,
@@ -24,7 +25,7 @@ class DeckDetailPage extends ConsumerStatefulWidget {
   }) : _isLocal = false;
 
   /// 本地卡组直接展示卡表，不请求市场接口。
-  DeckDetailPage.local({super.key, required DeckInfo deck})
+  DeckDetailDialog.local({super.key, required DeckInfo deck})
     : deckId = '',
       initialDeck = MdPro3DeckInfo(
         deckId: '',
@@ -44,10 +45,10 @@ class DeckDetailPage extends ConsumerStatefulWidget {
   final DeckApiClient? api;
 
   @override
-  ConsumerState<DeckDetailPage> createState() => _DeckDetailPageState();
+  ConsumerState<DeckDetailDialog> createState() => _DeckDetailPageState();
 }
 
-class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
+class _DeckDetailPageState extends ConsumerState<DeckDetailDialog> {
   late final DeckApiClient _api = widget.api ?? DeckApiClient();
   MdPro3DeckInfo? _deck;
   String? _error;
@@ -243,11 +244,26 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
       return;
     }
     if (info == null || !mounted) return;
-    CardDetailDialog.show(
-      context,
-      card: info,
-      showAddButton: false,
-      imageUrl: data.getCardImageUrl(code),
+    final card = info;
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (dialogContext) {
+        final screen = MediaQuery.sizeOf(dialogContext);
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(16),
+          child: SizedBox(
+            width: math.min(screen.width - 32, 460),
+            height: math.min(screen.height - 32, 600),
+            child: CardDetailInspector(
+              code: card.code,
+              info: card,
+              onClose: () => Navigator.of(dialogContext).pop(),
+            ),
+          ),
+        );
+      },
     );
   }
 

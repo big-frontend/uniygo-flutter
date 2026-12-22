@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resource_data/deck_info.dart' show DeckSummary;
 
 import '../deck_theme.dart';
-import 'deck_detail_page.dart';
+import '../widgets/deck_detail_page.dart';
 import 'square_controller.dart';
 
 /// 卡组市场页。44px 共用顶栏由父 DeckHub 提供，本页仅绘制其下方内容。
@@ -236,7 +236,12 @@ class _DeckList extends ConsumerWidget {
                   ),
                 );
               }
-              return _DeckSquareTile(deck: state.decks[index]);
+              final deck = state.decks[index];
+              return _DeckSquareTile(
+                deck: deck,
+                fallbackCode: state.coverFallbacks[deck.deckId],
+                enableCoverFallback: state.enableCoverFallback,
+              );
             },
           );
         },
@@ -262,103 +267,155 @@ class _ScrollableMessage extends StatelessWidget {
   );
 }
 
-class _DeckSquareTile extends StatelessWidget {
-  const _DeckSquareTile({required this.deck});
+class _DeckSquareTile extends ConsumerStatefulWidget {
+  const _DeckSquareTile({
+    required this.deck,
+    this.fallbackCode,
+    this.enableCoverFallback = false,
+  });
   final DeckSummary deck;
+  final int? fallbackCode;
+  final bool enableCoverFallback;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      key: Key('deck-square-card-${deck.deckId}'),
-      borderRadius: BorderRadius.circular(2),
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                ProviderScope(child: DeckDetailPage(deckId: deck.deckId)),
-          ),
-        );
-      },
-      child: Ink(
-        decoration: DeckCenterTheme.panelDecoration(),
-        padding: const EdgeInsets.all(10),
-        child: Row(
-          children: [
-            _StackedDeckCover(deck: deck),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    deck.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: DeckCenterTheme.textStyle(
-                      9.5,
-                      weight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    deck.contributor,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: DeckCenterTheme.textStyle(
-                      7.5,
-                      color: DeckCenterTheme.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Row(
-                    children: [
-                      Text(
-                        '赞 ${deck.likeCount}',
-                        style: DeckCenterTheme.textStyle(
-                          7.5,
-                          color: DeckCenterTheme.danger,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        deck.rank > 0 ? '天梯 #${deck.rank}' : '最新',
-                        style: DeckCenterTheme.textStyle(
-                          7.5,
-                          color: deck.rank > 0
-                              ? DeckCenterTheme.gold
-                              : DeckCenterTheme.faint,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(
-                    '主 40 · 额 15 · 副 15',
-                    style: DeckCenterTheme.textStyle(
-                      7,
-                      color: DeckCenterTheme.faint,
-                    ),
-                  ),
-                ],
-              ),
+  ConsumerState<_DeckSquareTile> createState() => _DeckSquareTileState();
+}
+
+class _DeckSquareTileState extends ConsumerState<_DeckSquareTile> {
+  bool _hasOwnCover(DeckSummary deck) =>
+      deck.coverCodes.isNotEmpty || deck.coverCode != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _requestFallbackCover();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DeckSquareTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.deck.deckId != widget.deck.deckId ||
+        oldWidget.fallbackCode != widget.fallbackCode) {
+      _requestFallbackCover();
+    }
+  }
+
+  void _requestFallbackCover() {
+    final deck = widget.deck;
+    if (!widget.enableCoverFallback ||
+        _hasOwnCover(deck) ||
+        widget.fallbackCode != null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(squareControllerProvider.notifier)
+          .ensureCoverFallback(deck.deckId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final deck = widget.deck;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: Key('deck-square-card-${deck.deckId}'),
+        borderRadius: BorderRadius.circular(2),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  ProviderScope(child: DeckDetailDialog(deckId: deck.deckId)),
             ),
-          ],
+          );
+        },
+        child: Ink(
+          decoration: DeckCenterTheme.panelDecoration(),
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              _StackedDeckCover(deck: deck, fallbackCode: widget.fallbackCode),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      deck.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DeckCenterTheme.textStyle(
+                        9.5,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      deck.contributor,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DeckCenterTheme.textStyle(
+                        7.5,
+                        color: DeckCenterTheme.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        Text(
+                          '赞 ${deck.likeCount}',
+                          style: DeckCenterTheme.textStyle(
+                            7.5,
+                            color: DeckCenterTheme.danger,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          deck.rank > 0 ? '天梯 #${deck.rank}' : '最新',
+                          style: DeckCenterTheme.textStyle(
+                            7.5,
+                            color: deck.rank > 0
+                                ? DeckCenterTheme.gold
+                                : DeckCenterTheme.faint,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Text(
+                      '主 40 · 额 15 · 副 15',
+                      style: DeckCenterTheme.textStyle(
+                        7,
+                        color: DeckCenterTheme.faint,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _StackedDeckCover extends StatelessWidget {
-  const _StackedDeckCover({required this.deck});
+  const _StackedDeckCover({required this.deck, this.fallbackCode});
   final DeckSummary deck;
+  final int? fallbackCode;
 
   @override
   Widget build(BuildContext context) {
     final codes = deck.coverCodes.isNotEmpty
         ? deck.coverCodes.take(4).toList()
         : [if (deck.coverCode != null) deck.coverCode!];
+    final fallback = fallbackCode;
+    if (codes.isEmpty && fallback != null && fallback > 0) {
+      codes.add(fallback);
+    }
     final count = codes.isEmpty ? 1 : codes.length;
     return SizedBox(
       width: 62,
@@ -403,7 +460,29 @@ class _DeckCover extends StatelessWidget {
       child: ColoredBox(
         color: shade,
         child: cardCode == null
-            ? SizedBox(width: width, height: height)
+            ? SizedBox(
+                key: const ValueKey('deck-cover-placeholder'),
+                width: width,
+                height: height,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF1B3A55), Color(0xFF0B1C2E)],
+                    ),
+                    borderRadius: BorderRadius.circular(1),
+                    border: Border.all(
+                      color: DeckCenterTheme.border.withValues(alpha: 0.9),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.style_outlined,
+                    size: 20,
+                    color: DeckCenterTheme.muted.withValues(alpha: 0.75),
+                  ),
+                ),
+              )
             : CardImage(code: cardCode, width: width, height: height),
       ),
     );

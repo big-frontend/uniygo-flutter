@@ -1,4 +1,4 @@
-import 'package:deck_editor3/src/deck_square/deck_detail_page.dart';
+import 'package:deck_editor3/src/widgets/deck_detail_page.dart';
 import 'package:deck_editor3/src/deck_square/deck_card_grid.dart';
 import 'package:deck_editor3/src/deck_square/deck_square_page.dart';
 import 'package:deck_editor3/src/deck_square/square_controller.dart';
@@ -32,6 +32,14 @@ class _FakeSquareController extends SquareController {
 
   @override
   Future<void> loadMore() async {}
+}
+
+class _FallbackSquareController extends _FakeSquareController {
+  _FallbackSquareController(super.initial);
+
+  @override
+  Future<int?> fetchFallbackCoverCode(String deckId) async =>
+      deckId == 'empty' ? 12345678 : null;
 }
 
 void main() {
@@ -106,7 +114,7 @@ void main() {
     await tester.pumpWidget(
       const ProviderScope(
         child: MaterialApp(
-          home: DeckDetailPage(
+          home: DeckDetailDialog(
             deckId: 'empty',
             initialDeck: MdPro3DeckInfo(deckId: 'empty'),
           ),
@@ -237,7 +245,7 @@ void main() {
     await tester.pumpWidget(
       const ProviderScope(
         child: MaterialApp(
-          home: DeckDetailPage(deckId: 'blue-eyes', initialDeck: deck),
+          home: DeckDetailDialog(deckId: 'blue-eyes', initialDeck: deck),
         ),
       ),
     );
@@ -287,6 +295,63 @@ void main() {
     expect(covers('stack'), [44, 33, 22, 11]);
     expect(covers('single'), [66]);
     expect(covers('empty'), isEmpty);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('deck-square-card-empty')),
+        matching: find.byKey(const Key('deck-cover-placeholder')),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('无封面卡组拉详情取主卡组首卡兜底，失败保持卡背占位', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(844, 346));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final controller = _FallbackSquareController(
+      const SquareState(
+        decks: [
+          DeckSummary(deckId: 'empty'),
+          DeckSummary(deckId: 'missing'),
+          DeckSummary(deckId: 'covered', coverCode: 89631139),
+        ],
+        enableCoverFallback: true,
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [squareControllerProvider.overrideWith(() => controller)],
+        child: const MaterialApp(home: Scaffold(body: DeckSquarePage())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final emptyTile = find.byKey(const Key('deck-square-card-empty'));
+    final fallbackImages = tester
+        .widgetList<CardImage>(
+          find.descendant(of: emptyTile, matching: find.byType(CardImage)),
+        )
+        .map((image) => image.code)
+        .toList();
+    expect(fallbackImages, [12345678]);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('deck-square-card-missing')),
+        matching: find.byKey(const Key('deck-cover-placeholder')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widgetList<CardImage>(
+            find.descendant(
+              of: find.byKey(const Key('deck-square-card-covered')),
+              matching: find.byType(CardImage),
+            ),
+          )
+          .map((image) => image.code),
+      [89631139],
+    );
     expect(tester.takeException(), isNull);
   });
 }

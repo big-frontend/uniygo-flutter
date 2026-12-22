@@ -1,6 +1,7 @@
 import 'package:flame/components.dart';
 import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 import 'card_component.dart';
 
@@ -25,7 +26,7 @@ class CardBadge extends Component {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.0;
   static final _defBadgeBorderPaint = Paint()
-    ..color = const Color(0xFF00F0FF).withValues(alpha: 0.62)
+    ..color = DuelTheme.accent.withValues(alpha: 0.62)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.0;
   static final _atkTextPaint = TextPaint(
@@ -38,7 +39,7 @@ class CardBadge extends Component {
   );
   static final _defTextPaint = TextPaint(
     style: const TextStyle(
-      color: Color(0xFF00F0FF),
+      color: DuelTheme.accent,
       fontSize: 8,
       fontWeight: FontWeight.w900,
       fontFamily: 'Orbitron',
@@ -58,7 +59,7 @@ class CardBadge extends Component {
   );
   static final _chainFillPaint = Paint()..color = const Color(0xD90A101A);
   static final _chainBorderPaint = Paint()
-    ..color = const Color(0xFFFFD700)
+    ..color = DuelTheme.gold
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.6;
   static final _chainGlowPaint = Paint()
@@ -66,7 +67,7 @@ class CardBadge extends Component {
     ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
   static final _chainTextPaint = TextPaint(
     style: const TextStyle(
-      color: Color(0xFFFFD700),
+      color: DuelTheme.gold,
       fontSize: 12,
       fontWeight: FontWeight.w900,
       fontFamily: 'Orbitron',

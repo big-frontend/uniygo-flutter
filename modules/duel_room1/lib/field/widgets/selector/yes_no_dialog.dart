@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 class YesNoDialog extends StatelessWidget {
   final String message;
@@ -77,7 +78,7 @@ class YesNoDialog extends StatelessWidget {
           ElevatedButton(
             onPressed: onYes,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00F0FF),
+              backgroundColor: DuelTheme.accent,
               foregroundColor: Colors.black,
               minimumSize: const Size(44, 44),
             ),

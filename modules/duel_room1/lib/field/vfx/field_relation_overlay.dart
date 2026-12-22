@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 import '../duel_field_game.dart';
 
@@ -19,9 +20,9 @@ class FieldRelationOverlay extends PositionComponent
     with HasGameReference<DuelFieldGame> {
   FieldRelationOverlay() : super(priority: 40);
 
-  static const Color _targetColor = Color(0xFFFFB84D);
-  static const Color _cardTargetColor = Color(0xFF00F0FF);
-  static const Color _equipColor = Color(0xFFFFD700);
+  static const Color _targetColor = DuelTheme.warning;
+  static const Color _cardTargetColor = DuelTheme.accent;
+  static const Color _equipColor = DuelTheme.gold;
   static const Color _cancelColor = Color(0xFFFF6B6B);
 
   int _lastRelationTick = 0;
@@ -297,11 +298,7 @@ class FieldRelationOverlay extends PositionComponent
 }
 
 class _SlotPulse {
-  _SlotPulse({
-    required this.key,
-    required this.color,
-    required this.duration,
-  });
+  _SlotPulse({required this.key, required this.color, required this.duration});
 
   final String key;
   final Color color;

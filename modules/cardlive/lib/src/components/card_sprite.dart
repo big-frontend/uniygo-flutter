@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui' as ui;
+import 'package:biz/card_image_loader.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
@@ -25,19 +26,21 @@ class CardSpriteComponent extends SpriteComponent {
   Future<void> _loadFromNetwork() async {
     try {
       final completer = Completer<ui.Image>();
-      final stream =
-          NetworkImage(imageUrl).resolve(ImageConfiguration.empty);
-      stream.addListener(ImageStreamListener(
-        (info, _) => completer.complete(info.image),
-        onError: (e, s) => completer.completeError(e),
-      ));
+      final provider = CardImageLoader.I.providerForUrl(imageUrl);
+      if (provider == null) return;
+      final stream = provider.resolve(ImageConfiguration.empty);
+      stream.addListener(
+        ImageStreamListener(
+          (info, _) => completer.complete(info.image),
+          onError: (e, s) => completer.completeError(e),
+        ),
+      );
       final image = await completer.future;
 
       // 创建带缩放目标尺寸的 sprite
       final sprite = Sprite(image);
       final targetSize = size * targetScale;
-      final scaleFactor = (targetSize.x / image.width)
-          .clamp(0.5, 2.0);
+      final scaleFactor = (targetSize.x / image.width).clamp(0.5, 2.0);
 
       this.sprite = sprite;
       this.scale = Vector2.all(scaleFactor * 0.2); // 初始很小

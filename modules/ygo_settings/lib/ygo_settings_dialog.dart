@@ -339,10 +339,9 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _sectionLabel('联机服务器'),
-              if (kIsWeb)
-                _sectionLabel('Koishi（Web 固定）')
-              else
+              // Web 端联机服务器固定为 Koishi，不展示不可选的服务器项。
+              if (!kIsWeb) ...[
+                _sectionLabel('联机服务器'),
                 _chipRow(
                   '对战服务器',
                   const ['Koishi', 'mercury233'],
@@ -352,7 +351,8 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                   ),
                   width: 100,
                 ),
-              _hDivider(),
+                _hDivider(),
+              ],
               _sectionLabel('等候厅'),
               _switchRow('自动猜拳', settings.autoHand, notifier.setAutoHand),
               _hDivider(),

@@ -1,19 +1,24 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:biz/widgets/card_image.dart';
 import 'package:resource_data/card_info.dart';
 import 'banlist_status_badge.dart';
-import 'package:biz/widgets/card_detail_dialog.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 
 class CardListView extends StatelessWidget {
   final List<CardInfo> cards;
   final String? Function(CardInfo card) banlistStatusOf;
-  final String Function(int code) cardImageUrlOf;
+
+  /// 兼容旧调用签名；图片统一由 biz 的 CardImage 按卡密加载。
+  final String Function(int code)? cardImageUrlOf;
   final void Function(CardInfo card) onAddCard;
 
   const CardListView({
     super.key,
     required this.cards,
     required this.banlistStatusOf,
-    required this.cardImageUrlOf,
+    this.cardImageUrlOf,
     required this.onAddCard,
   });
 
@@ -51,7 +56,6 @@ class CardListView extends StatelessWidget {
         return _CardListItem(
           card: card,
           banlistStatusOf: banlistStatusOf,
-          cardImageUrlOf: cardImageUrlOf,
           onAddCard: onAddCard,
         );
       },
@@ -62,13 +66,11 @@ class CardListView extends StatelessWidget {
 class _CardListItem extends StatelessWidget {
   final CardInfo card;
   final String? Function(CardInfo card) banlistStatusOf;
-  final String Function(int code) cardImageUrlOf;
   final void Function(CardInfo card) onAddCard;
 
   const _CardListItem({
     required this.card,
     required this.banlistStatusOf,
-    required this.cardImageUrlOf,
     required this.onAddCard,
   });
 
@@ -76,7 +78,6 @@ class _CardListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final banlistStatus = banlistStatusOf(card);
-    final imageUrl = cardImageUrlOf(card.code);
 
     return LongPressDraggable<CardInfo>(
       data: card,
@@ -103,8 +104,8 @@ class _CardListItem extends StatelessWidget {
                     topLeft: Radius.circular(8),
                     bottomLeft: Radius.circular(8),
                   ),
-                  child: Image.network(
-                    imageUrl,
+                  child: CardImage(
+                    code: card.code,
                     width: 40,
                     height: 56,
                     fit: BoxFit.cover,
@@ -126,9 +127,9 @@ class _CardListItem extends StatelessWidget {
       ),
       childWhenDragging: Opacity(
         opacity: 0.3,
-        child: _buildCardContent(context, theme, banlistStatus, imageUrl),
+        child: _buildCardContent(context, theme, banlistStatus),
       ),
-      child: _buildCardContent(context, theme, banlistStatus, imageUrl),
+      child: _buildCardContent(context, theme, banlistStatus),
     );
   }
 
@@ -136,7 +137,6 @@ class _CardListItem extends StatelessWidget {
     BuildContext context,
     ThemeData theme,
     String? banlistStatus,
-    String imageUrl,
   ) {
     return Card(
       margin: const EdgeInsets.only(bottom: 4),
@@ -145,12 +145,26 @@ class _CardListItem extends StatelessWidget {
           onAddCard(card);
         },
         onLongPress: () {
-          CardDetailDialog.show(
-            context,
-            card: card,
-            showAddButton: false,
-            banlistStatus: banlistStatus,
-            imageUrl: imageUrl,
+          showDialog<void>(
+            context: context,
+            barrierColor: Colors.black54,
+            builder: (dialogContext) {
+              final screen = MediaQuery.sizeOf(dialogContext);
+              return Dialog(
+                backgroundColor: Colors.transparent,
+                insetPadding: const EdgeInsets.all(16),
+                child: SizedBox(
+                  width: math.min(screen.width - 32, 460),
+                  height: math.min(screen.height - 32, 600),
+                  child: CardDetailInspector(
+                    code: card.code,
+                    info: card,
+                    banlistStatus: banlistStatus,
+                    onClose: () => Navigator.of(dialogContext).pop(),
+                  ),
+                ),
+              );
+            },
           );
         },
         borderRadius: BorderRadius.circular(12),
@@ -162,19 +176,11 @@ class _CardListItem extends StatelessWidget {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
-                    child: Image.network(
-                      imageUrl,
+                    child: CardImage(
+                      code: card.code,
                       width: 40,
                       height: 56,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          width: 40,
-                          height: 56,
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          child: const Icon(Icons.image_not_supported),
-                        );
-                      },
                     ),
                   ),
                   if (banlistStatus != null)

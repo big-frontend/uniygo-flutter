@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 决斗日志 + 聊天合并抽屉（右侧滑入面板）。
 ///
@@ -47,10 +48,10 @@ class DuelLogDrawer extends StatefulWidget {
 }
 
 class _DuelLogDrawerState extends State<DuelLogDrawer> {
-  static const goldGlow = Color(0xFFFFD700);
-  static const cyanGlow = Color(0xFF00F0FF);
-  static const panelDark = Color(0xE6080E18); // rgba(8, 14, 24, 0.9)
-  static const logGrey = Color(0xFF8B9BB4);
+  static const goldGlow = DuelTheme.gold;
+  static const cyanGlow = DuelTheme.accent;
+  static const panelDark = DuelTheme.panelGlass; // rgba(8, 14, 24, 0.9)
+  static const logGrey = DuelTheme.textSecondary;
 
   late final TextEditingController _chatCtrl;
 

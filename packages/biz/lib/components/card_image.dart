@@ -122,6 +122,15 @@ class CardImage extends Component {
   void _requestImage() {
     if (_disposed || !isMounted || !_faceVisible || _imageRequested) return;
     if (_image != null) return;
+    // 预热/已解码的卡图同步上屏：首帧就画卡面，不再先露占位块。
+    final cached = CardImageLoader.I.peek(_code, targetWidth: decodeWidth);
+    if (cached != null) {
+      _imageRequested = false;
+      _retryAttempt = 0;
+      _disposeImage();
+      _image = cached;
+      return;
+    }
     if (!asyncFaceLoad) return;
     // 卡面 URL 无效/未配置：确定性失败，不重试。
     if (CardImageLoader.I.urlsFor(_code).isEmpty) return;

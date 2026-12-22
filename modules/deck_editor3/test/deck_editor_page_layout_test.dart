@@ -1,4 +1,4 @@
-import 'package:deck_editor3/src/my_decks/deck_editor_page.dart';
+import 'package:deck_editor3/src/editor/deck_editor_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

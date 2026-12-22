@@ -241,17 +241,36 @@ class DeckApiClient {
     required String token,
   }) async {
     try {
+      final coverCode = (deck.coverCode != null && deck.coverCode! > 0)
+          ? deck.coverCode!
+          : deck.mainDeck.isNotEmpty
+          ? deck.mainDeck.first.code
+          : deck.extraDeck.isNotEmpty
+          ? deck.extraDeck.first.code
+          : 0;
       final body = jsonEncode({
         'userId': userId,
         'contributor': contributor,
+        'deckContributor': contributor,
         'deck': {
           'deckId': deck.deckId,
           'name': deck.name,
+          'deckName': deck.name,
           'main': deck.mainDeck.map((c) => c.toJson()).toList(),
           'extra': deck.extraDeck.map((c) => c.toJson()).toList(),
           'side': deck.sideDeck.map((c) => c.toJson()).toList(),
           'description': deck.description,
-          'coverCode': deck.coverCode,
+          'coverCode': coverCode > 0 ? coverCode : null,
+          // YGOMobile / rarnu 同步协议字段（服务端按 deckCoverCard1 存封面）。
+          'deckCoverCard1': coverCode,
+          'deckCoverCard2': 0,
+          'deckCoverCard3': 0,
+          'deckType': '',
+          'deckCase': 0,
+          'deckProtector': 0,
+          'deckYdk': _encodeYdk(deck),
+          'isDelete': false,
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
         },
       });
 
@@ -266,6 +285,24 @@ class DeckApiClient {
     } catch (e) {
       throw _mapError(e);
     }
+  }
+
+  /// 将卡组编码为 YDK 文本（YGOMobile / rarnu 同步接口用 deckYdk 传卡表）。
+  static String _encodeYdk(MdPro3DeckInfo deck) {
+    final buffer = StringBuffer('#created by uniygopro\n');
+    void writeCards(String header, List<DeckCard> cards) {
+      buffer.writeln(header);
+      for (final card in cards) {
+        for (var i = 0; i < card.count; i++) {
+          buffer.writeln(card.code);
+        }
+      }
+    }
+
+    writeCards('#main', deck.mainDeck);
+    writeCards('#extra', deck.extraDeck);
+    writeCards('!side', deck.sideDeck);
+    return buffer.toString();
   }
 
   /// 删除卡组

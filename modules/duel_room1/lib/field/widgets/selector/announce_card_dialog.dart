@@ -5,6 +5,7 @@ import 'package:resource_data/ygo_data.dart' as pkg;
 
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 宣言卡名弹窗。
 ///
@@ -200,7 +201,7 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
                 hintStyle: const TextStyle(color: Color(0x668FA6BA)),
                 filled: true,
                 fillColor: const Color(0xFF111D2A),
-                prefixIcon: const Icon(Icons.search, color: Color(0xFF00F0FF)),
+                prefixIcon: const Icon(Icons.search, color: DuelTheme.accent),
                 suffixIcon: _isSearching
                     ? const Padding(
                         padding: EdgeInsets.all(12),
@@ -252,7 +253,7 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
         child: Text(
           '没有可宣言的卡片',
           style: TextStyle(
-            color: Color(0xFF70859A),
+            color: DuelTheme.textMuted,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -269,7 +270,7 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
         child: Text(
           '请输入卡名开始搜索',
           style: TextStyle(
-            color: Color(0xFF70859A),
+            color: DuelTheme.textMuted,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -284,7 +285,7 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
         child: Text(
           '搜索失败，请稍后重试',
           style: TextStyle(
-            color: Color(0xFF70859A),
+            color: DuelTheme.textMuted,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -296,7 +297,7 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
         child: Text(
           '没有可宣言的匹配卡片',
           style: TextStyle(
-            color: Color(0xFF70859A),
+            color: DuelTheme.textMuted,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),

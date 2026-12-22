@@ -4,6 +4,7 @@ import 'package:duel_room1/turn/widgets/select_turn.dart';
 import 'package:duel_room1/widgets/stage_selection_panel_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// ③ 选择先后攻页。
 class TurnPage extends ConsumerStatefulWidget {
@@ -28,7 +29,7 @@ class _TurnPageState extends ConsumerState<TurnPage> {
       ygoSettingsProvider.select((s) => s.autoTurnOrder),
     );
     return ColoredBox(
-      color: const Color(0xFF0D1721),
+      color: DuelTheme.panelHigh,
       child: StageSelectionPanelHost(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),

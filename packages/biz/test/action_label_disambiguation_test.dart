@@ -12,7 +12,7 @@ import 'package:resource_data/card_info.dart' as pkg;
 
 void main() {
   PlaymatResolvedAction sp(int response) => PlaymatResolvedAction(
-        label: '特殊召唤（己方）',
+        label: '特殊召唤',
         response: response,
         kind: PlaymatResolvedActionKind.specialSummon,
       );
@@ -34,7 +34,7 @@ void main() {
 
   test('单个特召选项保持不变', () {
     final labels = disambiguateActionLabels([sp(0)], kaiju);
-    expect(labels, ['特殊召唤（己方）']);
+    expect(labels, ['特殊召唤']);
   });
 
   test('混合动作时只消歧特召项', () {

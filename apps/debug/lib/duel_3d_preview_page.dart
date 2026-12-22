@@ -43,7 +43,7 @@ import 'package:duel_room3/field/widgets/top_bar/top_bar.dart';
 import 'package:duel_room3/field/widgets/phase_banner.dart';
 import 'package:duel_room3/field/widgets/confirm/confirm_cards_dialog.dart';
 import 'package:duel_room3/field/widgets/confirm/confirm_floating_card.dart';
-import 'package:duel_room3/field/widgets/inspector/card_detail_inspector.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 import 'package:duel_room3/field/duel_select_overlay.dart';
 import 'package:duel_room3/field/duel_3d_game.dart';
 import 'package:duel_room3/field/models/card_menu_request.dart';
@@ -775,6 +775,9 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                       onClose: ref
                           .read(inspectorProvider.notifier)
                           .dismissInspector,
+                      width: 208,
+                      maxCardWidth: 168,
+                      style: HudTheme.cardDetailInspectorStyle,
                     ),
                   );
                 },

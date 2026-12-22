@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 先后攻提示：居中短暂展示一次，自带淡入 → 停留 → 淡出 → [onDismiss] 的生命周期。
 ///
@@ -51,7 +52,7 @@ class _TurnOrderHintState extends State<TurnOrderHint> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
         decoration: BoxDecoration(
-          color: const Color(0xFF010308).withValues(alpha: 0.92),
+          color: DuelTheme.background.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: accent.withValues(alpha: 0.85), width: 1.5),
           boxShadow: [

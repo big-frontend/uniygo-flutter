@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 import '../duel_field_game.dart';
 
@@ -44,12 +45,7 @@ class FieldFeedbackComponent extends PositionComponent
 
   /// MSG_MATCH_KILL：全场红光闪一下，中心带强环。
   void playMatchKill() {
-    flash(
-      color: const Color(0xFFFF4B6E),
-      duration: 0.65,
-      maxAlpha: 0.34,
-      burst: true,
-    );
+    flash(color: DuelTheme.danger, duration: 0.65, maxAlpha: 0.34, burst: true);
   }
 
   /// MSG_TAG_SWAP：换人时轻量青色闪，不遮挡换上的名牌。
@@ -84,8 +80,7 @@ class FieldFeedbackComponent extends PositionComponent
       if (pulse.maxAlpha > 0) {
         canvas.drawRect(
           screen,
-          Paint()
-            ..color = pulse.color.withValues(alpha: pulse.maxAlpha * fade),
+          Paint()..color = pulse.color.withValues(alpha: pulse.maxAlpha * fade),
         );
       }
       if (pulse.burst) {
@@ -113,9 +108,7 @@ class FieldFeedbackComponent extends PositionComponent
             center,
             r * 0.56,
             Paint()
-              ..color = pulse.color.withValues(
-                alpha: (0.5 - t) * 0.9,
-              )
+              ..color = pulse.color.withValues(alpha: (0.5 - t) * 0.9)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.2,
           );

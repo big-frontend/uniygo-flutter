@@ -1,8 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
-import 'package:resource_data/env_config.dart';
 import 'package:resource_data/ygo_data.dart';
-import 'package:biz/widgets/card_detail_dialog.dart';
+import 'card_image.dart';
+import 'card_detail_inspector.dart';
 
 /// 禁限卡表详情弹窗
 ///
@@ -476,21 +478,12 @@ class _CardTile extends StatelessWidget {
                 cardLoader: cardLoader,
               );
             },
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Image.network(
-                EnvConfig.production.getCardImageUrl(info.code),
+            child: LayoutBuilder(
+              builder: (context, constraints) => CardImage(
+                code: info.code,
+                width: constraints.maxWidth,
+                height: constraints.maxHeight,
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  child: Center(
-                    child: Icon(
-                      Icons.broken_image,
-                      size: 20,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
               ),
             ),
           ),
@@ -607,7 +600,12 @@ class _CardDetailNavigatorState extends State<_CardDetailNavigator> {
                     ),
                   );
                 }
-                return CardDetailDialog(card: card, showAddButton: false);
+                final screen = MediaQuery.sizeOf(context);
+                return SizedBox(
+                  width: math.min(screen.width - 48, 460),
+                  height: math.min(screen.height * 0.7, 480),
+                  child: CardDetailInspector(code: card.code, info: card),
+                );
               },
             ),
             const SizedBox(height: 12),

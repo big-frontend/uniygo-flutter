@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// ④ 决斗场地加载页。
 ///
@@ -42,7 +43,7 @@ class _DuelFieldLoadingPageState extends State<DuelFieldLoadingPage> {
             height: 28,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: Color(0xFF00F0FF),
+              color: DuelTheme.accent,
             ),
           ),
           SizedBox(height: 14),

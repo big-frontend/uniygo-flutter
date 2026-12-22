@@ -4,6 +4,7 @@ import 'package:biz/duel/states/duel_menu.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'action_menu.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 class ActionPopover extends StatelessWidget {
   final List<ActionMenuEntry> actions;
@@ -50,7 +51,7 @@ class _PopoverArrowPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = const Color(0xE6080D16);
     final border = Paint()
-      ..color = const Color(0xFF00F0FF)
+      ..color = DuelTheme.accent
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 

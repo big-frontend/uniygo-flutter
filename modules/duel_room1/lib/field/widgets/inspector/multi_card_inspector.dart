@@ -7,6 +7,7 @@ import 'package:duel_room1/field/widgets/docked_panel_shell.dart';
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duel_room1/platform/platform_adaptive.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 区域标题查表（zoneKey → 显示名）。
 const _zoneTitles = <String, String>{
@@ -383,9 +384,7 @@ class _MultiCardTile extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isSelected
-                          ? Colors.white
-                          : const Color(0xFFD7E3F2),
+                      color: isSelected ? Colors.white : DuelTheme.textBody,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       fontFamily: 'Noto Sans SC',

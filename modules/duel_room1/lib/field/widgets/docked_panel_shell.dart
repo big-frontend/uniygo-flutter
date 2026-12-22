@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duel_room1/platform/platform_adaptive.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 停靠面板骨架：右侧停靠几何 + 面板 chrome（深色底/青色描边/圆角）
 /// + 标题栏（可选图标 + 标题 + 张数）+ 右上角 44px 命中区关闭按钮。
@@ -48,8 +49,8 @@ class DockedPanelShell extends StatelessWidget {
   static const double gridSpacing = 12;
   static const double gridAspect = 0.72;
 
-  static const accent = Color(0xFF00F0FF);
-  static const subtitle = Color(0xFF8B9BB4);
+  static const accent = DuelTheme.accent;
+  static const subtitle = DuelTheme.textSecondary;
   static const panelColor = Color(0xF2080C14);
 
   /// 进场动效时长：右滑入 + 淡入，挂载时播放一次。

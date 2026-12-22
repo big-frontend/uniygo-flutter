@@ -204,6 +204,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
         _preloadCardCodes([
           for (final card in selected.mainDeck) card.code,
           for (final card in selected.extraDeck) card.code,
+          for (final card in selected.sideDeck) card.code,
         ]);
       }
     } catch (e) {
@@ -254,6 +255,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
       _preloadCardCodes([
         for (final card in main) card.code,
         for (final card in extra) card.code,
+        for (final card in side) card.code,
       ]);
     }
 
@@ -362,6 +364,16 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
         .setKnownSelfExtraDeckCodes(extraCodes);
     // match 模式下副卡组随首次提交一并上送，作为局间换备的卡池。
     _duelService.submitDeck(mainBytes, extraBytes, sideBytes);
+    // 开局前给我方卡图预热一个短暂的收尾窗口（正常在等候室已加载完，
+    // 已命中时立即返回；最多等 2 秒，避免图源故障拖住准备按钮）。
+    await CardImageLoader.I
+        .preload([
+          ...mainCodes,
+          ...extraCodes,
+          ...sideCodes,
+        ], targetWidth: CardImageLoader.fieldDecodeWidth)
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
+    if (_disposed) return null;
     // 记录提交的卡组构成：match 模式换备的数量基准。
     state = state.copyWith(
       submittedDeck: (main: mainCodes, extra: extraCodes, side: sideCodes),

@@ -37,7 +37,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:duel_room3/field/util/hud.dart';
 import '../util/duel_room_exit.dart';
 import 'widgets/top_bar/top_bar.dart';
-import 'widgets/inspector/card_detail_inspector.dart';
+import 'package:biz/widgets/card_detail_inspector.dart';
 import 'widgets/confirm/confirm_cards_dialog.dart';
 import 'widgets/confirm/confirm_floating_card.dart';
 import 'widgets/cyber_overlay.dart';
@@ -853,6 +853,9 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                 code: overlay.inspectedCardCode,
                 info: overlay.inspectedCardInfo,
                 onClose: _overlayN.dismissInspector,
+                width: 208,
+                maxCardWidth: 168,
+                style: HudTheme.cardDetailInspectorStyle,
               ),
             ),
 

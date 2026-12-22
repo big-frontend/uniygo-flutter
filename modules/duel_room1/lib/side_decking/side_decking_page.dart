@@ -3,6 +3,7 @@ import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duel_room1/side_decking/widgets/side_decking_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// ⑦ 换备页。
 class SideDeckingPage extends ConsumerWidget {
@@ -32,7 +33,7 @@ class SideDeckingPage extends ConsumerWidget {
     final notifier = ref.read(duelRoomProvider.notifier);
     final layout = DuelRoomLayout.of(context);
     return ColoredBox(
-      color: const Color(0xFF0D1721),
+      color: DuelTheme.panelHigh,
       child: SafeArea(
         child: Padding(
           padding: EdgeInsets.all(layout.pagePadding),

@@ -13,6 +13,7 @@ import 'package:duelink/duelink.dart'
         CARD_ZONE_REMOVED,
         CARD_ZONE_SZONE;
 import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 选卡弹窗（MSG_SELECT_CARD / TRIBUTE / UNSELECT 等卡选窗口）。
 ///
@@ -196,7 +197,7 @@ class _CardSelectorState extends State<CardSelector> {
               onPressed: _canConfirm ? _confirmSelection : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _canConfirm
-                    ? const Color(0xFF00F0FF)
+                    ? DuelTheme.accent
                     : Colors.grey.shade800,
                 foregroundColor: _canConfirm
                     ? Colors.black
@@ -215,7 +216,7 @@ class _CardSelectorState extends State<CardSelector> {
                   : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _selectedIndices.length >= _min
-                    ? const Color(0xFF00F0FF)
+                    ? DuelTheme.accent
                     : Colors.grey.shade800,
                 foregroundColor: _selectedIndices.length >= _min
                     ? Colors.black

@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+
+import 'retrying_file_service.dart';
 
 /// 卡图加载的薄适配层。
 ///
@@ -30,11 +35,13 @@ class CardImageLoader {
   final List<String Function(int code)> fallbackUrlResolvers = [];
 
   /// L2 磁盘缓存：卡图 immutable，30 天免重验证；LRU 上限 1 万个对象。
+  /// 下载统一经 [RetryingFileService] 做 HTTP 瞬时错误重试。
   static final CacheManager _cacheManager = CacheManager(
     Config(
       'ygo_card_images',
       stalePeriod: const Duration(days: 30),
       maxNrOfCacheObjects: 10000,
+      fileService: RetryingFileService(),
     ),
   );
 
@@ -84,7 +91,13 @@ class CardImageLoader {
     int? targetHeight,
   }) {
     if (url.isEmpty) return null;
-    final base = CachedNetworkImageProvider(url, cacheManager: _cacheManager);
+    final base = CachedNetworkImageProvider(
+      url,
+      cacheManager: _cacheManager,
+      // Web 端也必须走 CacheManager 才能命中 HTTP 下载层重试；
+      // 默认 HtmlImage 会绕过 CacheManager。
+      imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+    );
     if (targetWidth == null && targetHeight == null) return base;
     return ResizeImage.resizeIfNeeded(targetWidth, targetHeight, base);
   }
@@ -103,15 +116,20 @@ class CardImageLoader {
   /// 避免同一张卡按不同尺寸重复下载与解码。
   static const int fieldDecodeWidth = 256;
 
-  final Set<String> _preloadedKeys = {};
   final Map<String, Future<bool>> _preloading = {};
+
+  /// 已解码图片的同步缓存（LRU）：供 2D 卡面在首帧直接绘制，
+  /// 避免预热成功后仍要先画一帧占位。
+  static const int _maxDecodedBytes = 48 * 1024 * 1024;
+  final LinkedHashMap<String, ui.Image> _decoded = LinkedHashMap();
+  int _decodedBytes = 0;
 
   String _sizeKey(int code, int? targetWidth, int? targetHeight) =>
       '$code@${targetWidth ?? '-'}x${targetHeight ?? '-'}';
 
   Future<bool> _preloadOne(int code, int? targetWidth, int? targetHeight) {
     final key = _sizeKey(code, targetWidth, targetHeight);
-    if (_preloadedKeys.contains(key)) return Future.value(true);
+    if (_decoded.containsKey(key)) return Future.value(true);
     final inFlight = _preloading[key];
     if (inFlight != null) return inFlight;
     final future = () async {
@@ -122,7 +140,6 @@ class CardImageLoader {
       );
       if (image == null) return false;
       image.dispose();
-      _preloadedKeys.add(key);
       return true;
     }();
     _preloading[key] = future;
@@ -139,7 +156,7 @@ class CardImageLoader {
     Iterable<int> codes, {
     int? targetWidth,
     int? targetHeight,
-    int concurrency = 3,
+    int concurrency = 6,
   }) async {
     if (urlResolver == null) return;
     final unique = <int>{};
@@ -148,7 +165,7 @@ class CardImageLoader {
     }
     final queue = <int>[];
     for (final code in unique) {
-      if (!_preloadedKeys.contains(_sizeKey(code, targetWidth, targetHeight))) {
+      if (!_decoded.containsKey(_sizeKey(code, targetWidth, targetHeight))) {
         queue.add(code);
       }
     }
@@ -165,6 +182,37 @@ class CardImageLoader {
     await Future.wait([
       for (var i = 0; i < workers && i < queue.length; i++) worker(),
     ]);
+  }
+
+  /// 同步取出已解码卡图的独立克隆；未命中返回 null。
+  ///
+  /// 调用方负责 dispose 返回的 [ui.Image]；命中会刷新该条的 LRU 顺序。
+  ui.Image? peek(int code, {int? targetWidth, int? targetHeight}) {
+    if (code <= 0) return null;
+    final key = _sizeKey(code, targetWidth, targetHeight);
+    final image = _decoded.remove(key);
+    if (image == null) return null;
+    _decoded[key] = image;
+    return image.clone();
+  }
+
+  int _bytesOf(ui.Image image) => image.width * image.height * 4;
+
+  void _removeDecoded(String key) {
+    final old = _decoded.remove(key);
+    if (old == null) return;
+    _decodedBytes -= _bytesOf(old);
+    old.dispose();
+  }
+
+  void _rememberDecoded(String key, ui.Image image) {
+    _removeDecoded(key);
+    final master = image.clone();
+    _decoded[key] = master;
+    _decodedBytes += _bytesOf(master);
+    while (_decodedBytes > _maxDecodedBytes && _decoded.isNotEmpty) {
+      _removeDecoded(_decoded.keys.first);
+    }
   }
 
   /// 带退避重试的加载任务：失败（返回 null 或抛异常）后按 [delays] 依次
@@ -217,6 +265,14 @@ class CardImageLoader {
     int? targetWidth,
     int? targetHeight,
   }) async {
+    final key = _sizeKey(code, targetWidth, targetHeight);
+    // 预热/先前加载过的卡图：直接从同步缓存返回克隆。
+    final cached = peek(
+      code,
+      targetWidth: targetWidth,
+      targetHeight: targetHeight,
+    );
+    if (cached != null) return cached;
     for (final url in urlsFor(code)) {
       final imageProvider = providerForUrl(
         url,
@@ -232,7 +288,10 @@ class CardImageLoader {
       } catch (_) {
         image = null;
       }
-      if (image != null) return image;
+      if (image != null) {
+        _rememberDecoded(key, image);
+        return image;
+      }
     }
     return null;
   }

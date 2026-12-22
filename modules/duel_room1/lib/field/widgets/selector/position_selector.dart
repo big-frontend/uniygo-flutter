@@ -6,6 +6,7 @@ import 'package:flutter/widget_previews.dart';
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/layout/responsive_panel.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 表示形式选择弹窗（MSG_SELECT_POSITION）。
 ///
@@ -85,7 +86,7 @@ class PositionSelector extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: const Color(0xFF00F0FF).withValues(alpha: 0.55),
+                    color: DuelTheme.accent.withValues(alpha: 0.55),
                   ),
                   boxShadow: const [
                     BoxShadow(

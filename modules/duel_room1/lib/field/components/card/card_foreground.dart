@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 import 'card_component.dart';
 
@@ -48,7 +49,7 @@ class CardForeground extends Component {
     ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
   static final _dimPaint = Paint()
     ..color = Colors.black.withValues(alpha: 0.55);
-  static const _selectRingColor = Color(0xFF00F0FF);
+  static const _selectRingColor = DuelTheme.accent;
 
   @override
   void render(Canvas canvas) {
@@ -129,7 +130,7 @@ class CardForeground extends Component {
   void _paintChainBanOverlay(Canvas canvas, ChainFailure failure) {
     final accent = failure == ChainFailure.negated
         ? const Color(0xFFFF3B5C)
-        : const Color(0xFFFFB84D);
+        : DuelTheme.warning;
     final label = failure == ChainFailure.negated ? '发动无效' : '效果无效';
     // 绘制坐标与 CardBadge 同一套：卡面左上角为原点，范围 (0,0)..(width,height)。
     final rect = Rect.fromLTWH(0, 0, width, height);

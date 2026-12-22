@@ -9,6 +9,7 @@ import 'hand_fan_card.dart';
 import 'hand_fan_effects.dart';
 import 'hand_fan_layout.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
+import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 单侧手牌扇形组件（2D Flame 版）：己方底部 / 对方顶部各一个实例，
 /// 挂在 camera.viewport（屏幕空间，卡尺寸不随场地相机缩放）。
@@ -26,10 +27,7 @@ import 'package:biz/duel/states/duel_chain_state.dart';
 /// 经 [layoutFor] 推入，手牌显示状态经 [applyState] 推入，输入/关闭菜单
 /// 由外部通过回调与 [contextMenuEnabled] 配置。
 class HandFanComponent extends PositionComponent {
-  HandFanComponent({
-    required this.isSelfSide,
-    this.contextMenuEnabled = false,
-  });
+  HandFanComponent({required this.isSelfSide, this.contextMenuEnabled = false});
 
   /// 是否为己方（底部）手牌栏；false 为对方（顶部，不响应交互）。
   final bool isSelfSide;
@@ -96,8 +94,8 @@ class HandFanComponent extends PositionComponent {
   /// 既保留扇形间隙可点，也保证 hover 上浮 22px 后指针不会掉出。
   static const double _cardHitPadding = 24;
 
-  static const _cyan = Color(0xFF00F0FF);
-  static const _gold = Color(0xFFFFD700);
+  static const _cyan = DuelTheme.accent;
+  static const _gold = DuelTheme.gold;
 
   /// 手牌基准线 y（凸弧两侧卡的卡心 y，屏幕坐标）。
   ///

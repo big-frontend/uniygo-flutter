@@ -8,7 +8,9 @@ class DeckEditPanel extends StatefulWidget {
   final VoidCallback onShuffle;
   final VoidCallback onSort;
   final VoidCallback onClear;
-  final String Function(int code) cardImageUrlOf;
+
+  /// 兼容旧调用签名；图片统一由 biz 的 CardImage 按卡密加载。
+  final String Function(int code)? cardImageUrlOf;
   final String? Function(CardInfo card) banlistStatusOf;
   final void Function(CardInfo card, {String? targetZone}) onAddCard;
   final void Function(String zone, CardInfo card) onRemoveCard;
@@ -19,7 +21,7 @@ class DeckEditPanel extends StatefulWidget {
     required this.onShuffle,
     required this.onSort,
     required this.onClear,
-    required this.cardImageUrlOf,
+    this.cardImageUrlOf,
     required this.banlistStatusOf,
     required this.onAddCard,
     required this.onRemoveCard,
@@ -65,9 +67,7 @@ class _DeckEditPanelState extends State<DeckEditPanel>
     return Container(
       decoration: const BoxDecoration(
         color: Color(0xFF2A3A4A),
-        border: Border(
-          left: BorderSide(color: Color(0xFF455A64)),
-        ),
+        border: Border(left: BorderSide(color: Color(0xFF455A64))),
       ),
       child: Column(
         children: [
@@ -92,10 +92,8 @@ class _DeckEditPanelState extends State<DeckEditPanel>
     return DeckZoneWidget(
       type: type,
       cards: cards,
-      cardImageUrlOf: widget.cardImageUrlOf,
       banlistStatusOf: widget.banlistStatusOf,
-      onAcceptCard: (card, zone) =>
-          widget.onAddCard(card, targetZone: zone),
+      onAcceptCard: (card, zone) => widget.onAddCard(card, targetZone: zone),
       onRemoveCard: widget.onRemoveCard,
     );
   }
@@ -103,9 +101,7 @@ class _DeckEditPanelState extends State<DeckEditPanel>
   Widget _buildTabBar(EditingDeck deck) {
     return Container(
       decoration: const BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: Color(0xFF455A64)),
-        ),
+        border: Border(bottom: BorderSide(color: Color(0xFF455A64))),
       ),
       child: TabBar(
         controller: _tabController,
@@ -126,9 +122,7 @@ class _DeckEditPanelState extends State<DeckEditPanel>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: const BoxDecoration(
-        border: Border(
-          top: BorderSide(color: Color(0xFF455A64)),
-        ),
+        border: Border(top: BorderSide(color: Color(0xFF455A64))),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -187,11 +181,7 @@ class _DeckAction extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
 
-  const _DeckAction({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
+  const _DeckAction({required this.icon, required this.label, this.onTap});
 
   @override
   Widget build(BuildContext context) {
