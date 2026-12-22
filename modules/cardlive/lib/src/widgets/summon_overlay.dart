@@ -1,8 +1,8 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:resource_data/card_info.dart';
+import '../summon_game.dart';
 import '../summon_manager.dart';
-import '../twod/summon_controller.dart';
 
 /// 长按入口 —— 半透明 Overlay 全屏召唤动效
 ///
@@ -74,7 +74,7 @@ class _SummonOverlayState extends State<SummonOverlay>
   @override
   Widget build(BuildContext context) {
     final cardName = widget.card.name;
-    final controller = SummonController(
+    final controller = SummonGame(
       cardImageUrl: widget.imageUrl,
       cardName: cardName,
       category: _manager.deduceType(widget.card),

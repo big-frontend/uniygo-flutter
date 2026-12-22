@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:resource_data/card_info.dart';
 
 import 'category.dart';
-import 'twod/themes/summon_theme.dart';
-import 'twod/themes/theme_provider.dart';
+import 'themes/summon_theme.dart';
+import 'themes/theme_provider.dart';
 
 /// 召唤门面 —— 卡片场景的统一入口：由 [CardInfo] 确定类别、主题、
 /// 标签与主色（供卡组编辑器/鉴赏入口使用）。

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'package:cardlive/src/stage/stage_audio.dart';
-import 'package:cardlive/src/stage/stage_entrance.dart';
+import 'package:cardlive/src/widgets/stage_audio.dart';
+import 'package:cardlive/src/stage/summon/stage_entrance.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Output implements StageAudioOutput {

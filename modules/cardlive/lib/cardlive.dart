@@ -5,8 +5,8 @@
 /// - 按类别的视觉主题 [SummonTheme]（鉴赏/场地双色板）；
 /// - 通用 FIFO 队列驱动器 [SummonQueueDriver] + 类别动画注册表；
 /// - 场地 2D 播放器 [FieldSummonPlayer]（决斗内小特效）；
-/// - 全屏鉴赏动效（[SummonController] + [SummonOverlay]/[SummonInline]）；
-/// - flame_3d 3D 演出（[Summon3DGame]/[Summon3DOverlay]，不支持 Web）；
+/// - 全屏鉴赏动效（[SummonGame] + [SummonOverlay]/[SummonInline]）；
+/// - flame_3d 3D 演出（[SummonGame3D]/[SummonOverlay3D]，不支持 Web）；
 /// - 多怪兽共享舞台 [CardLivePage]（flutter_scene）。
 library;
 
@@ -15,22 +15,22 @@ export 'src/category.dart';
 export 'src/spec.dart';
 export 'src/registry.dart';
 export 'src/summon_manager.dart';
-export 'src/driver/summon_queue_driver.dart';
+export 'src/summon_queue_driver.dart';
 
 // 2D
-export 'src/twod/themes/summon_theme.dart';
-export 'src/twod/themes/theme_provider.dart';
-export 'src/twod/animations/field_summon_player.dart';
-export 'src/twod/summon_controller.dart';
+export 'src/themes/summon_theme.dart';
+export 'src/themes/theme_provider.dart';
+export 'src/components/field_summon_player.dart';
+export 'src/summon_game.dart';
 export 'src/twod/stage_sequence.dart';
-export 'src/twod/components/beam_component.dart';
-export 'src/twod/components/card_sprite.dart';
-export 'src/twod/components/particle_system.dart';
-export 'src/twod/components/ring_component.dart';
+export 'src/components/beam_component.dart';
+export 'src/components/card_sprite.dart';
+export 'src/components/particle_system.dart';
+export 'src/components/ring_component.dart';
 
 // 3D
-export 'src/threed/summon_3d_game.dart';
-export 'src/threed/summon_3d_overlay.dart';
+export 'src/summon_game_3d.dart';
+export 'src/widgets/summon_overlay_3d.dart';
 
 // 入口与鉴赏
 export 'src/widgets/summon_overlay.dart';

@@ -6,9 +6,9 @@ import 'stage/monster_library.dart';
 import 'stage/monster_scene_stage.dart';
 import 'stage/stage_controller.dart';
 import 'stage/stage_roster.dart';
-import 'stage/stage_style.dart';
-import 'stage/stage_audio.dart';
-import 'stage/stage_music_controls.dart';
+import 'themes/stage_style.dart';
+import 'widgets/stage_audio.dart';
+import 'widgets/stage_music_controls.dart';
 import 'stage/stage_venue_layout.dart';
 
 typedef CardLiveStageBuilder =

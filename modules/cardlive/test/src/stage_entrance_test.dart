@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'package:cardlive/src/stage/magician_flight.dart';
-import 'package:cardlive/src/stage/clay_rise.dart';
-import 'package:cardlive/src/stage/spark_entrance.dart';
+import 'package:cardlive/src/stage/summon/magician_flight.dart';
+import 'package:cardlive/src/stage/summon/clay_rise.dart';
+import 'package:cardlive/src/stage/summon/spark_entrance.dart';
 import 'package:cardlive/src/stage/stage_venue_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math.dart' as v;

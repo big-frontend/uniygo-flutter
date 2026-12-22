@@ -7,19 +7,16 @@ import 'package:flutter_scene/scene.dart' as scene;
 import 'package:resource_model/resource_model.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
-import 'stage_controller.dart';
-import 'model_bounds.dart';
-import 'magician_flight.dart';
-import 'clay_rise.dart';
-import 'dragon_breach.dart';
-import 'spark_entrance.dart';
-import 'stage_entrance.dart';
-import 'stage_style.dart';
-import 'concert_venue.dart';
+import '../nodes/effects/summon_arrival_node.dart';
+import '../nodes/judges/concert_judges_node.dart';
+import '../nodes/stage_actor_node.dart';
+import '../nodes/venue/concert_venue_node.dart';
+import '../themes/stage_style.dart';
+import '../util/model_bounds.dart';
 import 'stage_camera_geometry.dart';
-import 'concert_judges.dart';
-import 'summon_arrival.dart';
+import 'stage_controller.dart';
 import 'stage_venue_layout.dart';
+import 'summon/stage_entrance.dart';
 
 /// 多个怪兽共用一个 Scene；成员变动不会重建相机、引擎或已有模型。
 class MonsterSceneStage extends StatefulWidget {
@@ -39,106 +36,12 @@ class MonsterSceneStage extends StatefulWidget {
   State<MonsterSceneStage> createState() => _MonsterSceneStageState();
 }
 
-class _StageNode {
-  _StageNode(
-    this.actor,
-    this.root,
-    this.model,
-    this.halo,
-    scene.Node instance,
-  ) {
-    for (final animation in instance.parsedAnimations) {
-      clips[animation.name] = instance.createAnimationClip(animation)
-        ..weight = 0;
-    }
-    final idle = clips['Idle'];
-    if (idle != null) {
-      idle
-        ..loop = true
-        ..weight = 1
-        ..play();
-    }
-    entrance = switch (actor.monster.code) {
-      38033121 => MagicianEntrance(instance.getChildByName('WandTip')!),
-      89631139 => DragonBreach(instance, slifer: false),
-      10000020 => DragonBreach(instance, slifer: true),
-      84327329 => ClayRise(instance),
-      20721928 => SparkEntrance(
-        instance.getChildByName('GunGrip')!,
-        StageVenueLayout.slotPosition(actor.slot),
-      ),
-      _ => null,
-    };
-    if (entrance == null) {
-      play('Summon');
-    } else {
-      idle?.weight = 0;
-    }
-  }
-
-  // 同一实例同时只播一个单次动作，其他怪兽的时钟互不影响。
-  final clips = <String, scene.AnimationClip>{};
-  scene.AnimationClip? _action;
-
-  bool get busy => entrance != null || _action != null;
-
-  bool play(String name) {
-    final next = clips[name];
-    if (next == null || busy) return false;
-    _action = next;
-    next.replay();
-    return true;
-  }
-
-  void tickMotion() {
-    final sequence = entrance;
-    if (sequence != null) {
-      final sample = sequence.motion(age);
-      if (sample != null) {
-        final clip = clips[sample.name]!;
-        if (_action != clip) _action?.weight = 0;
-        _action = clip;
-        clip
-          ..weight = 1
-          ..seek(sample.time);
-      }
-      return;
-    }
-    final action = _action;
-    if (action == null) return;
-    // 已停止的片段仍参与引擎权重归一化，结束时须清零。
-    final mix = action.playing
-        ? (action.playbackTime / .16).clamp(0.0, 1.0)
-        : 0.0;
-    action.weight = mix;
-    final idle = clips['Idle'];
-    if (idle != null) {
-      idle.weight = 1 - mix;
-      if (!action.playing) idle.replay();
-    }
-    if (!action.playing) _action = null;
-  }
-
-  final StageActor actor;
-  final scene.Node root;
-  final scene.Node model;
-  final scene.UnlitMaterial halo;
-  SummonArrival? arrival;
-  StageEntrance? entrance;
-  StageShot? shot;
-  double cameraEnd = 0;
-  double age = 0;
-  double? exitAge;
-  vm.Vector3 position = vm.Vector3.zero();
-  vm.Vector3 destination = vm.Vector3.zero();
-}
-
 class _MonsterSceneStageState extends State<MonsterSceneStage> {
   scene.Scene? _scene;
-  ConcertVenue? _venue;
-  ConcertJudges? _judges;
+  ConcertVenueNode? _venue;
+  ConcertJudgesNode? _judges;
   Object? _error;
-  final Map<int, _StageNode> _nodes = {};
+  final Map<int, StageActorNode> _nodes = {};
   final Set<int> _pending = {};
   final Map<String, Future<scene.Node>> _templates = {};
   double _yaw = StageVenueLayout.initialYaw;
@@ -146,22 +49,22 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
   double _pitch = StageVenueLayout.initialPitch;
   scene.PerspectiveCamera? _lastCamera;
   Size _viewSize = Size.zero;
-  _StageNode? _cameraActor;
+  StageActorNode? _cameraActor;
   double _focusMix = 0;
   vm.Aabb3? _focusBounds;
   vm.Vector3 _focusPoint = vm.Vector3(0, 1.25, 0);
 
-  _StageNode? _actorForNode(scene.Node? hit) {
+  StageActorNode? _actorForNode(scene.Node? hit) {
     while (hit != null) {
       for (final actor in _nodes.values) {
-        if (identical(actor.root, hit) && actor.exitAge == null) return actor;
+        if (identical(actor, hit) && actor.exitAge == null) return actor;
       }
       hit = hit.parent;
     }
     return null;
   }
 
-  _StageNode? _pickActor(Offset at) {
+  StageActorNode? _pickActor(Offset at) {
     final camera = _lastCamera;
     if (camera == null || _viewSize.isEmpty) return null;
     final hit = _scene?.raycast(
@@ -171,7 +74,7 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
     return _actorForNode(hit?.node);
   }
 
-  void _focusActor(_StageNode actor) {
+  void _focusActor(StageActorNode actor) {
     _zoom = 1;
     if (widget.controller.focusedId == actor.actor.id) return;
     _yaw = 0;
@@ -191,12 +94,12 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
       await scene.Scene.initializeStaticResources();
       if (!mounted) return;
       final stage = scene.Scene()..environmentIntensity = 1.15;
-      final venue = ConcertVenue();
-      final judges = await ConcertJudges.create();
+      final venue = ConcertVenueNode();
+      final judges = await ConcertJudgesNode.create();
       if (!mounted) return;
-      venue.root.add(judges.root);
+      venue.add(judges);
       _judges = judges;
-      stage.add(venue.root);
+      stage.add(venue);
       _venue = venue;
       setState(() {
         _scene = stage;
@@ -245,9 +148,7 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
       node.destination = StageVenueLayout.slotPosition(actors[i].slot);
       final accent = actors[i].monster.accent;
       final selected = widget.controller.selectedId == actors[i].id;
-      node.halo.baseColorFactor =
-          vm.Vector4(accent.r, accent.g, accent.b, 1) * (selected ? 1 : 0.35);
-      node.halo.baseColorFactor.w = 1;
+      node.setHalo(accent: accent, selected: selected);
     }
   }
 
@@ -276,59 +177,9 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
       if (asset == null) throw StateError('该怪兽尚未配置模型');
       final template = await _template(asset);
       if (!mounted || !widget.controller.contains(actor)) return;
-      final model = template.clone();
-      final bounds = stageModelBounds(model);
-      if (bounds == null) throw StateError('无法获取模型尺寸');
-      final dimensions = bounds.max - bounds.min;
-      final scale =
-          2.5 /
-          math.max(
-            dimensions.y,
-            math.max(dimensions.x / 1.2, dimensions.z / 1.2),
-          );
-      final center = bounds.center;
-      model.localTransform = vm.Matrix4.identity()
-        ..scaleByDouble(scale, scale, scale, 1)
-        ..translateByDouble(-center.x, -bounds.min.y, -center.z, 1)
-        ..multiply(model.localTransform);
-      final turn = scene.Node(name: 'Monster ${actor.id}')..add(model);
-      // Scene 导入 GLB 后正面朝 -Z，转向位于 +Z 的舞台镜头。
-      turn.localTransform = vm.Matrix4.rotationY(math.pi);
-      final halo = scene.UnlitMaterial();
-      final root = scene.Node(name: 'Actor ${actor.id}')
-        ..add(turn)
-        ..add(
-          scene.Node(
-            mesh: scene.Mesh(
-              scene.CylinderGeometry(
-                bottomRadius: 1.22,
-                topRadius: 1.22,
-                height: 0.025,
-                radialSegments: 64,
-              ),
-              halo,
-            ),
-            localTransform: vm.Matrix4.translationValues(0, -0.035, 0),
-          ),
-        )
-        ..add(
-          scene.Node(
-            mesh: scene.Mesh(
-              scene.CylinderGeometry(
-                bottomRadius: 1.17,
-                topRadius: 1.17,
-                height: 0.08,
-                radialSegments: 64,
-              ),
-              scene.UnlitMaterial()
-                ..baseColorFactor = vm.Vector4(0.028, 0.032, 0.025, 1),
-            ),
-            localTransform: vm.Matrix4.translationValues(0, 0.005, 0),
-          ),
-        );
-      root.localTransform = vm.Matrix4.diagonal3Values(0.001, 0.001, 0.001);
-      _nodes[actor.id] = _StageNode(actor, root, turn, halo, model);
-      _scene!.add(root);
+      final node = StageActorNode.fromTemplate(actor, template);
+      _nodes[actor.id] = node;
+      _scene!.add(node);
       widget.controller.markReady(actor);
       _syncActors();
       if (!widget.controller.contains(actor)) return;
@@ -351,10 +202,10 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
     }
   }
 
-  void _arrival(_StageNode node) {
-    final arrival = SummonArrival(node.actor.monster.accent);
+  void _arrival(StageActorNode node) {
+    final arrival = SummonArrivalNode(node.actor.monster.accent);
     node.arrival = arrival;
-    _scene!.add(arrival.root);
+    _scene!.add(arrival);
     _judges?.react();
     widget.onSummon?.call(node.actor.id);
   }
@@ -371,9 +222,9 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
         _cameraActor == null &&
         focusing &&
         (_lastCamera?.position.y ?? 1) < 0.1;
-    _venue?.root.visible = !inspectBelow;
+    _venue?.visible = !inspectBelow;
     for (final node in _nodes.values) {
-      for (final child in node.root.children) {
+      for (final child in node.children) {
         if (!identical(child, node.model)) child.visible = !inspectBelow;
       }
     }
@@ -410,7 +261,7 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
       if (arrival != null) {
         arrival.tick(node.age - previousAge, node.position);
         if (arrival.done || node.exitAge != null) {
-          _scene!.remove(arrival.root);
+          _scene!.remove(arrival);
           node.arrival = null;
         }
       }
@@ -434,7 +285,7 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
       final scale = math.max(0.001, enter * exit);
       node.position +=
           (node.destination - node.position) * (1 - math.exp(-dt * 7));
-      node.root.localTransform = vm.Matrix4.translationValues(
+      node.localTransform = vm.Matrix4.translationValues(
         node.position.x,
         (1 - enter) * 0.8 - (1 - exit) * 1.5,
         node.position.z,
@@ -458,7 +309,7 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
       _focusPoint += (bounds.center - _focusPoint) * (1 - math.exp(-dt * 9));
     }
     for (final id in remove) {
-      _scene!.remove(_nodes.remove(id)!.root);
+      _scene!.remove(_nodes.remove(id)!);
     }
   }
 
@@ -699,7 +550,7 @@ class _MonsterSceneStageState extends State<MonsterSceneStage> {
   }
 
   Widget _actionButton(
-    _StageNode target,
+    StageActorNode target,
     IconData icon,
     String label,
     String clip,

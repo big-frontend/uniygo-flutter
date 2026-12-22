@@ -6,7 +6,7 @@ import 'package:resource_data/deck_info.dart';
 import 'package:resource_data/deck_list_page.dart';
 import 'package:resource_data/ygo_card_deck_exception.dart';
 
-import 'http_client_factory.dart';
+import 'http_client/http_client.dart';
 
 /// 卡组广场 Deck API 客户端
 ///
@@ -35,7 +35,8 @@ class DeckApiClient {
            baseUrl ??
            const String.fromEnvironment(
              'DECK_SQUARE_URL',
-             defaultValue: 'http://rarnu.xyz:38383',
+             // defaultValue: 'http://rarnu.xyz:38383', 受限于Mixed Content，web端不需要 https
+             defaultValue: 'https://rarnu.xyz:38443',
            );
 
   // ---------------------------------------------------------------------------

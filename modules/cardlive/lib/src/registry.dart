@@ -2,7 +2,7 @@ import 'package:flame/components.dart';
 
 import 'category.dart';
 import 'spec.dart';
-import 'twod/animations/field_summon_player.dart';
+import 'components/field_summon_player.dart';
 
 /// 类别 → 动画组件工厂。
 typedef SummonAnimationFactory =

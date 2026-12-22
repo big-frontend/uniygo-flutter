@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flame/components.dart';
 
 import 'category.dart';
-import 'twod/themes/summon_theme.dart';
+import 'themes/summon_theme.dart';
 
 /// 一次召唤动画的播放请求（驱动与动画组件之间的唯一契约）。
 ///

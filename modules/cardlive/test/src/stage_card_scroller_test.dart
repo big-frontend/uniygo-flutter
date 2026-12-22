@@ -1,4 +1,4 @@
-import 'package:cardlive/src/stage/stage_card_scroller.dart';
+import 'package:cardlive/src/widgets/stage_card_scroller.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

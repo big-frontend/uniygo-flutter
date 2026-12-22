@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'stage_controller.dart';
-import 'stage_style.dart';
-import 'stage_card_scroller.dart';
+import '../themes/stage_style.dart';
+import '../widgets/stage_card_scroller.dart';
 
 class StageRoster extends StatelessWidget {
   const StageRoster({super.key, required this.controller});

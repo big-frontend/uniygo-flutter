@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:uniygopro/main.dart' as app;
 import 'package:biz/ygo_sound_service.dart';
-import 'package:cardlive/cardlive.dart' show Summon3DOverlay;
+import 'package:cardlive/cardlive.dart' show SummonOverlay3D;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -62,13 +62,13 @@ void main() {
     expect(summonButton, findsOneWidget);
     await tester.tap(summonButton);
     await tester.pump();
-    expect(find.byType(Summon3DOverlay), findsOneWidget);
+    expect(find.byType(SummonOverlay3D), findsOneWidget);
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
     _failIfFlutterException(tester, 'during cyber dragon summon 3D');
     // 演出结束 overlay 应已自动移除（1.55s < 2.4s 泵送窗口）。
-    expect(find.byType(Summon3DOverlay), findsNothing);
+    expect(find.byType(SummonOverlay3D), findsNothing);
 
     final status = _readStatusText(tester);
     // Printed so flutter drive logs expose the last observed runtime state.

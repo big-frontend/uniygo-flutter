@@ -1,4 +1,4 @@
-import 'package:cardlive/src/stage/model_bounds.dart';
+import 'package:cardlive/src/util/model_bounds.dart';
 import 'package:flutter_scene/scene.dart' as scene;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math.dart' as vm;

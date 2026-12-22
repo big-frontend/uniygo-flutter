@@ -3,11 +3,11 @@ import 'package:resource_data/env_config.dart';
 import 'package:resource_model/resource_model.dart';
 
 import '../monster_catalog.dart';
-import 'monster_card_preview.dart';
+import '../widgets/monster_card_preview.dart';
 import 'stage_controller.dart';
-import 'stage_add_action.dart';
-import 'stage_style.dart';
-import 'stage_card_scroller.dart';
+import '../util/stage_add_action.dart';
+import '../themes/stage_style.dart';
+import '../widgets/stage_card_scroller.dart';
 
 class MonsterLibrary extends StatelessWidget {
   const MonsterLibrary({

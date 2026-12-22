@@ -1,12 +1,12 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
-import '../cardlive.dart';
 import 'monster_catalog.dart';
+import 'summon_game_3d.dart';
 
 /// 召唤动画鉴赏舞台：在右侧面板循环播放所选怪兽的 3D 召唤演出。
 ///
-/// 与决斗场地的 [Summon3DOverlay] 不同：这里演出循环播放
+/// 与决斗场地的 [SummonOverlay3D] 不同：这里演出循环播放
 /// （loop: true），换怪兽或点击重播时重建游戏实例。
 class SummonStage extends StatefulWidget {
   const SummonStage({super.key, required this.monster});
@@ -19,7 +19,7 @@ class SummonStage extends StatefulWidget {
 }
 
 class _SummonStageState extends State<SummonStage> {
-  Summon3DGame? _game;
+  SummonGame3D? _game;
 
   /// 每次重播/换怪兽自增，作为 GameWidget 的 key 强制重建。
   int _playToken = 0;
@@ -48,9 +48,9 @@ class _SummonStageState extends State<SummonStage> {
         LayoutBuilder(
           builder: (context, constraints) {
             final size = Size(constraints.maxWidth, constraints.maxHeight);
-            final game = _game ??= Summon3DGame(
+            final game = _game ??= SummonGame3D(
               // 略低于画面中心：龙身从目标点向上展开，整体居中。
-              dragonTarget: Summon3DGame.screenToWorld(
+              dragonTarget: SummonGame3D.screenToWorld(
                 Offset(size.width / 2, size.height * 0.58),
                 size,
               ),

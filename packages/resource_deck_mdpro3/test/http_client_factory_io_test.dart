@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:resource_deck_mdpro3/services/http_client_factory_io.dart';
+import 'package:resource_deck_mdpro3/services/http_client/platform.native.dart';
 import 'package:test/test.dart';
 
 void main() {
