@@ -117,14 +117,13 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                   height: 1.25,
                 ),
               ),
-              if (widget.codes.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${index + 1} / ${widget.codes.length}',
-                    style: HudTheme.caption.copyWith(fontSize: 10),
-                  ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '第 ${index + 1} / ${widget.codes.length} 张',
+                  style: HudTheme.caption.copyWith(fontSize: 10),
                 ),
+              ),
             ],
           ),
         ),

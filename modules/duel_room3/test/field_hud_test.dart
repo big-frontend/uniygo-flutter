@@ -76,7 +76,7 @@ void main() {
 
       expect(find.text('卡组顶部'), findsOneWidget);
       expect(find.text('青眼白龙'), findsOneWidget);
-      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.text('第 1 / 2 张'), findsOneWidget);
 
       // 完成装饰动画（forward），避免遗留活动 ticker。
       await tester.pump(const Duration(milliseconds: 400));
@@ -96,7 +96,7 @@ void main() {
 
       expect(find.text('额外卡组顶部'), findsOneWidget);
       expect(find.text('黑魔导'), findsOneWidget);
-      expect(find.text('2 / 2'), findsOneWidget);
+      expect(find.text('第 2 / 2 张'), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 400));
     });

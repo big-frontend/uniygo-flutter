@@ -35,13 +35,17 @@ class ConfirmFloatingCard extends StatefulWidget {
   State<ConfirmFloatingCard> createState() => _ConfirmFloatingCardState();
 }
 
-@Preview(name: 'ConfirmFloatingCard', size: Size(200, 320), brightness: Brightness.dark)
+@Preview(
+  name: 'ConfirmFloatingCard',
+  size: Size(200, 320),
+  brightness: Brightness.dark,
+)
 Widget previewConfirmFloatingCard() => ConfirmFloatingCard(
-      codes: const [89631139, 46986414],
-      currentIndex: 0,
-      title: '卡组顶部',
-      cardNameBuilder: (code) => 'Card #$code',
-    );
+  codes: const [89631139, 46986414],
+  currentIndex: 0,
+  title: '卡组顶部',
+  cardNameBuilder: (code) => 'Card #$code',
+);
 
 class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
     with SingleTickerProviderStateMixin {
@@ -56,9 +60,10 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
   void initState() {
     super.initState();
     _controller = AnimationController(duration: _cosmeticDuration, vsync: this);
-    _scaleAnim = Tween<double>(begin: 0.6, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
-    );
+    _scaleAnim = Tween<double>(
+      begin: 0.6,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
     _opacityAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _controller, curve: const Interval(0, 0.3)),
     );
@@ -92,10 +97,7 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
       builder: (context, child) {
         return Opacity(
           opacity: _opacityAnim.value,
-          child: Transform.scale(
-            scale: _scaleAnim.value,
-            child: child,
-          ),
+          child: Transform.scale(scale: _scaleAnim.value, child: child),
         );
       },
       child: GestureDetector(
@@ -106,10 +108,7 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
           decoration: BoxDecoration(
             color: const Color(0xF2080C14),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: const Color(0xFF00F0FF),
-              width: 1.8,
-            ),
+            border: Border.all(color: const Color(0xFF00F0FF), width: 1.8),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF00F0FF).withValues(alpha: 0.4),
@@ -154,19 +153,17 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                   height: 1.25,
                 ),
               ),
-              if (widget.codes.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${index + 1} / ${widget.codes.length}',
-                    style: const TextStyle(
-                      color: Color(0xFF8B9BB4),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: 'Orbitron',
-                    ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '第 ${index + 1} / ${widget.codes.length} 张',
+                  style: const TextStyle(
+                    color: Color(0xFF8B9BB4),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
+              ),
             ],
           ),
         ),

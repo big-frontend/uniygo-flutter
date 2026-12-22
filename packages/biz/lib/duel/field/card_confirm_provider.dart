@@ -153,6 +153,13 @@ class CardConfirmNotifier extends _$CardConfirmNotifier {
   /// （其面板入队而不是随计时器取消被丢弃），浮动预览停表。
   void flushPending() {
     _floatTimer?.cancel();
+    _floatTimer = null;
+    // 新确认消息会打断正在展示的卡组顶/额外顶浮卡：停表的同时必须清掉
+    // 浮卡状态。只取消 timer 不清 floatPreviewCodes，浮卡会永远停在屏幕上
+    // （新消息若是场上/手牌高亮，不会走 showFloatPreview 覆盖它）。
+    if (state.floatPreviewCodes.isNotEmpty || state.floatPreviewIndex != 0) {
+      state = state.copyWith(floatPreviewCodes: const [], floatPreviewIndex: 0);
+    }
     _completeReveal();
   }
 

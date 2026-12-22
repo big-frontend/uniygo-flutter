@@ -66,6 +66,36 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('浮卡标明来源与序号：卡组顶部 / 第 2 / 2 张', (tester) async {
+    final s = buildSubject();
+    await tester.pumpWidget(s.widget);
+    await tester.pumpAndSettle();
+
+    expect(find.text('卡组顶部'), findsOneWidget);
+    expect(find.text('第 2 / 2 张'), findsOneWidget);
+    expect(find.byIcon(Icons.layers_outlined), findsOneWidget);
+  });
+
+  testWidgets('单张确认展示同样给出 1 / 1 序号与额外卡组来源', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: ConfirmFloatingCard(
+              codes: const [33599853],
+              title: '额外卡组顶部',
+              cardNameBuilder: (code) => 'Ritual $code',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('额外卡组顶部'), findsOneWidget);
+    expect(find.text('第 1 / 1 张'), findsOneWidget);
+  });
+
   testWidgets('onInspectCard 为 null 时点卡片无效果', (tester) async {
     final s = buildSubject(withInspect: false);
     await tester.pumpWidget(s.widget);

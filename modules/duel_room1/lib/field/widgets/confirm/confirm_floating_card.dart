@@ -131,6 +131,37 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // 标明浮卡来源（卡组顶 / 额外卡组顶）：确认展示可能是
+                    // 对方卡组顶，玩家只看卡面容易误当成手卡或场上卡。
+                    Padding(
+                      padding: const EdgeInsets.only(right: 22),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.layers_outlined,
+                            size: 12,
+                            color: DuelTheme.accent,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: DuelTheme.accent,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.0,
+                                fontFamily: 'Noto Sans SC',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     CardWidget(
                       code: code,
                       width: imageWidth,
@@ -152,19 +183,19 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                         height: 1.25,
                       ),
                     ),
-                    if (widget.codes.length > 1)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          '${index + 1} / ${widget.codes.length}',
-                          style: const TextStyle(
-                            color: DuelTheme.textSecondary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'Orbitron',
-                          ),
+                    // 逐张展示时给出序号（即使只有一张也显示，表明这是
+                    // 一次性的顶牌展示，而不是某张常驻卡）。
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '第 ${index + 1} / ${widget.codes.length} 张',
+                        style: const TextStyle(
+                          color: DuelTheme.textSecondary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),

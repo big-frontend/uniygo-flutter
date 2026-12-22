@@ -86,6 +86,25 @@ void main() {
       });
     });
 
+    test('新确认打断卡组顶浮卡：停表同时清空，浮卡不会永久悬停', () {
+      fakeAsync((async) {
+        notifier().showFloatPreview(const [33599853], 0, isExtra: false);
+        expect(read().isFloatPreview, isTrue);
+        expect(read().floatPreviewCodes, const [33599853]);
+
+        // 浮卡还没走完 750ms+500ms，下一条 MSG_CONFIRM_CARDS（场上/手牌高亮）到达。
+        async.elapse(const Duration(milliseconds: 200));
+        notifier().flushPending();
+        expect(read().floatPreviewCodes, isEmpty);
+        expect(read().floatPreviewIndex, 0);
+        expect(read().isFloatPreview, isFalse);
+
+        // 后续时间推进不会让它复活或留下悬挂计时器。
+        async.elapse(const Duration(seconds: 3));
+        expect(read().isFloatPreview, isFalse);
+      });
+    });
+
     test('新对局 reset：队列与未决呈现全部清空', () {
       fakeAsync((async) {
         notifier().showConfirmPanel(title: 'A', codes: const [1]);

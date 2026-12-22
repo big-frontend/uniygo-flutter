@@ -126,7 +126,8 @@ class DuelConfirmDialog extends StatelessWidget {
         : (isSelf ? 'self_deck' : 'opp_deck');
     final zoneRect = slotRectOf(zoneKey);
 
-    final size = const Size(150, 270);
+    // 浮卡比原先多了一行「卡组顶部/额外卡组顶部」来源标签。
+    final size = const Size(150, 310);
     late final Rect desiredRect;
     if (zoneRect != null) {
       desiredRect = Rect.fromLTWH(
