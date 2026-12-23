@@ -1,17 +1,14 @@
-/// 全局设置弹窗：画面 / 音效 / 对局 / 账号 / AI 设置。
+/// 全局设置弹窗：画面 / 音效 / 对局 / AI 设置。
 ///
 /// 设计稿：Ardot 744179416852082 页面「03 主页大厅 · 设置弹窗」+「03g AI」。
-/// 所有设置属性都放在 biz 的 ygoSettingsProvider，弹窗只负责展示与修改；
-/// 账号页直接读写 account_mycard 的 myCardAccountProvider。
+/// 所有设置属性都放在 biz 的 ygoSettingsProvider，弹窗只负责展示与修改。
 library;
 
-import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/settings/system_ui.dart';
 import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'theme/duel_controls.dart';
 import 'theme/duel_sound.dart';
@@ -56,7 +53,7 @@ class YgoSettingsDialog extends ConsumerStatefulWidget {
 }
 
 class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
-  static const _navItems = ['画面', '音效', '对局', '账号', 'AI 设置'];
+  static const _navItems = ['画面', '音效', '对局', 'AI 设置'];
 
   int _nav = 0;
 
@@ -113,22 +110,8 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
     _toast('已恢复默认设置');
   }
 
-  void _signOut() {
-    ref.read(myCardAccountProvider.notifier).signOut();
-    _toast('已退出 MyCard 登录，可点击头像重新登录');
-    _close();
-  }
-
-  void _goLogin() {
-    final router = GoRouter.maybeOf(context);
-    _close();
-    router?.go('/login');
-  }
-
   @override
   Widget build(BuildContext context) {
-    final account = ref.watch(myCardAccountProvider);
-    final loggedIn = account != null;
     final settings = ref.watch(ygoSettingsProvider);
 
     return Stack(
@@ -204,8 +187,8 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                     color: DuelColors.divider,
                   ),
                 ),
-                ..._pane(loggedIn, settings, account),
-                _footer(loggedIn),
+                ..._pane(settings),
+                _footer(),
               ],
             ),
           ),
@@ -257,16 +240,11 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
     );
   }
 
-  List<Widget> _pane(
-    bool loggedIn,
-    YgoSettingsState settings,
-    MyCardAccount? account,
-  ) {
+  List<Widget> _pane(YgoSettingsState settings) {
     return switch (_nav) {
       0 => _screenPane(settings),
       1 => _soundPane(settings),
       2 => [_duelPane(settings)],
-      3 => _accountPane(loggedIn, account),
       _ => _aiPane(settings),
     };
   }
@@ -548,23 +526,7 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
     );
   }
 
-  List<Widget> _accountPane(bool loggedIn, MyCardAccount? account) {
-    return [
-      _label('当前账号', 75),
-      _staticValue(75, loggedIn ? (account?.displayName ?? '已登录') : '游客'),
-      _divider(109),
-      _label('用户名', 127),
-      _staticValue(127, loggedIn ? '@${account?.username ?? ''}' : '未登录'),
-      _divider(161),
-      _label('登录方式', 179),
-      _staticValue(179, loggedIn ? 'MyCard' : '—'),
-      _note(215, loggedIn ? '退出后回到游客态，可重新登录' : '登录后可参与竞技/休闲匹配'),
-    ];
-  }
-
-  Widget _footer(bool loggedIn) {
-    final isAccount = _nav == 3;
-    final actionLabel = isAccount ? (loggedIn ? '退出账号' : '前往登录') : '恢复默认';
+  Widget _footer() {
     return Stack(
       children: [
         Positioned(
@@ -574,16 +536,14 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
           height: 28,
           child: DuelHit(
             key: const ValueKey('settings-secondary'),
-            onTap: isAccount
-                ? (loggedIn ? _signOut : _goLogin)
-                : _restoreDefaults,
+            onTap: _restoreDefaults,
             child: Container(
               decoration: BoxDecoration(
                 border: Border.all(color: DuelColors.borderPanel),
               ),
               alignment: Alignment.center,
               child: Text(
-                actionLabel,
+                '恢复默认',
                 style: DuelType.sans(9.5, color: DuelColors.textBody),
               ),
             ),

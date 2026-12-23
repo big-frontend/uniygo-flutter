@@ -14,8 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:account/account.dart';
 
-import '../lib/login/mycard_gate.dart';
-
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});

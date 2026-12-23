@@ -16,8 +16,6 @@ dependencies:
   biz:
     path: ../../packages/biz
   riverpod_annotation: ^4.0.6
-  account_mycard:
-    path: ../../packages/account_mycard
 dev_dependencies:
   flutter_test:
     sdk: flutter

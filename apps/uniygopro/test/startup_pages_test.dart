@@ -3,7 +3,6 @@ library;
 
 import 'dart:convert';
 
-import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/route.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:flutter/material.dart';
@@ -77,7 +76,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('主页：新版页签 / 匹配条 / 设置弹窗与退出账号', (tester) async {
+  testWidgets('主页：新版页签 / 匹配条 / 设置弹窗（无账号页签）', (tester) async {
     SharedPreferences.setMockInitialValues({
       'home_settings.ai_server_233': false,
       'mycard_account': jsonEncode({
@@ -193,11 +192,12 @@ void main() {
       findsNothing,
     );
 
-    // 设置弹窗：默认画面页签 + 账号页退出
+    // 设置弹窗：默认画面页签，且不再包含账号页签
     await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
     expect(find.text('设置'), findsOneWidget);
     expect(find.text('分辨率'), findsOneWidget);
+    expect(find.text('账号'), findsNothing);
 
     // 对局页签需包含旧版设置的全部选项
     await tester.tap(find.text('对局'));
@@ -210,10 +210,6 @@ void main() {
     expect(find.text('带节奏回放'), findsOneWidget);
     expect(find.text('0.5x'), findsOneWidget);
     expect(find.text('决斗场地'), findsOneWidget); // flutter test 非 Web
-
-    await tester.tap(find.text('账号'));
-    await tester.pumpAndSettle();
-    expect(find.text('退出账号'), findsOneWidget);
 
     // AI 设置页签：来源 + 推理模型；选 233 服时隐藏模型选择
     await tester.tap(find.text('AI 设置'));
@@ -230,13 +226,6 @@ void main() {
     expect(find.text('服务器 AI 无需选择推理模型，模型由服务端决定'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // 退出账号只在「账号」页签提供，切回去再点。
-    await tester.tap(find.text('账号'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('settings-secondary')));
-    await tester.pumpAndSettle();
-    expect(container.read(myCardAccountProvider), isNull);
-    expect(find.text('游客'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

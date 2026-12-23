@@ -1,6 +1,4 @@
-import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/settings/ygo_settings_provider.dart';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,15 +60,16 @@ void main() {
       );
     }
 
-    testWidgets('默认画面页：五个页签 + 分辨率 + AI 入口', (tester) async {
+    testWidgets('默认画面页：四个页签（无账号）+ 分辨率 + AI 入口', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(buildDialog());
       await tester.pump();
 
       expect(find.text('设置'), findsOneWidget);
-      for (final label in ['画面', '音效', '对局', '账号', 'AI 设置']) {
+      for (final label in ['画面', '音效', '对局', 'AI 设置']) {
         expect(find.text(label), findsOneWidget);
       }
+      expect(find.text('账号'), findsNothing);
       expect(find.text('分辨率'), findsOneWidget);
     });
 
@@ -118,51 +117,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('推理模型'), findsNothing);
       expect(find.text('服务器 AI 无需选择推理模型，模型由服务端决定'), findsOneWidget);
-    });
-
-    testWidgets('账号页：登录态显示退出账号并写回 provider', (tester) async {
-      const account = MyCardAccount(
-        id: 42,
-        username: 'kaiba',
-        name: '海马濑人',
-        email: '',
-        token: 'tok',
-        externalId: 42,
-      );
-      SharedPreferences.setMockInitialValues({
-        'mycard_account': jsonEncode(account.toJson()),
-      });
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            home: Scaffold(
-              body: Center(
-                child: SizedBox(
-                  width: 844,
-                  height: 390,
-                  child: YgoSettingsDialog(
-                    onClose: () {},
-                    onOpenPreview: (_) {},
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('账号'));
-      await tester.pumpAndSettle();
-      expect(find.text('海马濑人'), findsOneWidget);
-      expect(find.text('退出账号'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('settings-secondary')));
-      await tester.pump();
-      expect(container.read(myCardAccountProvider), isNull);
     });
 
     testWidgets('对局页按等候厅/决斗场地分组', (tester) async {
@@ -374,17 +328,6 @@ void main() {
       expect(action, findsOneWidget);
       await tester.tap(action);
       expect(actionTapped, isTrue);
-    });
-
-    testWidgets('游客态账号页显示前往登录', (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      await tester.pumpWidget(buildDialog());
-      await tester.pump();
-
-      await tester.tap(find.text('账号'));
-      await tester.pumpAndSettle();
-      expect(find.text('游客'), findsOneWidget);
-      expect(find.text('前往登录'), findsOneWidget);
     });
   });
 }

@@ -7,6 +7,8 @@ library;
 import 'dart:math' as math;
 
 import 'package:account_mycard/mycard_account_provider.dart';
+import 'package:account/account.dart'
+    show showMyCardLoginDialog, showAccountProfileDialog;
 import 'package:biz/route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -109,6 +111,23 @@ class _HomePageState extends ConsumerState<HomePage> {
     context.push(Routes.settings);
   }
 
+  Future<void> _onTapPlayer() async {
+    final account = ref.read(myCardAccountProvider);
+    if (account != null) {
+      DuelSounds.dialogOpen();
+      await showAccountProfileDialog(context, account);
+      return;
+    }
+    DuelSounds.dialogOpen();
+    final signedIn = await showMyCardLoginDialog(
+      context,
+      reason: '登录 MyCard 账号后查看个人信息，并可参与竞技 / 休闲匹配',
+    );
+    if (signedIn != null && mounted) {
+      showSnackBar(context, '欢迎，${signedIn.displayName}');
+    }
+  }
+
   void _openDeckHub() {
     DuelSounds.pageTransition();
     context.push(Routes.deckHub);
@@ -167,49 +186,35 @@ class _HomePageState extends ConsumerState<HomePage> {
       left: 16,
       top: 10,
       child: DuelHit(
-        onTap: isGuest ? () => context.go(Routes.login) : null,
+        key: const ValueKey('home-player-block'),
+        onTap: _onTapPlayer,
         borderRadius: BorderRadius.circular(2),
         semanticLabel: isGuest ? '游客，点击登录' : name,
         child: SizedBox(
           width: 220,
           height: 46,
-          child: Stack(
-            clipBehavior: Clip.none,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // 头像框 + 等级徽标
-              Positioned(
-                left: 0,
-                top: 0,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0A1420),
-                        border: Border.all(color: DuelColors.borderSoft),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        initial,
-                        style: DuelType.serif(14, height: 1),
-                      ),
-                    ),
-                  ],
+              // 头像框
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0A1420),
+                  border: Border.all(color: DuelColors.borderSoft),
                 ),
+                alignment: Alignment.center,
+                child: Text(initial, style: DuelType.serif(14, height: 1)),
               ),
-              Positioned(
-                left: 54,
-                top: -1,
-                child: Text(name, style: DuelType.sans(13, height: 1.2)),
-              ),
-              Positioned(
-                left: 54,
-                top: 18,
+              const SizedBox(width: 10),
+              Flexible(
                 child: Text(
-                  isGuest ? '未登录 · 点击登录' : '已登录 · MyCard',
-                  style: DuelType.sans(9, color: DuelColors.textMuted),
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DuelType.sans(13, height: 1.2),
                 ),
               ),
             ],
