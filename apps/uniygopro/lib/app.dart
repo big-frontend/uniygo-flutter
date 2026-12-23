@@ -7,7 +7,7 @@ import 'package:biz/service_providers.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:biz/settings/system_ui.dart';
 import 'package:biz/util/orientation_lock.dart';
-import 'package:deck_editor1/deck_editor1.dart' show DeckEditorStore;
+import 'package:deck_hub2/deck_hub.dart' show DeckEditorStore;
 import 'package:duel_room1/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';

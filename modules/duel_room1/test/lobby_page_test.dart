@@ -1,9 +1,12 @@
 import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/route.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
+import 'package:biz/widgets/qr_code_view.dart';
 import 'package:duel_room1/lobby/lobby_page.dart';
 import 'package:duel_room1/lobby/widgets/room_info_panel.dart';
 import 'package:duel_room1/lobby/widgets/playerslot.dart';
@@ -85,12 +88,27 @@ class _FakeDuelRoomNotifier extends DuelRoomNotifier {
   LfTable? getLfTable(int hash) => null;
 }
 
+class _FakeChatNotifier extends DuelChatNotifier {
+  final sent = <String>[];
+
+  @override
+  DuelChatState build() => const DuelChatState();
+
+  @override
+  void sendChat(String text) => sent.add(text);
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  Widget buildSubject({VoidCallback? onOpenSettings, DuelRoomState? snapshot}) {
+  Widget buildSubject({
+    VoidCallback? onOpenSettings,
+    DuelRoomState? snapshot,
+    LobbyPage? page,
+    DuelChatNotifier? chatNotifier,
+  }) {
     YgoSoundService.enabled = false;
     addTearDown(() => YgoSoundService.enabled = true);
 
@@ -115,6 +133,8 @@ void main() {
     return ProviderScope(
       overrides: [
         duelRoomProvider.overrideWith(() => _FakeDuelRoomNotifier(state)),
+        if (chatNotifier != null)
+          duelChatProvider.overrideWith(() => chatNotifier),
         dataServiceProvider.overrideWith((ref) => _fakeDataService),
         ygoSoundServiceProvider.overrideWith((ref) => YgoSoundService()),
       ],
@@ -124,8 +144,9 @@ void main() {
           routes: [
             GoRoute(
               path: '/',
-              builder: (_, _) =>
-                  const Scaffold(body: SizedBox.expand(child: LobbyPage())),
+              builder: (_, _) => Scaffold(
+                body: SizedBox.expand(child: page ?? const LobbyPage()),
+              ),
             ),
             GoRoute(
               path: Routes.settings,
@@ -159,6 +180,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, isTrue);
     expect(find.text('settings-route'), findsOneWidget);
+  });
+
+  testWidgets('邀请好友入口打开二维码弹层，支持复制房间号和分享链接', (tester) async {
+    setSize(tester, const Size(1280, 800));
+    await tester.pumpWidget(
+      buildSubject(
+        page: const LobbyPage(
+          roomId: 'ABCDEF',
+          serverHost: 's1.ygo233.com',
+          serverPort: 233,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('waiting-invite')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('invite-dialog')), findsOneWidget);
+    expect(find.text('邀请好友'), findsOneWidget);
+    expect(find.byType(QrCodeView), findsOneWidget);
+    expect(find.byKey(const ValueKey('invite-copy-room')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invite-copy-link')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('invite-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('invite-dialog')), findsNothing);
+  });
+
+  testWidgets('人机房间显示呼叫 AI，发送 /ai；可打开房间聊天发送消息', (tester) async {
+    setSize(tester, const Size(1280, 800));
+    final chat = _FakeChatNotifier();
+    await tester.pumpWidget(
+      buildSubject(
+        page: const LobbyPage(
+          roomId: 'AI 人机对战',
+          isAiRoom: true,
+          serverHost: 's1.ygo233.com',
+          serverPort: 233,
+        ),
+        chatNotifier: chat,
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('waiting-call-ai')));
+    await tester.pump();
+    expect(chat.sent, ['/ai']);
+
+    await tester.tap(find.byKey(const ValueKey('waiting-chat')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lobby-chat-dialog')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('lobby-chat-input')),
+      '你好',
+    );
+    await tester.tap(find.byKey(const ValueKey('lobby-chat-send')));
+    await tester.pump();
+    expect(chat.sent, ['/ai', '你好']);
+    await tester.tap(find.byKey(const ValueKey('lobby-chat-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lobby-chat-dialog')), findsNothing);
   });
 
   group('LobbyPage 自适应布局', () {

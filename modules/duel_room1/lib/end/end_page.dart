@@ -23,12 +23,14 @@ class DuelResultPage extends ConsumerStatefulWidget {
   final Map<String, Object?> result;
   final VoidCallback? onAction;
   final VoidCallback? onDismissed;
+  final VoidCallback? onReplay;
 
   const DuelResultPage({
     super.key,
     required this.result,
     this.onAction,
     this.onDismissed,
+    this.onReplay,
   });
 
   @override
@@ -156,16 +158,33 @@ class _DuelResultPageState extends ConsumerState<DuelResultPage> {
                 ),
               ),
               const SizedBox(height: 22),
-              SizedBox(
-                width: 268,
-                child: ArenaAction(
-                  key: const ValueKey('duel-result-action'),
-                  label: actionLabel,
-                  icon: isSideDecking
-                      ? Icons.swap_horiz_rounded
-                      : Icons.home_outlined,
-                  onPressed: onAction,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.onReplay != null) ...[
+                    SizedBox(
+                      width: 176,
+                      child: ArenaAction(
+                        key: const ValueKey('duel-result-replay'),
+                        label: '看回放',
+                        icon: Icons.replay_rounded,
+                        onPressed: widget.onReplay,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  SizedBox(
+                    width: 268,
+                    child: ArenaAction(
+                      key: const ValueKey('duel-result-action'),
+                      label: actionLabel,
+                      icon: isSideDecking
+                          ? Icons.swap_horiz_rounded
+                          : Icons.home_outlined,
+                      onPressed: onAction,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

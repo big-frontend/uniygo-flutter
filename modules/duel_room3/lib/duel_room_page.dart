@@ -191,6 +191,9 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     ref.read(duelRoomProvider.notifier).setRoomId(roomId);
     ref.read(duelChatProvider.notifier).start();
     ref.read(duelMessageRouterProvider.notifier).start();
+    ref
+        .read(duelMessageRouterProvider.notifier)
+        .startRecording(roomName: roomName);
     // 入场演出还没开始放，先压住决斗消息：否则玩家会在加载页就听到
     // 对方召唤怪兽、发动卡片的音效（服务器在 MSG_START 后立刻推消息）。
     // 消息只入队不消费，演出结束由 _onIntroFinished 放开。

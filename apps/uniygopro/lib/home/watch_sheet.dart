@@ -15,10 +15,16 @@ import 'package:ygo_settings/theme/duel_sound.dart';
 import 'package:ygo_settings/theme/duel_theme.dart';
 
 class WatchSheet extends StatefulWidget {
-  const WatchSheet({super.key, required this.onClose, required this.onWatch});
+  const WatchSheet({
+    super.key,
+    required this.onClose,
+    required this.onWatch,
+    this.onOpenReplays,
+  });
 
   final VoidCallback onClose;
   final void Function(Map<String, Object?> request) onWatch;
+  final VoidCallback? onOpenReplays;
 
   @override
   State<WatchSheet> createState() => _WatchSheetState();
@@ -188,6 +194,41 @@ class _WatchSheetState extends State<WatchSheet> {
                     '进行中的对局 · 实时推送',
                     style: DuelType.sans(8, color: DuelColors.textFaint),
                   ),
+                ),
+                Positioned(
+                  right: 44,
+                  top: 10,
+                  child: widget.onOpenReplays == null
+                      ? const SizedBox.shrink()
+                      : DuelHit(
+                          key: const ValueKey('watch-open-replays'),
+                          onTap: widget.onOpenReplays!,
+                          borderRadius: BorderRadius.circular(2),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.video_library_outlined,
+                                  size: 12,
+                                  color: DuelColors.accent,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '我的录像',
+                                  style: DuelType.sans(
+                                    9,
+                                    color: DuelColors.accent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                 ),
                 Positioned(
                   right: 16,

@@ -2,7 +2,7 @@
 //   flutter run -t lib/main_deck3.dart
 import 'package:biz/card_image_loader.dart';
 import 'package:biz/service_singleton.dart';
-import 'package:deck_hub/deck_hub.dart';
+import 'package:deck_hub1/deck_hub.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:biz/service_loader.registrations.g.dart';

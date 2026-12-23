@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:biz/settings/ygo_settings_provider.dart';
 
-import 'package:duel_room3/util/invite/duel_invite.dart';
+import 'package:biz/util/duel_invite.dart';
 import 'package:duel_room3/util/invite/qr_scan_dialog.dart';
 import 'package:ygo_settings/theme/duel_controls.dart';
 import 'package:ygo_settings/theme/duel_sound.dart';

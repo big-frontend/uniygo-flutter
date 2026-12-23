@@ -8,7 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:qr_code/qr_code.dart';
 
-import 'duel_invite.dart';
+import 'package:biz/util/duel_invite.dart';
 
 const QrCodeScanner _defaultScanner = MobileQrCodeScanner();
 

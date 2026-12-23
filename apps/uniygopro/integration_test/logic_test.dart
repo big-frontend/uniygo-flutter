@@ -5,7 +5,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:deck_editor1/deck_editor1.dart';
+import 'package:deck_hub2/deck_hub.dart';
 import 'package:resource_data/card_info.dart' as pkg;
 
 pkg.CardInfo _card(int code, {String name = '', int type = 0x1}) =>

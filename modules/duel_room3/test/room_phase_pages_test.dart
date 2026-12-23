@@ -20,7 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:duel_room3/lobby/widgets/qr_code_view.dart';
+import 'package:biz/widgets/qr_code_view.dart';
 import 'package:resource_data/lf_table.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

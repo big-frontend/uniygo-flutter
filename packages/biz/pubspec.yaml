@@ -38,6 +38,10 @@ dependencies:
     path: ../resource_deck_mycard
   resource_deck_mdpro3:
     path: ../resource_deck_mdpro3
+  resource_storage:
+    path: ../resource_storage
+  qr_code:
+    path: ../qr_code
   flutter_riverpod: ^3.4.2
   shared_preferences: ^2.5.3
   path_provider: ^2.1.5

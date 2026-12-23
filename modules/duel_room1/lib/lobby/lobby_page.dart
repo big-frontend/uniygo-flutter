@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'package:biz/service_providers.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/route.dart';
 import 'package:duel_room1/lobby/widgets/deck_selector.dart';
+import 'package:duel_room1/lobby/widgets/invite_dialog.dart';
+import 'package:duel_room1/lobby/widgets/lobby_chat_dialog.dart';
 import 'package:duel_room1/lobby/widgets/playerslot.dart';
 import 'package:duelink/duelink.dart' hide ConnectionState;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -18,7 +20,23 @@ import 'package:duel_room1/widgets/arena.dart';
 
 /// 决斗准备页，操作栏常驻，座位与规则可一起滚动。
 class LobbyPage extends ConsumerStatefulWidget {
-  const LobbyPage({super.key});
+  const LobbyPage({
+    super.key,
+    this.roomId,
+    this.serverHost,
+    this.serverPort,
+    this.isAiRoom = false,
+  });
+
+  /// 路由参数优先（等待室状态可能被阶段刷新重置）。
+  final String? roomId;
+
+  /// 房间所在服务器（写进邀请二维码 / 分享链接）。
+  final String? serverHost;
+  final int? serverPort;
+
+  /// 人机房间：额外提供「呼叫 AI」（往聊天发送 /ai 让 AI 入座）。
+  final bool isAiRoom;
 
   @override
   ConsumerState<LobbyPage> createState() => _LobbyPageState();
@@ -86,21 +104,11 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
     }
   }
 
-  Future<void> _copyInvite(String id) async {
-    try {
-      await Clipboard.setData(ClipboardData(text: id));
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('已复制房间邀请码')));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('无法复制，请手动记录邀请码')));
-      }
-    }
+  void _callAi() {
+    ref.read(duelChatProvider.notifier).sendChat('/ai');
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('已呼叫 AI，等待入座…')));
   }
 
   @override
@@ -111,7 +119,7 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
     final opts =
         room.roomOptions ?? (stage is RoomInLobby ? stage.options : null);
     final name = room.roomName?.trim();
-    final id = room.roomId;
+    final id = widget.roomId ?? room.roomId;
     final players = ArenaPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,21 +228,49 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
                               ),
                             ],
                           ),
-                          if (id != null && id.isNotEmpty)
-                            TextButton.icon(
-                              onPressed: () => _copyInvite(id),
-                              style: TextButton.styleFrom(
-                                foregroundColor: DuelTheme.gold,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (id != null && id.isNotEmpty)
+                                Flexible(
+                                  child: Tooltip(
+                                    message: '邀请好友',
+                                    child: TextButton.icon(
+                                      key: const ValueKey('waiting-invite'),
+                                      onPressed: () => showInviteFriendDialog(
+                                        context,
+                                        id,
+                                        host: widget.serverHost,
+                                        port: widget.serverPort,
+                                      ),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: DuelTheme.gold,
+                                      ),
+                                      label: Text(
+                                        '邀请码  $id',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.person_add_alt_1_rounded,
+                                        size: 15,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              IconButton(
+                                key: const ValueKey('waiting-chat'),
+                                tooltip: '房间聊天',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  Icons.chat_bubble_outline,
+                                  size: 18,
+                                ),
+                                color: DuelTheme.textSecondary,
+                                onPressed: () => showLobbyChat(context),
                               ),
-                              label: Text(
-                                '邀请码  $id',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              icon: const Icon(Icons.copy_rounded, size: 15),
-                            )
-                          else
-                            const SizedBox(height: 22),
+                            ],
+                          ),
                           if (wide && rules != null)
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,12 +353,26 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
     double width,
   ) {
     final player = room.selfType.isDuelist;
+    final inLobby = room.stage is RoomInLobby || room.stage is RoomJoined;
+    final showCallAi =
+        widget.isAiRoom && inLobby && room.selfType != PlayerType.unknown;
     return Padding(
       key: const ValueKey('waiting-room-controls'),
       padding: EdgeInsets.only(right: width < 540 ? 52 : 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (showCallAi)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: TextButton.icon(
+                key: const ValueKey('waiting-call-ai'),
+                onPressed: _callAi,
+                style: TextButton.styleFrom(foregroundColor: DuelTheme.accent),
+                icon: const Icon(Icons.smart_toy_outlined, size: 16),
+                label: const Text('呼叫 AI'),
+              ),
+            ),
           if (!player && room.selfType != PlayerType.observer)
             const Padding(
               padding: EdgeInsets.all(12),

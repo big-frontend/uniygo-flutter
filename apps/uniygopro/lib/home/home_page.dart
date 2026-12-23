@@ -99,6 +99,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     context.go(Routes.duelRoom, extra: request);
   }
 
+  void _openReplays() {
+    setState(() => _watchOpen = false);
+    context.push(Routes.replays);
+  }
+
   void _openSettings() {
     DuelSounds.dialogOpen();
     context.push(Routes.settings);
@@ -138,7 +143,11 @@ class _HomePageState extends ConsumerState<HomePage> {
               _tabs(),
               _latency(),
               if (_watchOpen)
-                WatchSheet(onClose: _closeWatch, onWatch: _onWatch),
+                WatchSheet(
+                  onClose: _closeWatch,
+                  onWatch: _onWatch,
+                  onOpenReplays: _openReplays,
+                ),
             ],
           ),
         ),

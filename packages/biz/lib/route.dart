@@ -17,4 +17,6 @@ abstract final class Routes {
   static const deckHub = '/deck-hub';
   static const deckEditor = '/deck-editor';
   static const settings = '/settings';
+  static const replays = '/replays';
+  static const replay = '/replays/play';
 }

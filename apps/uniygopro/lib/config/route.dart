@@ -1,11 +1,13 @@
 import 'package:biz/route.dart';
 export 'package:biz/route.dart';
+import 'package:biz/replay/duel_recording.dart';
 import 'package:cardlive/cardlive.dart' show CardLivePage;
 import 'package:account/account.dart' show LoginPage;
 import 'package:biz/service_providers.dart';
 import 'package:biz/settings/system_ui.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duel_room1/duel_room_page.dart';
+import 'package:duel_room1/replay/replay_page.dart';
 import 'package:duel_room3/duel_room_page.dart';
 import 'package:debug/duel_3d_preview_page.dart';
 import 'package:debug/duel_1_preview_page.dart';
@@ -14,9 +16,8 @@ import 'package:go_router/go_router.dart';
 import '../home/home_page.dart';
 import '../create_room/create_room_page.dart';
 import '../splash/splash_page.dart';
-import 'package:deck_editor1/deck_editor1.dart' show DeckEditorPage;
-import 'package:deck_hub/deck_hub.dart';
 import 'package:ygo_settings/ygo_settings.dart';
+import './e.dart';
 
 /// 启动时恢复偏好（main.dart 初始化期调用）。
 Future<void> restore() async {
@@ -81,12 +82,26 @@ final router = GoRouter(
     ),
     GoRoute(
       path: Routes.deckEditor,
-      builder: (_, state) => DeckEditorPage(
-        args: state.extra is Map<String, Object?>
+      builder: (_, state) => createDeckEditorPage(
+        state.extra is Map<String, Object?>
             ? state.extra as Map<String, Object?>
             : null,
       ),
     ),
-    GoRoute(path: Routes.deckHub, builder: (_, _) => const DeckHubPage()),
+    GoRoute(
+      path: Routes.deckHub,
+      builder: (_, state) => createDeckHubPage(
+        state.extra is Map<String, Object?>
+            ? state.extra as Map<String, Object?>
+            : null,
+      ),
+    ),
+    GoRoute(path: Routes.replays, builder: (_, _) => const ReplayListPage()),
+    GoRoute(
+      path: Routes.replay,
+      builder: (_, state) => state.extra is DuelRecording
+          ? ReplayPage(recording: state.extra! as DuelRecording)
+          : const ReplayListPage(),
+    ),
   ],
 );

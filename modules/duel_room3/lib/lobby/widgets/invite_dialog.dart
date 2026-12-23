@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/hud_theme.dart';
-import '../../util/invite/duel_invite.dart';
-import 'qr_code_view.dart';
+import 'package:biz/util/duel_invite.dart';
+import 'package:biz/widgets/qr_code_view.dart';
 
 /// 选手卡：头像 / 昵称 / 段位 / 出战卡组（可切换）/ 卡组校验 / LP / 准备态。
 

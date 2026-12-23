@@ -23,6 +23,8 @@ import 'inspector_provider.dart';
 import 'message_pump.dart';
 import 'random_event_provider.dart';
 import 'select_provider.dart';
+import '../../replay/duel_recorder.dart';
+import '../../replay/duel_recording_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'duel_message_router.g.dart';
@@ -44,6 +46,9 @@ part 'duel_message_router.g.dart';
 @Riverpod(keepAlive: true)
 class DuelMessageRouter extends _$DuelMessageRouter {
   StreamSubscription<YgoStocMsg>? _msgSub;
+
+  /// 本地录像采集器：由房间页在 start 后显式开启，回放页不开启。
+  DuelRecorder? _recorder;
 
   /// 消息节奏泵：观战追赶/开局爆发时把消息摊平成自适应节奏逐条消费；
   /// 空闲时 0ms 直通。start() 重建，随订阅一起回收。
@@ -176,6 +181,8 @@ class DuelMessageRouter extends _$DuelMessageRouter {
   }
 
   void _cancelSubscriptions() {
+    _recorder?.finishIncomplete();
+    _recorder = null;
     _msgSub?.cancel();
     _msgSub = null;
     _pump?.dispose();
@@ -201,6 +208,17 @@ class DuelMessageRouter extends _$DuelMessageRouter {
     // 加载页里又会出现召唤/发动的音效。
     _applyGate();
     _msgSub = _service.onServerMessage.listen(_onServerMessage);
+  }
+
+  /// 开启本地录像：采集房间握手前缀与每局从 MSG_START 起的原始消息。
+  ///
+  /// 由真实房间页在 [start] 后调用；回放页不调用，避免把回放再录一遍。
+  void startRecording({String? roomName}) {
+    _recorder?.finishIncomplete();
+    _recorder = DuelRecorder(
+      store: ref.read(duelRecordingStoreProvider),
+      roomName: roomName,
+    );
   }
 
   /// 把观战回放设置写入节奏泵：jump 仅观战局生效。
@@ -244,6 +262,7 @@ class DuelMessageRouter extends _$DuelMessageRouter {
   ///   防止串台（与 MSG_START 分支的清状态逻辑对齐）；
   /// - 其余一律入泵，按自适应节奏消费。
   void _onServerMessage(YgoStocMsg msg) {
+    _recorder?.onMessage(msg);
     final timeLimit = msg.timeLimit;
     if (timeLimit != null) {
       _statusN.handleTimeLimit(timeLimit);
@@ -284,13 +303,33 @@ class DuelMessageRouter extends _$DuelMessageRouter {
     // 但一声不吭——音效属于「已经看到画面的玩家」，闸门没开就还没看到。
     // 这条覆盖 flushPendingMessages 的抢跑路径（它为了落位结算会临时
     // 打开泵的 paused），否则断连清场的音效会漏到加载页/猜拳页上。
-    if (!silent && !_consumptionGated) return _dispatchServerMessage(msg);
+    if (!silent && !_consumptionGated) {
+      _dispatchServerMessage(msg);
+      _onMessageDispatched(msg);
+      return;
+    }
     _sound.suppress = true;
     try {
       _dispatchServerMessage(msg);
+      _onMessageDispatched(msg);
     } finally {
       _sound.suppress = false;
     }
+  }
+
+  void _onMessageDispatched(YgoStocMsg msg) {
+    if (msg.gameMsg?.func != MSG_WIN) return;
+    final recorder = _recorder;
+    if (recorder == null) return;
+    final result = _status.duelResult;
+    recorder.finishOnWin(
+      didWin: result?['didWin'] as bool? ?? false,
+      selfName: result?['selfName'] as String? ?? '自己',
+      opponentName: result?['opponentName'] as String? ?? '对手',
+      winPlayer: result?['winPlayer'] as int?,
+      reason: result?['reason'] as int?,
+      turnCount: _status.turnCount,
+    );
   }
 
   /// 服务器原始消息分发：解码为对局事件后分发到对应状态。
@@ -490,10 +529,10 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         _boardN.applyBattle(msg);
         console.log(
           'MSG_BATTLE: atk=${msg.attacker.controller}/${msg.attacker.location}/${msg.attacker.sequence} '
-              'A=${msg.attackerAttack} D=${msg.attackerDefense} P=${msg.attackerPosition}; '
-              'def=${msg.defender.controller}/${msg.defender.location}/${msg.defender.sequence} '
-              'A=${msg.defenderAttack} D=${msg.defenderDefense} P=${msg.defenderPosition}; '
-              'hasDefender=${msg.hasDefender}',
+          'A=${msg.attackerAttack} D=${msg.attackerDefense} P=${msg.attackerPosition}; '
+          'def=${msg.defender.controller}/${msg.defender.location}/${msg.defender.sequence} '
+          'A=${msg.defenderAttack} D=${msg.defenderDefense} P=${msg.defenderPosition}; '
+          'hasDefender=${msg.hasDefender}',
         );
         _boardN.applyBattlePresentation(msg);
         final presentation = _board.battlePresentation;
@@ -506,8 +545,8 @@ class DuelMessageRouter extends _$DuelMessageRouter {
         if (msg.hasDefender) {
           _logN.addLog(
             '${presentation?.attackerName} ${_battleValueLabel(msg.attackerAttack, msg.attackerDefense, msg.attackerPosition)} '
-                'VS '
-                '${presentation?.defenderName} ${_battleValueLabel(msg.defenderAttack, msg.defenderDefense, msg.defenderPosition)}。',
+            'VS '
+            '${presentation?.defenderName} ${_battleValueLabel(msg.defenderAttack, msg.defenderDefense, msg.defenderPosition)}。',
             player: attackerController,
           );
         } else {

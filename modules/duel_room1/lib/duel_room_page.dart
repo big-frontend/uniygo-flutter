@@ -3,9 +3,14 @@ import 'dart:developer' as console;
 
 import 'package:biz/duel/states/select_state.dart';
 import 'package:biz/service_providers.dart';
+import 'package:biz/route.dart';
+import 'package:biz/replay/duel_recording.dart';
+import 'package:biz/replay/duel_recording_store.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/replay/replay_duel_service.dart';
+import 'package:biz/replay/replay_playback.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
@@ -35,6 +40,7 @@ import 'package:duel_room1/side_decking/side_decking_page.dart';
 import 'package:duel_room1/tab.dart';
 import 'package:duel_room1/turn/turn_page.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
+import 'package:duel_room1/replay/replay_controls.dart';
 import 'duel_room_exit.dart';
 
 class DuelResultDismissal {
@@ -55,10 +61,21 @@ class DuelResultDismissal {
 /// 解析上溯到应用级容器，保持单例；下列房间级 provider 在此 override，
 /// 保证每次进房都是全新状态、随 scope 销毁自动 dispose。
 class DuelRoomPage extends StatelessWidget {
-  const DuelRoomPage({super.key, required this.args});
+  const DuelRoomPage({
+    super.key,
+    required this.args,
+    this.replayPlayback,
+    this.replayService,
+    this.onRestartReplay,
+  });
 
   /// 建房/匹配参数快照，经路由 extra 传入（uri / 密码 / 用户名 / 房名等）。
   final Map<String, Object?> args;
+
+  /// 非空时为离线录像回放：不连接服务器，由 [replayService] 投递录制消息。
+  final ReplayPlayback? replayPlayback;
+  final ReplayDuelService? replayService;
+  final VoidCallback? onRestartReplay;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +89,8 @@ class DuelRoomPage extends StatelessWidget {
         container: duelRoomServiceContainer,
         child: ProviderScope(
           overrides: [
+            if (replayService != null)
+              duelServiceProvider.overrideWithValue(replayService!),
             duelRoomProvider.overrideWith(DuelRoomNotifier.new),
             duelChatProvider.overrideWith(DuelChatNotifier.new),
             // 战场四个子状态在房间 scope 内重建（不 override 会解析到 parent
@@ -96,7 +115,12 @@ class DuelRoomPage extends StatelessWidget {
           ],
           child: Theme(
             data: DuelTheme.roomTheme(Theme.of(context)),
-            child: _DuelRoomView(args: args),
+            child: _DuelRoomView(
+              args: args,
+              replayPlayback: replayPlayback,
+              replayService: replayService,
+              onRestartReplay: onRestartReplay,
+            ),
           ),
         ),
       ),
@@ -105,9 +129,17 @@ class DuelRoomPage extends StatelessWidget {
 }
 
 class _DuelRoomView extends ConsumerStatefulWidget {
-  const _DuelRoomView({required this.args});
+  const _DuelRoomView({
+    required this.args,
+    this.replayPlayback,
+    this.replayService,
+    this.onRestartReplay,
+  });
 
   final Map<String, Object?> args;
+  final ReplayPlayback? replayPlayback;
+  final ReplayDuelService? replayService;
+  final VoidCallback? onRestartReplay;
 
   @override
   ConsumerState<_DuelRoomView> createState() => _DuelRoomViewState();
@@ -202,6 +234,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
   }
 
   void _handleStagePageTransition(RoomStage? previous, RoomStage next) {
+    if (widget.replayPlayback != null) return;
     final enteringHand =
         next is RoomSelectingHand && previous is! RoomSelectingHand;
     final enteringTurn =
@@ -231,6 +264,19 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
   }
 
   Future<void> _connect() async {
+    if (widget.replayPlayback != null) {
+      final router = ref.read(duelMessageRouterProvider.notifier);
+      ref.read(duelRoomProvider.notifier).start();
+      ref.read(duelChatProvider.notifier).start();
+      router.start();
+      _fieldReady = true;
+      try {
+        await widget.replayService!.connect(Uri.parse('replay://local'));
+      } catch (e) {
+        console.log('replay connect failed: $e');
+      }
+      return;
+    }
     final args = widget.args;
     final uri = args['uri'] as Uri?;
     final username = args['username'] as String? ?? 'Guest';
@@ -263,11 +309,33 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     ref.read(duelChatProvider.notifier).start();
     final router = ref.read(duelMessageRouterProvider.notifier);
     router.start();
+    router.startRecording(roomName: args['roomName'] as String?);
     // 场地加载页完成前，决斗消息只入队不消费，避免召唤/抽卡表现抢跑。
     router.pauseMessageConsumption();
 
     duelService.setPlayerName(username);
     duelService.enterRoom(password);
+  }
+
+  Future<void> _openLatestReplay() async {
+    DuelRecording? latest = lastCompletedDuelRecording.value;
+    if (latest == null || !latest.finished) {
+      final recordings = await ref.read(duelRecordingStoreProvider).list();
+      if (!mounted) return;
+      for (final item in recordings) {
+        if (item.finished) {
+          latest = item;
+          break;
+        }
+      }
+    }
+    if (latest == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('本局录像尚未保存完成，请稍后重试')));
+      return;
+    }
+    await context.push(Routes.replay, extra: latest);
   }
 
   /// 连接失败/参数缺失的统一处理：
@@ -394,7 +462,8 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
         stage is RoomHandResult ||
         stage is RoomSelectingTurn ||
         isInDuel;
-    final showResult = effectiveRoundResult != null && !inNextDuel;
+    final isReplay = widget.replayPlayback != null;
+    final showResult = !isReplay && effectiveRoundResult != null && !inNextDuel;
     final tab = duelRoomTabFor(
       stage: stage,
       showResult: showResult,
@@ -413,9 +482,19 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
       physics: const NeverScrollableScrollPhysics(),
       children: [
         tab == DuelRoomTab.lobby
-            ? const ColoredBox(
+            ? ColoredBox(
                 color: DuelTheme.panelHigh,
-                child: LobbyPage(key: PageStorageKey('duel-room1-lobby')),
+                child: LobbyPage(
+                  key: const PageStorageKey('duel-room1-lobby'),
+                  roomId: widget.args['roomId'] as String?,
+                  isAiRoom: widget.args['aiRoom'] == true,
+                  serverHost: widget.args['uri'] is Uri
+                      ? (widget.args['uri'] as Uri).host
+                      : null,
+                  serverPort: widget.args['uri'] is Uri
+                      ? (widget.args['uri'] as Uri).port
+                      : null,
+                ),
               )
             : const SizedBox.shrink(),
         tab == DuelRoomTab.hand
@@ -441,6 +520,9 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
             ? DuelResultPage(
                 key: const PageStorageKey('duel-room1-end'),
                 result: effectiveRoundResult,
+                onReplay: isReplay
+                    ? null
+                    : () => unawaited(_openLatestReplay()),
                 onDismissed: () => setState(
                   () => _resultDismissal.dismiss(effectiveRoundResult),
                 ),
@@ -491,24 +573,40 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
             curve: Curves.easeOut,
             child: SafeArea(child: _buildLogDrawerButton()),
           ),
+        if (isReplay)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 10,
+            child: Center(
+              child: ReplayControlsBar(
+                playback: widget.replayPlayback!,
+                onRestart: widget.onRestartReplay,
+                onClose: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+          ),
       ],
     );
     return DuelRoomShell(
       isInDuel: isInDuel,
       hasResult: showResult,
-      onBack: () => backHomeDialog(
-        context: context,
-        ref: ref,
-        title: '退出房间',
-        content: '是否确认退出当前房间？',
-      ),
+      onBack: isReplay
+          ? () => Navigator.of(context).maybePop()
+          : () => backHomeDialog(
+              context: context,
+              ref: ref,
+              title: '退出房间',
+              content: '是否确认退出当前房间？',
+            ),
       content: DuelShortcuts(
         child: PopScope(
           // 系统返回不直接弹出房间路由：先弹确认框，避免误触返回
           // 直接离房（服务器仍占座）。确认退出走 backHomeDialog → backHome。
-          canPop: false,
+          canPop: isReplay,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
+            if (isReplay) return;
             if (showResult) return;
             // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
             // 这里不再叠加房间退出确认。

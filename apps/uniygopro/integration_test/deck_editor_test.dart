@@ -5,7 +5,7 @@
 /// dataService，但本文件只测不触网的方法）。
 library;
 
-import 'package:deck_editor1/deck_editor1.dart';
+import 'package:deck_hub2/deck_hub.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

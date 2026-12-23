@@ -1,0 +1,195 @@
+import 'dart:typed_data';
+
+import 'package:biz/replay/duel_recording.dart';
+import 'package:biz/replay/duel_recording_store.dart';
+import 'package:biz/replay/replay_playback.dart';
+import 'package:biz/service_loader.registrations.g.dart';
+import 'package:biz/ygo_sound_service.dart';
+import 'package:duelink/duelink.dart';
+import 'package:duel_room1/field/duel_field_page.dart';
+import 'package:duel_room1/replay/replay_controls.dart';
+import 'package:duel_room1/replay/replay_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resource_storage/ygo_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _MemoryStorage implements YgoStorage {
+  final Map<String, String> strings = {};
+
+  @override
+  Future<String> get documentsPath async => '';
+
+  @override
+  Future<String?> readString(String path) async => strings[path];
+
+  @override
+  Future<void> writeString(String path, String content) async {
+    strings[path] = content;
+  }
+
+  @override
+  Future<Uint8List?> readBytes(String path) async => null;
+
+  @override
+  Future<void> writeBytes(String path, List<int> data) async {}
+
+  @override
+  Future<bool> exists(String path) async => strings.containsKey(path);
+
+  @override
+  Future<void> delete(String path) async => strings.remove(path);
+
+  @override
+  Future<List<String>> list(String dirPath) async {
+    final prefix = '$dirPath/';
+    return strings.keys
+        .where((key) => key.startsWith(prefix))
+        .map((key) => key.substring(prefix.length))
+        .toList();
+  }
+
+  @override
+  Future<void> createDir(String dirPath) async {}
+}
+
+YgoStocMsg _game(int func, Object inner) =>
+    YgoStocMsg.gameMsg(StocGameMessage(func: func, innerMsg: inner));
+
+DuelRecording _recording(String id, String title) {
+  final start = _game(
+    MSG_START,
+    MsgStart(
+      playerType: 0,
+      life1: 8000,
+      life2: 8000,
+      deckSize1: 40,
+      extraSize1: 15,
+      deckSize2: 40,
+      extraSize2: 15,
+    ),
+  );
+  return DuelRecording(
+    id: id,
+    title: title,
+    createdAt: DateTime(2026, 12, 23, 12),
+    durationMs: 1000,
+    selfName: '我',
+    opponentName: '对手',
+    didWin: true,
+    finished: true,
+    turnCount: 2,
+    messages: [
+      DuelRecordingMessage(
+        protoId: start.protoId,
+        payload: start.encode(),
+        offsetMs: 0,
+      ),
+      DuelRecordingMessage(
+        protoId: _game(MSG_WIN, const MsgWin(winPlayer: 0, reason: 1)).protoId,
+        payload: _game(MSG_WIN, const MsgWin(winPlayer: 0, reason: 1)).encode(),
+        offsetMs: 1000,
+      ),
+    ],
+  );
+}
+
+void main() {
+  testWidgets('录像列表展示、删除并刷新为空态', (tester) async {
+    final storage = _MemoryStorage();
+    final store = DuelRecordingStore(storage: storage);
+    await store.save(_recording('a', '青眼 vs 黑魔导'));
+    await store.save(_recording('b', '英雄 vs 电子龙'));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [duelRecordingStoreProvider.overrideWithValue(store)],
+        child: const MaterialApp(home: ReplayListPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('青眼 vs 黑魔导'), findsOneWidget);
+    expect(find.text('英雄 vs 电子龙'), findsOneWidget);
+    expect(find.text('胜利'), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const ValueKey('replay-delete-a')));
+    await tester.pumpAndSettle();
+    expect(find.text('删除录像'), findsOneWidget);
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(find.text('青眼 vs 黑魔导'), findsNothing);
+    expect(find.text('英雄 vs 电子龙'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('replay-delete-b')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(find.text('暂无录像'), findsOneWidget);
+  });
+
+  testWidgets('回放控制条支持单步、倍速、重播', (tester) async {
+    final recording = _recording('ctrl', '控制条');
+    final playback = ReplayPlayback(recording);
+    playback.attach((_) {});
+    var restarted = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: ReplayControlsBar(
+              playback: playback,
+              onRestart: () => restarted++,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('0/2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('replay-toggle')));
+    await tester.pump();
+    expect(playback.isPlaying, isTrue);
+    expect(find.textContaining('1/2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('replay-speed')));
+    await tester.pump();
+    expect(playback.speed, 2.0);
+
+    await tester.tap(find.byKey(const ValueKey('replay-step')));
+    await tester.pump();
+    expect(playback.isFinished, isTrue);
+    expect(find.textContaining('2/2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('replay-toggle')));
+    await tester.pump();
+    expect(restarted, 1);
+    playback.dispose();
+  });
+
+  testWidgets('回放页用录像消息驱动场地并显示控制条', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    registerAllServices();
+    YgoSoundService.enabled = false;
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final recording = _recording('page', '回放页面');
+    await tester.pumpWidget(
+      MaterialApp(home: ReplayPage(recording: recording)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.byType(DuelFieldPage), findsOneWidget);
+    expect(find.byKey(const ValueKey('replay-toggle')), findsOneWidget);
+    expect(find.byKey(const ValueKey('replay-speed')), findsOneWidget);
+    // 让场地进入提示等一次性动画计时器走完，避免测试结束时残留 Timer。
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+}

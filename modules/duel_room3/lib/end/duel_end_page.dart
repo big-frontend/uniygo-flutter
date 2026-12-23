@@ -6,9 +6,13 @@ import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/replay/duel_recording.dart';
+import 'package:biz/replay/duel_recording_store.dart';
+import 'package:biz/route.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../theme/hud_theme.dart';
 import '../util/duel_room_exit.dart';
@@ -29,6 +33,25 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('当前协议暂不支持$feature')));
+  }
+
+  Future<void> _openReplay() async {
+    DuelRecording? latest = lastCompletedDuelRecording.value;
+    if (latest == null || !latest.finished) {
+      final recordings = await ref.read(duelRecordingStoreProvider).list();
+      if (!mounted) return;
+      for (final item in recordings) {
+        if (item.finished) {
+          latest = item;
+          break;
+        }
+      }
+    }
+    if (latest == null) {
+      _unavailable('回放：还没有保存好的录像');
+      return;
+    }
+    await context.push(Routes.replay, extra: latest);
   }
 
   @override
@@ -135,7 +158,7 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
                   ),
                   _BottomBar(
                     isSideDecking: isSideDecking,
-                    onReplay: () => _unavailable('回放'),
+                    onReplay: () => unawaited(_openReplay()),
                     onRematch: isSideDecking
                         ? () {
                             setState(() => _dismissed = result);

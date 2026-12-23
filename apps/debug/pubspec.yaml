@@ -29,10 +29,10 @@ dependencies:
     path: ../../packages/service_loader
   cardlive:
     path: ../../modules/cardlive
-  deck_editor1:
-    path: ../../modules/deck_editor1
-  deck_hub:
-    path: ../../modules/deck_hub
+  deck_hub2:
+    path: ../../modules/deck_hub2
+  deck_hub1:
+    path: ../../modules/deck_hub1
   duel_room1:
     path: ../../modules/duel_room1
   duel_room2:

@@ -30,6 +30,7 @@ import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
+import 'package:biz/replay/duel_recording_store.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
 import 'package:duelink/duelink.dart' as dl show CardInfo;
 import 'package:fake_async/fake_async.dart';
@@ -37,6 +38,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:resource_storage/ygo_storage.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 
 // ── 桩（对齐 field_start_lp_test） ──
@@ -317,6 +319,45 @@ YgoStocMsg _missedMsg() => YgoStocMsg.gameMsg(
   ),
 );
 
+class _MemoryStorage implements YgoStorage {
+  final Map<String, String> strings = {};
+
+  @override
+  Future<String> get documentsPath async => '';
+
+  @override
+  Future<String?> readString(String path) async => strings[path];
+
+  @override
+  Future<void> writeString(String path, String content) async {
+    strings[path] = content;
+  }
+
+  @override
+  Future<Uint8List?> readBytes(String path) async => null;
+
+  @override
+  Future<void> writeBytes(String path, List<int> data) async {}
+
+  @override
+  Future<bool> exists(String path) async => strings.containsKey(path);
+
+  @override
+  Future<void> delete(String path) async => strings.remove(path);
+
+  @override
+  Future<List<String>> list(String dirPath) async {
+    final prefix = '$dirPath/';
+    return strings.keys
+        .where((key) => key.startsWith(prefix))
+        .map((key) => key.substring(prefix.length))
+        .toList();
+  }
+
+  @override
+  Future<void> createDir(String dirPath) async {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   YgoSoundService.enabled = false;
@@ -327,6 +368,7 @@ void main() {
   ProviderContainer makeContainer({
     bool jumpToCurrent = false,
     YgoSoundService? sound,
+    DuelRecordingStore? recordingStore,
   }) {
     return ProviderContainer(
       overrides: [
@@ -341,6 +383,8 @@ void main() {
         ygoSoundServiceProvider.overrideWithValue(sound ?? YgoSoundService()),
         if (jumpToCurrent)
           ygoSettingsProvider.overrideWith(_JumpSettingsNotifier.new),
+        if (recordingStore != null)
+          duelRecordingStoreProvider.overrideWithValue(recordingStore),
       ],
     );
   }
@@ -361,6 +405,35 @@ void main() {
   DuelLogState log() => container.read(duelLogProvider);
 
   group('DuelMessageRouter 节奏泵接线', () {
+    test('开启录制后房间握手与单局消息自动保存为一份录像', () async {
+      final storage = _MemoryStorage();
+      final store = DuelRecordingStore(storage: storage);
+      container = makeContainer(recordingStore: store);
+      final router = container.read(duelMessageRouterProvider.notifier);
+      router.start();
+      router.startRecording(roomName: '录制测试');
+      service.emit(YgoStocMsg.joinGame(const StocJoinGame()));
+      service.emit(
+        YgoStocMsg.typeChange(const StocTypeChange(isHost: true, selfType: 0)),
+      );
+      service.emit(
+        YgoStocMsg.hsPlayerEnter(const StocHsPlayerEnter(name: '我', pos: 0)),
+      );
+      service.emit(
+        YgoStocMsg.hsPlayerEnter(const StocHsPlayerEnter(name: '对手', pos: 1)),
+      );
+      service.emit(_startMsg());
+      service.emit(_winMsg());
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final saved = await store.list();
+      expect(saved, hasLength(1));
+      expect(saved.single.roomName, '录制测试');
+      expect(saved.single.finished, isTrue);
+      expect(saved.single.messages.first.protoId, STOC_JOIN_GAME);
+      expect(saved.single.messages.last.decode().gameMsg?.func, MSG_WIN);
+      expect(hud().duelResult, isNotNull);
+    });
+
     test('MSG_NEW_PHASE 由队列驱动：首条直通，后续按节奏应用', () {
       container = makeContainer();
       fakeAsync((async) {
@@ -943,7 +1016,6 @@ void main() {
     });
   });
 
-
   group('关系反馈时效（目标环/取对象连线不滞留）', () {
     test('BECOME_TARGET / CARD_TARGET 2.4s 后自动清空，装备连线保留', () {
       container = makeContainer();
@@ -972,7 +1044,9 @@ void main() {
         );
         expect(container.read(duelBoardProvider).effectTargetKeys, isNotEmpty);
         expect(
-          container.read(duelBoardProvider).cardLinks
+          container
+              .read(duelBoardProvider)
+              .cardLinks
               .where((l) => l.kind == DuelCardLinkKind.cardTarget),
           hasLength(1),
         );
@@ -993,5 +1067,4 @@ void main() {
       });
     });
   });
-
 }

@@ -8,7 +8,7 @@ import 'package:biz/card_image_loader.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:debug/duel_1_preview_page.dart';
 import 'package:debug/duel_3d_preview_page.dart';
-import 'package:deck_hub/deck_hub.dart';
+import 'package:deck_hub1/deck_hub.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:biz/service_loader.registrations.g.dart';
