@@ -48,17 +48,18 @@ class DeckZoneGrid extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text(
-            '$title（$total）',
-            style: TextStyle(
-              color: accent,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+        if (title.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              '$title（$total）',
+              style: TextStyle(
+                color: accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-        ),
         if (cards.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
@@ -177,13 +178,13 @@ class _RemoveButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 18,
-        height: 18,
+        width: 26,
+        height: 26,
         decoration: const BoxDecoration(
           color: Color(0xFFEF5350),
           shape: BoxShape.circle,
         ),
-        child: const Icon(Icons.close, size: 12, color: Colors.white),
+        child: const Icon(Icons.close, size: 16, color: Colors.white),
       ),
     );
   }

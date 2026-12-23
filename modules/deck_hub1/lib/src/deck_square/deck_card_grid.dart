@@ -11,10 +11,12 @@ class DeckCardGrid extends StatefulWidget {
     super.key,
     required this.cards,
     required this.rows,
+    this.cardHeight = 64,
     required this.onCardTap,
   });
   final List<DeckCard> cards;
   final int rows;
+  final double cardHeight;
   final void Function(int code) onCardTap;
 
   @override
@@ -35,7 +37,12 @@ class _DeckCardGridState extends State<DeckCardGrid> {
     final delta = event.scrollDelta.dx != 0
         ? event.scrollDelta.dx
         : event.scrollDelta.dy;
-    if (delta == 0 || _controller.position.maxScrollExtent <= 0) return;
+    final position = _controller.position;
+    if (delta == 0 ||
+        (delta < 0 && position.extentBefore == 0) ||
+        (delta > 0 && position.extentAfter == 0)) {
+      return;
+    }
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
       if (!_controller.hasClients) return;
       final position = _controller.position;
@@ -75,13 +82,14 @@ class _DeckCardGridState extends State<DeckCardGrid> {
               padding: const EdgeInsets.only(bottom: 10),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: widget.rows,
-                mainAxisExtent: 44,
+                mainAxisExtent: widget.cardHeight * 44 / 64,
                 mainAxisSpacing: 6,
                 crossAxisSpacing: 6,
               ),
               itemCount: widget.cards.length,
               itemBuilder: (context, index) => _DetailCard(
                 card: widget.cards[index],
+                height: widget.cardHeight,
                 onTap: widget.onCardTap,
               ),
             ),
@@ -91,7 +99,7 @@ class _DeckCardGridState extends State<DeckCardGrid> {
                 child: Text(
                   '（空）',
                   style: DeckCenterTheme.textStyle(
-                    8,
+                    12,
                     color: DeckCenterTheme.faint,
                   ),
                 ),
@@ -104,7 +112,12 @@ class _DeckCardGridState extends State<DeckCardGrid> {
 }
 
 class _DetailCard extends StatelessWidget {
-  const _DetailCard({required this.card, required this.onTap});
+  const _DetailCard({
+    required this.card,
+    required this.height,
+    required this.onTap,
+  });
+  final double height;
   final DeckCard card;
   final void Function(int code) onTap;
 
@@ -116,7 +129,11 @@ class _DetailCard extends StatelessWidget {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(1),
-          child: CardImage(code: card.code, width: 44, height: 64),
+          child: CardImage(
+            code: card.code,
+            width: height * 44 / 64,
+            height: height,
+          ),
         ),
         if (card.count > 1)
           Positioned(
@@ -128,7 +145,7 @@ class _DetailCard extends StatelessWidget {
               child: Text(
                 '×${card.count}',
                 style: DeckCenterTheme.textStyle(
-                  7,
+                  11,
                   color: DeckCenterTheme.cyan,
                   weight: FontWeight.w700,
                 ),

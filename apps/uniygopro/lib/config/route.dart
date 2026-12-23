@@ -17,7 +17,7 @@ import '../home/home_page.dart';
 import '../create_room/create_room_page.dart';
 import '../splash/splash_page.dart';
 import 'package:ygo_settings/ygo_settings.dart';
-import './e.dart';
+import 'package:deck_hub1/deck_hub.dart';
 
 /// 启动时恢复偏好（main.dart 初始化期调用）。
 Future<void> restore() async {

@@ -72,6 +72,7 @@ class CardDetailInspector extends StatelessWidget {
     this.width,
     this.maxCardWidth = 168,
     this.showHeader = true,
+    this.showCardImage = true,
   });
 
   /// 卡密兜底（[info] 为空时用于取卡图与标题）。
@@ -95,6 +96,9 @@ class CardDetailInspector extends StatelessWidget {
   final double maxCardWidth;
 
   final bool showHeader;
+
+  /// 横屏外部已并排展示卡图时，只显示可滚动的文本信息。
+  final bool showCardImage;
 
   @override
   Widget build(BuildContext context) {
@@ -138,8 +142,10 @@ class CardDetailInspector extends StatelessWidget {
                       letterSpacing: 0.5,
                     ),
                   ),
-                  SizedBox(height: style.sectionGap),
-                  Center(child: _buildCardImage(resolvedCode)),
+                  if (showCardImage) ...[
+                    SizedBox(height: style.sectionGap),
+                    Center(child: _buildCardImage(resolvedCode)),
+                  ],
                   if (card != null) ...[
                     SizedBox(height: style.sectionGap),
                     Wrap(

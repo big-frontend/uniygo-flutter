@@ -36,7 +36,11 @@ class CardDao {
     return CardInfo(
       code: row['id'] as int,
       alias: row['alias'] as int,
-      setcode: row['setcode'] as int,
+      setcode: switch (row['setcode']) {
+        BigInt value => value,
+        int value => BigInt.from(value),
+        _ => throw const FormatException('Invalid card setcode'),
+      },
       type: row['type'] as int,
       atk: row['atk'] as int,
       def: row['def'] as int,
@@ -218,7 +222,7 @@ class CardDao {
   Map<String, Object?> _cardToRow(CardInfo c) => {
     'id': c.code,
     'alias': c.alias,
-    'setcode': c.setcode,
+    'setcode': c.setcode.isValidInt ? c.setcode.toInt() : c.setcode.toString(),
     'type': c.type,
     'atk': c.atk,
     'def': c.def,
@@ -333,7 +337,7 @@ pkg.CardInfo toPackageCard(CardInfo c) {
     code: c.code,
     alias: c.alias,
     setcode: List.generate(
-      16,
+      4,
       (i) => c.setcodeAt(i),
     ).where((v) => v != 0).toList(),
     type: c.type,

@@ -120,100 +120,151 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailDialog> {
 
   Widget _buildDetail(MdPro3DeckInfo deck) {
     final stats = _computeStats(deck);
-    return Stack(
-      children: [
-        Positioned.fill(child: ColoredBox(color: DeckCenterTheme.background)),
-        _DetailHeader(
-          deck: deck,
-          liked: _liked,
-          copying: _copying,
-          onBack: () => Navigator.of(context).maybePop(),
-          onLike: widget._isLocal ? null : _like,
-          onExport: _exportYdk,
-          onSave: _copying ? null : _useDeck,
-        ),
-        Positioned(
-          left: 24,
-          top: 58,
-          width: 796,
-          height: 42,
-          child: Container(
-            key: const Key('deck-detail-stats'),
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: DeckCenterTheme.panelDecoration(),
-            child: Text(
-              '主卡组 ${deck.mainCount}   ·   额外 ${deck.extraCount}   ·   '
-              '副卡组 ${deck.sideCount}     怪兽 ${stats.monster}   '
-              '魔法 ${stats.spell}   陷阱 ${stats.trap}',
-              style: DeckCenterTheme.textStyle(8.5),
-            ),
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final layout = DeckLayout(bounds);
+        final compact = layout.short;
+        final width = bounds.maxWidth - layout.inset * 2;
+        final cardHeight = compact
+            ? 64.0
+            : layout.narrow
+            ? 80.0
+            : 96.0;
+        final gap = layout.gap;
+
+        Widget zone(
+          String id,
+          String title,
+          Color color,
+          List<DeckCard> cards,
+          int count, {
+          bool main = false,
+        }) {
+          final available = main || layout.narrow ? width : (width - gap) / 2;
+          final columns = math.max(
+            1,
+            ((available + 6) / (cardHeight * 44 / 64 + 6)).floor(),
+          );
+          final rows = (cards.length / columns).ceil().clamp(
+            main ? 2 : 1,
+            compact ? (main ? 2 : 1) : (main ? 4 : 2),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: compact ? 4 : 12),
+                child: Text(
+                  '$title  $count',
+                  style: DeckCenterTheme.textStyle(
+                    compact ? 13 : 16,
+                    color: color,
+                    weight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: rows * (cardHeight + 6) + 4,
+                child: DeckCardGrid(
+                  key: Key('deck-detail-$id-grid'),
+                  cards: cards,
+                  rows: rows,
+                  cardHeight: cardHeight,
+                  onCardTap: _showCardInfo,
+                ),
+              ),
+            ],
+          );
+        }
+
+        final extra = zone(
+          'extra',
+          '额外卡组',
+          DeckCenterTheme.body,
+          deck.extraDeck,
+          deck.extraCount,
+        );
+        final side = zone(
+          'side',
+          '副卡组',
+          DeckCenterTheme.gold,
+          deck.sideDeck,
+          deck.sideCount,
+        );
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            layout.inset,
+            compact ? 2 : 12,
+            layout.inset,
+            16,
           ),
-        ),
-        Positioned(
-          left: 24,
-          top: 118,
-          child: _ZoneTitle(
-            label: '主卡组 ${deck.mainCount}',
-            color: DeckCenterTheme.cyan,
-            size: 10,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _DetailHeader(
+                deck: deck,
+                liked: _liked,
+                copying: _copying,
+                onBack: () => Navigator.of(context).maybePop(),
+                onLike: widget._isLocal ? null : _like,
+                onExport: _exportYdk,
+                onSave: _copying ? null : _useDeck,
+              ),
+              SizedBox(height: compact ? 4 : 12),
+              Container(
+                key: const Key('deck-detail-stats'),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: compact ? 7 : 14,
+                ),
+                decoration: DeckCenterTheme.panelDecoration(),
+                child: Wrap(
+                  spacing: 20,
+                  runSpacing: 6,
+                  children: [
+                    for (final item in [
+                      ('怪兽', stats.monster, DeckCenterTheme.gold),
+                      ('魔法', stats.spell, DeckCenterTheme.cyan),
+                      ('陷阱', stats.trap, DeckCenterTheme.danger),
+                    ])
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.diamond_rounded, size: 12, color: item.$3),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${item.$1}  ${item.$2}',
+                            style: DeckCenterTheme.textStyle(13),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+              zone(
+                'main',
+                '主卡组',
+                DeckCenterTheme.cyan,
+                deck.mainDeck,
+                deck.mainCount,
+                main: true,
+              ),
+              if (layout.narrow) ...[
+                extra,
+                side,
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: extra),
+                    SizedBox(width: gap),
+                    Expanded(child: side),
+                  ],
+                ),
+            ],
           ),
-        ),
-        Positioned(
-          left: 24,
-          top: 132,
-          width: 796,
-          height: 144,
-          child: DeckCardGrid(
-            key: const Key('deck-detail-main-grid'),
-            cards: deck.mainDeck,
-            rows: 2,
-            onCardTap: _showCardInfo,
-          ),
-        ),
-        Positioned(
-          left: 24,
-          top: 280,
-          child: _ZoneTitle(
-            label: '额外卡组 ${deck.extraCount}',
-            color: const Color(0xFFB45AFF),
-            size: 9,
-          ),
-        ),
-        Positioned(
-          left: 24,
-          top: 298,
-          width: 382,
-          height: 74,
-          child: DeckCardGrid(
-            key: const Key('deck-detail-extra-grid'),
-            cards: deck.extraDeck,
-            rows: 1,
-            onCardTap: _showCardInfo,
-          ),
-        ),
-        Positioned(
-          left: 430,
-          top: 280,
-          child: _ZoneTitle(
-            label: '副卡组 ${deck.sideCount}',
-            color: DeckCenterTheme.gold,
-            size: 9,
-          ),
-        ),
-        Positioned(
-          left: 430,
-          top: 298,
-          width: 390,
-          height: 74,
-          child: DeckCardGrid(
-            key: const Key('deck-detail-side-grid'),
-            cards: deck.sideDeck,
-            rows: 1,
-            onCardTap: _showCardInfo,
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -359,164 +410,90 @@ class _DetailHeader extends StatelessWidget {
   final VoidCallback? onSave;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 48,
-    child: Stack(
-      children: [
-        Positioned(
-          left: 8,
-          top: 8,
-          width: 32,
-          height: 32,
-          child: IconButton(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final title = Row(
+        children: [
+          IconButton(
             key: const Key('deck-detail-back'),
             tooltip: '返回',
-            padding: EdgeInsets.zero,
-            iconSize: 14,
-            color: DeckCenterTheme.muted,
             onPressed: onBack,
-            icon: const Icon(Icons.arrow_back),
+            icon: const Icon(Icons.arrow_back_rounded),
           ),
-        ),
-        Positioned(
-          left: 48,
-          top: 9,
-          width: 180,
-          child: Text(
-            deck.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: DeckCenterTheme.textStyle(15, weight: FontWeight.w600),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  deck.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DeckCenterTheme.textStyle(18, weight: FontWeight.w700),
+                ),
+                Text(
+                  onLike == null ? '内置卡组 · 只读' : '贡献者  ${deck.contributor}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DeckCenterTheme.textStyle(
+                    12,
+                    color: DeckCenterTheme.muted,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        Positioned(
-          left: 48,
-          top: 33,
-          width: 180,
-          child: Text(
-            onLike == null ? '内置卡组 · 只读' : '贡献者  ${deck.contributor}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: DeckCenterTheme.textStyle(7.5, color: DeckCenterTheme.muted),
-          ),
-        ),
-        if (onLike != null)
-          Positioned(
-            left: 250,
-            top: 18,
-            child: Text(
-              '赞 ${deck.likeCount + (liked ? 1 : 0)}',
-              style: DeckCenterTheme.textStyle(
-                8,
-                color: DeckCenterTheme.danger,
+          if (onLike != null && deck.rank > 0)
+            Text(
+              '天梯 #${deck.rank}',
+              style: DeckCenterTheme.textStyle(12, color: DeckCenterTheme.gold),
+            ),
+        ],
+      );
+      final actions = Wrap(
+        spacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (onLike != null)
+            TextButton(
+              key: const Key('deck-detail-like'),
+              style: TextButton.styleFrom(
+                foregroundColor: DeckCenterTheme.danger,
+              ),
+              onPressed: liked ? null : onLike,
+              child: Text(
+                '${liked ? "已赞" : "赞"} ${deck.likeCount + (liked ? 1 : 0)}',
               ),
             ),
-          ),
-        if (onLike != null && deck.rank > 0)
-          Positioned(
-            left: 312,
-            top: 18,
-            child: Text(
-              '天梯 #${deck.rank}',
-              style: DeckCenterTheme.textStyle(8, color: DeckCenterTheme.gold),
-            ),
-          ),
-        if (onLike != null)
-          Positioned(
-            left: 544,
-            top: 10,
-            child: _HeaderButton(
-              key: const Key('deck-detail-like'),
-              width: 74,
-              label: liked ? '已点赞' : '点赞',
-              color: DeckCenterTheme.danger,
-              onPressed: liked ? null : onLike,
-            ),
-          ),
-        Positioned(
-          left: 626,
-          top: 10,
-          child: _HeaderButton(
+          TextButton(
             key: const Key('deck-detail-copy-ydk'),
-            width: 88,
-            label: '复制 YDK',
-            color: DeckCenterTheme.muted,
             onPressed: onExport,
+            child: const Text('复制 YDK'),
           ),
-        ),
-        Positioned(
-          left: 722,
-          top: 10,
-          child: _HeaderButton(
+          FilledButton(
             key: const Key('deck-detail-save-local'),
-            width: 104,
-            label: copying ? '保存中…' : '保存到本地',
-            color: DeckCenterTheme.background,
-            background: DeckCenterTheme.cyan,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
             onPressed: onSave,
+            child: Text(copying ? '保存中…' : '保存到本地'),
           ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({
-    super.key,
-    required this.width,
-    required this.label,
-    required this.color,
-    required this.onPressed,
-    this.background,
-  });
-
-  final double width;
-  final String label;
-  final Color color;
-  final Color? background;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    height: 28,
-    child: TextButton(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        padding: EdgeInsets.zero,
-        backgroundColor: background,
-        foregroundColor: color,
-        disabledForegroundColor: color.withValues(alpha: .55),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(2),
-          side: BorderSide(color: background ?? DeckCenterTheme.border),
-        ),
-        textStyle: DeckCenterTheme.textStyle(8, color: color),
-      ),
-      child: Text(label),
-    ),
-  );
-}
-
-class _ZoneTitle extends StatelessWidget {
-  const _ZoneTitle({
-    required this.label,
-    required this.color,
-    required this.size,
-  });
-  final String label;
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    label,
-    style: DeckCenterTheme.textStyle(
-      size,
-      color: color,
-      weight: FontWeight.w600,
-    ),
+        ],
+      );
+      if (bounds.maxWidth < 620 ||
+          MediaQuery.textScalerOf(context).scale(14) > 18) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [title, actions],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: title),
+          const SizedBox(width: 16),
+          actions,
+        ],
+      );
+    },
   );
 }
 
@@ -527,16 +504,22 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          message,
-          style: DeckCenterTheme.textStyle(10, color: DeckCenterTheme.body),
-        ),
-        const SizedBox(height: 8),
-        TextButton(onPressed: onRetry, child: const Text('重试')),
-      ],
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            message,
+            style: DeckCenterTheme.textStyle(14, color: DeckCenterTheme.body),
+          ),
+          const SizedBox(height: 8),
+          TextButton(onPressed: onRetry, child: const Text('重试')),
+          TextButton(
+            onPressed: () => Navigator.maybePop(context),
+            child: const Text('返回'),
+          ),
+        ],
+      ),
     ),
   );
 }

@@ -1,4 +1,5 @@
 import 'package:deck_hub1/src/deck_hub_page.dart';
+import 'package:deck_hub1/src/deck_theme.dart';
 import 'package:deck_hub1/src/widgets/deck_detail_page.dart';
 import 'package:deck_hub1/src/my_decks/my_decks_page.dart';
 import 'package:flutter/gestures.dart';
@@ -15,7 +16,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
   }
 
-  testWidgets('顶栏展示返回、标题、页签和新建按钮', (tester) async {
+  testWidgets('独立入口顶栏展示标识、标题、页签和新建按钮', (tester) async {
     await setLandscape(tester);
     var created = false;
     await tester.pumpWidget(
@@ -35,15 +36,15 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('deck-hub-header')), findsOneWidget);
-    expect(find.byKey(const ValueKey('deck-hub-back')), findsOneWidget);
-    expect(find.text('卡组中心'), findsNothing);
+    expect(find.byIcon(Icons.style_rounded), findsOneWidget);
+    expect(find.text('卡组中心'), findsOneWidget);
     expect(find.text('我的卡组'), findsOneWidget);
     expect(find.text('卡组市场'), findsOneWidget);
     expect(find.byTooltip('新建卡组'), findsOneWidget);
-    expect(find.text('新建卡组'), findsNothing);
+    expect(find.text('新建卡组'), findsOneWidget);
     expect(
       tester.getSize(find.byKey(const ValueKey('deck-hub-header'))).height,
-      45,
+      inInclusiveRange(48, 64),
     );
 
     await tester.tap(find.byKey(const ValueKey('new-deck-button')));
@@ -72,7 +73,7 @@ void main() {
     expect(find.text('my-body').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('自建卡组三行且内置卡组为横向三卡', (tester) async {
+  testWidgets('横屏网格支持按来源筛选及搜索', (tester) async {
     await setLandscape(tester);
     final decks = <DeckInfo>[
       DeckInfo(deckName: '青眼白龙'),
@@ -89,29 +90,37 @@ void main() {
             body: SizedBox(
               width: 844,
               height: 345,
-              child: MyDecksContent(decks: decks),
+              child: DeckDesignCanvas(child: MyDecksContent(decks: decks)),
             ),
           ),
         ),
       ),
     );
 
-    expect(find.text('自建卡组  3'), findsOneWidget);
-    expect(find.text('内置示例  3'), findsOneWidget);
-    expect(find.byKey(const ValueKey('user-deck-row')), findsNWidgets(3));
-    expect(find.byKey(const ValueKey('builtin-deck-card')), findsNWidgets(3));
+    expect(find.text('自建  3'), findsOneWidget);
+    expect(find.text('内置  3'), findsOneWidget);
+    final user = find.byKey(const ValueKey('user-deck-row'));
+    final samples = find.byKey(const ValueKey('builtin-deck-card'));
+    expect(user, findsNWidgets(3));
+    expect(samples, findsNWidgets(3));
     expect(
-      tester.getSize(find.byKey(const ValueKey('user-deck-row')).first),
-      const Size(796, 44),
+      tester.getTopLeft(user.first).dy,
+      tester.getTopLeft(samples.first).dy,
     );
     expect(
-      tester.getSize(find.byKey(const ValueKey('builtin-deck-card')).first),
-      const Size(252, 80),
+      tester.getTopLeft(samples.at(1)).dy,
+      greaterThan(tester.getTopLeft(user.first).dy),
     );
-    final list = tester.widget<ListView>(
-      find.byKey(const ValueKey('builtin-decks-list')),
+    await tester.tap(find.text('内置  3'));
+    await tester.pump();
+    expect(user, findsNothing);
+    await tester.enterText(
+      find.byKey(const Key('local-deck-search')),
+      'sample b',
     );
-    expect(list.scrollDirection, Axis.horizontal);
+    await tester.pump();
+    expect(samples, findsOneWidget);
+    expect(find.text('Sample B'), findsOneWidget);
   });
 
   testWidgets('无卡组时展示空态和导入入口', (tester) async {
@@ -128,14 +137,13 @@ void main() {
 
     expect(find.byKey(const ValueKey('empty-decks')), findsOneWidget);
     expect(find.text('暂无卡组'), findsOneWidget);
-    expect(find.text('点击右下角新建卡组，或导入 YDK'), findsOneWidget);
     expect(find.byKey(const ValueKey('empty-import-ydk')), findsOneWidget);
   });
 
-  testWidgets('内置卡组横向列表支持滚轮横向滚动与鼠标拖动', (tester) async {
+  testWidgets('卡组网格支持滚轮与鼠标拖动', (tester) async {
     await setLandscape(tester);
     final decks = <DeckInfo>[
-      for (var i = 0; i < 8; i++)
+      for (var i = 0; i < 20; i++)
         DeckInfo(deckName: 'Sample $i', isBuiltin: true),
     ];
     await tester.pumpWidget(
@@ -145,22 +153,22 @@ void main() {
             body: SizedBox(
               width: 844,
               height: 345,
-              child: MyDecksContent(decks: decks),
+              child: DeckDesignCanvas(child: MyDecksContent(decks: decks)),
             ),
           ),
         ),
       ),
     );
 
-    final list = find.byKey(const ValueKey('builtin-decks-list'));
+    final list = find.byType(CustomScrollView);
     final scrollable = tester.state<ScrollableState>(
-      find.descendant(of: list, matching: find.byType(Scrollable)),
+      find.descendant(of: list, matching: find.byType(Scrollable)).first,
     );
     expect(scrollable.position.maxScrollExtent, greaterThan(0));
 
     await tester.drag(
       list,
-      const Offset(-200, 0),
+      const Offset(0, -200),
       kind: PointerDeviceKind.mouse,
     );
     await tester.pumpAndSettle();
@@ -177,6 +185,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(scrollable.position.pixels, scrollable.position.maxScrollExtent);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('从窄屏拉到桌面并折回时，导航、网格与搜索随可用宽度变化', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final decks = List.generate(
+      30,
+      (i) => DeckInfo(deckName: 'Deck $i', isBuiltin: true),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeckHubPage(
+          myDecksPage: MyDecksContent(decks: decks, onImport: _noop),
+          marketPage: const Text('market-body'),
+        ),
+      ),
+    );
+    await tester.enterText(find.byKey(const Key('local-deck-search')), 'Deck');
+    for (final size in [
+      const Size(320, 640),
+      const Size(390, 844),
+      const Size(600, 800),
+      const Size(768, 1024),
+      const Size(844, 390),
+      const Size(1100, 700),
+      const Size(1440, 900),
+      const Size(360, 740),
+    ]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(find.text('Deck'), findsOneWidget);
+      expect(
+        find.byKey(const Key('deck-hub-rail')),
+        size.width >= 1100 ? findsOneWidget : findsNothing,
+      );
+      final tiles = find.byKey(const Key('builtin-deck-card'));
+      final first = tester.getRect(tiles.first);
+      expect(first.width, inInclusiveRange(150, 320));
+      if (size.width == 390) {
+        expect(tester.getTopLeft(tiles.at(1)).dy, first.top);
+        expect(tester.getTopLeft(tiles.at(2)).dy, greaterThan(first.top));
+      }
+      if (size.width == 1440) {
+        expect(tester.getTopLeft(tiles.at(4)).dy, first.top);
+      }
+    }
   });
 
   test('内置详情保留三区卡表和数量', () {
@@ -210,14 +264,14 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('复制为自建卡组'));
+    await tester.tap(find.byTooltip('复制为自建卡组'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.byType(DeckDetailDialog), findsNothing);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('内置英雄'));
+    await tester.tap(find.byKey(const Key('builtin-deck-card')));
     await tester.pumpAndSettle();
     expect(find.byType(DeckDetailDialog), findsOneWidget);
     expect(find.text('内置卡组 · 只读'), findsOneWidget);

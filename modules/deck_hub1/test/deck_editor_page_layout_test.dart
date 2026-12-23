@@ -1,44 +1,156 @@
 import 'package:deck_hub1/src/editor/deck_editor_page.dart';
+import 'package:deck_hub1/src/editor/editor_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resource_data/card_info.dart';
+import 'package:deck_hub1/src/editor/editor_rules.dart';
+
+class _OfflineEditor extends EditorController {
+  @override
+  Future<void> loadBanlists([int? environment]) async {}
+
+  @override
+  Future<void> search(String keyword) async {
+    state = state.copyWith(
+      searchResults: const [CardInfo(code: 123, type: 1, name: '测试怪兽')],
+    );
+  }
+}
 
 void main() {
-  testWidgets('deck editor uses the Ardot 844x390 three-column geometry', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(844, 390));
+  testWidgets('编辑器在窄窗口切换面板、平板双栏、桌面三栏，跨断点保留搜索和焦点', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
-
+    await tester.binding.setSurfaceSize(const Size(320, 640));
     await tester.pumpWidget(
-      const MaterialApp(
-        home: SizedBox(
-          width: 844,
-          height: 390,
-          child: DeckEditorCanvasLayout(
-            header: SizedBox.expand(),
-            pool: SizedBox.expand(),
-            deck: SizedBox.expand(),
-            detail: SizedBox.expand(),
-          ),
-        ),
+      ProviderScope(
+        overrides: [editorControllerProvider.overrideWith(_OfflineEditor.new)],
+        child: const MaterialApp(home: DeckEditorPage()),
       ),
     );
-
-    final header = find.byKey(const Key('deck-editor-header'));
+    await tester.pumpAndSettle();
     final pool = find.byKey(const Key('deck-editor-pool'));
     final deck = find.byKey(const Key('deck-editor-deck'));
     final detail = find.byKey(const Key('deck-editor-detail'));
+    final search = find.byKey(const Key('deck-editor-search'));
+    expect(pool, findsOneWidget);
+    expect(deck, findsNothing);
+    await tester.enterText(search, '测试');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('inspect-pool-123')));
+    await tester.pumpAndSettle();
+    expect(detail, findsOneWidget);
+    expect(find.text('测试怪兽'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('editor-pane-1')));
+    await tester.pumpAndSettle();
+    expect(deck, findsOneWidget);
+    for (final size in [
+      const Size(568, 320),
+      const Size(640, 360),
+      const Size(680, 750),
+      const Size(844, 390),
+      const Size(1024, 768),
+      const Size(1060, 600),
+      const Size(1440, 900),
+    ]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('测试'), findsOneWidget);
+      expect(tester.getTopRight(pool).dx, lessThan(tester.getTopLeft(deck).dx));
+      if (size.width < 1060) {
+        expect(detail, findsNothing);
+      } else {
+        expect(
+          tester.getTopRight(deck).dx,
+          lessThan(tester.getTopLeft(detail).dx),
+        );
+        expect(find.text('测试怪兽'), findsOneWidget);
+      }
+    }
+  });
 
-    expect(tester.getTopLeft(header), Offset.zero);
-    expect(tester.getSize(header), const Size(844, 45));
-    expect(tester.getTopLeft(pool), const Offset(16, 56));
-    expect(tester.getSize(pool), const Size(300, 318));
-    expect(tester.getTopLeft(deck), const Offset(328, 56));
-    expect(tester.getSize(deck), const Size(306, 318));
-    expect(tester.getTopLeft(detail), const Offset(646, 56));
-    expect(tester.getSize(detail), const Size(182, 318));
+  testWidgets('横屏加减卡、切换副卡组和撤销重做不丢失搜索与名称', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(844, 390);
+    addTearDown(tester.view.reset);
+    final controller = _OfflineEditor();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [editorControllerProvider.overrideWith(() => controller)],
+        child: const MaterialApp(home: DeckEditorPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(String id) async {
+      final target = find.byKey(Key(id));
+      expect(target.hitTestable(), findsOneWidget, reason: id);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
 
-    expect(tester.getTopLeft(deck).dx - tester.getTopRight(pool).dx, 12);
-    expect(tester.getTopLeft(detail).dx - tester.getTopRight(deck).dx, 12);
+    await tester.enterText(find.byKey(const Key('deck-editor-search')), '怪兽');
+    await tap('editor-add-123');
+    await tap('editor-add-123');
+    expect(find.text('2/60'), findsOneWidget);
+    await tap('deck-editor-zone-side');
+    await tap('editor-add-123');
+    expect(find.text('1/15'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('deck-editor-header')),
+        matching: find.byType(TextField),
+      ),
+      '新构筑',
+    );
+    await tap('deck-editor-undo');
+    expect(find.text('副卡组为空'), findsOneWidget);
+    await tap('deck-editor-redo');
+    await tap('inspect-deck-123');
+    expect(find.text('移出副卡组'), findsOneWidget);
+    await tap('deck-editor-detail-action');
+    await tap('editor-pane-1');
+    expect(find.text('副卡组为空'), findsOneWidget);
+    expect(find.text('怪兽'), findsWidgets);
+    expect(find.text('新构筑'), findsOneWidget);
+    await tap('deck-editor-undo');
+    await tap('editor-remove-123');
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const Key('deck-editor-redo')))
+          .onPressed,
+      isNull,
+    );
+    await tap('deck-editor-validation');
+    expect(find.text('规则与校验'), findsOneWidget);
+    expect(find.text('主卡组不足 40 张（当前 2 张）'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭'));
+    await tester.pumpAndSettle();
+    await tap('deck-editor-zone-main');
+    await tap('inspect-pool-123');
+    expect(find.text('加入主卡组'), findsOneWidget);
+    await tap('deck-editor-detail-action');
+    expect(find.text('3/60'), findsOneWidget);
+  });
+
+  test('失败的加卡不写入历史，切换卡组清空历史', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final editor = container.read(editorControllerProvider.notifier);
+    const info = CardInfo(code: 123, type: 1, name: '怪兽');
+    editor.newDeck();
+    expect(editor.addCardTo(info, DeckZone.extra), AddCardResult.wrongZone);
+    expect(editor.undo(), isNull);
+    expect(container.read(editorControllerProvider).dirty, isFalse);
+    for (int i = 0; i < 3; i++) {
+      editor.addCard(info);
+    }
+    expect(editor.addCard(info), AddCardResult.copyLimitExceeded);
+    expect(editor.undo(), DeckZone.main);
+    expect(container.read(editorControllerProvider).deck.countOf(123), 2);
+    editor.newDeck();
+    expect(editor.undo(), isNull);
+    expect(editor.redo(), isNull);
   });
 }

@@ -1,91 +1,65 @@
-/// 纯逻辑单元测试（模型 / 配置 / 仓库 / 服务），无需 App 启动。
-///
-/// 放在 integration_test 下以复用同一套覆盖率采集流程；
-/// 这些用例确定、无网络、无 UI，是覆盖率的主要来源之一。
+/// 卡组持久化数据和等待室回传契约，均不需要网络。
 library;
 
+import 'package:deck_hub1/deck_hub.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:deck_hub2/deck_hub.dart';
-import 'package:resource_data/card_info.dart' as pkg;
-
-pkg.CardInfo _card(int code, {String name = '', int type = 0x1}) =>
-    pkg.CardInfo(code: code, type: type, name: name);
+import 'package:resource_data/deck_info.dart';
 
 void main() {
-  group('CardFilter', () {
-    test('默认筛选判定与 copyWith 清除', () {
-      const filter = CardFilter();
-      expect(filter.isDefault, isTrue);
-      const withEnv = CardFilter(env: 1);
-      expect(withEnv.isDefault, isFalse);
-      final cleared = withEnv.copyWith(clearEnv: true);
-      expect(cleared.env, isNull);
-      expect(cleared.isDefault, isTrue);
-      final overridden = withEnv.copyWith(attribute: 0x1);
-      expect(overridden.attribute, 0x1);
-      expect(overridden.env, 1);
-    });
+  test('卡表序列化保留各区数量和内置标记', () {
+    final deck = DeckInfo(
+      deckName: '卡组A',
+      isBuiltin: true,
+      mainDeck: const [DeckCard(code: 1, count: 2), DeckCard(code: 2)],
+      extraDeck: const [DeckCard(code: 3, count: 3)],
+      sideDeck: const [DeckCard(code: 4)],
+    );
+    final restored = DeckInfo.fromJson(deck.toJson());
+    expect(restored.deckName, '卡组A');
+    expect(restored.mainCount, 3);
+    expect(restored.extraCount, 3);
+    expect(restored.sideCount, 1);
+    expect(restored.totalCount, 7);
+    expect(restored.isBuiltin, isTrue);
+    expect(restored.toJson(), deck.toJson());
   });
 
-  group('DeckMeta', () {
-    test('toJson/fromJson 往返', () {
-      final meta = DeckMeta(
-        deckName: '卡组A',
-        mainCount: 40,
-        extraCount: 3,
-        sideCount: 5,
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(1234567),
-        isBuiltin: true,
-      );
-      final restored = DeckMeta.fromJson(meta.toJson());
-      expect(restored.deckName, '卡组A');
-      expect(restored.mainCount, 40);
-      expect(restored.extraCount, 3);
-      expect(restored.sideCount, 5);
-      expect(restored.isBuiltin, isTrue);
-      expect(
-        restored.updatedAt?.millisecondsSinceEpoch,
-        meta.updatedAt?.millisecondsSinceEpoch,
-      );
-    });
-
-    test('fromJson 缺省字段', () {
-      final meta = DeckMeta.fromJson({'deckName': 'B'});
-      expect(meta.mainCount, 0);
-      expect(meta.isBuiltin, isFalse);
-      expect(meta.updatedAt, isNull);
-    });
-
-    test('copyWith', () {
-      const meta = DeckMeta(deckName: 'A', mainCount: 1);
-      final next = meta.copyWith(mainCount: 60);
-      expect(next.mainCount, 60);
-      expect(next.deckName, 'A');
-    });
+  test('从缺省字段恢复并复制，不改动原卡组', () {
+    final original = DeckInfo.fromJson({'deckName': 'A'});
+    expect(original.totalCount, 0);
+    expect(original.isBuiltin, isFalse);
+    final copy = original.copyWith(deckName: 'B');
+    expect(copy.deckName, 'B');
+    expect(original.deckName, 'A');
   });
 
-  group('EditingDeck', () {
-    test('数量统计 / clear / reset / toMeta', () {
-      final deck = EditingDeck(
-        deckName: 'D',
-        main: [_card(1), _card(2)],
-        extra: [_card(3)],
-        side: [_card(4), _card(5), _card(6)],
-      );
-      expect(deck.mainCount, 2);
-      expect(deck.extraCount, 1);
-      expect(deck.sideCount, 3);
-      expect(deck.totalCount, 6);
-      expect(deck.toMeta().mainCount, 2);
+  test('重复卡合并计数，不跨分区合并', () {
+    final deck = DeckInfo.fromJson({
+      'deckName': 'A',
+      'main': [
+        {'code': 7},
+        {'code': 7},
+      ],
+      'side': [
+        {'code': 7},
+      ],
+    });
+    expect(deck.mainDeck.single.count, 2);
+    expect(deck.sideDeck.single.count, 1);
+  });
 
-      deck.clear();
-      expect(deck.totalCount, 0);
-      expect(deck.isDirty, isTrue);
-
-      deck.reset('R', [_card(7)], [], []);
-      expect(deck.deckName, 'R');
-      expect(deck.mainCount, 1);
-      expect(deck.isDirty, isFalse);
+  test('等待室参数与保存结果透传', () {
+    final args = {
+      'noCheckDeck': false,
+      'lfTableHash': 42,
+      'lockDeckSelection': true,
+      'lockDeckName': true,
+      'initialDeckName': '卡组A',
+    };
+    expect(createDeckEditorPage(args).args, args);
+    expect(buildDeckEditorSaveResult(saved: true, validationErrors: ['卡组未满']), {
+      'saved': true,
+      'validationErrors': ['卡组未满'],
     });
   });
 }

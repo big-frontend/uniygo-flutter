@@ -34,7 +34,6 @@ workspace:
   - packages/biz
   - apps/debug
   - apps/uniygopro
-  - modules/deck_hub2
   - modules/deck_hub1
   - apps/duelarena
   - apps/holoduel

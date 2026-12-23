@@ -1,4 +1,5 @@
 import 'package:biz/service_singleton.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:biz/ygo_data_service.dart';
 import 'package:resource_data/env_config.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -22,6 +23,7 @@ class EditorState {
     this.banlistErrors = const [],
     this.searchResults = const [],
     this.searching = false,
+    this.searchFailed = false,
     this.lastAddResult,
     this.dirty = false,
     this.environment = 0,
@@ -37,6 +39,7 @@ class EditorState {
   final List<String> banlistErrors;
   final List<CardInfo> searchResults;
   final bool searching;
+  final bool searchFailed;
   final AddCardResult? lastAddResult;
   final bool dirty;
 
@@ -66,6 +69,7 @@ class EditorState {
     List<String>? banlistErrors,
     List<CardInfo>? searchResults,
     bool? searching,
+    bool? searchFailed,
     AddCardResult? lastAddResult,
     bool? dirty,
     int? environment,
@@ -81,6 +85,7 @@ class EditorState {
       banlistErrors: banlistErrors ?? this.banlistErrors,
       searchResults: searchResults ?? this.searchResults,
       searching: searching ?? this.searching,
+      searchFailed: searchFailed ?? this.searchFailed,
       lastAddResult: lastAddResult,
       dirty: dirty ?? this.dirty,
       environment: environment ?? this.environment,
@@ -103,13 +108,47 @@ class EditorController extends _$EditorController {
 
   YgoDataService get _data => ServiceSingleton.instance.dataService;
 
+  // 仅记录卡片增减，回退操作不影响名称、查询和禁限环境。
+  final _past = <(DeckZone, DeckEditState)>[];
+  final _future = <(DeckZone, DeckEditState)>[];
+  bool hasHistory({required bool redo}) => (redo ? _future : _past).isNotEmpty;
+
+  void _resetHistory() {
+    _past.clear();
+    _future.clear();
+  }
+
+  void _record(DeckZone zone, DeckEditState before) {
+    _future.clear();
+    if (_past.length >= 100) _past.removeAt(0);
+    _past.add((zone, before));
+  }
+
+  DeckZone? undo() => _restore(_past, _future);
+  DeckZone? redo() => _restore(_future, _past);
+
+  DeckZone? _restore(
+    List<(DeckZone, DeckEditState)> from,
+    List<(DeckZone, DeckEditState)> to,
+  ) {
+    if (from.isEmpty) return null;
+    final (zone, deck) = from.removeLast();
+    to.add((zone, state.deck.copy()));
+    deck.name = state.deck.name;
+    state = state.copyWith(deck: deck, dirty: true);
+    _revalidate();
+    return zone;
+  }
+
   /// 新建空白卡组。
   void newDeck() {
+    _resetHistory();
     state = EditorState(deck: DeckEditState());
   }
 
   /// 载入既有卡组。
   void loadDeck(DeckInfo deck) {
+    _resetHistory();
     state = EditorState(deck: DeckEditState.fromDeckInfo(deck));
     _revalidate();
     // 预热卡信息缓存（异步），完成后再次 _revalidate 刷新禁限校验与角标。
@@ -131,15 +170,22 @@ class EditorController extends _$EditorController {
   }
 
   AddCardResult addCardTo(CardInfo info, DeckZone zone) {
+    final before = state.deck.copy();
     final result = tryAddCard(state.deck, info, zone);
-    state = state.copyWith(lastAddResult: result, dirty: true);
+    if (result == AddCardResult.ok) _record(zone, before);
+    state = state.copyWith(
+      lastAddResult: result,
+      dirty: state.dirty || result == AddCardResult.ok,
+    );
     if (result == AddCardResult.ok) _revalidate();
     return result;
   }
 
   bool removeCard(int code, DeckZone zone) {
+    final before = state.deck.copy();
     final removed = tryRemoveCard(state.deck, code, zone);
     if (removed) {
+      _record(zone, before);
       state = state.copyWith(dirty: true);
       _revalidate();
     }
@@ -152,87 +198,30 @@ class EditorController extends _$EditorController {
     await _runSearch();
   }
 
-  /// 切换大类（怪兽/额外卡/魔法/陷阱）。
-  Future<void> toggleCategory(CardCategory category) async {
-    final f = state.filter;
-    final next = f.copyWith(
-      monster: category == CardCategory.monster ? !f.monster : f.monster,
-      extra: category == CardCategory.extra ? !f.extra : f.extra,
-      spell: category == CardCategory.spell ? !f.spell : f.spell,
-      trap: category == CardCategory.trap ? !f.trap : f.trap,
-    );
-    state = state.copyWith(filter: next);
+  Future<void> toggleCategory(CardCategory category) =>
+      applyFilter(state.filter.toggleCategory(category));
+
+  /// 一次提交整个筛选草稿，保留现有搜索词、环境与禁限表。
+  Future<void> applyFilter(CardSearchFilter filter) async {
+    state = state.copyWith(filter: filter);
     await _runSearch();
   }
 
-  /// 切换怪兽属性。
-  Future<void> toggleMonsterAttribute(int value) async {
-    state = state.copyWith(
-      filter: state.filter.copyWith(
-        attributes: _toggle(state.filter.attributes, value),
-      ),
-    );
-    await _runSearch();
-  }
-
-  /// 切换怪兽种族。
-  Future<void> toggleMonsterRace(int value) async {
-    state = state.copyWith(
-      filter: state.filter.copyWith(races: _toggle(state.filter.races, value)),
-    );
-    await _runSearch();
-  }
-
-  /// 切换额外卡种类（融合/同调/超量/连接）。
-  Future<void> toggleExtraType(int value) async {
-    state = state.copyWith(
-      filter: state.filter.copyWith(
-        extraTypes: _toggle(state.filter.extraTypes, value),
-      ),
-    );
-    await _runSearch();
-  }
-
-  /// 切换魔法子类。
-  Future<void> toggleSpellType(int value) async {
-    state = state.copyWith(
-      filter: state.filter.copyWith(
-        spellTypes: _toggle(state.filter.spellTypes, value),
-      ),
-    );
-    await _runSearch();
-  }
-
-  /// 切换陷阱子类。
-  Future<void> toggleTrapType(int value) async {
-    state = state.copyWith(
-      filter: state.filter.copyWith(
-        trapTypes: _toggle(state.filter.trapTypes, value),
-      ),
-    );
-    await _runSearch();
-  }
-
-  /// 重置为默认筛选（仅选中怪兽）并重新搜索。
-  Future<void> clearFilters() async {
-    state = state.copyWith(filter: CardSearchFilter.defaults);
-    await _runSearch();
-  }
-
-  Set<int> _toggle(Set<int> set, int value) {
-    final next = Set<int>.from(set);
-    if (!next.add(value)) next.remove(value);
-    return next;
-  }
+  int _searchSequence = 0;
 
   Future<void> _runSearch() async {
+    final request = ++_searchSequence;
     final q = state.query;
     final filter = state.filter;
     if (q.isEmpty && filter.isEmpty) {
-      state = state.copyWith(searchResults: const [], searching: false);
+      state = state.copyWith(
+        searchResults: const [],
+        searching: false,
+        searchFailed: false,
+      );
       return;
     }
-    state = state.copyWith(searching: true);
+    state = state.copyWith(searching: true, searchFailed: false);
     try {
       final broadMask = filter.broadTypeMask;
       final results = await _data.searchCombined(
@@ -240,12 +229,19 @@ class EditorController extends _$EditorController {
         cardType: broadMask == 0 ? null : broadMask,
         maxResults: 100000,
       );
+      if (!ref.mounted || request != _searchSequence) return;
       final filtered = filter.isEmpty
           ? results
           : results.where(filter.matches).toList();
       state = state.copyWith(searchResults: filtered, searching: false);
-    } catch (_) {
-      state = state.copyWith(searchResults: const [], searching: false);
+    } catch (error) {
+      if (!ref.mounted || request != _searchSequence) return;
+      debugPrint('[DeckEditor] 卡池查询失败：$error');
+      state = state.copyWith(
+        searchResults: const [],
+        searching: false,
+        searchFailed: true,
+      );
     }
   }
 
@@ -257,7 +253,7 @@ class EditorController extends _$EditorController {
   }
 
   /// 当前选中的禁限卡表（未选中或未加载时返回 null）。
-  LfTable? get selectedBanlist {
+  LfTable? resolveBanlist() {
     final hash = state.selectedBanlistHash;
     if (hash == null) return null;
     for (final t in state.availableBanlists) {
@@ -273,7 +269,7 @@ class EditorController extends _$EditorController {
 
   /// 查询某卡的禁限状态文本（禁止/限制/准限制）；无限制返回 null。
   String? banlistStatusOf(int code) {
-    final table = selectedBanlist;
+    final table = resolveBanlist();
     if (table == null) return null;
     final status = table.getLimitText(code);
     return status == '无限制' ? null : status;
@@ -337,7 +333,7 @@ class EditorController extends _$EditorController {
 
   void _revalidate() {
     final errors = structuralErrors(state.deck);
-    final table = selectedBanlist;
+    final table = resolveBanlist();
     var banlistErrors = const <String>[];
     if (table != null && _allCardsLoaded) {
       banlistErrors = _banlistErrorsFor(state.deck, table);

@@ -16,8 +16,8 @@ class _FakeSquareController extends SquareController {
   _FakeSquareController(this.initial);
 
   final SquareState initial;
-  String? submittedKeyword;
-  SquareSort? submittedSort;
+  String? _submittedKeyword;
+  SquareSort? _submittedSort;
   int _refreshCalls = 0;
 
   @override
@@ -26,8 +26,8 @@ class _FakeSquareController extends SquareController {
   @override
   Future<void> refresh({String? keyword, SquareSort? sort}) async {
     _refreshCalls++;
-    submittedKeyword = keyword;
-    submittedSort = sort;
+    _submittedKeyword = keyword;
+    _submittedSort = sort;
   }
 
   @override
@@ -176,7 +176,7 @@ void main() {
     }
   });
 
-  testWidgets('卡组市场按设计展示 4×2 卡片并保留搜索排序交互', (tester) async {
+  testWidgets('卡组市场横屏每行展示四张卡组并保留搜索排序交互', (tester) async {
     await tester.binding.setSurfaceSize(const Size(844, 346));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -203,7 +203,7 @@ void main() {
 
     expect(find.byKey(const Key('deck-square-search')), findsOneWidget);
     expect(find.byKey(const Key('deck-square-grid')), findsOneWidget);
-    expect(find.text('共 8 副卡组 · 下拉刷新 / 滚动加载更多'), findsOneWidget);
+    expect(find.text('共 8 副'), findsOneWidget);
 
     final firstRowY = tester
         .getTopLeft(find.byKey(const Key('deck-square-card-deck-0')))
@@ -223,11 +223,11 @@ void main() {
     await tester.enterText(find.byKey(const Key('deck-square-search')), ' 青眼 ');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
-    expect(controller.submittedKeyword, '青眼');
+    expect(controller._submittedKeyword, '青眼');
 
     await tester.tap(find.byKey(const Key('deck-square-sort-like')));
     await tester.pump();
-    expect(controller.submittedSort, SquareSort.like);
+    expect(controller._submittedSort, SquareSort.like);
   });
 
   testWidgets('卡组详情使用独立画布并展示完整操作与三区网格', (tester) async {
@@ -262,6 +262,41 @@ void main() {
     expect(find.byKey(const Key('deck-detail-main-grid')), findsOneWidget);
     expect(find.byKey(const Key('deck-detail-extra-grid')), findsOneWidget);
     expect(find.byKey(const Key('deck-detail-side-grid')), findsOneWidget);
+  });
+
+  testWidgets('窄屏详情上下排列，展开后两区并排', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: DeckDetailDialog(
+            deckId: 'long',
+            initialDeck: MdPro3DeckInfo(
+              deckId: 'long',
+              name: '超长标题用于验证窄屏的标题栏与操作区域不会互相覆盖',
+              contributor: '测试贡献者',
+              rank: 100,
+            ),
+          ),
+        ),
+      ),
+    );
+    final extra = find.byKey(const Key('deck-detail-extra-grid'));
+    final side = find.byKey(const Key('deck-detail-side-grid'));
+    expect(
+      tester.getTopLeft(side).dy,
+      greaterThan(tester.getBottomLeft(extra).dy),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(const Size(1024, 768));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(side).dy, tester.getTopLeft(extra).dy);
+    expect(
+      tester.getTopLeft(side).dx,
+      greaterThan(tester.getTopRight(extra).dx),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('堆叠封面按 1 至 4 展示不同卡图，兼容单封面和空封面', (tester) async {

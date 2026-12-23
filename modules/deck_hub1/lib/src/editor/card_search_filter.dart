@@ -66,6 +66,32 @@ class CardSearchFilter {
       spellTypes.isEmpty &&
       trapTypes.isEmpty;
 
+  int get conditionCount =>
+      attributes.length +
+      races.length +
+      extraTypes.length +
+      spellTypes.length +
+      trapTypes.length;
+
+  bool includes(CardCategory category) => switch (category) {
+    CardCategory.monster => monster,
+    CardCategory.extra => extra,
+    CardCategory.spell => spell,
+    CardCategory.trap => trap,
+  };
+
+  // 关闭大类时移除对应条件，避免留下界面上不可见的限制。
+  CardSearchFilter toggleCategory(CardCategory category) => switch (category) {
+    CardCategory.monster => copyWith(
+      monster: !monster,
+      attributes: const {},
+      races: const {},
+    ),
+    CardCategory.extra => copyWith(extra: !extra, extraTypes: const {}),
+    CardCategory.spell => copyWith(spell: !spell, spellTypes: const {}),
+    CardCategory.trap => copyWith(trap: !trap, trapTypes: const {}),
+  };
+
   /// 各大类的粗粒度 type 掩码（用于 SQL 侧预筛，OR 语义）。
   int get broadTypeMask {
     var mask = 0;

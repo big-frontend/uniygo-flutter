@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../config/route.dart';
-import '../ui/duel_canvas.dart';
+import 'package:ygo_settings/theme/duel_canvas.dart';
 import 'package:ygo_settings/theme/duel_theme.dart';
 
 /// 展示用版本号（与设计稿一致；发布构建可改为读 package info）。

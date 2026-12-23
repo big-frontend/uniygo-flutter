@@ -15,7 +15,7 @@ import 'package:go_router/go_router.dart';
 
 import '../config/route.dart';
 import '../config/servers.dart';
-import '../ui/duel_canvas.dart';
+import 'package:ygo_settings/theme/duel_canvas.dart';
 import 'package:ygo_settings/theme/duel_controls.dart';
 import 'package:ygo_settings/theme/duel_sound.dart';
 import 'package:ygo_settings/theme/duel_theme.dart';

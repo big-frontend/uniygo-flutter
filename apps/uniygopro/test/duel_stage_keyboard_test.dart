@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uniygopro/ui/duel_canvas.dart';
+import 'package:ygo_settings/theme/duel_canvas.dart';
 
 void main() {
   const design = Size(1280, 800);

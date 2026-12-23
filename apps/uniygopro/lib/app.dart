@@ -7,20 +7,15 @@ import 'package:biz/service_providers.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:biz/settings/system_ui.dart';
 import 'package:biz/util/orientation_lock.dart';
-import 'package:deck_hub2/deck_hub.dart' show DeckEditorStore;
 import 'package:duel_room1/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_portal/flutter_portal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uniygopro/config/route.dart';
 
-/// 全局统一等比缩放的基准设计分辨率（逻辑像素）。
-///
-/// 整棵 widget 树（含 Portal 弹层、Navigator 路由、Flame 场地）都按这个
-/// 尺寸布局，再由 [_ScaledApp] 的 FittedBox 等比缩放到实际窗口。这是唯一
-/// 的屏幕适配入口（hudScale / compact / ScreenUtilInit 均已移除）。
+/// 使用固定画布的页面沿用原设计分辨率。卡组页面直接使用窗口约束。
 const Size kAppDesignSize = Size(1280, 800);
 
 class App extends StatefulWidget {
@@ -102,47 +97,42 @@ class _AppState extends State<App> {
     }
     return UncontrolledProviderScope(
       container: duelRoomServiceContainer,
-      child: MultiProvider(
-        providers: [ChangeNotifierProvider(create: (_) => DeckEditorStore())],
-        child: _SystemUiKeeper(
-          child: _ScaledApp(
-            child: Portal(
-              child: MaterialApp.router(
-                // 在 Navigator 之上（WidgetsApp 的 MediaQuery 之下）覆盖 MediaQuery：
-                // 让依赖 MediaQuery.size 的页面读到设计分辨率，而不是实际窗口。
-                builder: (context, child) => _DesignMediaQuery(child: child!),
-                title: 'uniygopro',
-                localizationsDelegates: [
-                  AppLocalizations.delegate, // Add this line
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
-                supportedLocales: [
-                  Locale('en'), // English
-                  Locale('es'), // Spanish
-                ],
-                debugShowCheckedModeBanner: false,
-                theme: ThemeData(
-                  colorScheme: ColorScheme.fromSeed(seedColor: Colors.blueGrey),
-                  useMaterial3: true,
-                ),
-                darkTheme: ThemeData(
-                  brightness: Brightness.dark,
-                  colorScheme: ColorScheme.dark(
-                    primary: const Color(0xFF546E7A),
-                    secondary: const Color(0xFFFFB300),
-                    surface: const Color(0xFF2A3A4A),
-                    onSurface: Colors.white,
-                  ),
-                  scaffoldBackgroundColor: const Color(0xFF1E2A38),
-                  cardColor: const Color(0xFF2A3A4A),
-                  dividerColor: const Color(0xFF455A64),
-                  useMaterial3: true,
-                ),
-                themeMode: ThemeMode.dark,
-                routerConfig: router,
+      child: _SystemUiKeeper(
+        child: AppViewport(
+          router: router,
+          child: Portal(
+            child: MaterialApp.router(
+              title: 'uniygopro',
+              localizationsDelegates: [
+                AppLocalizations.delegate, // Add this line
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: [
+                Locale('en'), // English
+                Locale('es'), // Spanish
+              ],
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(seedColor: Colors.blueGrey),
+                useMaterial3: true,
               ),
+              darkTheme: ThemeData(
+                brightness: Brightness.dark,
+                colorScheme: ColorScheme.dark(
+                  primary: const Color(0xFF546E7A),
+                  secondary: const Color(0xFFFFB300),
+                  surface: const Color(0xFF2A3A4A),
+                  onSurface: Colors.white,
+                ),
+                scaffoldBackgroundColor: const Color(0xFF1E2A38),
+                cardColor: const Color(0xFF2A3A4A),
+                dividerColor: const Color(0xFF455A64),
+                useMaterial3: true,
+              ),
+              themeMode: ThemeMode.dark,
+              routerConfig: router,
             ),
           ),
         ),
@@ -252,53 +242,80 @@ class _SystemUiKeeperState extends State<_SystemUiKeeper>
   Widget build(BuildContext context) => widget.child;
 }
 
-/// 全局等比缩放容器：把 [Portal]（含其 PortalTheater 弹层）和 MaterialApp
-/// 整棵树按 [kAppDesignSize] 布局，再等比缩放到实际窗口。
-class _ScaledApp extends StatelessWidget {
-  const _ScaledApp({required this.child});
-
+/// Portal、Navigator 和弹窗共用同一坐标系。切换模式时保留应用树及路由状态。
+class AppViewport extends StatefulWidget {
+  const AppViewport({super.key, required this.router, required this.child});
+  final GoRouter router;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.fill,
-      alignment: Alignment.center,
-      child: SizedBox(
-        width: kAppDesignSize.width,
-        height: kAppDesignSize.height,
-        child: child,
-      ),
-    );
-  }
+  State<AppViewport> createState() => _AppViewportState();
 }
 
-/// 把 MediaQuery 覆盖为设计分辨率：只在 MaterialApp.builder 里（Navigator 之上、
-/// WidgetsApp 自建的 MediaQuery 之下）生效，路由页面的
-/// MediaQuery.size / viewPadding 都按设计尺寸返回。
-class _DesignMediaQuery extends StatelessWidget {
-  const _DesignMediaQuery({required this.child});
+class _AppViewportState extends State<AppViewport> {
+  late bool _useWindow;
 
-  final Widget child;
+  bool get _isDeckRoute {
+    final matches = widget.router.routerDelegate.currentConfiguration;
+    final path = matches.isEmpty ? null : matches.last.matchedLocation;
+    return path == Routes.deckHub || path == Routes.deckEditor;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _useWindow = _isDeckRoute;
+    widget.router.routerDelegate.addListener(_routeChanged);
+  }
+
+  @override
+  void didUpdateWidget(AppViewport oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.router != widget.router) {
+      oldWidget.router.routerDelegate.removeListener(_routeChanged);
+      _useWindow = _isDeckRoute;
+      widget.router.routerDelegate.addListener(_routeChanged);
+    }
+  }
+
+  // 初次解析深链可能发生在 Router 构建中，等本轮同步通知结束后再更新父级。
+  void _routeChanged() {
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      final next = _isDeckRoute;
+      if (next != _useWindow) setState(() => _useWindow = next);
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.router.routerDelegate.removeListener(_routeChanged);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final real = MediaQuery.of(context);
-    // 整棵树由 [_ScaledApp] 的 FittedBox 从设计尺寸缩放到窗口：把真实键盘
-    // 高度换算回设计坐标透传下去，弹层（聊天/对话框）才能贴着键盘顶部排布，
-    // 而不是被软键盘整个盖住。没有键盘时就是 0，行为与原来一致。
-    final keyboardInset = real.size.height <= 0
+    final size = _useWindow ? real.size : kAppDesignSize;
+    final keyboard = real.size.height <= 0
         ? 0.0
-        : real.viewInsets.bottom * kAppDesignSize.height / real.size.height;
-    return MediaQuery(
-      data: real.copyWith(
-        size: kAppDesignSize,
-        // 设计分辨率内不含设备安全区（刘海/状态栏），页面自行处理留白。
-        padding: EdgeInsets.zero,
-        viewPadding: EdgeInsets.zero,
-        viewInsets: EdgeInsets.only(bottom: keyboardInset),
+        : real.viewInsets.bottom * size.height / real.size.height;
+    return FittedBox(
+      fit: _useWindow ? BoxFit.contain : BoxFit.fill,
+      child: SizedBox.fromSize(
+        size: size,
+        child: MediaQuery(
+          data: _useWindow
+              ? real
+              : real.copyWith(
+                  size: size,
+                  padding: EdgeInsets.zero,
+                  viewPadding: EdgeInsets.zero,
+                  viewInsets: EdgeInsets.only(bottom: keyboard),
+                ),
+          child: widget.child,
+        ),
       ),
-      child: child,
     );
   }
 }

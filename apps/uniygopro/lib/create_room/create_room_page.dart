@@ -13,7 +13,7 @@ import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../config/route.dart';
-import '../ui/duel_canvas.dart';
+import 'package:ygo_settings/theme/duel_canvas.dart';
 import 'package:ygo_settings/theme/duel_controls.dart';
 import 'package:ygo_settings/theme/duel_sound.dart';
 import 'package:ygo_settings/theme/duel_theme.dart';

@@ -11,8 +11,9 @@ class CardInfo {
   /// Original (alias) code — 0 if this is not an alt-art/reprint.
   final int alias;
 
-  /// 16 × 16-bit setcodes packed into an int. Use [setcodeAt] to extract.
-  final int setcode;
+  /// SQLite packs four 16-bit values into one signed 64-bit column.
+  /// BigInt keeps every bit intact when the database runs in a JS worker.
+  final BigInt setcode;
 
   /// Bitmask of card types (monster/spell/trap/pendulum/link/…).
   /// See [CardType] constants in ocgcore_constants.dart.
@@ -69,10 +70,10 @@ class CardInfo {
     required this.strings,
   });
 
-  /// Extract the n-th 16-bit setcode (0 ≤ n < 16).
+  /// Extract one of the four 16-bit values, least significant first.
   int setcodeAt(int n) {
-    assert(n >= 0 && n < 16);
-    return (setcode >> (n * 16)) & 0xFFFF;
+    assert(n >= 0 && n < 4);
+    return (setcode >> (n * 16)).toUnsigned(16).toInt();
   }
 
   // ---------------------------------------------------------------------------
@@ -140,8 +141,7 @@ class CardInfo {
   String toString() => 'CardInfo($code, $name, $kindLabel)';
 
   @override
-  bool operator ==(Object other) =>
-      other is CardInfo && other.code == code;
+  bool operator ==(Object other) => other is CardInfo && other.code == code;
 
   @override
   int get hashCode => code.hashCode;

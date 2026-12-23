@@ -1,0 +1,1 @@
+../../uniygopro/web/sqflite_sw.js

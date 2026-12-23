@@ -19,7 +19,6 @@ dependencies:
     sdk: flutter
   intl: any
   cupertino_icons: ^1.0.8
-  provider: ^6.1.1
   flutter_riverpod: ^3.4.2
   audioplayers: ^6.8.1
   flame: ^1.38.0
@@ -29,8 +28,6 @@ dependencies:
     path: ../../packages/service_loader
   cardlive:
     path: ../../modules/cardlive
-  deck_hub2:
-    path: ../../modules/deck_hub2
   deck_hub1:
     path: ../../modules/deck_hub1
   duel_room1:

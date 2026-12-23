@@ -1,43 +1,45 @@
-# deck_hub —— 卡组中心
+# deck_hub1 卡组中心
 
-卡组市场（MDPro3 卡组广场协议）+ 我的卡组 + 全新组卡编辑器。库模块，
-由宿主（uniygopro 路由 `/deck-hub`）挂载。
+浏览器、移动端和桌面共用一个 Flutter 模块。正式应用从 `/deck-hub` 进入卡组中心，等待室可从 `/deck-editor` 直接打开编辑器。
+
+## 布局
+
+宿主的 `AppViewport` 为这两条路由保留真实窗口尺寸、安全区和键盘高度。各页面通过 `LayoutBuilder` 读取局部约束，长度单位均为逻辑像素。
+
+| 可用空间 | 布局 |
+| --- | --- |
+| 宽度小于 600 | 紧凑导航、搜索与筛选分行，卡组详情三区纵排 |
+| 宽度达到 600 | 详情中的额外卡组和副卡组并排 |
+| 宽度达到 1100 且高度达到 460 | 侧栏导航，卡组网格占据剩余空间 |
+| 编辑器宽度小于双栏断点 | 卡池、卡组、详情通过页签切换 |
+| 编辑器宽度达到双栏断点且小于 1060 | 固定卡池，右栏切换卡组和详情 |
+| 编辑器宽度达到 1060 | 卡池、卡组、详情同时展示 |
+
+手机沿用宿主横屏设置。编辑器的双栏断点在可用高度小于 460 时为 560，其余窗口为 680。卡池筛选弹窗内宽达到 520 时分栏展示，窄窗口改为纵排。高度不足时仅滚动条件区，底部操作始终可见。
+
+内容最大宽度为 1680。网格列数由可用宽度、间距和字体倍率决定。仅封面、空卡组插画和局部标签按比例缩放。颜色和字体来自 `biz/theme/duel_theme.dart`。
 
 ## 功能
 
-- **卡组市场**：搜索 / 排序（最新/点赞/天梯）/ 分页 / 详情 / 点赞 /
-  复制到我的卡组 / YDK 导出剪贴板
-- **我的卡组**：本地 CRUD（ygo_deck_mycard）、重命名、YDK 导入、
-  发布到市场（需 MyCard 登录）
-- **组卡编辑器**（全新 UI）：三栏布局（卡池搜索 | 卡组分区 Tab | 卡片详情），
-  同卡限 3 / 分区容量（主 40-60、额外/副 15）/ 额外怪分区路由 /
-  禁限表校验（IBanlistService）
+- 我的卡组支持搜索、按来源筛选、新建、编辑、复制内置卡组、YDK 导入导出和发布。发布需要 MyCard 登录。
+- 卡组市场使用 MDPro3 协议，支持搜索、排序、分页、点赞和保存到本地。用 `--dart-define=DECK_SQUARE_URL=...` 覆盖服务地址。
+- 编辑器支持卡池筛选、分区、同卡上限、分区容量和禁限表校验。路由参数和回传值见 `DeckEditorPage` 与 `buildDeckEditorSaveResult`。
 
-## 卡组市场数据源
+## 组卡操作
 
-协议为 MDPro3 卡组广场（`packages/resource_deck_mdpro3` DeckApiClient）。
-**注意：官方卡组广场域名 deck.moecube.com 已下线（NXDOMAIN）**，
-baseUrl 可通过构造参数或编译期 `--dart-define=DECK_SQUARE_URL=...` 覆盖。
+- 卡池搜索和类别栏固定在网格上方。点卡图查看详情，点右下角的加号加入一张。主卡组和额外卡组按卡片类型自动分区，选中副卡组后添加到副卡组。
+- 点卡组中卡片的减号移出一张。撤销、重做只影响卡片增减，保留最近 100 次操作。切换卡组时清空记录。
+- 点顶栏的环境或底部的校验提示，可切换 OCG / 408、查看禁限卡表和全部规则提示。
+- 支持 Ctrl / ⌘ + F 聚焦搜索、Ctrl / ⌘ + S 保存，浏览器或宿主需将快捷键传递给 Flutter。
 
-自建服务端：`servers/ygo_deck_server` 提供 /api/mdpro3 兼容层
-（list/detail/deckId/like/sync single），本地验证：
+## 验证
 
-```bash
-cd servers/ygo_deck_server && dart_frog build && PORT=8901 dart run build/bin/server.dart
-flutter run -t lib/main_deck3.dart --dart-define=DECK_SQUARE_URL=http://127.0.0.1:8901
+在仓库根目录执行 `flutter pub get`，然后按需运行以下命令。
+
+```sh
+(cd modules/deck_hub1 && flutter test)
+(cd apps/uniygopro && flutter test test/deck_viewport_test.dart)
+(cd apps/debug && flutter run -d chrome -t lib/main_deck3.dart)
 ```
 
-## 调试入口
-
-`apps/uniygopro/lib/main_deck3.dart` —— 直开卡组中心（含服务注册）。
-
-## 结构
-
-```
-lib/
-  deck_hub.dart          导出 DeckHubPage
-  src/
-    deck_state/              Riverpod：square / my_decks / editor + 纯规则 editor_rules
-    pages/                   hub / square / detail / my_decks / editor
-    widgets/                 deck_zone_grid（三区网格，详情与编辑器共用）
-```
+调试应用的 Web 目录通过相对符号链接复用正式应用的 SQLite worker 和 Wasm 文件。构建环境需保留这两个链接，或者将同名资源复制到调试应用的 web 目录。
