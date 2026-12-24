@@ -1,48 +1,80 @@
+import 'dart:math' as math;
+
+import 'package:flutter/painting.dart';
+
 import '../../util/duel_field_layout.dart';
 
 /// 双方玩家状态卡（LP 芯片）的纯布局参数。
 ///
-/// 位置参考 r3：分别贴靠各自的额外卡组外侧——我方在左下额外卡组
-/// 左侧、对方在右上额外卡组右侧，纵向对齐额外卡组所在行。
-/// 两张卡都落在相机内容范围内（世界高度 510 → 半高 255）。
+/// 我方停靠场地左下方、对方停靠右上方，使用上下 HUD 预留区。
 class PlayerStatusLayout {
   PlayerStatusLayout._();
 
   /// 卡片尺寸（头像 + 玩家名 + LP）。
-  static const cardWidth = 150.0;
-  static const cardHeight = 104.0;
+  static const cardWidth = 158.0;
+  static const cardHeight = 72.0;
 
-  /// 卡片内缘与棋盘左右外沿的间隙。
-  static const boardGap = 8.0;
+  /// 相机内容边界以场地外框为基准。
+  static double get leftEdge => DuelFieldLayout.boardRect.left;
+  static double get rightEdge => DuelFieldLayout.boardRect.right;
 
-  /// 我方卡中心 x：棋盘左沿外侧（紧邻我方左下额外卡组）。
-  static const double selfCenterX =
-      -(DuelFieldLayout.lastColX +
-          DuelFieldLayout.slotWidth / 2 +
-          boardGap +
-          cardWidth / 2); // -(252 + 34 + 8 + 75) = -369
+  /// 旧版兜底缩放：未注入布局规格时按安全区估算（保持 0.74~1.0）。
+  static double _scale(Rect safe) => math.min(
+    math.min(safe.height / 800, safe.width / 1120).clamp(.74, 1.0),
+    math.min(safe.width * .36 / cardWidth, safe.height * .22 / cardHeight),
+  );
 
-  /// 对方卡中心 x：棋盘右沿外侧（紧邻对方右上额外卡组）。
-  static const double oppCenterX = -selfCenterX; // 369
+  /// 宽度受限的桌面窗口为名牌留出空间。阶段轨道已占用的边距不重复计算。
+  /// [scale] 由 [DuelRoomLayoutSpec.statusScale] 注入，缺省走兜底估算。
+  static double horizontalReserve(
+    Rect safe,
+    double contentWidth, {
+    double? scale,
+  }) {
+    const slotEdge = DuelFieldLayout.lastColX + DuelFieldLayout.slotWidth / 2;
+    final resolved = scale != null && scale.isFinite && scale > 0
+        ? scale
+        : _scale(safe);
+    final margin = cardWidth * resolved + 16;
+    final fit = (safe.width / 2 - margin) / slotEdge;
+    return math.max(
+      24,
+      math.min(safe.width * .15, (safe.width - contentWidth * fit) / 2),
+    );
+  }
 
-  /// 两张卡中心 y：分别与各自额外卡组所在行对齐。
-  static const double selfCenterY = DuelFieldLayout.stY; // 200
-  static const double oppCenterY = -DuelFieldLayout.stY; // -200
+  /// 以额外卡组外沿为锚，己方右边对齐左沿，对方左边对齐右沿。空间不足时
+  /// 才限制位置，给同侧的手牌留出最小操作空间。
+  static Rect screenRect({
+    required bool isSelf,
+    required Rect safeRect,
+    required Offset extraEdge,
+    double? scale,
+    double? gap,
+  }) {
+    final resolvedGap =
+        gap ?? math.min(8.0, safeRect.shortestSide * .025);
+    final safe = safeRect.deflate(resolvedGap);
+    final resolved = scale != null && scale.isFinite && scale > 0
+        ? scale
+        : _scale(safeRect);
+    final w = cardWidth * resolved;
+    final h = cardHeight * resolved;
+    final left = (isSelf ? extraEdge.dx - w : extraEdge.dx).clamp(
+      isSelf ? safe.left : safe.center.dx,
+      (isSelf ? safe.center.dx : safe.right) - w,
+    );
+    final top = isSelf
+        ? extraEdge.dy + resolvedGap
+        : extraEdge.dy - resolvedGap - h;
+    return Rect.fromLTWH(left, top.clamp(safe.top, safe.bottom - h), w, h);
+  }
 
-  /// 状态卡外沿（相机内容宽度需要覆盖到两侧）。
-  static double get leftEdge => selfCenterX - cardWidth / 2; // -444
-  static double get rightEdge => oppCenterX + cardWidth / 2; // 444
-
-  // ── 卡内布局（相对卡片左上角的局部坐标）──
   static const padding = 10.0;
-  static const avatarRadius = 16.0;
-
-  /// 头像圆心 y（局部）。
-  static const avatarCenterY = 24.0;
-
-  /// 名字中心 y（局部）。
-  static const nameCenterY = 56.0;
-
-  /// LP 数字中心 y（局部）。
-  static const lpCenterY = 84.0;
+  static const avatarRadius = 18.0;
+  static const avatarCenterX = 28.0;
+  static const avatarCenterY = 33.0;
+  static const labelCenterX = 99.0;
+  static const nameCenterY = 20.0;
+  static const lpCenterY = 45.0;
 }

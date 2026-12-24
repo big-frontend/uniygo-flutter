@@ -43,6 +43,76 @@ class _Log extends DuelLogNotifier {
 }
 
 void main() {
+  testWidgets('横屏工具栏、关闭与发送避开右侧挖孔和系统手势', (t) async {
+    await t.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          selectProvider.overrideWith(_Select.new),
+          duelBoardProvider.overrideWith(_Board.new),
+          duelLogProvider.overrideWith(_Log.new),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(844, 390),
+                padding: EdgeInsets.only(right: 32),
+                viewPadding: EdgeInsets.only(right: 32),
+                systemGestureInsets: EdgeInsets.only(right: 40, bottom: 16),
+              ),
+              child: DuelRoomTools(
+                scale: .75,
+                playing: true,
+                replay: false,
+                duelist: true,
+                onSettings: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final chat = t.getCenter(find.byTooltip('聊天'));
+    final settings = t.getCenter(find.byTooltip('设置'));
+    expect(chat.dx, closeTo(settings.dx, .01));
+    expect(chat.dy, greaterThan(settings.dy));
+    for (final label in ['聊天', '发送', '关闭']) {
+      if (label == '发送') {
+        final drawer = find.byKey(const ValueKey('duel-tools-drawer'));
+        final bounds = t.getRect(drawer);
+        expect(bounds.width, closeTo(220, .01));
+        expect(bounds.right, closeTo(792, .01));
+        expect(bounds.top, closeTo(8, .01));
+        expect(bounds.bottom, closeTo(364, .01));
+        await t.tap(find.byTooltip('决斗日志'));
+        await t.pumpAndSettle();
+        expect(t.getRect(drawer), bounds);
+        await t.tap(find.byTooltip('聊天'));
+        await t.pumpAndSettle();
+        // 模拟键盘弹出后 Scaffold 分配给工具层的剩余高度。
+        await t.binding.setSurfaceSize(const Size(844, 180));
+        await t.pumpAndSettle();
+      }
+      final target = find.byTooltip(label);
+      expect(target.hitTestable(), findsOneWidget);
+      final rect = t.getRect(target);
+      expect(rect.right, lessThanOrEqualTo(844 - 52 + .01));
+      expect(
+        rect.bottom,
+        lessThanOrEqualTo((label == '聊天' ? 390 : 180) - 26 + .01),
+      );
+      expect(rect.top, greaterThanOrEqualTo(8));
+      if (label != '聊天') expect(rect.width, greaterThanOrEqualTo(44));
+      if (label != '发送') {
+        await t.tap(target);
+        await t.pumpAndSettle();
+      }
+    }
+    expect(find.byTooltip('聊天'), findsOneWidget);
+  });
+
   for (final top in <double?>[null, 32]) {
     testWidgets('工具栏 $top 切换连锁、日志筛选、聊天草稿与设置', (t) async {
       await t.binding.setSurfaceSize(const Size(844, 390));

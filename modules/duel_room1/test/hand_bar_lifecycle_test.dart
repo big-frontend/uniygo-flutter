@@ -10,6 +10,27 @@ import 'package:duel_room1/field/components/hand_fan/hand_fan_component.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('队友上场的未知手牌显示卡背，公开后切回正面', () {
+    final bar = HandFanComponent(isSelfSide: true);
+    void snapshot(List<int> codes, {bool faceUp = true}) => bar.applyState(
+      codes: codes,
+      faceUp: faceUp,
+      selectedIndex: null,
+      highlightedIndices: const {},
+      checkedIndices: const {},
+      chainOrderByIndex: const {},
+      shuffleTick: 0,
+    );
+    snapshot([1001, 0]);
+    expect(bar.cardOf(0)!.faceDown, isFalse);
+    expect(bar.cardOf(1)!.faceDown, isTrue);
+    snapshot([0, 1002]);
+    expect(bar.cardOf(0)!.faceDown, isTrue);
+    expect(bar.cardOf(1)!.faceDown, isFalse);
+    snapshot([1001, 1002], faceUp: false);
+    expect(bar.cardOf(0)!.faceDown, isTrue);
+    expect(bar.cardOf(1)!.faceDown, isTrue);
+  });
   group('手牌组件生命周期（挂载前安全）', () {
     void apply(
       HandFanComponent bar,

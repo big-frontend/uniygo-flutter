@@ -18,7 +18,6 @@ class YgoSettingsState {
     this.replaySpeedFactor = 1.0,
     this.autoHand = false,
     this.autoTurnOrder = false,
-    this.fullscreen = true,
     this.soundEnabled = true,
     this.recordDuels = true,
     this.aiServer233 = true,
@@ -49,9 +48,6 @@ class YgoSettingsState {
 
   /// 等候厅：自动选择先后手（开启后立即随机选择）。
   final bool autoTurnOrder;
-
-  /// 全屏（沉浸式）显示。
-  final bool fullscreen;
 
   /// 音效总开关。
   final bool soundEnabled;
@@ -84,7 +80,6 @@ class YgoSettingsState {
     double? replaySpeedFactor,
     bool? autoHand,
     bool? autoTurnOrder,
-    bool? fullscreen,
     bool? soundEnabled,
     bool? recordDuels,
     bool? aiServer233,
@@ -102,7 +97,6 @@ class YgoSettingsState {
       replaySpeedFactor: replaySpeedFactor ?? this.replaySpeedFactor,
       autoHand: autoHand ?? this.autoHand,
       autoTurnOrder: autoTurnOrder ?? this.autoTurnOrder,
-      fullscreen: fullscreen ?? this.fullscreen,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       recordDuels: recordDuels ?? this.recordDuels,
       aiServer233: aiServer233 ?? this.aiServer233,
@@ -122,7 +116,6 @@ class YgoSettingsState {
       other.replaySpeedFactor == replaySpeedFactor &&
       other.autoHand == autoHand &&
       other.autoTurnOrder == autoTurnOrder &&
-      other.fullscreen == fullscreen &&
       other.soundEnabled == soundEnabled &&
       other.recordDuels == recordDuels &&
       other.aiServer233 == aiServer233 &&
@@ -139,7 +132,6 @@ class YgoSettingsState {
     replaySpeedFactor,
     autoHand,
     autoTurnOrder,
-    fullscreen,
     soundEnabled,
     recordDuels,
     aiServer233,

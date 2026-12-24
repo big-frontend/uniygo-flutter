@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 先后攻提示：居中短暂展示一次，自带淡入 → 停留 → 淡出 → [onDismiss] 的生命周期。
@@ -45,21 +46,22 @@ class _TurnOrderHintState extends State<TurnOrderHint> {
   Widget build(BuildContext context) {
     final isFirst = widget.isFirst;
     final accent = isFirst ? DuelTheme.aqua : DuelTheme.rose;
+    final s = DuelRoomLayout.of(context).uiScale;
     return AnimatedOpacity(
       opacity: _opacity,
       duration: _fadeDuration,
       curve: Curves.easeOutCubic,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+        padding: EdgeInsets.symmetric(horizontal: 32 * s, vertical: 20 * s),
         decoration: BoxDecoration(
           color: DuelTheme.background.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(9 * s),
           border: Border.all(color: accent.withValues(alpha: 0.85), width: 1.5),
           boxShadow: [
             BoxShadow(
               color: accent.withValues(alpha: 0.28),
-              blurRadius: 24,
-              spreadRadius: 2,
+              blurRadius: 24 * s,
+              spreadRadius: 2 * s,
             ),
           ],
         ),
@@ -69,27 +71,25 @@ class _TurnOrderHintState extends State<TurnOrderHint> {
             Icon(
               isFirst ? Icons.flash_on : Icons.shield,
               color: accent,
-              size: 36,
+              size: 36 * s,
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10 * s),
             Text(
               isFirst ? '你先攻' : '你后攻',
               style: TextStyle(
                 color: accent,
-                fontSize: 26,
+                fontSize: 26 * s,
                 fontWeight: FontWeight.w800,
-
-                letterSpacing: 2,
+                letterSpacing: 2 * s,
               ),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6 * s),
             Text(
               isFirst ? 'First Turn' : 'Second Turn',
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.5),
-                fontSize: 12,
-
-                letterSpacing: 1.5,
+                fontSize: 12 * s,
+                letterSpacing: 1.5 * s,
               ),
             ),
           ],

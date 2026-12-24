@@ -3,14 +3,17 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 class ActionMenu extends StatelessWidget {
   final List<ActionMenuEntry> actions;
 
-  const ActionMenu({super.key, required this.actions});
+  /// 点击菜单外收起（阶段菜单用；为 null 时不监听外部点击）。
+  final VoidCallback? onDismiss;
+
+  const ActionMenu({super.key, required this.actions, this.onDismiss});
 
   @override
   Widget build(BuildContext context) {
@@ -19,28 +22,30 @@ class ActionMenu extends StatelessWidget {
     }
 
     final spec = DuelRoomLayout.of(context);
+    final s = spec.actionScale;
     final width = menuWidthFor(spec);
-    return ConstrainedBox(
+    final tapHeight = 44 * s;
+    final menu = ConstrainedBox(
       key: const ValueKey('action-menu'),
       constraints: BoxConstraints(
         maxWidth: width,
         maxHeight: spec.safeRect.height * .7,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(10 * s),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: Container(
             width: width,
-            padding: const EdgeInsets.all(10),
+            padding: EdgeInsets.all(10 * s),
             decoration: BoxDecoration(
               color: DuelTheme.panelGlass,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: DuelTheme.brass, width: 1.4),
+              borderRadius: BorderRadius.circular(10 * s),
+              border: Border.all(color: DuelTheme.brass, width: 1.4 * s),
               boxShadow: [
                 BoxShadow(
                   color: DuelTheme.brass.withValues(alpha: 0.25),
-                  blurRadius: 28,
+                  blurRadius: 28 * s,
                 ),
               ],
             ),
@@ -62,18 +67,20 @@ class ActionMenu extends StatelessWidget {
                             key: ValueKey('action-$index'),
                             onPressed: actions[index].onTap,
                             style: TextButton.styleFrom(
-                              minimumSize: const Size(44, 44),
+                              minimumSize: Size(44 * s, tapHeight),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: EdgeInsets.symmetric(horizontal: 12 * s),
                               foregroundColor: Colors.white,
                               backgroundColor: DuelTheme.panelHigh,
                               side: const BorderSide(
                                 color: DuelTheme.panelBorder,
                               ),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(6 * s),
                               ),
-                              textStyle: const TextStyle(
+                              textStyle: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                fontSize: 14,
+                                fontSize: 14 * s,
                               ),
                             ),
                             child: Text(
@@ -83,7 +90,7 @@ class ActionMenu extends StatelessWidget {
                             ),
                           ),
                           if (index != actions.length - 1)
-                            const SizedBox(height: 8),
+                            SizedBox(height: 8 * s),
                         ],
                       ],
                     ),
@@ -95,11 +102,21 @@ class ActionMenu extends StatelessWidget {
         ),
       ),
     );
+    if (onDismiss == null) return menu;
+    return TapRegion(
+      key: const ValueKey('phase-action-menu'),
+      enabled: true,
+      consumeOutsideTaps: true,
+      onTapOutside: (_) => onDismiss?.call(),
+      child: menu,
+    );
   }
 }
 
 double menuWidthFor(DuelRoomLayoutSpec spec) =>
-    (spec.safeRect.width - spec.pagePadding * 2).clamp(0, 220).toDouble();
+    (spec.safeRect.width - spec.pagePadding * 2)
+        .clamp(0, 220 * spec.actionScale)
+        .toDouble();
 
 @Preview(name: 'ActionMenu', size: Size(240, 200), brightness: Brightness.dark)
 Widget actionMenuPreview() => ActionMenu(

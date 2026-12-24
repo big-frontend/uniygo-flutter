@@ -1,3 +1,5 @@
+import 'dart:async' as async;
+
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flame/events.dart';
@@ -247,12 +249,23 @@ class CardComponent extends PositionComponent
   /// 右键/辅助点击监听器。
   VoidCallback? onSecondaryTap;
 
+  /// 长按监听器（触屏端「按住预览」：不触发主点击）。
+  VoidCallback? onLongPress;
+
+  /// 长按判定阈值：与系统 LongPress 默认时长接近。
+  static const _longPressDelay = Duration(milliseconds: 420);
+  async.Timer? _longPressTimer;
+  bool _longPressFired = false;
+
   /// 命中区相对卡体外扩的尺寸（局部单位）；手牌用它补足触控/悬浮面积。
   double hitPaddingX = 0;
   double hitPaddingY = 0;
 
   bool get _hasAnyInput =>
-      onTap != null || onHoverChanged != null || onSecondaryTap != null;
+      onTap != null ||
+      onHoverChanged != null ||
+      onSecondaryTap != null ||
+      onLongPress != null;
 
   @override
   bool containsLocalPoint(Vector2 point) {
@@ -265,12 +278,45 @@ class CardComponent extends PositionComponent
 
   @override
   void onTapDown(TapDownEvent event) {
-    // 只有 hover/右键监听时不霸占主点击：让下层（如空槽位）继续接收。
-    if (onTap == null) event.continuePropagation = true;
+    // 只有 hover/右键/长按监听时不霸占主点击：让下层（如空槽位）继续接收。
+    if (onTap == null && onLongPress == null) {
+      event.continuePropagation = true;
+    }
+    _longPressTimer?.cancel();
+    _longPressFired = false;
+    if (onLongPress != null) {
+      _longPressTimer = async.Timer(_longPressDelay, () {
+        _longPressTimer = null;
+        _longPressFired = true;
+        onLongPress?.call();
+      });
+    }
   }
 
   @override
-  void onTapUp(TapUpEvent event) => onTap?.call();
+  void onTapUp(TapUpEvent event) {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+    if (_longPressFired) {
+      _longPressFired = false;
+      return;
+    }
+    onTap?.call();
+  }
+
+  @override
+  void onTapCancel(TapCancelEvent event) {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+    _longPressFired = false;
+  }
+
+  @override
+  void onRemove() {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+    super.onRemove();
+  }
 
   @override
   void onHoverEnter() => onHoverChanged?.call(true);

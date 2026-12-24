@@ -1,3 +1,4 @@
+import 'package:biz/widgets/duel_tools/duel_room_tools.dart';
 import 'package:biz/service_loader.registrations.g.dart';
 import 'package:debug/duel_1_preview_page.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
@@ -27,10 +28,43 @@ void main() {
     );
     final game = (state as dynamic).game as DuelFieldGame;
     expect(game.isSceneReady, isTrue);
+    expect(game.boardState.selfHand.length, 20);
     expect(game.handBarsVisible, isTrue);
     expect(game.handFanSelfComponent.barVisible, isTrue);
     expect(game.handFanOppComponent.barVisible, isTrue);
     expect(find.byKey(const ValueKey('duel-log-button')), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    for (final size in [
+      const Size(844, 390),
+      const Size(1180, 820),
+      const Size(3840, 2160),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final spec = game.activeLayout;
+      expect(spec.viewport.width, size.width);
+      final slot = game.fieldCardsComponent.slots.firstWhere(
+        (slot) =>
+            slot.position.x > 0 &&
+            slot.position.y == 0 &&
+            slot.position.x < 200,
+      );
+      expect(game.fieldCardsComponent.hitTest(slot.position), same(slot));
+      expect(slot.position.x, closeTo(84 * spec.columnStretch, .01));
+      expect(
+        game.phaseRailComponent.position.x,
+        greaterThan(slot.position.x * 3 + 34),
+      );
+      if (size.width == 844) expect(spec.columnStretch, greaterThan(1.2));
+      expect(
+        tester.widget<DuelRoomTools>(find.byType(DuelRoomTools)).scale,
+        closeTo(spec.scale, 1e-6),
+      );
+      expect(
+        game.camera.viewfinder.zoom * game.boardContentHeight,
+        closeTo(spec.stageRect.height, 1),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 }

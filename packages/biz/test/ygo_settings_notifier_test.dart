@@ -16,7 +16,6 @@ void main() {
       'duel_settings.replay_speed_factor': 2.0,
       'duel.auto_hand_enabled': true,
       'duel.auto_turn_order_enabled': true,
-      'home_settings.fullscreen': false,
       'home_settings.sound_enabled': false,
       'home_settings.ai_server_233': true,
       'home_settings.ai_model': 2,
@@ -39,7 +38,6 @@ void main() {
         replaySpeedFactor: 2.0,
         autoHand: true,
         autoTurnOrder: true,
-        fullscreen: false,
         soundEnabled: false,
         aiServer233: true,
         aiModel: AiModel.remote,
@@ -56,7 +54,6 @@ void main() {
       ..setReplaySpeedFactor(0.5)
       ..setAutoHand(false)
       ..setAutoTurnOrder(false)
-      ..setFullscreen(true)
       ..setSoundEnabled(true)
       ..setAiServer233(false)
       ..setAiModel(AiModel.onDevice)
@@ -75,7 +72,6 @@ void main() {
     expect(prefs.getDouble('duel_settings.replay_speed_factor'), 0.5);
     expect(prefs.getBool('duel.auto_hand_enabled'), isFalse);
     expect(prefs.getBool('duel.auto_turn_order_enabled'), isFalse);
-    expect(prefs.getBool('home_settings.fullscreen'), isTrue);
     expect(prefs.getBool('home_settings.sound_enabled'), isTrue);
     expect(prefs.getBool('home_settings.ai_server_233'), isFalse);
     expect(prefs.getInt('home_settings.ai_model'), 0);

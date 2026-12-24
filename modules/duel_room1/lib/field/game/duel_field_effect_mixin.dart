@@ -54,6 +54,8 @@ mixin DuelFieldEffectMixin on FlameGame {
   void shakeCamera({double intensity, double duration});
   Vector2? worldPositionForZoneKey(String zoneKey);
   Vector2? boardPositionForZoneKey(String zoneKey);
+  double get columnStretch;
+  double get columnExtension;
   Offset worldToWidget(Vector2 point);
   Future<ui.Image?> loadCardImage(int code);
 
@@ -198,6 +200,8 @@ mixin DuelFieldEffectMixin on FlameGame {
       faceUp: isSelf || event.revealCard,
       source: deckSlotWidgetRect(isSelf),
       targets: targets,
+      // 飞行卡尺寸与手牌栏当前局部缩放一致，落地不跳变。
+      cardSize: bar.cardSize,
       onCardArrived: (i) {
         if (i < targetIndices.length) bar.reveal(targetIndices[i]);
       },
@@ -354,7 +358,9 @@ mixin DuelFieldEffectMixin on FlameGame {
         : Offset(DuelFieldLayout.colX[0], -DuelFieldLayout.monsterY);
     final deckPos = DuelFieldLayout.deckSlotPos(isSelf: isSelf);
     Rect rectAt(Offset boardPos) {
-      final center = worldToWidget(Vector2(boardPos.dx, boardPos.dy));
+      final center = worldToWidget(
+        Vector2(boardPos.dx * columnStretch, boardPos.dy),
+      );
       return Rect.fromCenter(
         center: center,
         width: DuelFieldLayout.slotWidth * zoom,
@@ -562,7 +568,9 @@ mixin DuelFieldEffectMixin on FlameGame {
         );
         if (boardPos == null) return null;
         final zoom = camera.viewfinder.zoom;
-        final center = worldToWidget(Vector2(boardPos.dx, boardPos.dy));
+        final center = worldToWidget(
+          Vector2(boardPos.dx * columnStretch, boardPos.dy),
+        );
         return Rect.fromCenter(
           center: center,
           width: DuelFieldLayout.slotWidth * zoom,

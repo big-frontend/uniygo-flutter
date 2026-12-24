@@ -1,56 +1,11 @@
 import 'package:biz/duel/states/field_card.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:duel_room1/platform/platform_adaptive.dart';
+import 'package:duel_room1/widgets/pointer_feedback.dart';
 
 void main() {
-  group('PlatformAdaptive 上下文菜单平台判断', () {
-    testWidgets('桌面平台支持悬停、右键菜单与滚轮', (tester) async {
-      final previous = debugDefaultTargetPlatformOverride;
-      addTearDown(() => debugDefaultTargetPlatformOverride = previous);
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      late final PlatformAdaptive adaptive;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) {
-              adaptive = PlatformAdaptive.of(context);
-              return const SizedBox.shrink();
-            },
-          ),
-        ),
-      );
-      expect(adaptive.supportsHover, isTrue);
-      expect(adaptive.supportsContextMenu, isTrue);
-      expect(adaptive.supportsScrollWheel, isTrue);
-      debugDefaultTargetPlatformOverride = previous;
-    });
-
-    testWidgets('移动平台不支持悬停、右键菜单与滚轮', (tester) async {
-      final previous = debugDefaultTargetPlatformOverride;
-      addTearDown(() => debugDefaultTargetPlatformOverride = previous);
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      late final PlatformAdaptive adaptive;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) {
-              adaptive = PlatformAdaptive.of(context);
-              return const SizedBox.shrink();
-            },
-          ),
-        ),
-      );
-      expect(adaptive.supportsHover, isFalse);
-      expect(adaptive.supportsContextMenu, isFalse);
-      expect(adaptive.supportsScrollWheel, isFalse);
-      debugDefaultTargetPlatformOverride = previous;
-    });
-  });
-
   group('DuelFieldGame 右键回调透传', () {
     test('构造参数正确保留', () {
       FieldCard? capturedCard;
@@ -98,10 +53,7 @@ void main() {
   });
 
   group('ClickableCursor / HoverHighlight', () {
-    testWidgets('桌面平台包裹可点击 MouseRegion', (tester) async {
-      final previous = debugDefaultTargetPlatformOverride;
-      addTearDown(() => debugDefaultTargetPlatformOverride = previous);
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    testWidgets('包裹可点击 MouseRegion 与悬停高亮', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: ClickableCursor(
@@ -117,29 +69,7 @@ void main() {
         ),
       );
       expect(clickableRegion, findsOneWidget);
-      debugDefaultTargetPlatformOverride = previous;
     });
 
-    testWidgets('移动端不包裹可点击 MouseRegion', (tester) async {
-      final previous = debugDefaultTargetPlatformOverride;
-      addTearDown(() => debugDefaultTargetPlatformOverride = previous);
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: ClickableCursor(
-            child: HoverHighlight(child: SizedBox(width: 100, height: 100)),
-          ),
-        ),
-      );
-
-      final clickableRegion = find.descendant(
-        of: find.byType(ClickableCursor),
-        matching: find.byWidgetPredicate(
-          (w) => w is MouseRegion && w.cursor == SystemMouseCursors.click,
-        ),
-      );
-      expect(clickableRegion, findsNothing);
-      debugDefaultTargetPlatformOverride = previous;
-    });
   });
 }

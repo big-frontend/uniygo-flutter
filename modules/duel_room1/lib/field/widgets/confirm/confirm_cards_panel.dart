@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/field/widgets/docked_panel_shell.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 确认卡列表面板（MSG_CONFIRM_CARDS 多张非场上卡）。
@@ -37,26 +37,30 @@ class ConfirmCardsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = DuelRoomLayout.of(context);
+    final s = spec.uiScale;
+    final spacing = DockedPanelShell.gridSpacingFor(spec);
     // 进场动画（右滑入+淡入）由 DockedPanelShell 统一提供；
     // 父级按 ConfirmPanel 实例换 key，每次新确认重播进场。
     return DockedPanelShell(
       title: title,
       count: codes.length,
+      shrinkWrap: true,
       onClose: onDismiss,
-      leading: const Icon(
+      leading: Icon(
         Icons.visibility,
         color: DockedPanelShell.accent,
-        size: 20,
+        size: 20 * s,
       ),
       child: codes.isEmpty
-          ? const Center(
+          ? Center(
+              heightFactor: 1,
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
+                padding: EdgeInsets.symmetric(vertical: 40 * s),
                 child: Text(
                   '没有可查看的卡片',
                   style: TextStyle(
                     color: DockedPanelShell.subtitle,
-                    fontSize: 13,
+                    fontSize: 13 * s,
                     fontWeight: FontWeight.w700,
                     fontFamily: 'Noto Sans SC',
                   ),
@@ -65,10 +69,11 @@ class ConfirmCardsPanel extends StatelessWidget {
             )
           : GridView.builder(
               key: const ValueKey('confirm-cards-grid'),
+              shrinkWrap: true,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: spec.gridColumns,
-                mainAxisSpacing: DockedPanelShell.gridSpacing,
-                crossAxisSpacing: DockedPanelShell.gridSpacing,
+                crossAxisCount: spec.dockedGridColumns,
+                mainAxisSpacing: spacing,
+                crossAxisSpacing: spacing,
                 childAspectRatio: DockedPanelShell.gridAspect,
               ),
               itemCount: codes.length,
@@ -100,8 +105,13 @@ class _ConfirmCardTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxCardWidth = constraints.maxWidth.clamp(0.0, 150.0);
-        final maxCardHeight = (constraints.maxHeight - 36).clamp(0.0, 215.0);
+        final spec = DuelRoomLayout.of(context);
+        final s = spec.uiScale;
+        final maxCardWidth = constraints.maxWidth.clamp(0.0, 150.0 * s);
+        final maxCardHeight = (constraints.maxHeight - 36 * s).clamp(
+          0.0,
+          215.0 * s,
+        );
         final cardScale = [
           maxCardWidth / 150,
           maxCardHeight / 215,
@@ -124,15 +134,15 @@ class _ConfirmCardTile extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8 * s),
             Text(
               name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 color: DuelTheme.textBody,
-                fontSize: 11,
+                fontSize: spec.scaledFont(11),
                 fontWeight: FontWeight.w700,
                 fontFamily: 'Noto Sans SC',
                 height: 1.25,

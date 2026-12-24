@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:biz/service_providers.dart';
+import 'package:biz/replay/replay_duel_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:biz/duel/states/playmat_anchor_data.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
@@ -38,12 +39,10 @@ import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:duel_room1/field/widgets/menus/duel_field_popover_layout.dart';
 import 'package:duel_room1/field/widgets/menus/action_menu.dart';
 import 'package:duel_room1/field/widgets/menus/action_popover.dart';
-import 'package:duel_room1/field/widgets/menus/phase_action_menu.dart';
 import 'package:duel_room1/field/widgets/turn_order_hint.dart';
 import 'package:duel_room1/field/widgets/phase_banner.dart';
-import 'package:duel_room1/platform/platform_adaptive.dart';
 import 'package:duel_room1/duel_room_exit.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 
 import 'package:biz/duel/states/select_state.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
@@ -121,6 +120,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   InspectorNotifier get _overlayN => ref.read(inspectorProvider.notifier);
 
   YgoSoundService get _sound => ref.read(ygoSoundServiceProvider);
+
+  bool get _isReplay => ref.read(duelServiceProvider) is ReplayDuelService;
+  bool get _canAct =>
+      !_isReplay && ref.read(duelRoomProvider).selfType.isDuelist;
 
   @override
   void initState() {
@@ -201,12 +204,14 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   /// 用 ref.read 而非 ref.watch：本方法也会被 Flame 侧的
   /// isPhaseLampEnabled 回调（build 之外）调用。
   bool _canTapPhaseLamp() =>
+      _canAct &&
       _status.currentPlayer == _board.myController &&
       ref.read(phaseActionsProvider).isNotEmpty;
 
   /// 投降按钮（阶段轨道顶端）可用性：对局进行中且非观战。
   /// 用 ref.read：会被 Flame 侧 isSurrenderEnabled 回调在 build 外调用。
   bool _canSurrender() =>
+      !_isReplay &&
       _status.duelResult == null &&
       ref.read(duelRoomProvider).selfType.isDuelist;
 
@@ -222,7 +227,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     final game = DuelFieldGame(
       players: widget.players,
       listenProviders: true,
-      contextMenuEnabled: PlatformAdaptive.of(context).supportsContextMenu,
+      contextMenuEnabled: true,
     );
     game
       ..onCardSelect = handleFieldCardTap
@@ -231,9 +236,14 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       ..isPhaseLampEnabled = _canTapPhaseLamp
       ..onSurrenderTap = _handleSurrenderTap
       ..isSurrenderEnabled = _canSurrender
-      ..onPlaceSlotTap = _selectN.respondSelectPlaceKey
+      ..onPlaceSlotTap = (key) {
+        if (_canAct) _selectN.respondSelectPlaceKey(key);
+      }
       ..onHandCardTap = handleHandCardTap
       ..onHandCardSecondaryTap = handleHandCardSecondaryTap
+      ..onHandCardLongPress = (_, code) {
+        inspectCard(code);
+      }
       ..onFieldCardSecondaryTap = handleFieldCardSecondaryTap
       ..onAnchorsChanged = _handleAnchorsChanged;
     _flameGame = game;
@@ -379,9 +389,9 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
                   offset: const Offset(-8, 0),
                   safePadding: _layout.safePadding,
                 ),
-                portalFollower: PhaseActionMenu(
+                portalFollower: ActionMenu(
                   actions: entries,
-                  onClose: () => ref.read(actionMenuProvider.notifier).close(),
+                  onDismiss: () => ref.read(actionMenuProvider.notifier).close(),
                 ),
                 child: const SizedBox.shrink(),
               ),
@@ -552,14 +562,19 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
             final notice = ref.watch(duelLogProvider.select((s) => s.notice));
             // 居中展示：屏幕正中（而非顶部），有必答弹窗时上方已隐藏。
             return Positioned.fill(
-              top: 10,
-              child: Center(child: NoticeToast(scale: 1, notice: notice)),
+              top: 10 * _layout.uiScale,
+              child: Center(
+                child: NoticeToast(
+                  scale: _layout.uiScale,
+                  notice: notice,
+                ),
+              ),
             );
           },
         ),
         // 选择提示弹层：模式判定、呈现与 respondXxx 分发
         // 全部收口在 DuelSelectPrompt。
-        DuelSelectPrompt(onInspectCard: inspectCard),
+        if (!_isReplay) DuelSelectPrompt(onInspectCard: inspectCard),
         // 随机判定揭示（抛硬币/掷骰子/随机选中/猜拳结果，只展示不拦截点击）。
         Consumer(
           builder: (context, ref, _) {
@@ -567,6 +582,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
             final event = ref.watch(randomEventProvider.select((s) => s.event));
             return RandomEventOverlay(
               event: event,
+              scale: _layout.uiScale,
               tick: ref.watch(randomEventProvider.select((s) => s.tick)),
               isSelf:
                   event != null &&
@@ -616,8 +632,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
         code: inspectedCardCode,
         info: inspectedCardInfo,
         onClose: _overlayN.dismissInspector,
-        style: DuelTheme.cardDetailInspectorStyle,
-        maxCardWidth: 126,
+        // 抽屉标题/正文随 HUD 局部缩放同步，避免大卡图配小字号。
+        style: DuelTheme.cardDetailInspectorStyle.scaled(spec.uiScale),
+        maxCardWidth: cardDetailMaxCardWidth(spec),
+        closeExtent: (44 * spec.uiScale).clamp(30.0, 44.0),
       ),
     );
   }
@@ -628,6 +646,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   /// 主动加载避免非常规路径（连锁确认等）得知 code 的卡
   /// 一直停留在 Card #xxxx 占位。
   void _inspectCardMut(int? code, {bool preserveMultiCardInspector = false}) {
+    if (_isReplay) return;
     if (code == null || code <= 0) return;
     unawaited(_cardInfoN.ensureCardInfo(code));
     _overlayN.applyInspect(
@@ -638,6 +657,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void inspectCard(int code) {
+    if (_isReplay) return;
     if (code <= 0) return;
     _sound.playDialogOpen();
     _inspectCardMut(code);
@@ -648,6 +668,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       ref.read(selectPromptModeProvider) == SelectPromptMode.inline;
 
   void inspectPanelCard(int code) {
+    if (_isReplay) return;
     if (code <= 0) return;
     _sound.playDialogOpen();
     _inspectCardMut(code, preserveMultiCardInspector: true);
@@ -656,6 +677,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
 
   /// 手牌单击：选中该手牌并检视（清掉浏览器/场上选中与阶段菜单）。
   void handleHandCardTap(int sequence, int code) {
+    if (_isReplay || code <= 0) return;
+    if (!_canAct) {
+      _inspectCardMut(code);
+      return;
+    }
     // HUD 隐藏（猜拳/等待阶段场地页仅作背景）时不响应手牌点击：
     // HandFanComponent 靠 renderTree 早退隐藏，但 Flame 点击分发不
     // 随渲染关闭，隐形卡仍可被点中。
@@ -678,6 +704,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   /// 右键/辅助点击手牌：始终打开检视与手牌动作菜单，
   /// 不受就地选择窗口影响。
   void handleHandCardSecondaryTap(int sequence, int code) {
+    if (_isReplay || code <= 0) return;
+    if (!_canAct) {
+      _inspectCardMut(code);
+      return;
+    }
     if (!widget.isInDuel) return;
     _sound.playDialogOpen();
     _showHandCardMenu(sequence, code);
@@ -690,6 +721,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void handleFieldCardTap(FieldCard? fieldCard, int? code) {
+    if (_isReplay) return;
+    if (!_canAct) {
+      _inspectCardMut(code ?? fieldCard?.code);
+      return;
+    }
     // 与 handleHandCardTap 同理：HUD 隐藏阶段不响应场上点击。
     if (!widget.isInDuel) return;
     // 就地选择窗口优先：高亮卡点击即选择/连锁，其余卡仅检视。
@@ -706,6 +742,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   /// 右键/辅助点击场上卡：始终打开检视与动作菜单，
   /// 不受就地选择窗口影响。
   void handleFieldCardSecondaryTap(FieldCard fieldCard, int code) {
+    if (_isReplay) return;
+    if (!_canAct) {
+      _inspectCardMut(code);
+      return;
+    }
     if (!widget.isInDuel) return;
     _sound.playDialogOpen();
     _showFieldCardMenu(fieldCard, code);
@@ -742,12 +783,14 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void handleZoneInspect(String zoneKey) {
+    if (_isReplay) return;
     if (isBrowsableZone(zoneKey)) {
       openMultiCardInspector(zoneKey);
     }
   }
 
   void openMultiCardInspector(String zoneKey) {
+    if (_isReplay) return;
     _sound.playZoneOpen();
     _overlayN.openMultiCardInspector(zoneKey);
   }
@@ -758,6 +801,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void inspectMultiCardCard(int sequence, int code) {
+    if (_isReplay) return;
     unawaited(_cardInfoN.ensureCardInfo(code));
     _overlayN.applyMultiCardCardInspect(
       sequence,
@@ -767,6 +811,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void togglePhaseMenu() {
+    if (!_canAct) return;
     if (ref.read(phaseActionsProvider).isEmpty) {
       return;
     }

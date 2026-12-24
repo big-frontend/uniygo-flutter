@@ -1,66 +1,50 @@
-import 'package:duel_room1/widgets/duel_room_shell.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
-import 'package:duel_room1/platform/duel_immersive_mode.dart';
-import 'package:duel_room1/platform/platform_adaptive.dart';
+import 'package:duel_room1/duel_room_page.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('only waiting stages show the room back button', () {
     expect(
-      shouldShowDuelRoomBackButton(isInDuel: false, hasResult: false),
+      shouldShowDuelRoomBackButton(inMatch: false, hasResult: false),
       isTrue,
     );
     expect(
-      shouldShowDuelRoomBackButton(isInDuel: true, hasResult: false),
+      shouldShowDuelRoomBackButton(inMatch: true, hasResult: false),
       isFalse,
     );
     expect(
-      shouldShowDuelRoomBackButton(isInDuel: false, hasResult: true),
+      shouldShowDuelRoomBackButton(inMatch: false, hasResult: true),
       isFalse,
     );
   });
 
-  testWidgets('room shell owns immersive mode and never builds an AppBar', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: DuelRoomShell(
-          platform: DuelPlatform.windows,
-          isInDuel: false,
-          hasResult: false,
-          onBack: () {},
-          content: const SizedBox(),
+  test('猜拳开始后隐藏回退按钮，等候室/开局读条/换备仍显示', () {
+    expect(backButtonHiddenForStage(const RoomSelectingHand()), isTrue);
+    expect(
+      backButtonHiddenForStage(
+        const RoomHandResult(myHand: 1, opponentHand: 2),
+      ),
+      isTrue,
+    );
+    expect(backButtonHiddenForStage(const RoomSelectingTurn()), isTrue);
+    expect(
+      backButtonHiddenForStage(const RoomInDuel(isFirstTurn: true)),
+      isTrue,
+    );
+    expect(backButtonHiddenForStage(const RoomStartDuel()), isFalse);
+    expect(backButtonHiddenForStage(const RoomSideDecking()), isFalse);
+    expect(
+      backButtonHiddenForStage(
+        const RoomInLobby(
+          selfType: PlayerType.player1,
+          isHost: true,
+          options: RoomOptions(),
         ),
       ),
+      isFalse,
     );
-
-    expect(find.byType(DuelImmersiveMode), findsOneWidget);
-    expect(find.byType(AppBar), findsNothing);
-    expect(find.byKey(const ValueKey('duel-room-back-button')), findsOneWidget);
-  });
-
-  testWidgets('room shell hides its back button during duel and result', (
-    tester,
-  ) async {
-    Future<void> pump({required bool isInDuel, required bool hasResult}) =>
-        tester.pumpWidget(
-          MaterialApp(
-            home: DuelRoomShell(
-              platform: DuelPlatform.windows,
-              isInDuel: isInDuel,
-              hasResult: hasResult,
-              onBack: () {},
-              content: const SizedBox(),
-            ),
-          ),
-        );
-
-    await pump(isInDuel: true, hasResult: false);
-    expect(find.byKey(const ValueKey('duel-room-back-button')), findsNothing);
-    await pump(isInDuel: false, hasResult: true);
-    expect(find.byKey(const ValueKey('duel-room-back-button')), findsNothing);
   });
 
   testWidgets('room back button uses safe padding and opens exit action', (

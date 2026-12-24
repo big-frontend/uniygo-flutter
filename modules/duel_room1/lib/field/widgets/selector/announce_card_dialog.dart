@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:resource_data/ygo_data.dart' as pkg;
 
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
-import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import 'package:duel_room1/widgets/responsive_panel.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 宣言卡名弹窗。
@@ -158,16 +159,17 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final s = DuelRoomLayout.of(context).uiScale;
     return ResponsivePanel(
-      maxWidth: 860,
-      maxHeight: 680,
+      maxWidth: 860 * s,
+      maxHeight: 680 * s,
       wrapWidth: false,
-      header: const Text(
+      header: Text(
         '宣言卡名',
         textAlign: TextAlign.center,
         style: TextStyle(
           color: Colors.white,
-          fontSize: 22,
+          fontSize: 22 * s,
           fontWeight: FontWeight.w900,
         ),
       ),
@@ -178,21 +180,21 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
           Text(
             _restricted ? '从下方可宣言的卡片中选择要宣言的卡片。' : '输入卡名关键字，然后从搜索结果中选择要宣言的卡片。',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Color(0xFF9FB5C7),
-              fontSize: 13,
+            style: TextStyle(
+              color: const Color(0xFF9FB5C7),
+              fontSize: 13 * s,
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12 * s),
           if (!_restricted) ...[
             TextField(
               controller: _controller,
               autofocus: true,
               onChanged: _onQueryChanged,
-              style: const TextStyle(
+              style: TextStyle(
                 color: Colors.white,
-                fontSize: 16,
+                fontSize: 16 * s,
                 fontWeight: FontWeight.w700,
               ),
               decoration: InputDecoration(
@@ -233,7 +235,7 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
                 ),
               ),
             ),
-            SizedBox(height: 12),
+            SizedBox(height: 12 * s),
           ],
           Flexible(
             child: _restricted ? _buildDeclarableBody() : _buildSearchBody(),
@@ -245,16 +247,17 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
 
   /// 受限宣言：直接罗列可宣言卡列表。
   Widget _buildDeclarableBody() {
+    final s = DuelRoomLayout.of(context).uiScale;
     if (_loadingDeclarable) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_declarableCards.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           '没有可宣言的卡片',
           style: TextStyle(
             color: DuelTheme.textMuted,
-            fontSize: 14,
+            fontSize: 14 * s,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -265,13 +268,14 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
 
   /// 自由宣言：按关键字搜索。
   Widget _buildSearchBody() {
+    final s = DuelRoomLayout.of(context).uiScale;
     if (_activeQuery.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           '请输入卡名开始搜索',
           style: TextStyle(
             color: DuelTheme.textMuted,
-            fontSize: 14,
+            fontSize: 14 * s,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -281,24 +285,24 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_searchFailed) {
-      return const Center(
+      return Center(
         child: Text(
           '搜索失败，请稍后重试',
           style: TextStyle(
             color: DuelTheme.textMuted,
-            fontSize: 14,
+            fontSize: 14 * s,
             fontWeight: FontWeight.w700,
           ),
         ),
       );
     }
     if (_results.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           '没有可宣言的匹配卡片',
           style: TextStyle(
             color: DuelTheme.textMuted,
-            fontSize: 14,
+            fontSize: 14 * s,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -308,15 +312,17 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
   }
 
   Widget _buildCardList(List<pkg.CardInfo> cards) {
+    final s = DuelRoomLayout.of(context).uiScale;
     return ListView.separated(
       shrinkWrap: true,
       itemCount: cards.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => SizedBox(height: 10 * s),
       itemBuilder: (context, index) => _buildCardTile(cards[index]),
     );
   }
 
   Widget _buildCardTile(pkg.CardInfo card) {
+    final s = DuelRoomLayout.of(context).uiScale;
     return Semantics(
       key: ValueKey('announce-card-select-${card.code}'),
       container: true,
@@ -328,7 +334,7 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
         borderRadius: BorderRadius.circular(16),
         onTap: () => widget.onSelect(card.code),
         child: Ink(
-          padding: const EdgeInsets.all(10),
+          padding: EdgeInsets.all(10 * s),
           decoration: BoxDecoration(
             color: const Color(0xFF0F1822),
             borderRadius: BorderRadius.circular(16),
@@ -353,14 +359,14 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
                       : () => widget.onInspectCard!(card.code),
                   child: CardWidget(
                     code: card.code,
-                    width: 74,
-                    height: 102,
+                    width: 74 * s,
+                    height: 102 * s,
                     radius: 4,
                     showCodeFallback: false,
                   ),
                 ),
               ),
-              const SizedBox(width: 14),
+              SizedBox(width: 14 * s),
               Expanded(
                 child: ExcludeSemantics(
                   child: Column(
@@ -370,29 +376,29 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
                         card.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 16,
+                          fontSize: 16 * s,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6 * s),
                       Text(
                         card.typeText,
-                        style: const TextStyle(
-                          color: Color(0xFF8FA6BA),
-                          fontSize: 12,
+                        style: TextStyle(
+                          color: const Color(0xFF8FA6BA),
+                          fontSize: 12 * s,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8 * s),
                       Text(
                         '宣言这张卡',
                         style: TextStyle(
                           color: const Color(
                             0xFF00F0FF,
                           ).withValues(alpha: 0.92),
-                          fontSize: 13,
+                          fontSize: 13 * s,
                           fontWeight: FontWeight.w900,
                         ),
                       ),

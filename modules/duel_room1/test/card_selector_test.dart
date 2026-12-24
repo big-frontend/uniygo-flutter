@@ -1,6 +1,6 @@
 import 'package:biz/widgets/card_image.dart';
 import 'package:duel_room1/field/widgets/selector/card_selector.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'package:duelink/duelink.dart'
     show CARD_ZONE_DECK, CARD_ZONE_GRAVE, CARD_ZONE_MZONE;
 import 'package:flutter/material.dart';
@@ -10,6 +10,48 @@ import 'dart:ui' show Tristate;
 import 'package:biz/duel/states/select/select_prompt.dart';
 
 void main() {
+  testWidgets('手机横屏十张候选卡的确认按钮保持宽扁且能点击', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DuelRoomViewport(
+            child: CardSelector(
+              select: CardPrompt(
+                min: 1,
+                max: 1,
+                options: List.filled(
+                  10,
+                  const SelectOption(
+                    code: 0,
+                    controller: 0,
+                    zone: CARD_ZONE_DECK,
+                  ),
+                ),
+              ),
+              myController: 0,
+              onSelect: (_) {},
+              onCancel: () {},
+              onInspectCard: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    final button = find.byType(ElevatedButton);
+    expect(button.hitTestable(), findsOneWidget);
+    final rect = tester.getRect(button);
+    expect(rect.width, greaterThanOrEqualTo(76));
+    expect(rect.bottom, lessThan(390));
+    expect(
+      tester
+          .getSize(find.descendant(of: button, matching: find.byType(Material)))
+          .height,
+      lessThanOrEqualTo(36),
+    );
+  });
+
   testWidgets('选卡弹窗显示每张卡的来源区域徽标', (tester) async {
     final select = CardPrompt(
       // 选择发起方：己方

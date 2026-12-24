@@ -5,8 +5,8 @@ import 'package:duelarena/widgets/field/projection.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
-import '../../../models/duel_card.dart';
-import '../../../models/duel_state.dart';
+import '../../models/duel_card.dart';
+import '../../models/duel_state.dart';
 import 'field_layout.dart';
 
 /// Collects every card on the field (main zones, field spell zone and

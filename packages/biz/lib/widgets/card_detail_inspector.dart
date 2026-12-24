@@ -109,6 +109,7 @@ class CardDetailInspector extends StatelessWidget {
     this.width,
     this.maxCardWidth = 168,
     this.showHeader = true,
+    this.closeExtent = 44,
     this.showCardImage = true,
   });
 
@@ -133,6 +134,7 @@ class CardDetailInspector extends StatelessWidget {
   final double maxCardWidth;
 
   final bool showHeader;
+  final double closeExtent;
 
   /// 横屏外部已并排展示卡图时，只显示可滚动的文本信息。
   final bool showCardImage;
@@ -242,9 +244,13 @@ class CardDetailInspector extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: onClose,
                 child: SizedBox.square(
-                  dimension: 44,
+                  dimension: closeExtent,
                   child: Center(
-                    child: Icon(Icons.close, color: style.accent, size: 18),
+                    child: Icon(
+                      Icons.close,
+                      color: style.accent,
+                      size: math.min(18, closeExtent * .46),
+                    ),
                   ),
                 ),
               ),

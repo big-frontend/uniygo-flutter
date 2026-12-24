@@ -178,6 +178,7 @@ void main() {
       expect(find.text('自动 · 跟随屏幕'), findsOneWidget);
       expect(find.text('自动 · 跟随设备性能'), findsOneWidget);
       expect(find.text('自动 · 跟随屏幕刷新率'), findsOneWidget);
+      expect(find.text('全屏显示'), findsNothing);
 
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getInt('home_settings.resolution'), isNull);
@@ -208,7 +209,6 @@ void main() {
 
     testWidgets('恢复默认：默认值立即写回偏好，无需再点保存', (tester) async {
       SharedPreferences.setMockInitialValues({
-        'home_settings.fullscreen': false,
         'home_settings.sound_enabled': false,
         'home_settings.ai_server_233': true,
         'home_settings.ai_model': 2,
@@ -224,7 +224,6 @@ void main() {
       await tester.pumpAndSettle();
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('home_settings.fullscreen'), isTrue);
       expect(prefs.getBool('home_settings.sound_enabled'), isTrue);
       expect(prefs.getBool('home_settings.ai_server_233'), isFalse);
       expect(prefs.getInt('home_settings.ai_model'), 0);

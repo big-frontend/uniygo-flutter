@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show Offset;
+import 'package:flutter/material.dart' show Offset, Rect;
 
 /// 棋盘布局常量（世界/逻辑坐标，原点为棋盘中心）。
 ///
@@ -21,6 +21,16 @@ class DuelFieldLayout {
   static const stY = 200.0;
   static const slotWidth = 68.0;
   static const slotHeight = 96.0;
+
+  /// 场地外框范围（包含卡槽外的装饰边），HUD 从外框外侧开始停靠。
+  static const boardHalfWidth = lastColX + slotWidth / 2 + 8;
+  static const boardHalfHeight = stY + slotHeight / 2 + 10;
+  static const boardRect = Rect.fromLTRB(
+    -boardHalfWidth,
+    -boardHalfHeight,
+    boardHalfWidth,
+    boardHalfHeight,
+  );
 
   /// 卡槽触控热区尺寸（仅命中测试，不影响渲染）。
   ///

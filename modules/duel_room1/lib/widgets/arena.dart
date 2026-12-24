@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../duel_room_layout.dart';
 import '../theme/celestial_art.dart';
 import '../theme/duel_theme.dart';
 
@@ -27,7 +28,22 @@ class Arena extends StatelessWidget {
                 offset: Offset(0, (1 - t) * 16),
                 child: Opacity(opacity: t, child: body),
               ),
-              child: child,
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  // 安全区内统一缩放阶段页。短横屏留出操作区，大屏限制设计高度。
+                  final size = bounds.biggest;
+                  if (size.isEmpty || size.width <= size.height) return child;
+                  final height = size.height.clamp(500.0, 1080.0);
+                  final width = size.aspectRatio * height;
+                  return FittedBox(
+                    child: SizedBox(
+                      width: width,
+                      height: height,
+                      child: DuelRoomViewport(child: Center(child: child)),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -146,43 +162,51 @@ class ArenaSection extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Icon(icon, size: 20, color: DuelTheme.gold),
-      const SizedBox(width: 9),
-      Text(
-        title,
-        style: const TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-          color: DuelTheme.ivory,
-          letterSpacing: 1,
-        ),
-      ),
-      const SizedBox(width: 12),
-      if (trailing == null)
-        const Expanded(child: Divider(color: DuelTheme.panelBorder))
-      else
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              return Row(
-                children: [
-                  const Expanded(child: Divider(color: DuelTheme.panelBorder)),
-                  const SizedBox(width: 10),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: (box.maxWidth - 10).clamp(0, 230),
-                    ),
-                    child: trailing,
-                  ),
-                ],
-              );
-            },
+  Widget build(BuildContext context) {
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.stageBodyScale;
+    final iconSize = 20 * s;
+    final titleSize = 17 * s;
+    return Row(
+      children: [
+        Icon(icon, size: iconSize, color: DuelTheme.gold),
+        SizedBox(width: 9 * s),
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: titleSize,
+            fontWeight: FontWeight.w700,
+            color: DuelTheme.ivory,
+            letterSpacing: 1,
           ),
         ),
-    ],
-  );
+        SizedBox(width: 12 * s),
+        if (trailing == null)
+          const Expanded(child: Divider(color: DuelTheme.panelBorder))
+        else
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                return Row(
+                  children: [
+                    const Expanded(
+                      child: Divider(color: DuelTheme.panelBorder),
+                    ),
+                    SizedBox(width: 10 * s),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: (box.maxWidth - 10 * s).clamp(0, 230 * s),
+                      ),
+                      child: trailing,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// 主操作使用亮金色，次操作保留深色底。
@@ -201,8 +225,11 @@ class ArenaAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.stageBodyScale;
     final lit = primary && onPressed != null;
     final ink = lit ? const Color(0xFF2A1C0B) : DuelTheme.textBody;
+    final minHeight = 50 * s;
     return Material(
       borderRadius: BorderRadius.circular(8),
       color: Colors.transparent,
@@ -226,8 +253,8 @@ class ArenaAction extends StatelessWidget {
           style: TextButton.styleFrom(
             foregroundColor: ink,
             disabledForegroundColor: DuelTheme.textMuted,
-            minimumSize: const Size(0, 50),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            minimumSize: Size(0, minHeight),
+            padding: EdgeInsets.symmetric(horizontal: 14 * s),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
@@ -236,16 +263,16 @@ class ArenaAction extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 19),
-              const SizedBox(width: 8),
+              Icon(icon, size: 19 * s),
+              SizedBox(width: 8 * s),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 16,
+                    fontSize: 16 * s,
                     letterSpacing: 1,
                   ),
                 ),

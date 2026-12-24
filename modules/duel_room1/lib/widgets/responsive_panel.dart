@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 
 const responsivePanelDecoration = BoxDecoration(
   color: Color(0xFF09111A),
@@ -68,7 +68,10 @@ class ResponsivePanel extends StatelessWidget {
           );
           final width = math.min(maxWidth, availableWidth);
           final height = math.min(maxHeight, availableHeight);
-          final panelPadding = 20.0;
+          final s = spec.uiScale;
+          final phone = spec.profile == DuelViewport.phone;
+          final panelPadding = (phone ? 14.0 : 20.0) * s;
+          final gap = (phone ? 8.0 : 12.0) * s;
           return Padding(
             key: const ValueKey('responsive-panel-safe-padding'),
             padding: EdgeInsets.all(spec.pagePadding),
@@ -76,8 +79,8 @@ class ResponsivePanel extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: width, maxHeight: height),
                 child: wrapWidth
-                    ? IntrinsicWidth(child: _buildChrome(panelPadding))
-                    : _buildChrome(panelPadding),
+                    ? IntrinsicWidth(child: _buildChrome(panelPadding, gap))
+                    : _buildChrome(panelPadding, gap),
               ),
             ),
           );
@@ -86,7 +89,7 @@ class ResponsivePanel extends StatelessWidget {
     );
   }
 
-  Widget _buildChrome(double panelPadding) {
+  Widget _buildChrome(double panelPadding, double gap) {
     return DecoratedBox(
       key: panelKey ?? const ValueKey('responsive-panel-chrome'),
       decoration: decoration,
@@ -97,9 +100,9 @@ class ResponsivePanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header,
-            const SizedBox(height: 12),
+            SizedBox(height: gap),
             Flexible(child: body),
-            if (actions != null) ...[const SizedBox(height: 12), actions!],
+            if (actions != null) ...[SizedBox(height: gap), actions!],
           ],
         ),
       ),

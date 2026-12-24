@@ -7,7 +7,7 @@ import 'package:duelarena/widgets/player_banner.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../models/duel_state.dart';
+import 'models/duel_state.dart';
 import 'duel_world.dart';
 
 class DuelPage extends StatefulWidget {

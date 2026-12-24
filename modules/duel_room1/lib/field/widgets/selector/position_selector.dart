@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
-import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import 'package:duel_room1/widgets/responsive_panel.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
@@ -40,14 +41,15 @@ class PositionSelector extends StatelessWidget {
       SortPrompt(:final options) => options,
       _ => const <SelectOption>[],
     };
+    final s = DuelRoomLayout.of(context).uiScale;
     return ResponsivePanel(
-      maxWidth: 520,
-      maxHeight: 250,
+      maxWidth: 520 * s,
+      maxHeight: 250 * s,
       wrapWidth: false,
-      header: const Text(
+      header: Text(
         '选择表示形式',
         textAlign: TextAlign.center,
-        style: TextStyle(color: Colors.white),
+        style: TextStyle(color: Colors.white, fontSize: 14 * s),
       ),
       body: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
@@ -58,7 +60,7 @@ class PositionSelector extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (final option in options)
-                  _buildPositionItem(option, constraints.maxHeight),
+                  _buildPositionItem(option, constraints.maxHeight, s),
               ],
             ),
           ),
@@ -67,22 +69,29 @@ class PositionSelector extends StatelessWidget {
     );
   }
 
-  Widget _buildPositionItem(SelectOption option, double availableHeight) {
+  Widget _buildPositionItem(
+    SelectOption option,
+    double availableHeight,
+    double s,
+  ) {
     final position = option.position ?? 0;
-    final itemHeight = math.max(44.0, math.min(184.0, availableHeight));
+    final itemHeight = math.max(
+      44.0,
+      math.min(184.0 * s, availableHeight),
+    );
     return InkWell(
       onTap: () => onSelect(position),
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        width: 100,
+        width: 100 * s,
         height: itemHeight,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
+        margin: EdgeInsets.symmetric(horizontal: 4 * s),
         child: Column(
           children: [
             Expanded(
               child: Container(
-                width: 100,
-                padding: const EdgeInsets.all(4),
+                width: 100 * s,
+                padding: EdgeInsets.all(4 * s),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
@@ -113,15 +122,15 @@ class PositionSelector extends StatelessWidget {
             if (itemHeight >= 88) ...[
               const SizedBox(height: 4),
               SizedBox(
-                height: 32,
+                height: 32 * s,
                 child: Text(
                   option.label ?? '',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
-                    fontSize: 12,
+                    fontSize: 12 * s,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
-import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import 'package:duel_room1/widgets/responsive_panel.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 class YesNoDialog extends StatelessWidget {
@@ -22,16 +23,19 @@ class YesNoDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final code = cardCode;
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.uiScale;
+    final tap = spec.selectorButtonHeight;
     return ResponsivePanel(
-      maxWidth: 320,
-      maxHeight: 480,
+      maxWidth: (320 * s).clamp(200.0, double.infinity),
+      maxHeight: 480 * s,
       wrapWidth: true,
-      header: const Text(
+      header: Text(
         '确认',
         textAlign: TextAlign.center,
         style: TextStyle(
           color: Colors.white,
-          fontSize: 16,
+          fontSize: 16 * s,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -49,19 +53,19 @@ class YesNoDialog extends StatelessWidget {
                   // LayoutBuilder 让 IntrinsicWidth 无法测量固有宽度。
                   child: CardWidget(
                     code: code,
-                    width: 118,
-                    height: 172,
+                    width: 118 * s,
+                    height: 172 * s,
                     radius: 4,
                     showCodeFallback: false,
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12 * s),
             ],
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: Colors.white, fontSize: 14 * s),
             ),
           ],
         ),
@@ -71,16 +75,20 @@ class YesNoDialog extends StatelessWidget {
         children: [
           TextButton(
             onPressed: onNo,
-            style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+            style: TextButton.styleFrom(
+              minimumSize: Size(spec.selectorButtonWidth, tap),
+              textStyle: TextStyle(fontSize: 14 * s),
+            ),
             child: const Text('否', style: TextStyle(color: Colors.red)),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12 * s),
           ElevatedButton(
             onPressed: onYes,
             style: ElevatedButton.styleFrom(
               backgroundColor: DuelTheme.accent,
               foregroundColor: Colors.black,
-              minimumSize: const Size(44, 44),
+              minimumSize: Size(spec.selectorButtonWidth, tap),
+              textStyle: TextStyle(fontSize: 14 * s),
             ),
             child: const Text('是'),
           ),

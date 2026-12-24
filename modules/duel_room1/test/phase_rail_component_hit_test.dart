@@ -5,7 +5,6 @@ import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
-import 'package:flame/game.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -77,7 +76,7 @@ void main() {
     );
     final outwardPoint = Vector2(
       PhaseRailLayout.centerX + PhaseRailLayout.actionButtonWidth / 2 + 20,
-      PhaseRailLayout.actionButtonCenterY,
+      PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
     );
 
     expect(
@@ -102,10 +101,13 @@ void main() {
       await tester.pump();
       await tester.pump();
       game.camera.viewfinder.zoom = 0.4;
-      final rail = game.phaseRailComponent!;
+      final rail = game.phaseRailComponent;
       rail.notifyStateChanged();
 
-      final boardPoint = Vector2(290, PhaseRailLayout.actionButtonCenterY);
+      final boardPoint = Vector2(
+        290,
+        PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
+      );
       final probe = _TapProbe(boardPoint);
       game.world.add(probe);
       await tester.pump();
@@ -123,7 +125,10 @@ void main() {
       const outwardX =
           PhaseRailLayout.centerX + PhaseRailLayout.actionButtonWidth / 2 + 20;
       await tester.tapAt(
-        screenPoint(outwardX, PhaseRailLayout.actionButtonCenterY),
+        screenPoint(
+          outwardX,
+          PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
+        ),
       );
       await tester.pump(const Duration(milliseconds: 50));
       expect(phaseTaps, 1);
@@ -131,7 +136,10 @@ void main() {
       expect(probe.taps, 1);
 
       await tester.tapAt(
-        screenPoint(outwardX, PhaseRailLayout.surrenderButtonCenterY),
+        screenPoint(
+          outwardX,
+          PhaseRailLayout.centerY + PhaseRailLayout.surrenderButtonCenterY,
+        ),
       );
       await tester.pump(const Duration(milliseconds: 50));
       expect(phaseTaps, 1);
@@ -140,10 +148,16 @@ void main() {
       enabled = false;
       rail.notifyStateChanged();
       await tester.tapAt(
-        screenPoint(outwardX, PhaseRailLayout.actionButtonCenterY),
+        screenPoint(
+          outwardX,
+          PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
+        ),
       );
       await tester.tapAt(
-        screenPoint(outwardX, PhaseRailLayout.surrenderButtonCenterY),
+        screenPoint(
+          outwardX,
+          PhaseRailLayout.centerY + PhaseRailLayout.surrenderButtonCenterY,
+        ),
       );
       await tester.pump(const Duration(milliseconds: 50));
       expect(phaseTaps, 1);

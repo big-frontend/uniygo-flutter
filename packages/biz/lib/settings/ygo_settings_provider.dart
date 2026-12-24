@@ -22,7 +22,6 @@ const _kSpectateJump = 'duel_settings.spectate_jump_to_current';
 const _kReplaySpeed = 'duel_settings.replay_speed_factor';
 const _kAutoHand = 'duel.auto_hand_enabled';
 const _kAutoTurnOrder = 'duel.auto_turn_order_enabled';
-const _kFullscreen = 'home_settings.fullscreen';
 const _kSound = 'home_settings.sound_enabled';
 const _kRecordDuels = 'duel_settings.record_duels';
 const _kAiServer233 = 'home_settings.ai_server_233';
@@ -64,7 +63,6 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
           prefs.getDouble(_kReplaySpeed) ?? state.replaySpeedFactor,
       autoHand: prefs.getBool(_kAutoHand) ?? state.autoHand,
       autoTurnOrder: prefs.getBool(_kAutoTurnOrder) ?? state.autoTurnOrder,
-      fullscreen: prefs.getBool(_kFullscreen) ?? state.fullscreen,
       soundEnabled: prefs.getBool(_kSound) ?? state.soundEnabled,
       recordDuels: prefs.getBool(_kRecordDuels) ?? state.recordDuels,
       aiServer233: prefs.getBool(_kAiServer233) ?? state.aiServer233,
@@ -115,11 +113,6 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
   void setAutoTurnOrder(bool value) {
     state = state.copyWith(autoTurnOrder: value);
     _persistBool(_kAutoTurnOrder, value);
-  }
-
-  void setFullscreen(bool value) {
-    state = state.copyWith(fullscreen: value);
-    _persistBool(_kFullscreen, value);
   }
 
   void setSoundEnabled(bool value) {

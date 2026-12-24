@@ -12,6 +12,9 @@ import '../components/lp/lp_component.dart';
 import '../components/phase_rail/phase_rail_component.dart';
 import '../components/player_status/player_status_card_component.dart';
 import '../components/zone/zone_grid_component.dart';
+import '../components/player_status/player_status_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import '../util/duel_field_layout.dart';
 import '../vfx/battle_presentation_component.dart';
 import '../vfx/field_feedback_component.dart';
 import '../vfx/field_relation_overlay.dart';
@@ -28,6 +31,7 @@ mixin FieldSceneMixin on FlameGame {
   void Function(String slotKey)? get onPlaceSlotTap;
   void Function(int index, int code)? get onHandCardTap;
   void Function(int index, int code)? get onHandCardSecondaryTap;
+  void Function(int index, int code)? get onHandCardLongPress;
   bool get contextMenuEnabled;
   VoidCallback? get onPhaseLampTap;
   bool Function()? get isPhaseLampEnabled;
@@ -37,7 +41,9 @@ mixin FieldSceneMixin on FlameGame {
   /// 把当前手牌显示状态推给刚装配的双方手牌组件（由 game 实现）。
   void syncHandFans();
   Rect get safeRect;
+  Offset worldToWidget(Vector2 point);
   EdgeInsets get viewPadding;
+  DuelRoomLayoutSpec get activeLayout;
 
   // ── 由其他 mixin 提供的动作 ──
   void applyImmersiveCamera();
@@ -82,6 +88,9 @@ mixin FieldSceneMixin on FlameGame {
     handFanSelfComponent.onCardSecondaryTap = (index, code) {
       onHandCardSecondaryTap?.call(index, code);
     };
+    handFanSelfComponent.onCardLongPress = (index, code) {
+      onHandCardLongPress?.call(index, code);
+    };
     selfLpComponent = LpComponent(anchor: Vector2.zero());
     oppoLpComponent = LpComponent(anchor: Vector2.zero());
     oppStatusComponent = PlayerStatusCardComponent(isSelf: false);
@@ -95,13 +104,13 @@ mixin FieldSceneMixin on FlameGame {
       oppoLpComponent,
       fieldFeedbackComponent,
     ]);
+    fieldCardsComponent = ZoneGridComponent();
     _sceneReady = true;
     relayoutHandBars();
     handFanSelfComponent.barVisible = handBarsVisible;
     handFanOppComponent.barVisible = handBarsVisible;
     syncHandFans();
     world.add(BoardComponent());
-    fieldCardsComponent = ZoneGridComponent();
     fieldCardsComponent.onCardSelect = (card, code) {
       onCardSelect?.call(card, code);
     };
@@ -113,6 +122,7 @@ mixin FieldSceneMixin on FlameGame {
     };
     world.add(fieldCardsComponent);
     fieldCardsComponent.rebuild();
+    fieldCardsComponent.layoutColumns(activeLayout.columnStretch);
     battlePresentationComponent = BattlePresentationComponent();
     world.add(battlePresentationComponent);
     fieldRelationOverlay = FieldRelationOverlay();
@@ -153,12 +163,36 @@ mixin FieldSceneMixin on FlameGame {
     emitAnchors();
   }
 
-  /// 按视口/安全区重新布局双方手牌栏。
+  /// 按视口/安全区重新布局双方手牌栏（手牌与名牌共用布局规格的局部缩放）。
   void relayoutHandBars() {
     if (!_sceneReady || size.x <= 0 || size.y <= 0) return;
     final safe = safeRect;
-    handFanSelfComponent.layoutFor(viewportSize: size, safeRect: safe);
-    handFanOppComponent.layoutFor(viewportSize: size, safeRect: safe);
+    final spec = activeLayout;
+    fieldCardsComponent.layoutColumns(spec.columnStretch);
+    void layoutSide(PlayerStatusCardComponent status, HandFanComponent hand) {
+      final self = status.isSelf;
+      final slot = DuelFieldLayout.extraSlotPos(isSelf: self);
+      final edge = Vector2(
+        slot.dx * spec.columnStretch + (self ? -.5 : .5) * DuelFieldLayout.slotWidth,
+        self ? DuelFieldLayout.boardRect.bottom : DuelFieldLayout.boardRect.top,
+      );
+      final rect = PlayerStatusLayout.screenRect(
+        isSelf: self,
+        safeRect: safe,
+        extraEdge: worldToWidget(edge),
+        scale: spec.statusScale,
+        gap: 8.0 * spec.scale,
+      );
+      status.layoutFor(rect);
+      hand.layoutFor(
+        viewportSize: size,
+        safeRect: safe,
+        handScale: spec.handScale,
+      );
+    }
+
+    layoutSide(selfStatusComponent, handFanSelfComponent);
+    layoutSide(oppStatusComponent, handFanOppComponent);
   }
 
   /// 按视口/手牌栏位置计算双方 LP toast 锚点，并同步视觉倍率。
@@ -170,10 +204,14 @@ mixin FieldSceneMixin on FlameGame {
     final self = selfLpComponent;
     final oppo = oppoLpComponent;
     if (size.x <= 0 || size.y <= 0) return;
-    final zoom = camera.viewfinder.zoom.clamp(0.85, 1.3).toDouble();
+    // LP toast 为屏幕空间组件：桌面 1080 下倍率 1.32，随屏高等比缩放。
+    final zoom = activeLayout.uiScale;
+    final handScale = activeLayout.handScale;
     // toast 视觉半高（含弹入 easeOutBack 的过冲余量）+ 间隙：锚点必须在
     // 手牌「上浮 + 放大 + 凸弧」后的最高沿之上，否则抬起的手牌会盖住它。
-    final halfH = LpComponent.toastHeight / 2 * zoom + 8;
+    final scale = activeLayout.scale;
+    final toastGap = LpComponent.gap * scale;
+    final halfH = LpComponent.toastHeight / 2 * zoom + toastGap;
     final centerX = size.x / 2;
     final geometry = HandBarViewportGeometry.resolve(
       viewport: Size(size.x, size.y),
@@ -183,28 +221,31 @@ mixin FieldSceneMixin on FlameGame {
       isSelfSide: true,
       viewportHeight: size.y,
       edgeInset: geometry.edgeInset,
+      scale: handScale,
     );
     final oppBaseY = HandFanComponent.baseLineYFor(
       isSelfSide: false,
       viewportHeight: size.y,
-      edgeInset: geometry.edgeInset,
+      edgeInset: safeRect.top,
+      scale: handScale,
     );
     final halfScaledCard =
-        HandFanLayout.cardHeight * HandFanLayout.activeScale / 2;
+        HandFanLayout.cardHeight *
+        handScale *
+        HandFanLayout.activeScale /
+        2;
     // 我方手牌向上抬起（凸弧 + activeLift + 放大）；取中心张最高沿。
     final selfTop =
         selfBaseY -
-        HandFanLayout.arcLift -
-        HandFanLayout.activeLift -
+        (HandFanLayout.arcLift + HandFanLayout.activeLift) * handScale -
         halfScaledCard;
     // 对方手牌是关于屏幕中线镜像的：凸弧/上浮朝下，取最低沿。
     final oppBottom =
         oppBaseY +
-        HandFanLayout.arcLift +
-        HandFanLayout.activeLift +
+        (HandFanLayout.arcLift + HandFanLayout.activeLift) * handScale +
         halfScaledCard;
-    final ySelf = selfTop - LpComponent.gap - halfH;
-    final yOpp = oppBottom + LpComponent.gap + halfH;
+    final ySelf = selfTop - toastGap - halfH;
+    final yOpp = oppBottom + toastGap + halfH;
     self.setAnchor(Vector2(centerX, ySelf));
     oppo.setAnchor(Vector2(centerX, yOpp));
     self.zoom = zoom;

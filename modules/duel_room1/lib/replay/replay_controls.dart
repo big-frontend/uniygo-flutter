@@ -9,11 +9,13 @@ class ReplayControlsBar extends StatelessWidget {
     required this.playback,
     this.onRestart,
     this.onClose,
+    this.leading,
   });
 
   final ReplayPlayback playback;
   final VoidCallback? onRestart;
   final VoidCallback? onClose;
+  final Widget? leading;
 
   String _speedLabel(double speed) {
     if ((speed - speed.roundToDouble()).abs() < 0.01) {
@@ -38,6 +40,7 @@ class ReplayControlsBar extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 4)],
               _ReplayIconButton(
                 key: const ValueKey('replay-toggle'),
                 tooltip: finished

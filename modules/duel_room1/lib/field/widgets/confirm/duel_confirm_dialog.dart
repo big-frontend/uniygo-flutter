@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:duel_room1/field/widgets/confirm/confirm_cards_panel.dart';
 import 'package:duel_room1/field/widgets/confirm/confirm_floating_card.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 
 Rect clampFloatingCardRect(Rect desired, Rect safeRect) {
   final width = desired.width.clamp(0.0, safeRect.width).toDouble();
@@ -127,7 +127,8 @@ class DuelConfirmDialog extends StatelessWidget {
     final zoneRect = slotRectOf(zoneKey);
 
     // 浮卡比原先多了一行「卡组顶部/额外卡组顶部」来源标签。
-    final size = const Size(150, 310);
+    final s = spec.uiScale;
+    final size = Size(150 * s, 310 * s);
     late final Rect desiredRect;
     if (zoneRect != null) {
       desiredRect = Rect.fromLTWH(

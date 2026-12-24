@@ -1,5 +1,4 @@
 import 'package:biz/duel/states/action_menu_state.dart';
-import 'package:duel_room1/field/widgets/menus/phase_action_menu.dart';
 import 'package:duel_room1/field/widgets/menus/action_menu.dart';
 import 'package:duel_room1/field/widgets/menus/action_popover.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +21,7 @@ Widget _host(
             child: Material(
               child: Center(
                 child:
-                    menu ?? PhaseActionMenu(actions: actions, onClose: onClose),
+                    menu ?? ActionMenu(actions: actions, onDismiss: onClose),
               ),
             ),
           ),
@@ -98,7 +97,7 @@ void main() {
       final referenceSecond = tester.getRect(
         find.widgetWithText(TextButton, '结束回合'),
       );
-      await tester.pumpWidget(_host(actions));
+      await tester.pumpWidget(_host(actions, onClose: () {}));
       final first = tester.getRect(find.widgetWithText(TextButton, '进入战斗阶段'));
       final second = tester.getRect(find.widgetWithText(TextButton, '结束回合'));
       final menu = tester.getRect(

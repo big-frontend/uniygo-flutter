@@ -221,7 +221,7 @@ class _SystemUiKeeperState extends State<_SystemUiKeeper>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(reapplyPersistedSystemUi());
+      unawaited(reapplySystemUi());
     });
   }
 
@@ -234,7 +234,7 @@ class _SystemUiKeeperState extends State<_SystemUiKeeper>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(reapplyPersistedSystemUi());
+      unawaited(reapplySystemUi());
     }
   }
 

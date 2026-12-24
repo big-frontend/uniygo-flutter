@@ -62,7 +62,7 @@ import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/widgets/random_event_overlay.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
-import '../../duel_room_exit.dart';
+import '../duel_room_exit.dart';
 
 /// 决斗场地页：负责 store 接线与整体布局。
 ///

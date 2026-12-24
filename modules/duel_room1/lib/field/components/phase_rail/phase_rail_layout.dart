@@ -6,8 +6,8 @@ import '../player_status/player_status_layout.dart';
 
 /// 阶段轨道（右侧垂直阶段按钮列）的纯布局参数。
 ///
-/// 轨道为 6 个阶段胶囊（DP/SP/M1/BP/M2/EP）纵向排列，居中于棋盘中线
-/// （y=0），水平停靠在最右卡槽列（colX[6]）外侧。组件本体只读这里的
+/// 轨道为 6 个阶段胶囊（DP/SP/M1/BP/M2/EP）纵向排列，停靠在场地
+/// 右侧、底部对齐我方场地底边。组件本体只读这里的
 /// 常量做绘制，页面/相机的锚点上报也用同一份几何，保证点击区、
 /// 菜单锚点与画面三者一致。
 class PhaseRailLayout {
@@ -37,15 +37,15 @@ class PhaseRailLayout {
   /// 相邻胶囊的纵向间距。
   static const pillSpacing = 6.0;
 
-  /// 轨道中心 x：最右卡槽列（colX[6]）右沿外留 14px 间隙。
+  /// 按完整底板宽度避让场地外框，而非只考虑较窄的阶段胶囊。
   static const centerX =
-      DuelFieldLayout.lastColX +
-      DuelFieldLayout.slotWidth / 2 +
-      14 +
-      pillWidth / 2; // 252 + 34 + 14 + 22 = 322
+      DuelFieldLayout.boardHalfWidth + 14 + turnBadgeWidth / 2 + 4;
 
-  /// 轨道中心 y：棋盘中线（双方回合中立位）。
-  static const centerY = 0.0;
+  /// 整块底板的下沿与我方场地底边齐平，使轨道尽量靠近我方。
+  static double get centerY =>
+      DuelFieldLayout.boardHalfHeight -
+      (heightWithSurrenderBadgeAndButton + 8) / 2 -
+      actionButtonShift;
 
   /// 轨道按钮的最小屏幕命中边长（44px 标准触控目标）。
   static const minHitExtent = 44.0;
@@ -72,7 +72,7 @@ class PhaseRailLayout {
       (index - (phases.length - 1) / 2) * (pillHeight + pillSpacing);
 
   /// 轨道右沿（相机内容宽度需覆盖到它）。
-  static double get rightEdge => centerX + pillWidth / 2; // 344
+  static double get rightEdge => centerX + turnBadgeWidth / 2 + 4;
 
   // ── 回合徽章（轨道顶部，DP 胶囊上方）──
   /// 徽章尺寸：比胶囊宽以容纳「T12 · 对方」级别的文案。
@@ -145,7 +145,7 @@ class PhaseRailLayout {
 
   /// 轨道与两侧玩家状态卡外沿取大者（几何见 player_status_layout.dart）。
   static double get contentHalfExtent {
-    final leftCardEdge = -PlayerStatusLayout.leftEdge; // 388
+    final leftCardEdge = -PlayerStatusLayout.leftEdge;
     final rightCardEdge = PlayerStatusLayout.rightEdge;
     var extent = rightEdge;
     if (leftCardEdge > extent) extent = leftCardEdge;
@@ -156,5 +156,5 @@ class PhaseRailLayout {
   /// 包含轨道与两侧状态卡的棋盘内容宽度（供 DuelFieldGame 相机自适配
   /// 引用）。横屏高度受限场景 zoom 不变，左右附件免费入镜；
   /// 窄屏（宽受限）才轻微缩出。
-  static final boardContentWidth = 2 * (contentHalfExtent + 8); // 792
+  static final boardContentWidth = 2 * (contentHalfExtent + 8);
 }

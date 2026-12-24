@@ -1,5 +1,6 @@
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
+import '../../duel_room_layout.dart';
 import '../../theme/celestial_art.dart';
 import '../../theme/duel_theme.dart';
 
@@ -19,10 +20,13 @@ class PlayerSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.stageBodyScale;
     final right = seat.isOdd;
     final tone = right ? DuelTheme.rose : DuelTheme.aqua;
     final accent = player == null ? DuelTheme.textMuted : tone;
     final ready = player?.ready == true;
+    final crest = 149 * s;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -45,7 +49,7 @@ class PlayerSlot extends StatelessWidget {
             child: Opacity(
               opacity: player == null ? .3 : .88,
               child: CustomPaint(
-                size: const Size.square(149),
+                size: Size.square(crest),
                 painter: DragonCrest(accent, flip: !right),
               ),
             ),
@@ -65,12 +69,12 @@ class PlayerSlot extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 10, 16),
+            padding: EdgeInsets.fromLTRB(16 * s, 0, 10, 16 * s),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  height: 48,
+                  height: 48 * s,
                   child: Row(
                     children: [
                       Expanded(
@@ -79,22 +83,25 @@ class PlayerSlot extends StatelessWidget {
                           style: DuelTheme.caption.copyWith(
                             color: accent,
                             letterSpacing: 1.4,
-                            fontSize: 13,
+                            fontSize: 13 * s,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       if (player?.host == true) ...[
-                        const SizedBox(width: 8),
-                        const Icon(
+                        SizedBox(width: 8 * s),
+                        Icon(
                           Icons.workspace_premium_rounded,
-                          size: 15,
+                          size: 15 * s,
                           color: DuelTheme.gold,
                         ),
-                        const Text(
+                        Text(
                           '房主',
-                          style: TextStyle(color: DuelTheme.gold, fontSize: 12),
+                          style: TextStyle(
+                            color: DuelTheme.gold,
+                            fontSize: 12 * s,
+                          ),
                         ),
                       ],
 
@@ -102,16 +109,16 @@ class PlayerSlot extends StatelessWidget {
                         IconButton(
                           tooltip: '踢出玩家',
                           onPressed: onKick,
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.person_remove_outlined,
-                            size: 18,
+                            size: 18 * s,
                             color: DuelTheme.textBody,
                           ),
                         ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 29),
+                SizedBox(height: 29 * s),
                 Tooltip(
                   message: player?.name ?? '',
                   child: Text(
@@ -121,7 +128,7 @@ class PlayerSlot extends StatelessWidget {
                           ? DuelTheme.textSecondary
                           : Colors.white,
                       fontWeight: FontWeight.bold,
-                      fontSize: 21,
+                      fontSize: 21 * s,
                       shadows: const [
                         Shadow(color: Colors.black, blurRadius: 5),
                       ],
@@ -135,10 +142,10 @@ class PlayerSlot extends StatelessWidget {
                   children: [
                     Icon(
                       ready ? Icons.check_circle : Icons.circle_outlined,
-                      size: 14,
+                      size: 14 * s,
                       color: ready ? DuelTheme.ready : DuelTheme.textSecondary,
                     ),
-                    const SizedBox(width: 6),
+                    SizedBox(width: 6 * s),
                     Text(
                       player == null
                           ? '空席'
@@ -146,7 +153,7 @@ class PlayerSlot extends StatelessWidget {
                           ? '已准备'
                           : '未准备',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 13 * s,
                         color: ready
                             ? DuelTheme.ready
                             : DuelTheme.textSecondary,

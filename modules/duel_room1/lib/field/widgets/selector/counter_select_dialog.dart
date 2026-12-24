@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
-import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import 'package:duel_room1/widgets/responsive_panel.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
@@ -63,24 +64,26 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
   Widget build(BuildContext context) {
     final required = _counterRequired;
     final satisfied = _sum == required;
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.uiScale;
     return ResponsivePanel(
-      maxWidth: 520,
-      maxHeight: 560,
+      maxWidth: 520 * s,
+      maxHeight: 560 * s,
       wrapWidth: false,
       header: Text(
         '选择要移除的指示物（合计 $_sum/$required）',
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: TextStyle(
           color: Colors.white,
-          fontSize: 15,
+          fontSize: 15 * s,
           fontWeight: FontWeight.w700,
         ),
       ),
       body: ListView.separated(
         shrinkWrap: true,
         itemCount: _options.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 8),
-        itemBuilder: (context, index) => _buildRow(index),
+        separatorBuilder: (context, index) => SizedBox(height: 8 * s),
+        itemBuilder: (context, index) => _buildRow(index, s),
       ),
       actions: Center(
         child: ElevatedButton(
@@ -94,7 +97,11 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
             foregroundColor: satisfied ? Colors.black : Colors.grey.shade500,
             disabledBackgroundColor: Colors.grey.shade800,
             disabledForegroundColor: Colors.grey.shade500,
-            minimumSize: const Size(44, 44),
+            minimumSize: Size(
+              spec.selectorButtonWidth,
+              spec.selectorButtonHeight,
+            ),
+            textStyle: TextStyle(fontSize: 14 * s),
           ),
           child: const Text('确认'),
         ),
@@ -102,7 +109,7 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
     );
   }
 
-  Widget _buildRow(int index) {
+  Widget _buildRow(int index, double s) {
     final option = _options[index];
     final max = option.level ?? 0;
     final count = _counts[index];
@@ -117,24 +124,24 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
           child: InkWell(
             onTap: () => widget.onInspectCard(option.code),
             child: SizedBox(
-              width: 44,
-              height: 64,
+              width: 44 * s,
+              height: 64 * s,
               child: Center(
                 child: CardWidget(
                   code: option.code,
-                  width: 44,
-                  height: 64,
+                  width: 44 * s,
+                  height: 64 * s,
                   radius: 4,
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: 12 * s),
         Expanded(
           child: Text(
             '可用指示物 $max 个',
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
+            style: TextStyle(color: Colors.white70, fontSize: 13 * s),
           ),
         ),
         Semantics(
@@ -149,7 +156,7 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
           child: IconButton(
             tooltip: '减少该卡指示物',
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            icon: const Icon(Icons.remove_circle_outline, size: 22),
+            icon: Icon(Icons.remove_circle_outline, size: 22 * s),
             color: Colors.white70,
             disabledColor: Colors.white24,
             onPressed: count > 0
@@ -159,13 +166,13 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
         ),
         SizedBox(
           key: ValueKey('counter-count-$index'),
-          width: 28,
+          width: 28 * s,
           child: Text(
             '$count',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: Colors.white,
-              fontSize: 15,
+              fontSize: 15 * s,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -182,7 +189,7 @@ class _CounterSelectDialogState extends State<CounterSelectDialog> {
           child: IconButton(
             tooltip: '增加该卡指示物',
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            icon: const Icon(Icons.add_circle_outline, size: 22),
+            icon: Icon(Icons.add_circle_outline, size: 22 * s),
             color: Colors.white70,
             disabledColor: Colors.white24,
             // 单卡上限 = 该卡可用指示物数；全局合计不得超过需移除总数

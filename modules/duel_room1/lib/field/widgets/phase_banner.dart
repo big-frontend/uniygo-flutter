@@ -21,7 +21,6 @@ class PhaseBanner extends StatefulWidget {
   // ── 几何（设计 px）──
   static const double bannerWidth = 602;
   static const double bannerHeight = 90;
-  static const double bannerTop = 385;
 
   // ── 时间轴（设计稿 `in 300 / hold 1000 / out 300`）──
   static const int inMs = 300;
@@ -30,12 +29,6 @@ class PhaseBanner extends StatefulWidget {
   static const Duration duration = Duration(
     milliseconds: inMs + holdMs + outMs,
   );
-
-  /// 滑动距离（横幅宽度的倍数）。
-  ///
-  /// `1101 / 602`：静止位左边距 499、屏宽 1600，向右滑出需要
-  /// 1600-499=1101，向左滑出需要 499+602=1101，两侧恰好相等。
-  static const double travel = 1101 / 602;
 
   @override
   State<PhaseBanner> createState() => _PhaseBannerState();
@@ -61,7 +54,7 @@ class _PhaseBannerState extends State<PhaseBanner>
     _slide = TweenSequence<double>([
       TweenSequenceItem(
         tween: Tween<double>(
-          begin: PhaseBanner.travel,
+          begin: 1.0,
           end: 0,
         ).chain(CurveTween(curve: Curves.easeInOutCubic)),
         weight: PhaseBanner.inMs.toDouble(),
@@ -73,7 +66,7 @@ class _PhaseBannerState extends State<PhaseBanner>
       TweenSequenceItem(
         tween: Tween<double>(
           begin: 0,
-          end: -PhaseBanner.travel,
+          end: -1.0,
         ).chain(CurveTween(curve: Curves.easeInOutCubic)),
         weight: PhaseBanner.outMs.toDouble(),
       ),
@@ -131,6 +124,7 @@ class _PhaseBannerState extends State<PhaseBanner>
       child: IgnorePointer(
         child: LayoutBuilder(
           builder: (context, constraints) {
+            // 设计稿基准 900 高，与整体一样按屏高等比缩放。
             final s = constraints.maxHeight / PhaseBanner.designHeight;
             final w = PhaseBanner.bannerWidth * s;
             final h = PhaseBanner.bannerHeight * s;
@@ -146,8 +140,10 @@ class _PhaseBannerState extends State<PhaseBanner>
                 return Stack(
                   children: [
                     Positioned(
-                      left: (constraints.maxWidth - w) / 2 + _slide.value * w,
-                      top: PhaseBanner.bannerTop * s,
+                      left:
+                          (constraints.maxWidth - w) / 2 +
+                          _slide.value * (constraints.maxWidth + w) / 2,
+                      top: (constraints.maxHeight - h) / 2,
                       width: w,
                       height: h,
                       child: Opacity(

@@ -80,6 +80,25 @@ void main() {
       expect(mirrored.spacing, normal.spacing);
       expect(mirrored.totalWidth, normal.totalWidth);
     });
+    test('局部缩放系数等比换算卡宽高/间距/凸弧，不改变旋转角与下标方向', () {
+      const base = HandFanLayout(count: 5, maxWidth: 800);
+      const scaled = HandFanLayout(count: 5, maxWidth: 1600, scale: 2.0);
+      expect(scaled.cardW, HandFanLayout.cardWidth * 2);
+      expect(scaled.cardH, HandFanLayout.cardHeight * 2);
+      expect(scaled.spacing, base.spacing * 2);
+      expect(scaled.totalWidth, base.totalWidth * 2);
+      expect(scaled.arcLiftAt(2), HandFanLayout.arcLift * 2);
+      expect(scaled.angleAt(0), base.angleAt(0));
+      expect(scaled.centerDx(4), base.centerDx(4) * 2);
+      expect(scaled.centerAt(2).dy, -HandFanLayout.arcLift * 2);
+    });
+
+    test('非法缩放系数回退到 1.0', () {
+      const zero = HandFanLayout(count: 3, maxWidth: 800, scale: 0);
+      const negative = HandFanLayout(count: 3, maxWidth: 800, scale: -2);
+      expect(zero.cardW, HandFanLayout.cardWidth);
+      expect(negative.cardW, HandFanLayout.cardWidth);
+    });
   });
 
   test('HandBarViewportGeometry uses safe horizontal width and center', () {

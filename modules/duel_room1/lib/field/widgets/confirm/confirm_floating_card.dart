@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 卡组顶部 / 额外卡组顶部 确认展示的浮动卡片。
@@ -91,9 +92,10 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
     final index = widget.currentIndex.clamp(0, widget.codes.length - 1);
     final code = widget.codes[index];
     final name = widget.cardNameBuilder(code);
-    final width = 150.0;
-    final imageWidth = 130.0;
-    final imageHeight = 186.0;
+    final s = DuelRoomLayout.of(context).uiScale;
+    final width = 150.0 * s;
+    final imageWidth = 130.0 * s;
+    final imageHeight = 186.0 * s;
 
     return AnimatedBuilder(
       animation: _controller,
@@ -116,10 +118,10 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
             children: [
               Container(
                 width: width,
-                padding: const EdgeInsets.all(10),
+                padding: EdgeInsets.all(10 * s),
                 decoration: BoxDecoration(
                   color: const Color(0xF2080C14),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(12 * s),
                   border: Border.all(color: DuelTheme.accent, width: 1.8),
                   boxShadow: [
                     BoxShadow(
@@ -134,24 +136,24 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                     // 标明浮卡来源（卡组顶 / 额外卡组顶）：确认展示可能是
                     // 对方卡组顶，玩家只看卡面容易误当成手卡或场上卡。
                     Padding(
-                      padding: const EdgeInsets.only(right: 22),
+                      padding: EdgeInsets.only(right: 22 * s),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.layers_outlined,
-                            size: 12,
+                            size: 12 * s,
                             color: DuelTheme.accent,
                           ),
-                          const SizedBox(width: 4),
+                          SizedBox(width: 4 * s),
                           Flexible(
                             child: Text(
                               widget.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: DuelTheme.accent,
-                                fontSize: 10,
+                                fontSize: 10 * s,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.0,
                                 fontFamily: 'Noto Sans SC',
@@ -161,7 +163,7 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6 * s),
                     CardWidget(
                       code: code,
                       width: imageWidth,
@@ -169,15 +171,15 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                       fit: BoxFit.contain,
                       radius: 8,
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8 * s),
                     Text(
                       name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: DuelTheme.textBody,
-                        fontSize: 11,
+                        fontSize: 11 * s,
                         fontWeight: FontWeight.w700,
                         fontFamily: 'Noto Sans SC',
                         height: 1.25,
@@ -186,12 +188,12 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                     // 逐张展示时给出序号（即使只有一张也显示，表明这是
                     // 一次性的顶牌展示，而不是某张常驻卡）。
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                      padding: EdgeInsets.only(top: 4 * s),
                       child: Text(
                         '第 ${index + 1} / ${widget.codes.length} 张',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: DuelTheme.textSecondary,
-                          fontSize: 10,
+                          fontSize: 10 * s,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -215,13 +217,13 @@ class _ConfirmFloatingCardState extends State<ConfirmFloatingCard>
                         key: const ValueKey('confirm-floating-close'),
                         behavior: HitTestBehavior.opaque,
                         onTap: widget.onDismiss,
-                        child: const SizedBox.square(
+                        child: SizedBox.square(
                           dimension: 44,
                           child: Center(
                             child: Icon(
                               Icons.close,
                               color: DuelTheme.textSecondary,
-                              size: 14,
+                              size: 14 * s,
                             ),
                           ),
                         ),

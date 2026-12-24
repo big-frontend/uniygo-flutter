@@ -4,7 +4,6 @@
 /// 所有设置属性都放在 biz 的 ygoSettingsProvider，弹窗只负责展示与修改。
 library;
 
-import 'package:biz/settings/system_ui.dart';
 import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -81,10 +80,7 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
     super.dispose();
   }
 
-  Future<void> _save() async {
-    final settings = ref.read(ygoSettingsProvider);
-    await applyFullscreenSetting(settings.fullscreen);
-    if (!mounted) return;
+  void _save() {
     _toast('设置已保存');
     _close();
   }
@@ -100,13 +96,11 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
     notifier.setAutoHand(false);
     notifier.setAutoTurnOrder(false);
     notifier.setRecordDuels(YgoSettingsState.defaults.recordDuels);
-    notifier.setFullscreen(true);
     notifier.setSoundEnabled(true);
     notifier.setAiServer233(false);
     notifier.setAiModel(AiModel.onDevice);
     notifier.setDuelRoomRenderer(DuelRoomRenderer.room2d);
     notifier.setDuelServer(YgoSettingsState.defaults.duelServer);
-    await applyFullscreenSetting(true);
     if (!mounted) return;
     _toast('已恢复默认设置');
   }
@@ -243,17 +237,17 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
 
   List<Widget> _pane(YgoSettingsState settings) {
     return switch (_nav) {
-      0 => _screenPane(settings),
+      0 => _screenPane(),
       1 => _soundPane(settings),
       2 => [_duelPane(settings)],
       _ => _aiPane(settings),
     };
   }
 
-  List<Widget> _screenPane(YgoSettingsState settings) {
-    final notifier = ref.read(ygoSettingsProvider.notifier);
+  List<Widget> _screenPane() {
     // 分辨率 / 画质 / 帧率没有消费方（渲染层不读这些键），做成可点项会
-    // 造成「改完保存了却不生效」。这里只展示自动值，可调的只有全屏。
+    // 造成「改完保存了却不生效」。这里只展示自动值。
+    // 沉浸式全屏由全局 system_ui.dart 常驻开启，不再提供设置开关。
     return [
       _label('分辨率', 75),
       _staticValue(75, '自动 · 跟随屏幕'),
@@ -263,16 +257,6 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
       _divider(161),
       _label('帧率上限', 179),
       _staticValue(179, '自动 · 跟随屏幕刷新率'),
-      _divider(213),
-      _label('全屏显示', 231),
-      Positioned(
-        left: 576,
-        top: 229,
-        child: _DuelSwitch(
-          value: settings.fullscreen,
-          onChanged: notifier.setFullscreen,
-        ),
-      ),
     ];
   }
 

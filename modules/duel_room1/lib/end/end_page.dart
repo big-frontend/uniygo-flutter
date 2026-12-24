@@ -1,3 +1,4 @@
+import 'package:biz/duel/duel_end_reason.dart';
 import 'dart:async';
 
 import 'package:biz/duel/room/duel_room_provider.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../duel_room_exit.dart';
+import '../duel_room_layout.dart';
 import '../theme/duel_theme.dart';
 import '../widgets/arena.dart';
 import '../theme/celestial_art.dart';
@@ -91,104 +93,121 @@ class _DuelResultPageState extends ConsumerState<DuelResultPage> {
         : widget.onAction ??
               () => unawaited(leaveRoomAfterNotJoined(context, ref));
     return Arena(
-      child: ConstrainedBox(
-        key: const ValueKey('duel-result-panel'),
-        constraints: const BoxConstraints(maxWidth: 660),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
+      child: Builder(
+        builder: (context) {
+          final short = DuelRoomLayout.of(context).viewport.height < 600;
+          return ConstrainedBox(
+            key: const ValueKey('duel-result-panel'),
+            constraints: const BoxConstraints(maxWidth: 660),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            height: short ? 72 : 124,
+                            child: FittedBox(
+                              child: _Insignia(
+                                color: accent,
+                                icon: isDraw
+                                    ? Icons.balance_rounded
+                                    : !isDuelist || didWin
+                                    ? Icons.emoji_events_rounded
+                                    : Icons.shield_outlined,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ArenaHeading(
+                            title,
+                            caption,
+                            color: accent,
+                            size: short ? 36 : 52,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            subtitle,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: DuelTheme.textBody,
+                              fontSize: 16,
+                            ),
+                          ),
+                          SizedBox(height: short ? 10 : 24),
+                          ArenaPanel(
+                            padding: const EdgeInsets.all(18),
+                            child: Column(
+                              children: [
+                                _ResultRow(
+                                  label: selfName,
+                                  value: selfLp,
+                                  winner: !isDraw && didWin,
+                                ),
+                                const Divider(
+                                  height: 25,
+                                  color: DuelTheme.panelBorder,
+                                ),
+                                _ResultRow(
+                                  label: opponentName,
+                                  value: opponentLp,
+                                  winner: !isDraw && !didWin,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            '结束原因：${duelEndReason(reason)}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: DuelTheme.textSecondary,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
                     children: [
-                      _Insignia(
-                        color: accent,
-                        icon: isDraw
-                            ? Icons.balance_rounded
-                            : !isDuelist || didWin
-                            ? Icons.emoji_events_rounded
-                            : Icons.shield_outlined,
-                      ),
-                      const SizedBox(height: 12),
-                      ArenaHeading(title, caption, color: accent, size: 52),
-                      const SizedBox(height: 8),
-                      Text(
-                        subtitle,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: DuelTheme.textBody,
-                          fontSize: 16,
+                      if (widget.onReplay != null) ...[
+                        SizedBox(
+                          width: 176,
+                          child: ArenaAction(
+                            key: const ValueKey('duel-result-replay'),
+                            label: '看回放',
+                            primary: false,
+                            icon: Icons.replay_rounded,
+                            onPressed: widget.onReplay,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 24),
-                      ArenaPanel(
-                        padding: const EdgeInsets.all(18),
-                        child: Column(
-                          children: [
-                            _ResultRow(
-                              label: selfName,
-                              value: selfLp,
-                              winner: !isDraw && didWin,
-                            ),
-                            const Divider(
-                              height: 25,
-                              color: DuelTheme.panelBorder,
-                            ),
-                            _ResultRow(
-                              label: opponentName,
-                              value: opponentLp,
-                              winner: !isDraw && !didWin,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        '结束原因：${_reasonText(reason)}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: DuelTheme.textSecondary,
-                          fontSize: 14,
+                      ],
+                      SizedBox(
+                        width: 268,
+                        child: ArenaAction(
+                          key: const ValueKey('duel-result-action'),
+                          label: actionLabel,
+                          icon: isSideDecking
+                              ? Icons.swap_horiz_rounded
+                              : Icons.home_outlined,
+                          onPressed: onAction,
                         ),
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 22),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.onReplay != null) ...[
-                    SizedBox(
-                      width: 176,
-                      child: ArenaAction(
-                        key: const ValueKey('duel-result-replay'),
-                        label: '看回放',
-                        icon: Icons.replay_rounded,
-                        onPressed: widget.onReplay,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  SizedBox(
-                    width: 268,
-                    child: ArenaAction(
-                      key: const ValueKey('duel-result-action'),
-                      label: actionLabel,
-                      icon: isSideDecking
-                          ? Icons.swap_horiz_rounded
-                          : Icons.home_outlined,
-                      onPressed: onAction,
-                    ),
-                  ),
                 ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -244,78 +263,6 @@ class _Laurel extends CustomPainter {
 
   @override
   bool shouldRepaint(_Laurel oldDelegate) => color != oldDelegate.color;
-}
-
-/// MSG_WIN 的 reason 码 → 可读文案。
-///
-/// 取值来自 ocgcore：基础胜负由处理器产生（processor.cpp：
-/// 1=LP 归零、2=卡组抽尽），0 为认输（服务器收到 CTOS_SURRENDER 后下发）；
-/// 0x10 起为卡片效果的特殊胜利（ocgcore constant.lua 的 WIN_REASON_*）。
-/// duelink 未导出这些常量，这里本地维护，未知值保留原始码兜底。
-String _reasonText(int? reason) {
-  if (reason == null) return '未知';
-  switch (reason) {
-    case 0x00:
-      return '认输';
-    case 0x01:
-      return 'LP 归零';
-    case 0x02:
-      return '卡组抽尽';
-    case 0x10:
-      return '被封印的艾克佐迪亚';
-    case 0x11:
-      return '终焉的倒计时';
-    case 0x12:
-      return '蛇神';
-    case 0x13:
-      return '光之创造神 哈拉克提';
-    case 0x14:
-      return '艾克佐迪亚之亡灵';
-    case 0x15:
-      return '通灵字板';
-    case 0x16:
-      return '最后一回合';
-    case 0x17:
-      return '木偶狮子';
-    case 0x18:
-      return '灾厄狮子';
-    case 0x19:
-      return 'Jackpot 7';
-    case 0x1A:
-      return '接力灵魂';
-    case 0x1B:
-      return '鬼计恶作剧';
-    case 0x1C:
-      return '幻象螺旋';
-    case 0x1D:
-      return 'FA 胜利者';
-    case 0x1E:
-      return '飞天象';
-    case 0x1F:
-      return '艾克佐迪亚守护者';
-    case 0x21:
-      return '真正的艾克佐迪亚';
-    case 0x22:
-      return '最终抽卡';
-    case 0x30:
-      return '创造奇迹';
-    case 0x52:
-      return 'No.iC1000  numeronius numeronia';
-    case 0x53:
-      return '虚无之门';
-    case 0x54:
-      return '平局决胜';
-    case 0x56:
-      return '卡组大师';
-    case 0x57:
-      return '命运抽卡';
-    case 0x58:
-      return '音乐相扑';
-    case 0x59:
-      return '暑假作业';
-    default:
-      return '特殊胜利（代码 $reason）';
-  }
 }
 
 class _ResultRow extends StatelessWidget {

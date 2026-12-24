@@ -7,14 +7,15 @@ import 'player_status_layout.dart';
 
 /// 玩家状态卡（LP 芯片，viewport 屏幕空间）：头像 + 名字 + LP。
 ///
-/// 位置参考 r3：我方贴靠左下额外卡组外侧、对方贴靠右上额外卡组外侧。
-/// 横/纵位置经 [DuelFieldGame.worldToWidget] 对齐棋盘边缘与额外卡组行，
-/// 随相机缩放/平移同步。手牌栏隐藏（等待室/猜拳等）时一并隐藏。
+/// 我方位于场地左下方、对方位于右上方的 HUD 预留区。
+/// 与手牌共用屏幕空间；手牌栏隐藏时一并隐藏。
 class PlayerStatusCardComponent extends PositionComponent
     with HasGameReference<DuelFieldGame> {
   PlayerStatusCardComponent({required this.isSelf})
     : super(
         anchor: Anchor.center,
+        // LP 名牌先于手牌绘制，重叠时由手牌覆盖。
+        priority: -1,
         size: Vector2(
           PlayerStatusLayout.cardWidth,
           PlayerStatusLayout.cardHeight,
@@ -32,7 +33,7 @@ class PlayerStatusCardComponent extends PositionComponent
   static final _namePaint = TextPaint(
     style: const TextStyle(
       color: Colors.white,
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: FontWeight.w800,
       fontFamily: 'Orbitron',
     ),
@@ -53,7 +54,7 @@ class PlayerStatusCardComponent extends PositionComponent
     textRenderer: _avatarTextPaint,
     anchor: Anchor.center,
     position: Vector2(
-      PlayerStatusLayout.cardWidth / 2,
+      PlayerStatusLayout.avatarCenterX,
       PlayerStatusLayout.avatarCenterY,
     ),
   );
@@ -64,7 +65,7 @@ class PlayerStatusCardComponent extends PositionComponent
     textRenderer: _namePaint,
     anchor: Anchor.center,
     position: Vector2(
-      PlayerStatusLayout.cardWidth / 2,
+      PlayerStatusLayout.labelCenterX,
       PlayerStatusLayout.nameCenterY,
     ),
   );
@@ -73,7 +74,7 @@ class PlayerStatusCardComponent extends PositionComponent
   late final TextPaint _lpTextPaint = TextPaint(
     style: TextStyle(
       color: isSelf ? _accent : _oppLp,
-      fontSize: 17,
+      fontSize: 18,
       fontWeight: FontWeight.w900,
       fontFamily: 'Orbitron',
     ),
@@ -83,7 +84,7 @@ class PlayerStatusCardComponent extends PositionComponent
     textRenderer: _lpTextPaint,
     anchor: Anchor.center,
     position: Vector2(
-      PlayerStatusLayout.cardWidth / 2,
+      PlayerStatusLayout.labelCenterX,
       PlayerStatusLayout.lpCenterY,
     ),
   );
@@ -104,7 +105,6 @@ class PlayerStatusCardComponent extends PositionComponent
     await super.onLoad();
     addAll([_avatarText, _nameText, _lpText, _flashOverlay]);
     _syncTexts();
-    _syncLayout();
   }
 
   @override
@@ -118,7 +118,6 @@ class PlayerStatusCardComponent extends PositionComponent
       }
     }
     _syncTexts();
-    _syncLayout();
   }
 
   /// 把手牌栏显隐、玩家名与 LP 同步给内置 [TextComponent]；内容未变不重排。
@@ -138,39 +137,21 @@ class PlayerStatusCardComponent extends PositionComponent
     if (_nameText.text != name) {
       _nameText.text = name;
       _nameText.scale = Vector2.all(
-        _nameText.width > 130 ? 130 / _nameText.width : 1.0,
+        _nameText.width > 96 ? 96 / _nameText.width : 1.0,
       );
     }
     final lpLabel = 'LP  $lp';
     if (_lpText.text != lpLabel) {
       _lpText.text = lpLabel;
       _lpText.scale = Vector2.all(
-        _lpText.width > 132 ? 132 / _lpText.width : 1.0,
+        _lpText.width > 98 ? 98 / _lpText.width : 1.0,
       );
     }
   }
 
-  /// 贴到各自额外卡组外侧（屏幕坐标）：我方左下、对方右上。
-  void _syncLayout() {
-    scale = Vector2.all(1.0);
-    final boardHalfW = DuelFieldLayout.lastColX + DuelFieldLayout.slotWidth / 2;
-    final boardLeftScreen = game.worldToWidget(Vector2(-boardHalfW, 0)).dx;
-    final boardRightScreen = game.worldToWidget(Vector2(boardHalfW, 0)).dx;
-    final halfW = PlayerStatusLayout.cardWidth / 2;
-    final x = isSelf
-        ? boardLeftScreen - PlayerStatusLayout.boardGap - halfW
-        : boardRightScreen + PlayerStatusLayout.boardGap + halfW;
-    final y = game
-        .worldToWidget(
-          Vector2(
-            0,
-            isSelf
-                ? PlayerStatusLayout.selfCenterY
-                : PlayerStatusLayout.oppCenterY,
-          ),
-        )
-        .dy;
-    position = Vector2(x, y);
+  void layoutFor(Rect rect) {
+    scale = Vector2.all(rect.width / PlayerStatusLayout.cardWidth);
+    position = Vector2(rect.center.dx, rect.center.dy);
   }
 
   @override
@@ -211,7 +192,7 @@ class PlayerStatusCardComponent extends PositionComponent
       ),
       Paint()..color = fraction <= .2 ? DuelTheme.danger : color,
     );
-    final cx = size.x / 2;
+    const cx = PlayerStatusLayout.avatarCenterX;
     final avatarRadius = PlayerStatusLayout.avatarRadius;
     final avatarCenter = Offset(cx, PlayerStatusLayout.avatarCenterY);
     final avatarRect = Rect.fromCircle(

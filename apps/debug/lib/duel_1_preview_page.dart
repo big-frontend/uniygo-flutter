@@ -7,15 +7,14 @@ import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/widgets/duel_tools/duel_room_tools.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'package:duelink/duelink.dart' show DuelPhase, PlayerInfo;
 import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 
 /// 2D 场地调试预览页（duel_room1）。
-class _PreviewDuelFieldGame extends DuelFieldGame
-    with DuelFieldPreviewMixin {
+class _PreviewDuelFieldGame extends DuelFieldGame with DuelFieldPreviewMixin {
   _PreviewDuelFieldGame() : super(listenProviders: false);
 }
 
@@ -113,8 +112,23 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
     ),
   };
 
-  // 己方手牌（明牌展示卡图）。
+  // 己方手牌（明牌展示卡图）：20 张满载，验收极限张数下的手牌扇形布局。
   static const _selfHandCodes = [
+    89631139,
+    46986414,
+    70095154,
+    70781052,
+    23995346,
+    89631139,
+    46986414,
+    70095154,
+    70781052,
+    23995346,
+    89631139,
+    46986414,
+    70095154,
+    70781052,
+    23995346,
     89631139,
     46986414,
     70095154,
@@ -263,53 +277,68 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
         foregroundColor: Colors.white,
       ),
       body: DuelRoomViewport(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ProviderScope(
-              child: RiverpodAwareGameWidget<_PreviewDuelFieldGame>(
-                key: _gameWidgetKey,
-                game: _game,
-              ),
-            ),
-            // 与正式对局页一致的常驻工具条（日志 / 聊天 / 连锁响应 / 设置）。
-            Positioned.fill(
-              child: ProviderScope(
-                child: DuelRoomTools(
-                  playing: true,
-                  replay: false,
-                  duelist: true,
-                  onSettings: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('场景预览不打开设置')),
+        child: Builder(
+          builder: (context) {
+            final spec = DuelRoomLayout.of(context);
+            final scale = spec.scale;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                ProviderScope(
+                  child: RiverpodAwareGameWidget<_PreviewDuelFieldGame>(
+                    key: _gameWidgetKey,
+                    game: _game,
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              left: 12,
-              top: 12,
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _PreviewButton(label: '召唤特效', onTap: _playSummon),
-                    _PreviewButton(
-                      label: '同调召唤特效',
-                      onTap: _playSpecialSummon,
+                // 与正式对局页一致的常驻工具条（日志 / 聊天 / 连锁响应 / 设置）。
+                Positioned.fill(
+                  child: ProviderScope(
+                    child: DuelRoomTools(
+                      scale: spec.toolbarScale,
+                      playing: true,
+                      replay: false,
+                      duelist: true,
+                      onSettings: () =>
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('场景预览不打开设置')),
+                          ),
                     ),
-                    _PreviewButton(label: 'LP 伤害 -800', onTap: _playDamage),
-                    _PreviewButton(label: '重置', onTap: _reset),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ],
+                Positioned(
+                  left: 12 * scale,
+                  top: 12 * scale,
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.topLeft,
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _PreviewButton(label: '召唤特效', onTap: _playSummon),
+                          _PreviewButton(
+                            label: '同调召唤特效',
+                            onTap: _playSpecialSummon,
+                          ),
+                          _PreviewButton(
+                            label: 'LP 伤害 -800',
+                            onTap: _playDamage,
+                          ),
+                          _PreviewButton(label: '重置', onTap: _reset),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

@@ -28,7 +28,7 @@ Future<void> restore() async {
     container.read(myCardAccountProvider.notifier).ensureLoaded(),
   ]);
   final settings = container.read(ygoSettingsProvider);
-  await applyFullscreenSetting(settings.fullscreen);
+  await applySystemUi();
   YgoSoundService.enabled = settings.soundEnabled;
 }
 

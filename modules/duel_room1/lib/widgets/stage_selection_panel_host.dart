@@ -1,31 +1,8 @@
+import '../duel_room_layout.dart';
 import '../theme/celestial_art.dart';
 import '../theme/duel_theme.dart';
 import 'arena.dart';
 import 'package:flutter/material.dart';
-
-class InteractionIsolation extends StatelessWidget {
-  const InteractionIsolation({
-    super.key,
-    required this.active,
-    required this.child,
-    this.excludeSemantics = false,
-  });
-
-  final bool active;
-  final bool excludeSemantics;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      excluding: !active && excludeSemantics,
-      child: ExcludeFocus(
-        excluding: !active,
-        child: IgnorePointer(ignoring: !active, child: child),
-      ),
-    );
-  }
-}
 
 /// Shared by both pre-duel choices. The room notifier owns the actual timeout.
 class StageSelectionPanelHost extends StatelessWidget {
@@ -42,64 +19,83 @@ class StageSelectionPanelHost extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Arena(
-    child: ConstrainedBox(
-      key: const ValueKey('stage-selection-panel-constraints'),
-      constraints: const BoxConstraints(maxWidth: 750),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 38),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ArenaHeading(title, caption),
-            const SizedBox(height: 32),
-            child,
-            const SizedBox(height: 26),
-            if (seconds != null)
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 1.0, end: 0.0),
-                duration: Duration(seconds: seconds!),
-                builder: (context, t, _) => SizedBox(
-                  width: 252,
-                  child: Column(
-                    children: [
-                      Text(
-                        t <= 0 ? '等待确认…' : '${(t * seconds!).ceil()} 秒后自动选择',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: t < .3 ? DuelTheme.rose : DuelTheme.textBody,
+  Widget build(BuildContext context) {
+    return Arena(
+      child: DuelRoomViewport(
+        child: Builder(
+          builder: (context) {
+            final spec = DuelRoomLayout.of(context);
+            final s = spec.stageBodyScale;
+            return ConstrainedBox(
+              key: const ValueKey('stage-selection-panel-constraints'),
+              constraints: BoxConstraints(maxWidth: 860 * spec.stageScale),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 18 * s,
+                  vertical: spec.viewport.height < 540
+                      ? 8
+                      : 44 * spec.stageScale,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ArenaHeading(title, caption, size: spec.stageTitleSize),
+                    SizedBox(height: spec.viewport.height < 540 ? 10 : 32 * s),
+                    child,
+                    SizedBox(height: spec.viewport.height < 540 ? 10 : 26 * s),
+                    if (seconds != null)
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 1.0, end: 0.0),
+                        duration: Duration(seconds: seconds!),
+                        builder: (context, t, _) => SizedBox(
+                          width: 252 * s,
+                          child: Column(
+                            children: [
+                              Text(
+                                t <= 0
+                                    ? '等待确认…'
+                                    : '${(t * seconds!).ceil()} 秒后自动选择',
+                                style: TextStyle(
+                                  fontSize: 14 * s,
+                                  color: t < .3
+                                      ? DuelTheme.rose
+                                      : DuelTheme.textBody,
+                                ),
+                              ),
+                              SizedBox(height: 10 * s),
+                              LinearProgressIndicator(
+                                value: t,
+                                minHeight: 3 * s,
+                                backgroundColor: DuelTheme.panelBorder,
+                                color: t < .3 ? DuelTheme.rose : DuelTheme.gold,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          status,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 17 * s,
+                            color: DuelTheme.textBody,
+                            fontWeight: FontWeight.w600,
+                            height: 1.6,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      LinearProgressIndicator(
-                        value: t,
-                        minHeight: 3,
-                        backgroundColor: DuelTheme.panelBorder,
-                        color: t < .3 ? DuelTheme.rose : DuelTheme.gold,
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  status,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    color: DuelTheme.textBody,
-                    fontWeight: FontWeight.w600,
-                    height: 1.6,
-                  ),
+                  ],
                 ),
               ),
-          ],
+            );
+          },
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// A single selectable card. Results reuse the same face without the button.
@@ -134,12 +130,15 @@ class _DuelChoiceState extends State<DuelChoice> {
     final active = widget.selected || (enabled && (_hover || _focus));
     return LayoutBuilder(
       builder: (context, box) {
-        final compact = box.maxWidth < 146;
-        final d = box.maxWidth.clamp(64.0, 190.0) * .77;
+        final spec = DuelRoomLayout.of(context);
+        final s = spec.stageBodyScale;
+        final compact = box.maxWidth < 146 * s;
+        final limit = 190.0 * spec.stageScale;
+        final d = (box.maxWidth * .77).clamp(0.0, limit);
         final contents = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(height: compact ? 18 : 28),
+            SizedBox(height: compact ? 18 * spec.stageScale : 28 * s),
             CustomPaint(
               painter: _Seal(tone),
               child: SizedBox.square(
@@ -156,28 +155,30 @@ class _DuelChoiceState extends State<DuelChoice> {
                 ),
               ),
             ),
-            SizedBox(height: compact ? 12 : 20),
+            SizedBox(height: compact ? 12 * spec.stageScale : 20 * s),
             Text(
               widget.label,
-              style: DuelTheme.display.copyWith(fontSize: compact ? 18 : 26),
+              style: DuelTheme.display.copyWith(
+                fontSize: compact ? 18 * spec.stageScale : 26 * s,
+              ),
             ),
             const SizedBox(height: 8),
             if (widget.hint != null)
               Text(
                 widget.hint!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: DuelTheme.textSecondary,
-                  fontSize: 14,
+                  fontSize: 14 * s,
                 ),
                 textAlign: TextAlign.center,
               )
             else
               Icon(
                 widget.selected ? Icons.check_circle : Icons.diamond_outlined,
-                size: 16,
+                size: 16 * s,
                 color: tone,
               ),
-            SizedBox(height: compact ? 18 : 28),
+            SizedBox(height: compact ? 18 * spec.stageScale : 28 * s),
           ],
         );
         return AnimatedContainer(

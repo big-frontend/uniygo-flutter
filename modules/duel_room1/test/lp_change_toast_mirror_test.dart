@@ -42,7 +42,8 @@ void main() {
     // y_opp = 画布高 - y_self（画布即视口屏幕空间）。
     expect(
       game.size.y - oppToast.position.y,
-      closeTo(selfToast.position.y, 1e-9),
+      // 局部缩放后浮点结合律不同，允许亚像素级误差（约 1e-5 px）。
+      closeTo(selfToast.position.y, 1e-3),
     );
   });
 }
