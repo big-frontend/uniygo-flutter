@@ -5,7 +5,9 @@
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/widgets/duel_tools/duel_room_tools.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
+import 'package:duel_room1/layout/duel_room_layout.dart';
 import 'package:duelink/duelink.dart' show DuelPhase, PlayerInfo;
 import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -130,7 +132,7 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
   @override
   void initState() {
     super.initState();
-    _game = _PreviewDuelFieldGame();
+    _game = _PreviewDuelFieldGame()..setHandBarsVisible(true);
     // 等 FlameGame onLoad 完成（场地组件挂载）后摆牌。
     _game.loaded.then((_) {
       if (!mounted) return;
@@ -260,37 +262,55 @@ class _Duel1PreviewPageState extends State<Duel1PreviewPage> {
         backgroundColor: const Color(0xFF0C1220),
         foregroundColor: Colors.white,
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          ProviderScope(
-            child: RiverpodAwareGameWidget<_PreviewDuelFieldGame>(
-              key: _gameWidgetKey,
-              game: _game,
-            ),
-          ),
-          Positioned(
-            left: 12,
-            bottom: 12,
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _PreviewButton(label: '召唤特效', onTap: _playSummon),
-                  _PreviewButton(label: '同调召唤特效', onTap: _playSpecialSummon),
-                  _PreviewButton(label: 'LP 伤害 -800', onTap: _playDamage),
-                  _PreviewButton(label: '重置', onTap: _reset),
-                ],
+      body: DuelRoomViewport(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ProviderScope(
+              child: RiverpodAwareGameWidget<_PreviewDuelFieldGame>(
+                key: _gameWidgetKey,
+                game: _game,
               ),
             ),
-          ),
-        ],
+            // 与正式对局页一致的常驻工具条（日志 / 聊天 / 连锁响应 / 设置）。
+            Positioned.fill(
+              child: ProviderScope(
+                child: DuelRoomTools(
+                  playing: true,
+                  replay: false,
+                  duelist: true,
+                  onSettings: () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('场景预览不打开设置')),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 12,
+              top: 12,
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _PreviewButton(label: '召唤特效', onTap: _playSummon),
+                    _PreviewButton(
+                      label: '同调召唤特效',
+                      onTap: _playSpecialSummon,
+                    ),
+                    _PreviewButton(label: 'LP 伤害 -800', onTap: _playDamage),
+                    _PreviewButton(label: '重置', onTap: _reset),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -240,10 +240,12 @@ abstract class BaseDuelService implements IDuelService {
 
       case STOC_CHANGE_SIDE:
         _onChangeSide();
+        console.log('RoomStage: CHANGE_SIDE → RoomSideDecking ${_roomStage}');
         _roomStageController.add(_roomStage);
         break;
       case STOC_WAITING_SIDE:
         _onWaitingSide();
+        console.log('RoomStage: WAITING_SIDE ${_roomStage}');
         _roomStageController.add(_roomStage);
         break;
       case STOC_GAME_MSG:
@@ -394,6 +396,18 @@ abstract class BaseDuelService implements IDuelService {
   }
 
   void _onDuelStart() {
+    final stage = _roomStage;
+    // SingleDuel::UpdateDeck 仅向提交成功的一方回 DUEL_START。
+    // 双方完成后，选先方收到 SELECT_TP，另一方直接等 MSG_START。
+    if (stage is RoomSideDecking) {
+      console.log('RoomStage: DUEL_START (already RoomSideDecking, keeping)');
+      _roomStage = RoomSideDecking(
+        players: stage.players,
+        observerCount: stage.observerCount,
+        submissionAccepted: true,
+      );
+      return;
+    }
     // Match 局间：MSG_START 可能先于 STOC_DUEL_START 把阶段推进到
     // RoomInDuel，后到的 DUEL_START 不得把阶段打回 RoomStartDuel
     // （会重新弹出等待室浮层盖住已进行中的对局）。
@@ -417,16 +431,19 @@ abstract class BaseDuelService implements IDuelService {
   }
 
   void _onChangeSide() {
+    if (_roomStage is RoomSideDecking) return;
+    // 大厅 ready 位不能用于本次换备，只接受进入后收到的座位状态。
     _roomStage = RoomSideDecking(
-      players: _playersOf(_roomStage),
+      players: [
+        for (final player in _roomStage.players) player.copyWith(ready: false),
+      ],
       observerCount: _obsOf(_roomStage),
     );
-    console.log('RoomStage: CHANGE_SIDE → RoomSideDecking ${_roomStage}');
   }
 
   void _onWaitingSide() {
-    // companion state, doesn't change the top-level state
-    console.log('RoomStage: WAITING_SIDE (no state change)');
+    // 观战者只收到 WAITING_SIDE，不携带任何玩家的准备状态。
+    _onChangeSide();
   }
 
   // ── 辅助 ──
@@ -479,7 +496,8 @@ abstract class BaseDuelService implements IDuelService {
         players: players,
         observerCount: _obsOf(_roomStage),
       ),
-      RoomSideDecking() => RoomSideDecking(
+      RoomSideDecking(:final submissionAccepted) => RoomSideDecking(
+        submissionAccepted: submissionAccepted,
         players: players,
         observerCount: _obsOf(_roomStage),
       ),
@@ -533,7 +551,8 @@ abstract class BaseDuelService implements IDuelService {
         players: _playersOf(_roomStage),
         observerCount: count,
       ),
-      RoomSideDecking() => RoomSideDecking(
+      RoomSideDecking(:final submissionAccepted) => RoomSideDecking(
+        submissionAccepted: submissionAccepted,
         players: _playersOf(_roomStage),
         observerCount: count,
       ),

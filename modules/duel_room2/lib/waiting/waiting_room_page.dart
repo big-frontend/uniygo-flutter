@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:biz/service_providers.dart';
+import 'package:biz/widgets/duel_recording_toggle.dart';
 // hide ConnectionState：与 Flutter 的 FutureBuilder ConnectionState 同名冲突。
 import 'package:duelink/duelink.dart' hide ConnectionState;
 import 'package:flutter/material.dart';
@@ -111,9 +112,7 @@ class WaitingRoomPage extends ConsumerWidget {
     final room = ref.watch(duelRoomProvider);
     final autoSettings = ref.watch(ygoSettingsProvider);
     final roomCtl = ref.read(duelRoomProvider.notifier);
-    final chatMessages = ref.watch(
-      duelChatProvider.select((s) => s.messages),
-    );
+    final chatMessages = ref.watch(duelChatProvider.select((s) => s.messages));
     final chatCtl = ref.read(duelChatProvider.notifier);
     final opts = room.roomOptions;
     // 禁限卡表：getLfTable 已是同步读取（表在 notifier 内按 hash 记忆化），
@@ -130,7 +129,8 @@ class WaitingRoomPage extends ConsumerWidget {
     }
     final mySlotVal = room.selfType.slot;
     final stage = room.stage;
-    final showHandResults = stage is RoomSelectingHand ||
+    final showHandResults =
+        stage is RoomSelectingHand ||
         stage is RoomHandResult ||
         stage is RoomSelectingTurn;
     return Column(
@@ -173,7 +173,8 @@ class WaitingRoomPage extends ConsumerWidget {
                               ),
                               isMe: item.pos == mySlotVal,
                               // 只有房主能踢人，且不能踢自己、不能踢观战位。
-                              canKick: room.isHost &&
+                              canKick:
+                                  room.isHost &&
                                   item.pos != mySlotVal &&
                                   _isPlayerSlot(item),
                               onKick: () => roomCtl.kickPlayer(item.pos),
@@ -214,6 +215,7 @@ class WaitingRoomPage extends ConsumerWidget {
                             invalidationResult: room.invalidationDeckResult,
                           ),
                         const SizedBox(height: 12),
+                        const DuelRecordingToggle(),
                         if (stage is RoomSelectingHand)
                           HandSelect(
                             enabled: !autoSettings.autoHand,
@@ -307,5 +309,4 @@ bool _isHostSlot(PlayerInfo item, int mySlot, bool isHost) {
 }
 
 /// 决斗者座位（pos 0..3）；观战位（pos==7）不可被踢。
-bool _isPlayerSlot(PlayerInfo item) =>
-    item.pos != PlayerType.observer.slot;
+bool _isPlayerSlot(PlayerInfo item) => item.pos != PlayerType.observer.slot;

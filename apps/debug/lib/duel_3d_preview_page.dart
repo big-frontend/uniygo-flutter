@@ -92,6 +92,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   static const _fieldSpell = 47355498; // 王家长眠之谷（场地魔法）
 
   bool _gpuReady = false;
+  Object? _gpuError;
   bool _autoDemoOn = false;
   bool _showDebug = true;
 
@@ -143,50 +144,55 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    // 洗切内容仍写 duelShuffleProvider，但预览页自行播放动效；不监听洗切状态，
-    // 避免 provider 变化触发空 board 快照重放覆盖静态演示卡。
-    _game = Duel3DGame(
-      myController: 0,
-      listenShuffle: false,
-      listenConfirm: false,
-    );
-    // 点导轨切阶段（预览页没有回合限制，随时可点）。
-    _game.canTapPhase = true;
-    // 点卡 → 弹官方菜单。预览页没有 provider，菜单项是调试开关。
-    _game.onHandCardTap = (sequence, code) {
-      _showInspector(code);
-      _openCardMenu(
-        '手牌 #' + (sequence + 1).toString() + ' · ' + _cardTitle(code),
-        handIndex: sequence,
-      );
-    };
-    _game.onFieldCardTap = (zoneKey) {
-      final card = _mockCards[zoneKey];
-      if (card != null) _showInspector(card.code);
-      final name = card == null ? '未知卡' : _cardTitle(card.code);
-      _openCardMenu(name + ' · ' + zoneKey, zoneKey: zoneKey);
-    };
-    // 空地砖也要有反馈：预览页没有真实对局动作，至少弹一个场地菜单，
-    // 否则点非卡牌区域看起来像「点击完全没生效」。
-    _game.onSlotTap = (slotId) {
-      _openCardMenu('场地卡槽 · ' + slotId);
-    };
-    _game.onPhaseTap = (phaseIndex) {
-      setState(() => _phase = PhaseRailGeometry.phases[phaseIndex]);
-      _syncHud();
-    };
-    // 倒计时每秒走一格：只有 `TURN 04 / M1 / 02:14` 会变，用来验收等宽
-    // 排版下的位宽抖动（`9:59 → 10:00` 那一格最明显）。
-    _timerTick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || _timer <= 0) return;
-      setState(() => _timer--);
-    });
-    // 先等 GpuBackend（shader 预载）就绪再挂载 GameWidget，
-    // 再等场景装配完成（game.loaded）后摆牌。
-    Duel3DGame.ensureGpuBackend().then((_) async {
+    unawaited(_prepareScene());
+  }
+
+  Future<void> _prepareScene() async {
+    try {
+      // WebGPU 需要异步拿到 device，构造 Game 前必须完成初始化。
+      await Duel3DGame.ensureGpuBackend();
       if (!mounted) return;
+      // 洗切内容仍写 duelShuffleProvider，但预览页自行播放动效；不监听洗切状态，
+      // 避免 provider 变化触发空 board 快照重放覆盖静态演示卡。
+      _game = Duel3DGame(
+        myController: 0,
+        listenShuffle: false,
+        listenConfirm: false,
+      );
+      // 点导轨切阶段（预览页没有回合限制，随时可点）。
+      _game.canTapPhase = true;
+      // 点卡 → 弹官方菜单。预览页没有 provider，菜单项是调试开关。
+      _game.onHandCardTap = (sequence, code) {
+        _showInspector(code);
+        _openCardMenu(
+          '手牌 #${sequence + 1} · ${_cardTitle(code)}',
+          handIndex: sequence,
+        );
+      };
+      _game.onFieldCardTap = (zoneKey) {
+        final card = _mockCards[zoneKey];
+        if (card != null) _showInspector(card.code);
+        final name = card == null ? '未知卡' : _cardTitle(card.code);
+        _openCardMenu('$name · $zoneKey', zoneKey: zoneKey);
+      };
+      // 空地砖也要有反馈：预览页没有真实对局动作，至少弹一个场地菜单，
+      // 否则点非卡牌区域看起来像「点击完全没生效」。
+      _game.onSlotTap = (slotId) {
+        _openCardMenu('场地卡槽 · $slotId');
+      };
+      _game.onPhaseTap = (phaseIndex) {
+        setState(() => _phase = PhaseRailGeometry.phases[phaseIndex]);
+        _syncHud();
+      };
+      // 倒计时每秒走一格：只有 `TURN 04 / M1 / 02:14` 会变，用来验收等宽
+      // 排版下的位宽抖动（`9:59 → 10:00` 那一格最明显）。
+      _timerTick = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || _timer <= 0) return;
+        setState(() => _timer--);
+      });
       setState(() => _gpuReady = true);
       await _game.loaded;
+      if (!mounted) return;
       _seedMockField();
       // 场景就绪回放可能晚于本方法（就绪前缓存的空快照），再种一次保证
       // 演示卡一定在就绪之后落地（重复种是幂等的：同一份 mock 快照）。
@@ -197,7 +203,9 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         }),
       );
       _syncAutoDemo();
-    });
+    } catch (error) {
+      if (mounted) setState(() => _gpuError = error);
+    }
   }
 
   /// 自动循环演出（默认关闭：静帧才方便和设计稿逐项比对）。
@@ -649,6 +657,14 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_gpuError != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('3D 场景预览')),
+        body: Center(
+          child: Text('无法启动 3D 预览\n$_gpuError', textAlign: TextAlign.center),
+        ),
+      );
+    }
     final hudScale = hudScaleOf(context);
     return ProviderScope(
       child: Scaffold(
@@ -729,32 +745,36 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
               Positioned(
                 right: (kHudDesignWidth - 1590) * hudScale,
                 top: (14 + 42) * hudScale,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    _buildTransitionPanel(),
-                    const SizedBox(height: 6),
-                    _buildEffectPanel(),
-                    const SizedBox(height: 6),
-                    _buildModalPanel(),
-                    const SizedBox(height: 6),
-                    // 随机判定：硬币 / 骰子 / 猜拳 / 随机选中（原在「效果」里）。
-                    _buildRandomPanel(),
-                    const SizedBox(height: 6),
-                    // 可召唤 / 可发动提醒：紧贴「弹窗」分组下方，与右侧其它
-                    // 调试分组同一列，避免左下角 HUD 与右下角各自为政。
-                    _buildSummonPanel(),
-                    const SizedBox(height: 6),
-                    // 洗切牌：独立分组，紧贴提醒面板下方。
-                    _buildShufflePanel(),
-                    const SizedBox(height: 6),
-                    // 连锁：驱动 chain provider，CL 角标按状态渲染。
-                    _buildChainPanel(),
-                    const SizedBox(height: 6),
-                    // 决斗事件：router 里整段对局事件的逐条演示。
-                    _buildDuelEventPanel(),
-                  ],
+                bottom: 8,
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      _buildTransitionPanel(),
+                      const SizedBox(height: 6),
+                      _buildEffectPanel(),
+                      const SizedBox(height: 6),
+                      _buildModalPanel(),
+                      const SizedBox(height: 6),
+                      // 随机判定：硬币 / 骰子 / 猜拳 / 随机选中（原在「效果」里）。
+                      _buildRandomPanel(),
+                      const SizedBox(height: 6),
+                      // 可召唤 / 可发动提醒：紧贴「弹窗」分组下方，与右侧其它
+                      // 调试分组同一列，避免左下角 HUD 与右下角各自为政。
+                      _buildSummonPanel(),
+                      const SizedBox(height: 6),
+                      // 洗切牌：独立分组，紧贴提醒面板下方。
+                      _buildShufflePanel(),
+                      const SizedBox(height: 6),
+                      // 连锁：驱动 chain provider，CL 角标按状态渲染。
+                      _buildChainPanel(),
+                      const SizedBox(height: 6),
+                      // 决斗事件：router 里整段对局事件的逐条演示。
+                      _buildDuelEventPanel(),
+                    ],
+                  ),
                 ),
               ),
               // 卡片详情面板调试。
@@ -842,7 +862,15 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
             // 相机调试（环视 + 回位）：贴在左上角相机 XYZ 罗盘下面。
             // 调试 HUD 展开时让位——两者都在左侧，展开会互相压住。
             if (_gpuReady && !_showDebug)
-              Positioned(left: 24, top: 196, child: _buildCameraPanel()),
+              Positioned(
+                left: 24,
+                top: 196 * hudScale,
+                bottom: 58,
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: _buildCameraPanel(),
+                ),
+              ),
             // 随机判定揭示（抛硬币/掷骰子/随机选中/猜拳结果，只展示不拦截点击）。
             Consumer(
               builder: (context, ref, _) {
@@ -862,28 +890,29 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                 );
               },
             ),
-            // 调试 HUD：固定左下角。
-            //
-            // 结构是 [面板(可滚动), 开关按钮] 的 Column 且底边贴住：
-            // - 按钮永远在左下角同一个位置，不会随展开/收起跳动；
-            // - 面板在按钮上方，高度不够时内部滚动 → 观感是「从下往上长」。
-            Positioned(
-              left: 22,
-              bottom: 12,
-              top: 110,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_showDebug)
-                    Flexible(
-                      child: SingleChildScrollView(child: _buildDebugPanel()),
-                    ),
-                  _buildTapReadout(),
-                  _buildDebugToggle(),
-                ],
+            if (_gpuReady)
+              // 调试 HUD：固定左下角。
+              //
+              // 结构是 [面板(可滚动), 开关按钮] 的 Column 且底边贴住：
+              // - 按钮永远在左下角同一个位置，不会随展开/收起跳动；
+              // - 面板在按钮上方，高度不够时内部滚动 → 观感是「从下往上长」。
+              Positioned(
+                left: 22,
+                bottom: 12,
+                top: 110,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_showDebug)
+                      Flexible(
+                        child: SingleChildScrollView(child: _buildDebugPanel()),
+                      ),
+                    _buildTapReadout(),
+                    _buildDebugToggle(),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),

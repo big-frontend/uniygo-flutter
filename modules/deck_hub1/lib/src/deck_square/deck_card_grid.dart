@@ -1,22 +1,29 @@
+import 'dart:math' as math;
+
 import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:resource_data/deck_info.dart';
 
 import '../deck_theme.dart';
+import '../widgets/deck_overview_layout.dart';
 
 /// 卡组卡表：触屏、鼠标拖动、滚轮与滚动条共用同一滚动位置。
 class DeckCardGrid extends StatefulWidget {
   const DeckCardGrid({
     super.key,
     required this.cards,
-    required this.rows,
-    this.cardHeight = 64,
+    required this.cardWidth,
+    required this.gap,
+    required this.padding,
+    this.selectedCode,
     required this.onCardTap,
   });
   final List<DeckCard> cards;
-  final int rows;
-  final double cardHeight;
+  final double cardWidth;
+  final double gap;
+  final EdgeInsets padding;
+  final int? selectedCode;
   final void Function(int code) onCardTap;
 
   @override
@@ -68,43 +75,87 @@ class _DeckCardGridState extends State<DeckCardGrid> {
       onPointerSignal: _onPointerSignal,
       child: Scrollbar(
         controller: _controller,
-        thumbVisibility: true,
+        thumbVisibility: widget.cards.isNotEmpty,
         interactive: true,
         thickness: 3,
         radius: const Radius.circular(2),
         scrollbarOrientation: ScrollbarOrientation.bottom,
-        child: Stack(
-          children: [
-            GridView.builder(
-              controller: _controller,
-              scrollDirection: Axis.horizontal,
-              physics: const ClampingScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 10),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: widget.rows,
-                mainAxisExtent: widget.cardHeight * 44 / 64,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-              ),
-              itemCount: widget.cards.length,
-              itemBuilder: (context, index) => _DetailCard(
-                card: widget.cards[index],
-                height: widget.cardHeight,
-                onTap: widget.onCardTap,
-              ),
-            ),
-            if (widget.cards.isEmpty)
-              Align(
+        child: Padding(
+          padding: widget.padding,
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final gap = widget.gap;
+              final width = widget.cardWidth;
+              final height = width * DeckOverviewLayout.ratio;
+              // 按实际高度容纳完整行。无法同屏时横向滚动，不压缩卡图比例。
+              final maxRows = math.max(
+                1,
+                ((bounds.maxHeight + gap + 1e-6) / (height + gap)).floor(),
+              );
+              if (widget.cards.isEmpty) {
+                return Center(
+                  child: Text(
+                    '（空）',
+                    style: DeckCenterTheme.textStyle(
+                      12,
+                      color: DeckCenterTheme.faint,
+                    ),
+                  ),
+                );
+              }
+              // 与编辑器一样从左到右排卡。横向网格按列构建，末行不足时补空格。
+              final count = widget.cards.length;
+              final capacity = math.max(
+                1,
+                ((bounds.maxWidth + gap) / (width + gap)).floor(),
+              );
+              final rows = math.min(
+                maxRows,
+                (count + capacity - 1) ~/ capacity,
+              );
+              // 优先填满整行，再将不足一列的余量分给间距。少量卡片仍靠左排列。
+              final columns = math.max(
+                math.min(capacity, count),
+                (count + rows - 1) ~/ rows,
+              );
+              final columnGap = columns == capacity && columns > 1
+                  ? ((bounds.maxWidth - columns * width) / (columns - 1)).clamp(
+                      gap,
+                      gap * 2.5,
+                    )
+                  : gap;
+              return Align(
                 alignment: Alignment.topLeft,
-                child: Text(
-                  '（空）',
-                  style: DeckCenterTheme.textStyle(
-                    12,
-                    color: DeckCenterTheme.faint,
+                child: SizedBox(
+                  height: rows * (height + gap) - gap,
+                  child: GridView.builder(
+                    controller: _controller,
+                    scrollDirection: Axis.horizontal,
+                    physics: const ClampingScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: rows,
+                      mainAxisExtent: width,
+                      mainAxisSpacing: columnGap,
+                      crossAxisSpacing: gap,
+                    ),
+                    itemCount: rows * columns,
+                    itemBuilder: (context, index) {
+                      final position = (index % rows) * columns + index ~/ rows;
+                      if (position >= count) return const SizedBox.shrink();
+                      final card = widget.cards[position];
+                      return _DetailCard(
+                        card: card,
+                        width: width,
+                        selected: widget.selectedCode == card.code,
+                        onTap: widget.onCardTap,
+                      );
+                    },
                   ),
                 ),
-              ),
-          ],
+              );
+            },
+          ),
         ),
       ),
     ),
@@ -114,10 +165,12 @@ class _DeckCardGridState extends State<DeckCardGrid> {
 class _DetailCard extends StatelessWidget {
   const _DetailCard({
     required this.card,
-    required this.height,
+    required this.width,
+    required this.selected,
     required this.onTap,
   });
-  final double height;
+  final bool selected;
+  final double width;
   final DeckCard card;
   final void Function(int code) onTap;
 
@@ -131,10 +184,18 @@ class _DetailCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(1),
           child: CardImage(
             code: card.code,
-            width: height * 44 / 64,
-            height: height,
+            width: width,
+            height: width * DeckOverviewLayout.ratio,
           ),
         ),
+        if (selected)
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: DeckCenterTheme.cyan, width: 2),
+              ),
+            ),
+          ),
         if (card.count > 1)
           Positioned(
             right: 2,

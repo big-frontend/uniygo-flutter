@@ -29,7 +29,7 @@ class YgoSettingsPage extends StatelessWidget {
             child: YgoSettingsDialog(
               onOpenPreview:
                   onOpenPreview ??
-                  (is3d) => router.push(
+                  (is3d) => router.pushReplacement(
                     is3d ? Routes.duelRoom3Preview : Routes.duelRoomPreview,
                   ),
             ),

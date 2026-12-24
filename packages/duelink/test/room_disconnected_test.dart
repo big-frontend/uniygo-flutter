@@ -9,6 +9,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:duelink/duelink.dart';
 import 'package:test/test.dart';
@@ -81,6 +82,35 @@ void main() {
     conn.emit(YgoStocMsg.joinGame(const StocJoinGame()));
     await settle();
   }
+
+  test('换备清除大厅准备位，提交回执与对手就绪互不替代', () async {
+    await join();
+    conn.emit(YgoStocMsg.hsPlayerEnter(const StocHsPlayerEnter(name: 'B', pos: 1)));
+    void ready(int value) => conn.emit(
+      YgoStocMsg.hsPlayerChange(StocHsPlayerChange.decode(Uint8List.fromList([value]))),
+    );
+    ready(0x19);
+    await settle();
+    expect(stages.last.players.single.ready, isTrue);
+
+    conn.emit(YgoStocMsg.changeSide());
+    conn.emit(YgoStocMsg.duelStart());
+    await settle();
+    expect((stages.last as RoomSideDecking).submissionAccepted, isTrue);
+    expect(stages.last.players.single.ready, isFalse);
+
+    ready(0x19);
+    conn.emit(YgoStocMsg.hsWatchChange(const StocHsWatchChange(count: 3)));
+    await settle();
+    expect((stages.last as RoomSideDecking).submissionAccepted, isTrue);
+    expect(stages.last.players.single.ready, isTrue);
+    ready(0x1a);
+    await settle();
+    expect(stages.last.players.single.ready, isFalse);
+    conn.emit(YgoStocMsg.selectTp());
+    await settle();
+    expect(stages.last, isA<RoomSelectingTurn>());
+  });
 
   test('非预期断开 → RoomDisconnected，且保留断线前阶段', () async {
     await join();

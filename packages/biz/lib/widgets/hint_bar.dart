@@ -13,7 +13,11 @@ class HintBar extends StatelessWidget {
     this.primaryLabel,
     this.onPrimary,
     this.canPrimary = false,
+    this.scale = 1.0,
   });
+
+  /// 局部缩放（提示文案/按钮/内边距随视口档位缩放，默认 1.0）。
+  final double scale;
 
   /// 提示文案（就地选择的进度、放置可选处数等已在业务侧拼好）。
   final String hint;
@@ -48,17 +52,19 @@ class HintBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = scale.isFinite && scale > 0 ? scale : 1.0;
+    final tap = (44 * s).clamp(44.0, 60.0);
     final text = Text(
       hint,
       textAlign: TextAlign.center,
       style: TextStyle(
         color: Colors.white,
-        fontSize: 13,
+        fontSize: 13 * s,
         fontWeight: FontWeight.w700,
       ),
     );
     final bar = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: 16 * s, vertical: 12 * s),
       decoration: decoration,
       child: _hasActions
           ? Wrap(
@@ -66,21 +72,21 @@ class HintBar extends StatelessWidget {
               alignment: WrapAlignment.center,
               children: [
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
+                  constraints: BoxConstraints(maxWidth: 420 * s),
                   child: text,
                 ),
                 if (cancelLabel != null) ...[
-                  const SizedBox(width: 4),
-                  _cancelButton(cancelLabel!),
+                  SizedBox(width: 4 * s),
+                  _cancelButton(cancelLabel!, s, tap),
                 ],
                 if (primaryLabel != null) ...[
-                  const SizedBox(width: 4),
-                  _primaryButton(primaryLabel!),
+                  SizedBox(width: 4 * s),
+                  _primaryButton(primaryLabel!, s, tap),
                 ],
               ],
             )
           : ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: BoxConstraints(maxWidth: 420 * s),
               child: text,
             ),
     );
@@ -89,19 +95,20 @@ class HintBar extends StatelessWidget {
     return bar;
   }
 
-  Widget _cancelButton(String label) {
+  Widget _cancelButton(String label, double s, double tap) {
     return TextButton(
       onPressed: onCancel,
       style: TextButton.styleFrom(
         foregroundColor: Colors.redAccent,
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimumSize: Size(0, tap),
+        padding: EdgeInsets.symmetric(horizontal: 10 * s),
+        textStyle: TextStyle(fontSize: 14 * s),
       ),
       child: Text(label),
     );
   }
 
-  Widget _primaryButton(String label) {
+  Widget _primaryButton(String label, double s, double tap) {
     return ElevatedButton(
       onPressed: canPrimary ? onPrimary : null,
       style: ElevatedButton.styleFrom(
@@ -109,8 +116,9 @@ class HintBar extends StatelessWidget {
         foregroundColor: Colors.black,
         disabledBackgroundColor: Colors.grey.shade800,
         disabledForegroundColor: Colors.grey.shade500,
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        minimumSize: Size(44 * s, tap),
+        padding: EdgeInsets.symmetric(horizontal: 14 * s),
+        textStyle: TextStyle(fontSize: 14 * s, fontWeight: FontWeight.w600),
       ),
       child: Text(label),
     );

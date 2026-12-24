@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:biz/service_singleton.dart';
 import 'package:biz/theme/duel_theme.dart';
 import 'package:biz/widgets/card_image.dart';
@@ -14,6 +16,7 @@ import 'card_search_filter.dart';
 import 'editor_controller.dart';
 import 'editor_rules.dart';
 import 'editor_board.dart';
+import 'deck_overview.dart';
 import 'editor_rules_dialog.dart';
 import '../deck_theme.dart';
 import '../widgets/deck_toolbar.dart';
@@ -22,15 +25,19 @@ class _EditorMode extends InheritedWidget {
   const _EditorMode({
     required this.triple,
     required this.tight,
+    required this.dual,
     required super.child,
   });
   final bool triple;
   final bool tight;
+  final bool dual;
   static _EditorMode of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_EditorMode>()!;
   @override
   bool updateShouldNotify(_EditorMode oldWidget) =>
-      triple != oldWidget.triple || tight != oldWidget.tight;
+      triple != oldWidget.triple ||
+      tight != oldWidget.tight ||
+      dual != oldWidget.dual;
 }
 
 /// 窄屏切换工作区，中等宽度固定卡池，宽屏同时展示三栏。
@@ -43,6 +50,7 @@ class DeckEditorCanvasLayout extends StatelessWidget {
     required this.detail,
     required this.pane,
     required this.onSelect,
+    this.expandDeck = false,
   });
 
   final Widget header;
@@ -50,6 +58,7 @@ class DeckEditorCanvasLayout extends StatelessWidget {
   final Widget deck;
   final Widget detail;
   final int pane;
+  final bool expandDeck;
   final ValueChanged<int> onSelect;
 
   Widget _panel(String id, Widget child) => Container(
@@ -133,9 +142,23 @@ class DeckEditorCanvasLayout extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
       // 手机横屏优先同时显示卡池和卡组，窄网页窗口仍可切换面板。
-      final single = bounds.maxWidth < (bounds.maxHeight < 460 ? 560 : 680);
-      final triple = bounds.maxWidth >= 1060;
-      final gap = single || bounds.maxHeight < 460 ? 8.0 : 14.0;
+      final layout = DeckLayout(bounds);
+      final short = layout.short;
+      final single = bounds.maxWidth < (short ? 560 : 680);
+      final triple = layout.showInspector;
+      final gap = single || short
+          ? 8.0
+          : bounds.maxWidth < 1280
+          ? 10.0
+          : 14.0;
+      // 平板双栏增加卡组占比。桌面把额外宽度给卡池和卡组，限制说明文字的行长。
+      final innerWidth = bounds.maxWidth - 4 * gap;
+      final detailWidth = (innerWidth * .23).clamp(242.0, 460.0);
+      final poolShare = triple
+          ? 37
+          : short
+          ? 45
+          : 41;
       final panels = [
         _panel('pool', pool),
         _panel('deck', deck),
@@ -143,18 +166,20 @@ class DeckEditorCanvasLayout extends StatelessWidget {
       ];
       final workspace = single
           ? _switcher(panels)
+          : !triple && expandDeck && pane != 2
+          ? panels[1]
           : Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: triple ? 11 : 10, child: panels.first),
+                Expanded(flex: poolShare, child: panels.first),
                 SizedBox(width: gap),
                 Expanded(
-                  flex: triple ? 13 : 11,
+                  flex: 100 - poolShare,
                   child: triple ? panels[1] : _rightPane(panels),
                 ),
                 if (triple) ...[
                   SizedBox(width: gap),
-                  Expanded(flex: 8, child: panels.last),
+                  SizedBox(width: detailWidth, child: panels.last),
                 ],
               ],
             );
@@ -163,7 +188,11 @@ class DeckEditorCanvasLayout extends StatelessWidget {
         children: [
           SizedBox(
             key: const Key('deck-editor-header'),
-            height: bounds.maxHeight < 460 ? 48 : 64,
+            height: short
+                ? 48
+                : bounds.maxHeight < 700
+                ? 56
+                : 64,
             child: header,
           ),
           Expanded(
@@ -178,6 +207,7 @@ class DeckEditorCanvasLayout extends StatelessWidget {
           height: bounds.maxHeight.clamp(314.0, double.infinity),
           child: _EditorMode(
             triple: triple,
+            dual: !triple && !single,
             tight: bounds.maxWidth < 540,
             child: content,
           ),
@@ -212,6 +242,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
   bool _lockDeckName = false;
   CardInfo? _focusedCard;
   int _pane = 0;
+  bool _expandDeck = false;
 
   /// 焦点卡来自卡组时所在的分区（用于「×」移出）。
   DeckZone? _focusedZone;
@@ -312,8 +343,13 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
                 control: !meta,
                 meta: meta,
               ): () {
-                setState(() => _pane = 0);
-                _searchFocus.requestFocus();
+                setState(() {
+                  _expandDeck = false;
+                  _pane = 0;
+                });
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _searchFocus.requestFocus();
+                });
               },
             },
           },
@@ -322,6 +358,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
             child: DeckDesignCanvas(
               child: DeckEditorCanvasLayout(
                 pane: _pane,
+                expandDeck: _expandDeck,
                 onSelect: (index) {
                   FocusScope.of(context).unfocus();
                   setState(() => _pane = index);
@@ -525,10 +562,10 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
         final compact = bounds.maxHeight < 420;
         final gap = compact ? 6.0 : 9.0;
         final inset = compact ? 9.0 : 14.0;
-        final columns =
-            ((bounds.maxWidth - 2 * inset + gap) / (compact ? 74 : 90))
-                .round()
-                .clamp(3, 9);
+        final columns = math.max(
+          3,
+          ((bounds.maxWidth - 2 * inset + gap) / (compact ? 74 : 90)).round(),
+        );
         return Column(
           children: [
             if (!compact)
@@ -730,6 +767,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
       onPressed: () async {
         FocusScope.of(context).unfocus();
         final next = await showDialog<CardSearchFilter>(
+          useSafeArea: false,
           context: context,
           barrierColor: const Color(0xB8040810),
           builder: (_) => CardFilterDialog(initial: filter),
@@ -822,31 +860,51 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
   Widget _buildDeck(EditorState state, EditorController controller) {
     final deck = state.deck;
     final zone = _activeZone;
-    final cards = deck.zoneOf(zone);
-    final total = DeckZone.values.fold<int>(
-      0,
-      (sum, z) => sum + deck.zoneCount(z),
-    );
+    Widget cardTile(DeckZone source, int index, {bool small = false}) {
+      final card = deck.zoneOf(source)[index];
+      return EditorCardTile(
+        code: card.code,
+        count: card.count,
+        remove: true,
+        small: small,
+        status: controller.banlistStatusOf(card.code),
+        selected: _focusedZone == source && _focusedCard?.code == card.code,
+        onInspect: () => _showCardInfo(card.code, zone: source),
+        onChange: () => controller.removeCard(card.code, source),
+      );
+    }
+
+    void selectZone(DeckZone value) => setState(() => _activeZone = value);
     return LayoutBuilder(
       builder: (context, bounds) {
-        final compact = bounds.maxHeight < 420;
+        // 三栏工作区始终展示全部分区。双栏按卡组面板的可用面积切换。
+        final mode = _EditorMode.of(context);
+        final overview =
+            mode.triple ||
+            (mode.dual && _expandDeck) ||
+            bounds.maxHeight >= 440 ||
+            (bounds.maxWidth >= 420 && bounds.maxHeight >= 304);
+        if (overview) {
+          return Column(
+            children: [
+              Expanded(
+                child: DeckOverview(
+                  deck: deck,
+                  zone: zone,
+                  onSelect: selectZone,
+                  cardBuilder: (z, i, width) =>
+                      cardTile(z, i, small: width < 68),
+                ),
+              ),
+              _validationBar(context, state, controller),
+            ],
+          );
+        }
         final tight =
             bounds.maxWidth < 365 ||
             MediaQuery.textScalerOf(context).scale(14) > 17;
         return Column(
           children: [
-            if (!compact)
-              _section(
-                Icons.layers_outlined,
-                '卡组构成',
-                Text(
-                  '共 $total 张',
-                  style: DeckCenterTheme.textStyle(
-                    13,
-                    color: DuelColors.textSecondary,
-                  ),
-                ),
-              ),
             Row(
               children: [
                 for (final z in DeckZone.values)
@@ -856,8 +914,8 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
                       label: tight ? ['主', '额外', '副'][z.index] : z.label,
                       counter: '${deck.zoneCount(z)}/${z.capacity}',
                       active: z == zone,
-                      onTap: () => setState(() => _activeZone = z),
-                      height: compact ? 44 : 50,
+                      onTap: () => selectZone(z),
+                      height: 44,
                     ),
                   ),
               ],
@@ -866,19 +924,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
               child: DeckBoard(
                 zone: zone,
                 deck: deck,
-                cardBuilder: (context, index) {
-                  final card = cards[index];
-                  return EditorCardTile(
-                    code: card.code,
-                    count: card.count,
-                    remove: true,
-                    status: controller.banlistStatusOf(card.code),
-                    selected:
-                        _focusedZone == zone && _focusedCard?.code == card.code,
-                    onInspect: () => _showCardInfo(card.code, zone: zone),
-                    onChange: () => controller.removeCard(card.code, zone),
-                  );
-                },
+                cardBuilder: (_, index) => cardTile(zone, index),
               ),
             ),
             _validationBar(context, state, controller),
@@ -896,7 +942,8 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
     final errors = [...state.structuralErrors, ...state.banlistErrors];
     final count = state.deck.zoneCount(DeckZone.main);
     final color = errors.isEmpty ? DeckCenterTheme.green : DuelColors.gold;
-    final undoInFooter = _EditorMode.of(panelContext).tight;
+    final mode = _EditorMode.of(panelContext);
+    final undoInFooter = mode.tight;
     return Row(
       children: [
         Expanded(
@@ -927,7 +974,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
                       style: DeckCenterTheme.textStyle(12, color: color),
                     ),
                   ),
-                  if (!undoInFooter && count < 40) ...[
+                  if (!undoInFooter && !mode.dual && count < 40) ...[
                     Text(
                       '可保存草稿',
                       style: DeckCenterTheme.textStyle(
@@ -947,6 +994,29 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
             ),
           ),
         ),
+        if (mode.dual)
+          TextButton.icon(
+            key: const Key('deck-editor-expand'),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              minimumSize: const Size(40, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () {
+              FocusScope.of(context).unfocus();
+              setState(() => _expandDeck = !_expandDeck);
+            },
+            icon: Icon(
+              _expandDeck
+                  ? Icons.fullscreen_exit_rounded
+                  : Icons.fullscreen_rounded,
+              size: 19,
+            ),
+            label: Text(
+              _expandDeck ? '恢复双栏' : '展开卡组',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
         if (undoInFooter) ...[
           _historyButton(controller, false),
           _historyButton(controller, true),
@@ -1198,7 +1268,12 @@ class _DeckNameFieldState extends State<_DeckNameField> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          child: IntrinsicWidth(
+          // Web 首帧中文回退字体可能尚未就绪，按字数预留编辑宽度。
+          child: SizedBox(
+            width:
+                MediaQuery.textScalerOf(context).scale(17) *
+                    math.max(3, widget.name.characters.length) +
+                10,
             child: TextField(
               focusNode: _focus,
               controller: _controller,

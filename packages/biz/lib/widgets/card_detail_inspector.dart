@@ -52,6 +52,43 @@ class CardDetailInspectorStyle {
   final double bodyFontSize;
   final double chipFontSize;
   final double statFontSize;
+
+  /// 按局部系数等比放大/缩小排版尺寸（卡图更大时标题/正文同步放大）。
+  CardDetailInspectorStyle scaled(double scale) {
+    final s = scale.isFinite && scale > 0 ? scale : 1.0;
+    if (s == 1.0) return this;
+    return CardDetailInspectorStyle(
+      accent: accent,
+      gold: gold,
+      textPrimary: textPrimary,
+      textSecondary: textSecondary,
+      attackColor: attackColor,
+      danger: danger,
+      panel: panel,
+      panelBorder: panelBorder,
+      radius: radius * s,
+      glow: glow,
+      headerPadding: EdgeInsets.fromLTRB(
+        headerPadding.left * s,
+        headerPadding.top * s,
+        headerPadding.right * s,
+        headerPadding.bottom * s,
+      ),
+      bodyPadding: EdgeInsets.fromLTRB(
+        bodyPadding.left * s,
+        bodyPadding.top * s,
+        bodyPadding.right * s,
+        bodyPadding.bottom * s,
+      ),
+      sectionGap: sectionGap * s,
+      chipGap: chipGap * s,
+      headerFontSize: headerFontSize * s,
+      nameFontSize: nameFontSize * s,
+      bodyFontSize: bodyFontSize * s,
+      chipFontSize: chipFontSize * s,
+      statFontSize: statFontSize * s,
+    );
+  }
 }
 
 /// 统一卡牌详情检视组件（2D / 3D 决斗房间与卡组中心共用）。

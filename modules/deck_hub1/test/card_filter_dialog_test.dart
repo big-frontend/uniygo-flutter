@@ -89,7 +89,7 @@ void main() {
     expect(editor._submissions.last.conditionCount, 1);
   });
 
-  testWidgets('横屏避开刘海和底部手势区，放大系统字体后仍可应用', (tester) async {
+  testWidgets('横屏编辑器和筛选铺至缺口区域，放大字体仍可应用', (tester) async {
     tester.view.padding = const FakeViewPadding(
       left: 47,
       right: 47,
@@ -97,9 +97,14 @@ void main() {
     );
     await start(tester, const Size(844, 390));
     final area = tester.getRect(find.byKey(const Key('card-filter-scroll')));
-    expect(area.left, greaterThanOrEqualTo(47));
-    expect(area.right, lessThanOrEqualTo(844 - 47));
-    expect(tester.getBottomRight(apply).dy, lessThanOrEqualTo(390 - 21));
+    final header = tester.getRect(
+      find.byKey(const Key('deck-editor-header'), skipOffstage: false),
+    );
+    expect(header.left, 0);
+    expect(header.right, 844);
+    expect(area.left, lessThan(47));
+    expect(area.right, greaterThan(844 - 47));
+    expect(apply.hitTestable(), findsOneWidget);
     await tap(tester, dragon);
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

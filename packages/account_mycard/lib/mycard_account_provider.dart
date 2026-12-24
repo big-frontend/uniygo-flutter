@@ -41,19 +41,21 @@ MyCardAuthService myCardAuthService(Ref ref) {
 /// 登录/退出（用户操作），不再用旧持久化数据覆盖。
 @Riverpod(keepAlive: true)
 class MyCardAccountNotifier extends _$MyCardAccountNotifier {
-  bool _loaded = false;
+  Future<void>? _loadFuture;
   bool _mutated = false;
 
   @override
   MyCardAccount? build() {
-    unawaited(_load());
+    _loadFuture ??= _load();
     return null;
   }
 
+  /// 启动路由必须等待恢复完成，不能把加载期间的 null 当作未登录。
+  Future<void> ensureLoaded() => _loadFuture ??= _load();
+
   Future<void> _load() async {
-    if (_loaded) return;
-    _loaded = true;
     final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) return;
     final raw = prefs.getString(_kAccountKey);
     if (_mutated || raw == null || raw.isEmpty) return;
     try {

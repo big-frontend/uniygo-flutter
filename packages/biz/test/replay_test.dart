@@ -77,6 +77,109 @@ YgoStocMsg _start({int playerType = 0}) => _game(
 );
 
 void main() {
+  test('转为观众丢弃当前录像，重新参赛使用最新座位前缀', () async {
+    final store = DuelRecordingStore(storage: _MemoryStorage());
+    final recorder = DuelRecorder(store: store);
+    recorder.onMessage(
+      YgoStocMsg.typeChange(const StocTypeChange(isHost: false, selfType: 0)),
+    );
+    recorder.onMessage(_start());
+    recorder.onMessage(
+      YgoStocMsg.typeChange(const StocTypeChange(isHost: false, selfType: 7)),
+    );
+    recorder.finishIncomplete();
+    await pumpEventQueue();
+    expect(await store.list(), isEmpty);
+
+    // 即使后续开始消息未带观众位，当前观众仍不能录制。
+    recorder.onMessage(_start());
+    recorder.finishIncomplete();
+    await pumpEventQueue();
+    expect(await store.list(), isEmpty);
+
+    recorder.onMessage(
+      YgoStocMsg.typeChange(const StocTypeChange(isHost: false, selfType: 1)),
+    );
+    recorder.onMessage(_start(playerType: 1));
+    final rec = recorder.finishOnWin(
+      didWin: true,
+      selfName: '我',
+      opponentName: '对手',
+      winPlayer: 1,
+      reason: 1,
+      turnCount: 1,
+    );
+    expect(rec, isNotNull);
+    final seats = rec!.messages.where((m) => m.protoId == STOC_TYPE_CHANGE);
+    expect(seats, hasLength(1));
+    expect(seats.single.decode().typeChange!.selfType, PlayerType.player2);
+  });
+
+  for (final enableAtStart in [false, true]) {
+    test('录制开关关闭后不保存片段（初始开关=$enableAtStart）', () async {
+      var enabled = enableAtStart;
+      final store = DuelRecordingStore(storage: _MemoryStorage());
+      final recorder = DuelRecorder(store: store, canRecord: () => enabled);
+      recorder.onMessage(_start());
+      enabled = !enableAtStart;
+      if (enableAtStart) recorder.discardCurrent();
+      recorder.onMessage(_game(MSG_WIN, const MsgWin(winPlayer: 0, reason: 1)));
+      expect(
+        recorder.finishOnWin(
+          didWin: true,
+          selfName: '我',
+          opponentName: '对手',
+          winPlayer: 0,
+          reason: 1,
+          turnCount: 1,
+        ),
+        isNull,
+      );
+      recorder.finishIncomplete();
+      await pumpEventQueue();
+      expect(await store.list(), isEmpty);
+      enabled = true;
+      recorder.onMessage(_start());
+      recorder.onMessage(_game(MSG_WIN, const MsgWin(winPlayer: 0, reason: 1)));
+      expect(
+        recorder.finishOnWin(
+          didWin: true,
+          selfName: '我',
+          opponentName: '对手',
+          winPlayer: 0,
+          reason: 1,
+          turnCount: 1,
+        ),
+        isNotNull,
+      );
+      await pumpEventQueue();
+      expect(await store.list(), hasLength(1));
+    });
+  }
+
+  for (final playerType in [0x07, 0x10, 0x11]) {
+    test('观众身份 $playerType 不生成完成或未完成录像', () async {
+      final store = DuelRecordingStore(storage: _MemoryStorage());
+      final recorder = DuelRecorder(store: store);
+      recorder.onMessage(_start(playerType: playerType));
+      recorder.onMessage(_game(MSG_WIN, const MsgWin(winPlayer: 0, reason: 1)));
+      expect(
+        recorder.finishOnWin(
+          didWin: false,
+          selfName: '观众',
+          opponentName: '对手',
+          winPlayer: 0,
+          reason: 1,
+          turnCount: 1,
+        ),
+        isNull,
+      );
+      recorder.finishIncomplete();
+      await pumpEventQueue();
+      expect(await store.list(), isEmpty);
+    });
+  }
+
   test('录像 JSON 往返保留消息与元数据', () {
     final msg = _start();
     final rec = DuelRecording(

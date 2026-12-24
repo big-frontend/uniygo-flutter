@@ -11,13 +11,14 @@ import 'package:resource_strings_mycard/ygo_strings_mycard.dart';
 
 import '../states/duel_board_state.dart';
 import 'duel_board_provider.dart';
+import 'duel_chain_provider.dart';
+import '../states/chain_response_mode.dart';
 import '../states/duel_field_helpers.dart';
 import '../../util/action_resolve.dart';
 import '../../util/field_zone_key.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../states/select/select_prompt.dart';
-import '../states/random_event_state.dart';
 import '../states/select_state.dart';
 
 part 'select_provider.g.dart';
@@ -735,6 +736,11 @@ class SelectNotifier extends _$SelectNotifier {
     );
   }
 
+  // 由房间持有，换局沿用，离开房间随 notifier 销毁。
+  void setChainResponseMode(ChainResponseMode mode) {
+    state = state.copyWith(chainResponseMode: mode);
+  }
+
   void applySelectChain(MsgSelectChain msg) {
     // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
     if (msg.player != myController) return;
@@ -762,10 +768,26 @@ class SelectNotifier extends _$SelectNotifier {
         ),
       );
     }
-    _openPrompt(
-      ChainPrompt(options: options, min: msg.forced ? 1 : 0),
-      cancelable: !msg.forced,
-    );
+    final prompt = ChainPrompt(options: options, min: msg.forced ? 1 : 0);
+    if (state.chainResponseMode != ChainResponseMode.always) {
+      final chain = ref.read(duelChainProvider);
+      final last = chain.chains.lastOrNull;
+      final ownLastLink =
+          !chain.chainSealed &&
+          last != null &&
+          !last.solved &&
+          last.controller == myController;
+      if (state.chainResponseMode.shouldPass(msg, ownLastLink: ownLastLink)) {
+        // 不发布题面，避免 HintBar 闪现。若引擎拒绝，按普通题面手动重答。
+        final hint = _pendingSelectHint;
+        _pendingSelectHint = null;
+        _pendingPlaceCardCode = null;
+        respondSelectChain(-1);
+        _lastRespondedPrompt = (prompt: prompt, hint: hint, cancelable: true);
+        return;
+      }
+    }
+    _openPrompt(prompt, cancelable: !msg.forced);
   }
 
   void applySelectEffectYn(MsgSelectEffectYn msg) {

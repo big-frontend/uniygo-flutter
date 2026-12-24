@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'deck_square/deck_square_page.dart';
 import 'deck_theme.dart';
+import 'widgets/deck_navigation.dart';
 import 'my_decks/my_decks_controller.dart';
 import 'my_decks/my_decks_page.dart';
 
@@ -51,38 +52,102 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, bounds) {
-      final layout = DeckLayout(bounds);
-      // 同一棵 Flex 改变方向，跨断点保留输入、滚动位置与已加载的市场结果。
-      return Flex(
-        direction: layout.rail ? Axis.horizontal : Axis.vertical,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _navigation(layout),
-          Expanded(
-            child: IndexedStack(
-              sizing: StackFit.expand,
-              index: _tab,
-              children: [
-                widget.pages.myDecksPage ?? const MyDecksPage(),
-                if (_openedMarket)
-                  widget.pages.marketPage ?? const DeckSquarePage(),
-              ],
+  Widget build(BuildContext context) => DeckNavigation(
+    index: _tab,
+    onSelect: _selectTab,
+    child: LayoutBuilder(
+      builder: (context, bounds) {
+        final layout = DeckLayout(bounds);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (layout.hasRail)
+              DeckRail(
+                index: _tab,
+                width: layout.railWidth,
+                onSelect: _selectTab,
+                onBack: Navigator.canPop(context)
+                    ? () => Navigator.maybePop(context)
+                    : null,
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _navigation(context, layout),
+                  Expanded(
+                    child: IndexedStack(
+                      sizing: StackFit.expand,
+                      index: _tab,
+                      children: [
+                        widget.pages.myDecksPage ?? const MyDecksPage(),
+                        if (_openedMarket)
+                          widget.pages.marketPage ?? const DeckSquarePage(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      );
-    },
+          ],
+        );
+      },
+    ),
   );
 
-  Widget _navigation(DeckLayout layout) {
-    final rail = layout.rail;
+  Widget _navigation(BuildContext context, DeckLayout layout) {
     final compact =
-        !rail &&
         (layout.narrow ||
-            layout.bounds.maxWidth <
-                340 + MediaQuery.textScalerOf(context).scale(260));
+        layout.bounds.maxWidth <
+            340 + MediaQuery.textScalerOf(context).scale(260));
+    final create = Tooltip(
+      message: '新建卡组',
+      child: FilledButton(
+        key: const ValueKey('new-deck-button'),
+        style: FilledButton.styleFrom(
+          padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 16),
+          minimumSize: const Size(42, 40),
+        ),
+        onPressed:
+            widget.pages.onNewDeck ??
+            () => MyDecksPage.createDeck(context, ref),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.add_rounded, size: 22),
+            if (!compact) ...[
+              const SizedBox(width: 5),
+              const Flexible(
+                child: Text(
+                  '新建卡组',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (layout.hasRail) {
+      return Padding(
+        key: const Key('deck-hub-header'),
+        padding: EdgeInsets.fromLTRB(layout.inset, 16, layout.inset, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _tab == 0 ? '我的卡组' : '卡组市场',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DeckCenterTheme.textStyle(24, weight: FontWeight.w800),
+              ),
+            ),
+            if (_tab == 0) create else const SizedBox(height: 48),
+          ],
+        ),
+      );
+    }
     final back = !Navigator.canPop(context)
         ? const SizedBox(
             width: 42,
@@ -116,35 +181,6 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
         ),
       ],
     );
-    final create = Tooltip(
-      message: '新建卡组',
-      child: FilledButton(
-        key: const ValueKey('new-deck-button'),
-        style: FilledButton.styleFrom(
-          padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 16),
-          minimumSize: Size(42, rail ? 46 : 40),
-        ),
-        onPressed:
-            widget.pages.onNewDeck ??
-            () => MyDecksPage.createDeck(context, ref),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.add_rounded, size: 22),
-            if (!compact) ...[
-              const SizedBox(width: 5),
-              const Flexible(
-                child: Text(
-                  '新建卡组',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
     Widget tab(int i, String title, IconData icon) {
       final selected = i == _tab;
       final color = selected ? DeckCenterTheme.cyan : DeckCenterTheme.muted;
@@ -168,13 +204,11 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: compact ? 0 : 14,
-                vertical: rail ? 14 : 10,
+                vertical: 10,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: rail
-                    ? MainAxisAlignment.start
-                    : MainAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (!compact) ...[
                     Icon(icon, color: color, size: 20),
@@ -205,47 +239,23 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
     return Material(
       key: const ValueKey('deck-hub-header'),
       color: DeckCenterTheme.panel,
-      child: rail
-          ? SizedBox(
-              key: const Key('deck-hub-rail'),
-              width: 208,
-              child: ListView(
-                primary: false,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 24,
-                ),
-                children: [
-                  brand,
-                  const SizedBox(height: 32),
-                  mine,
-                  const SizedBox(height: 6),
-                  market,
-                  const Divider(height: 40, color: DeckCenterTheme.border),
-                  if (_tab == 0) create,
-                ],
-              ),
-            )
-          : Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 6 : layout.inset,
-                vertical: layout.short ? 4 : 10,
-              ),
-              child: Row(
-                children: [
-                  if (compact) back else ...[brand, const Spacer()],
-                  if (compact) Expanded(child: mine) else mine,
-                  const SizedBox(width: 4),
-                  if (compact) Expanded(child: market) else market,
-                  if (!compact) const Spacer(),
-                  const SizedBox(width: 6),
-                  if (_tab == 0)
-                    create
-                  else
-                    SizedBox(width: compact ? 42 : 118),
-                ],
-              ),
-            ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 6 : layout.inset,
+          vertical: layout.short ? 4 : 10,
+        ),
+        child: Row(
+          children: [
+            if (compact) back else ...[brand, const Spacer()],
+            if (compact) Expanded(child: mine) else mine,
+            const SizedBox(width: 4),
+            if (compact) Expanded(child: market) else market,
+            if (!compact) const Spacer(),
+            const SizedBox(width: 6),
+            if (_tab == 0) create else SizedBox(width: compact ? 42 : 118),
+          ],
+        ),
+      ),
     );
   }
 }

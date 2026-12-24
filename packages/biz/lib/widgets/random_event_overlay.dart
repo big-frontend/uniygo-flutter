@@ -26,7 +26,11 @@ class RandomEventOverlay extends StatefulWidget {
     required this.event,
     required this.tick,
     required this.isSelf,
+    this.scale = 1.0,
   });
+
+  /// 面板整体局部缩放（宿主按视口注入，默认 1.0）。
+  final double scale;
 
   /// 最近一次随机判定事件（randomEventProvider.event）。
   final RandomEvent? event;
@@ -106,9 +110,12 @@ class _RandomEventOverlayState extends State<RandomEventOverlay>
     if (event == null) return const SizedBox.shrink();
     return IgnorePointer(
       child: Center(
-        child: ScaleTransition(
-          scale: _scale,
-          child: _EventPanel(event: event, isSelf: widget.isSelf),
+        child: Transform.scale(
+          scale: widget.scale.isFinite && widget.scale > 0 ? widget.scale : 1.0,
+          child: ScaleTransition(
+            scale: _scale,
+            child: _EventPanel(event: event, isSelf: widget.isSelf),
+          ),
         ),
       ),
     );

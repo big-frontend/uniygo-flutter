@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
 import 'package:biz/widgets/card_image.dart';
+import 'package:biz/widgets/hidden_zone_placeholder.dart';
 import 'package:biz/widgets/cyber_button.dart';
 import 'package:biz/duel/states/duel_menu.dart';
 
@@ -81,9 +82,7 @@ class MultiCardInspector extends StatelessWidget {
                       child: Container(
                         // 宽屏固定 720；窄屏铺满可用宽度。
                         width: isWide ? 720 : double.infinity,
-                        constraints: const BoxConstraints(
-                          maxHeight: 560,
-                        ),
+                        constraints: const BoxConstraints(maxHeight: 560),
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
                           color: const Color(0xF2080C14),
@@ -118,7 +117,7 @@ class MultiCardInspector extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  '${cards.length} 张',
+                                  '${hiddenCount > cards.length ? hiddenCount : cards.length} 张',
                                   style: const TextStyle(
                                     color: Color(0xFF8B9BB4),
                                     fontSize: 11,
@@ -141,17 +140,20 @@ class MultiCardInspector extends StatelessWidget {
                             Expanded(
                               child: cards.isEmpty
                                   ? Center(
-                                      child: Text(
-                                        hiddenCount > 0
-                                            ? '该区域有 $hiddenCount 张里侧卡片，无法查看'
-                                            : '该区域当前没有卡片',
-                                        style: const TextStyle(
-                                          color: Color(0xFF8B9BB4),
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          fontFamily: 'Noto Sans SC',
-                                        ),
-                                      ),
+                                      child: hiddenCount > 0
+                                          ? HiddenZonePlaceholder(
+                                              count: hiddenCount,
+                                              color: const Color(0xFF8B9BB4),
+                                            )
+                                          : Text(
+                                              '该区域当前没有卡片',
+                                              style: const TextStyle(
+                                                color: Color(0xFF8B9BB4),
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                fontFamily: 'Noto Sans SC',
+                                              ),
+                                            ),
                                     )
                                   : GridView.builder(
                                       gridDelegate:
@@ -180,6 +182,14 @@ class MultiCardInspector extends StatelessWidget {
                                       },
                                     ),
                             ),
+                            if (cards.isNotEmpty && hiddenCount > cards.length)
+                              Text(
+                                '另有 ${hiddenCount - cards.length} 张未公开卡片',
+                                style: const TextStyle(
+                                  color: Color(0xFF8B9BB4),
+                                  fontSize: 12,
+                                ),
+                              ),
                             if (selectedActions.isNotEmpty) ...[
                               const SizedBox(height: 16),
                               Container(
@@ -239,18 +249,22 @@ class MultiCardInspector extends StatelessWidget {
   }
 }
 
-@Preview(name: 'MultiCardInspector', size: Size(720, 560), brightness: Brightness.dark)
+@Preview(
+  name: 'MultiCardInspector',
+  size: Size(720, 560),
+  brightness: Brightness.dark,
+)
 Widget previewMultiCardInspector() => MultiCardInspector(
-      multiCardKey: 'self_grave',
-      cards: const [
-        MultiCardEntry(sequence: 0, code: 89631139),
-        MultiCardEntry(sequence: 1, code: 46986414),
-      ],
-      selectedCardSequence: 0,
-      onCardTap: (_, _) {},
-      onClose: () {},
-      cardNameBuilder: (code) => 'Card #$code',
-    );
+  multiCardKey: 'self_grave',
+  cards: const [
+    MultiCardEntry(sequence: 0, code: 89631139),
+    MultiCardEntry(sequence: 1, code: 46986414),
+  ],
+  selectedCardSequence: 0,
+  onCardTap: (_, _) {},
+  onClose: () {},
+  cardNameBuilder: (code) => 'Card #$code',
+);
 
 class _MultiCardTile extends StatelessWidget {
   final int code;

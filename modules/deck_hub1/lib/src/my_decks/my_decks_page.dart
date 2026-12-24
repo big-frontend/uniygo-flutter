@@ -7,6 +7,7 @@ import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import '../deck_theme.dart';
+import '../widgets/deck_navigation.dart';
 import '../widgets/deck_detail_page.dart';
 import '../widgets/deck_tile.dart';
 import '../widgets/deck_toolbar.dart';
@@ -71,11 +72,10 @@ class MyDecksPage extends ConsumerWidget {
     DeckInfo deck,
   ) async {
     final notifier = ref.read(myDecksControllerProvider.notifier);
-    await Navigator.of(context).push(
-      MaterialPageRoute<Object?>(
-        builder: (_) => ProviderScope(
-          child: DeckEditorPage(args: {'initialDeckName': deck.deckName}),
-        ),
+    await DeckNavigation.push(
+      context,
+      ProviderScope(
+        child: DeckEditorPage(args: {'initialDeckName': deck.deckName}),
       ),
     );
     // 编辑器可能保存/改名了卡组，返回后刷新列表以显示最新。
@@ -90,6 +90,7 @@ class MyDecksPage extends ConsumerWidget {
   }) {
     var value = '';
     return showDialog<String>(
+      useSafeArea: false,
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
@@ -151,12 +152,11 @@ class _DeckListTile extends ConsumerWidget {
           return;
         }
         final container = ProviderScope.containerOf(context, listen: false);
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => UncontrolledProviderScope(
-              container: container,
-              child: DeckDetailDialog.local(deck: deck),
-            ),
+        DeckNavigation.push(
+          context,
+          UncontrolledProviderScope(
+            container: container,
+            child: DeckDetailDialog.local(deck: deck),
           ),
         );
       },
@@ -223,10 +223,14 @@ class _DeckListTile extends ConsumerWidget {
         await _publish(context, ref);
       case 'delete':
         final confirmed = await showDialog<bool>(
+          useSafeArea: false,
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: DeckCenterTheme.panel,
-            title: const Text('删除卡组', style: TextStyle(color: DeckCenterTheme.text)),
+            title: const Text(
+              '删除卡组',
+              style: TextStyle(color: DeckCenterTheme.text),
+            ),
             content: Text(
               '确定删除「${deck.deckName}」吗？',
               style: const TextStyle(color: DeckCenterTheme.body),

@@ -206,20 +206,36 @@ void main() {
       const Size(320, 640),
       const Size(390, 844),
       const Size(600, 800),
-      const Size(768, 1024),
+      const Size(800, 360),
       const Size(844, 390),
-      const Size(1100, 700),
+      const Size(932, 430),
+      const Size(1024, 768),
+      const Size(1080, 810),
+      const Size(1180, 820),
+      const Size(1280, 800),
+      const Size(1366, 650),
       const Size(1440, 900),
+      const Size(2560, 1080),
+      const Size(3840, 1600),
       const Size(360, 740),
     ]) {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '$size');
       expect(find.text('Deck'), findsOneWidget);
-      expect(
-        find.byKey(const Key('deck-hub-rail')),
-        size.width >= 1100 ? findsOneWidget : findsNothing,
-      );
+      final bar = tester.getRect(find.byKey(const Key('deck-hub-header')));
+      final rail = find.byKey(const Key('deck-hub-rail'));
+      if (size.width >= 760 && size.height >= 500) {
+        final rect = tester.getRect(rail);
+        expect(rect.topLeft, Offset.zero);
+        expect(rect.height, size.height);
+        expect(rect.width, size.width < 1280 ? 80 : inInclusiveRange(180, 220));
+        expect(bar.left, rect.right);
+      } else {
+        expect(rail, findsNothing);
+        expect(bar.left, 0);
+      }
+      expect(bar.right, size.width);
       final tiles = find.byKey(const Key('builtin-deck-card'));
       final first = tester.getRect(tiles.first);
       expect(first.width, inInclusiveRange(150, 320));
@@ -227,10 +243,61 @@ void main() {
         expect(tester.getTopLeft(tiles.at(1)).dy, first.top);
         expect(tester.getTopLeft(tiles.at(2)).dy, greaterThan(first.top));
       }
+      if (size.width >= 2560) {
+        expect(first.left, bar.left + 24);
+        final row = tiles
+            .evaluate()
+            .map((element) => tester.getRect(find.byWidget(element.widget)))
+            .takeWhile((tile) => tile.top == first.top)
+            .last;
+        expect(row.right, closeTo(size.width - 24, .01));
+      }
       if (size.width == 1440) {
         expect(tester.getTopLeft(tiles.at(4)).dy, first.top);
       }
     }
+  });
+
+  testWidgets('侧栏跨列表、详情和市场导航，切回后保留原搜索', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeckHubPage(
+          myDecksPage: MyDecksContent(
+            decks: [DeckInfo(deckName: '英雄', isBuiltin: true)],
+          ),
+          marketPage: const Center(child: Text('市场内容')),
+        ),
+      ),
+    );
+    final rail = find.byKey(const Key('deck-hub-rail'));
+    final search = find.byKey(const Key('local-deck-search'));
+    await tester.enterText(search, '英');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('builtin-deck-card')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(rail).width, 80);
+    final inspector = find.byKey(const Key('deck-detail-inspector'));
+    expect(inspector, findsOneWidget);
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    await tester.pumpAndSettle();
+    expect(rail, findsNothing);
+    expect(inspector, findsNothing);
+    expect(
+      find.byKey(const Key('deck-detail-back')).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.binding.setSurfaceSize(const Size(1024, 768));
+    await tester.pumpAndSettle();
+    expect(inspector, findsNothing);
+    await tester.tap(find.byKey(const Key('deck-market-tab')));
+    await tester.pumpAndSettle();
+    expect(find.text('市场内容').hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const Key('my-decks-tab')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, '英');
+    expect(tester.takeException(), isNull);
   });
 
   test('内置详情保留三区卡表和数量', () {

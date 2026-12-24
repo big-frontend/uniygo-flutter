@@ -413,10 +413,12 @@ class DuelRoomState {
   /// 自己是否已提交换备。
   bool get isSidingSubmitted => sidingSubmitted;
 
+  bool get sidingAccepted => stage is RoomSideDecking &&
+      (stage as RoomSideDecking).submissionAccepted;
+
   /// 对手（另一侧决斗位）是否已就绪。
   ///
-  /// 换备阶段 YGOPro 只下发每个座位的 ready 位，不下发对手的换备细节，
-  /// 因此界面只能展示「换备中 / 已提交」。找不到对手座位时按未就绪处理。
+  /// 未广播换备状态的服务器上，false 表示尚未确认。
   bool get isOpponentReady {
     final mySlot = selfType.slot;
     if (mySlot < 0 || mySlot > 3) return false;

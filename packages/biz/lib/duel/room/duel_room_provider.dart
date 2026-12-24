@@ -645,11 +645,18 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
       case RoomDuelEnded():
         break;
       case RoomSideDecking():
+        // 同阶段的座位、观战人数和提交回执仅更新状态，保留当前草稿和计时。
+        if (state.stage is RoomSideDecking) {
+          if (roomStage.submissionAccepted) {
+            next = next.copyWith(sidingSubmitted: true);
+          }
+          break;
+        }
         // match 模式局间换备：初始化换备编辑状态（异步解析卡信息）。
         // 起始时刻用于换备页的本地倒计时（服务端不下发时限，但等太久
         // 会被服务端断开 socket，需要给玩家一个剩余时间参考）。
         next = next.copyWith(sidingStartedAt: DateTime.now());
-        unawaited(_enterSideDecking());
+        if (next.selfType.isDuelist) unawaited(_enterSideDecking());
         break;
 
       case RoomDisconnected():

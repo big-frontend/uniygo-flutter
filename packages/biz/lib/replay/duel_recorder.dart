@@ -13,19 +13,34 @@ import 'duel_recording_store.dart';
 /// - 从 MSG_START 起的全部 STOC_GAME_MSG 原始负载与相对时间。
 /// 每局结束（MSG_WIN 被消费）后落盘；中途退出也会尽力保存未完成录像。
 class DuelRecorder {
-  DuelRecorder({required DuelRecordingStore store, this.roomName})
-    : _store = store;
+  DuelRecorder({
+    required DuelRecordingStore store,
+    this.roomName,
+    this.canRecord,
+  }) : _store = store;
 
   final DuelRecordingStore _store;
   final String? roomName;
+  final bool Function()? canRecord;
+  bool get _enabled => canRecord?.call() ?? true;
   final List<DuelRecordingMessage> _prefix = [];
   final List<DuelRecordingMessage> _messages = [];
   DateTime? _startedAt;
   bool _active = false;
   bool _observer = false;
+  PlayerType? _selfType;
   bool _prefixSealed = false;
 
   void onMessage(YgoStocMsg msg) {
+    final typeChange = msg.typeChange;
+    if (typeChange != null) {
+      _selfType = typeChange.selfType;
+      if (!typeChange.selfType.isDuelist) discardCurrent();
+      // 每局使用最新身份，避免观战后入座的录像仍以观众视角恢复。
+      _prefix.removeWhere((entry) => entry.protoId == STOC_TYPE_CHANGE);
+      if (_prefix.length < 64) _add(msg, 0, prefix: true);
+      return;
+    }
     final game = msg.gameMsg;
     if (game != null) {
       if (game.innerMsg == null) return;
@@ -33,17 +48,22 @@ class DuelRecorder {
         if (_active) {
           _finishIncomplete();
         }
-        _startedAt = DateTime.now();
-        _active = true;
         _prefixSealed = true;
         _observer =
-            game.innerMsg is MsgStart && (game.innerMsg as MsgStart).isObserver;
+            (game.innerMsg is MsgStart &&
+                (game.innerMsg as MsgStart).isObserver) ||
+            (_selfType != null && !_selfType!.isDuelist);
+        discardCurrent();
+        if (_observer || !_enabled) return;
+        _startedAt = DateTime.now();
+        _active = true;
         _messages
           ..clear()
           ..addAll(_prefix);
         _add(msg, 0);
         return;
       }
+      if (!_enabled) discardCurrent();
       if (!_active || _startedAt == null) return;
       final offset = DateTime.now().difference(_startedAt!).inMilliseconds;
       _add(msg, offset);
@@ -53,7 +73,6 @@ class DuelRecorder {
     if (_prefixSealed) return;
     switch (msg.protoId) {
       case STOC_JOIN_GAME:
-      case STOC_TYPE_CHANGE:
       case STOC_HS_PLAYER_ENTER:
       case STOC_HS_PLAYER_CHANGE:
       case STOC_HS_WATCH_CHANGE:
@@ -62,6 +81,13 @@ class DuelRecorder {
         }
         break;
     }
+  }
+
+  /// 关闭录制时丢弃当前片段，重新开启后从下一局开始，避免生成不完整回放。
+  void discardCurrent() {
+    _active = false;
+    _startedAt = null;
+    _messages.clear();
   }
 
   void _add(YgoStocMsg msg, int offsetMs, {bool prefix = false}) {
@@ -129,6 +155,10 @@ class DuelRecorder {
     required int turnCount,
     required bool finished,
   }) {
+    if (!_enabled) {
+      discardCurrent();
+      return null;
+    }
     _active = false;
     final startedAt = _startedAt;
     final messages = _messages.isEmpty

@@ -57,7 +57,9 @@ void main() {
               height: 74,
               child: DeckCardGrid(
                 cards: cards,
-                rows: 1,
+                cardWidth: 64 * 59 / 86,
+                gap: 6,
+                padding: const EdgeInsets.only(bottom: 10),
                 onCardTap: (code) => tapped = code,
               ),
             ),
@@ -131,6 +133,128 @@ void main() {
     expect(main.height, greaterThanOrEqualTo(144));
     expect(extra.height, greaterThanOrEqualTo(74));
     expect(extra.bottom, lessThanOrEqualTo(390));
+  });
+
+  testWidgets('只读卡表按分区放大，保留同名数量并按行点选', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(630, 766));
+    int? tapped;
+    final deck = MdPro3DeckInfo(
+      deckId: 'mixed',
+      mainDeck: List.generate(
+        31,
+        (i) => DeckCard(code: i + 1, count: i == 0 ? 3 : 1),
+      ),
+      extraDeck: List.generate(14, (i) => DeckCard(code: 101 + i)),
+      sideDeck: List.generate(6, (i) => DeckCard(code: 201 + i)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DeckDetailZones(
+            deck: deck,
+            selectedCode: 1,
+            onCardTap: (code) => tapped = code,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Rect card(int code) =>
+        tester.getRect(find.byKey(Key('deck-detail-card-$code')));
+    expect(find.text('主卡组  33'), findsOneWidget);
+    expect(find.text('×3'), findsOneWidget);
+    expect(card(1).width, greaterThan(card(101).width));
+    expect(card(201).width, greaterThan(card(101).width));
+    expect(card(2).top, card(1).top);
+    expect(card(2).left, greaterThan(card(1).right));
+    final main = tester.getRect(find.byKey(const Key('deck-detail-main-grid')));
+    expect(main.bottom - card(31).bottom, inInclusiveRange(0, 12));
+    for (final code in [31, 114, 206]) {
+      await tester.tap(find.byKey(Key('deck-detail-card-$code')));
+      expect(tapped, code);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('手机横屏详情先排满整行，避免右侧大片空白', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(812, 300));
+    final deck = MdPro3DeckInfo(
+      deckId: 'grouped',
+      mainDeck: List.generate(28, (i) => DeckCard(code: i + 1)),
+      extraDeck: List.generate(14, (i) => DeckCard(code: i + 101)),
+      sideDeck: List.generate(13, (i) => DeckCard(code: i + 201)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DeckDetailZones(deck: deck, onCardTap: (_) {}),
+        ),
+      ),
+    );
+    final grid = find.byKey(const Key('deck-detail-main-grid'));
+    final area = tester.getRect(grid);
+    final firstRow = [
+      for (var code = 1; code <= 28; code++)
+        tester.getRect(find.byKey(Key('deck-detail-card-$code'))),
+    ];
+    final last = firstRow
+        .takeWhile((card) => card.top == firstRow.first.top)
+        .last;
+    expect(area.right - last.right, inInclusiveRange(0, last.width));
+    expect(firstRow.last.bottom, lessThanOrEqualTo(area.bottom));
+  });
+
+  testWidgets('详情满编 60 + 15 + 15 在常用可用区域内无需滚动', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final deck = MdPro3DeckInfo(
+      deckId: 'full',
+      mainDeck: List.generate(60, (i) => DeckCard(code: i + 1)),
+      extraDeck: List.generate(15, (i) => DeckCard(code: 101 + i)),
+      sideDeck: List.generate(15, (i) => DeckCard(code: 201 + i)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DeckDetailZones(deck: deck, onCardTap: (_) {}),
+        ),
+      ),
+    );
+    // 扣除标题、统计、侧栏和卡片说明后的实用区域。
+    for (final size in [
+      const Size(812, 290),
+      const Size(896, 630),
+      const Size(840, 505),
+      const Size(958, 764),
+      const Size(1350, 940),
+    ]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$size');
+      for (final (zone, code) in [
+        ('main', 60),
+        ('extra', 115),
+        ('side', 215),
+      ]) {
+        final grid = find.byKey(Key('deck-detail-$zone-grid'));
+        final scroll = tester.state<ScrollableState>(
+          find.descendant(of: grid, matching: find.byType(Scrollable)),
+        );
+        expect(
+          scroll.position.maxScrollExtent,
+          closeTo(0, .01),
+          reason: '$zone $size',
+        );
+        final viewport = tester.getRect(grid);
+        final last = find.byKey(Key('deck-detail-card-$code'));
+        expect(last.hitTestable(), findsOneWidget, reason: '$zone $size');
+        final rect = tester.getRect(last);
+        expect(rect.right, lessThanOrEqualTo(viewport.right + .01));
+        expect(rect.bottom, lessThanOrEqualTo(viewport.bottom + .01));
+        expect(rect.height / rect.width, closeTo(86 / 59, .001));
+      }
+    }
   });
 
   testWidgets('连接失败显示可读提示，隐藏底层异常并可重试', (tester) async {

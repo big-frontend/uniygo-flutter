@@ -1,6 +1,7 @@
 import 'package:duelink/duelink.dart';
 
 import 'playmat_resolved_action.dart';
+import 'chain_response_mode.dart';
 import 'select/select_prompt.dart';
 
 /// copyWith 里「未传参 = 保持原值」的哨兵（用于区分显式传 null）。
@@ -32,7 +33,10 @@ enum SelectPromptMode {
 /// 字段全部只读，变更通过 [copyWith] 生成新快照；
 /// MSG_SELECT_* 消息应用与 respond* 编码逻辑收敛在 [SelectNotifier]。
 class SelectState {
+  final ChainResponseMode chainResponseMode;
+
   const SelectState({
+    this.chainResponseMode = ChainResponseMode.always,
     this.selectedIdleActions = const [],
     this.selectedBattleActions = const [],
     this.enableBp = false,
@@ -75,6 +79,7 @@ class SelectState {
   final Set<int>? announceCardDeclarableCodes;
 
   SelectState copyWith({
+    ChainResponseMode? chainResponseMode,
     List<IdleAction>? selectedIdleActions,
     List<BattleAction>? selectedBattleActions,
     bool? enableBp,
@@ -88,6 +93,7 @@ class SelectState {
     Object? announceCardDeclarableCodes = _undefined,
   }) {
     return SelectState(
+      chainResponseMode: chainResponseMode ?? this.chainResponseMode,
       selectedIdleActions: selectedIdleActions ?? this.selectedIdleActions,
       selectedBattleActions:
           selectedBattleActions ?? this.selectedBattleActions,

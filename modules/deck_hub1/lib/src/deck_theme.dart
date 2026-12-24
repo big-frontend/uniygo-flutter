@@ -1,3 +1,8 @@
+import 'dart:math' as math;
+
+import 'package:biz/settings/system_ui.dart'
+    if (dart.library.js_interop) 'deck_viewport_web.dart'
+    show holdImmersiveMode;
 import 'package:biz/theme/duel_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -98,8 +103,16 @@ class DeckLayout {
   const DeckLayout(this.bounds);
   final BoxConstraints bounds;
   bool get narrow => bounds.maxWidth < 600;
-  bool get short => bounds.maxHeight < 460;
-  bool get rail => bounds.maxWidth >= 1100 && !short;
+  bool get short => bounds.maxHeight < 500;
+  bool get hasRail => !short && bounds.maxWidth >= 760;
+  static const double compactRailWidth = 80;
+  double get railWidth => switch (bounds.maxWidth) {
+    >= 1920 => 220,
+    >= 1600 => 208,
+    >= 1280 => 184,
+    _ => compactRailWidth,
+  };
+  bool get showInspector => !short && bounds.maxWidth >= 1060;
   double get inset => narrow
       ? 12
       : short
@@ -119,9 +132,11 @@ class DeckLayout {
             ? 150
             : short
             ? 184
+            : bounds.maxWidth < 1120
+            ? 196
             : 210) *
         scale.clamp(1, 1.5);
-    final columns = ((width + gap) / (minWidth + gap)).floor().clamp(1, 7);
+    final columns = math.max(1, ((width + gap) / (minWidth + gap)).floor());
     final cover = short
         ? 96.0
         : narrow
@@ -136,44 +151,62 @@ class DeckLayout {
   }
 }
 
-/// 只限制超宽窗口的阅读宽度，保留原生逻辑像素和系统文字缩放。
-class DeckDesignCanvas extends StatelessWidget {
+/// 卡组页面铺满宿主分配的区域。移除系统栏和缺口的边距，保留键盘 viewInsets。
+class DeckDesignCanvas extends StatefulWidget {
   const DeckDesignCanvas({super.key, required this.child});
   final Widget child;
 
   @override
+  State<DeckDesignCanvas> createState() => _DeckDesignCanvasState();
+}
+
+class _DeckDesignCanvasState extends State<DeckDesignCanvas> {
+  late final VoidCallback _release;
+
+  @override
+  void initState() {
+    super.initState();
+    _release = holdImmersiveMode();
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Theme(
     data: DeckCenterTheme.theme,
-    child: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: 1680,
-            minHeight: double.infinity,
+    child: MediaQuery.removePadding(
+      context: context,
+      removeLeft: true,
+      removeRight: true,
+      removeTop: true,
+      removeBottom: true,
+      child: SizedBox.expand(
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(
+            dragDevices: {
+              ...ScrollConfiguration.of(context).dragDevices,
+              PointerDeviceKind.mouse,
+            },
           ),
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context).copyWith(
-              dragDevices: {
-                ...ScrollConfiguration.of(context).dragDevices,
-                PointerDeviceKind.mouse,
-              },
-            ),
-            child: Material(
-              color: DeckCenterTheme.background,
-              child: Ink(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      DuelColors.baseTop,
-                      DuelColors.baseMid,
-                      DuelColors.base,
-                    ],
-                  ),
+          child: Material(
+            color: DeckCenterTheme.background,
+            child: Ink(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    DuelColors.baseTop,
+                    DuelColors.baseMid,
+                    DuelColors.base,
+                  ],
                 ),
-                child: child,
               ),
+              child: widget.child,
             ),
           ),
         ),

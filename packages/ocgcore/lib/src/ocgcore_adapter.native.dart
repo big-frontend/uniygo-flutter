@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-import '../../ocgcore.dart';
+import '../ocgcore.dart';
 import 'ocgcore_bindings_generated.dart';
 
 const int _responseBufferSize = 512;

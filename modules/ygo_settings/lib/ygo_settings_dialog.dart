@@ -99,6 +99,7 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
     notifier.setReplaySpeedFactor(1.0);
     notifier.setAutoHand(false);
     notifier.setAutoTurnOrder(false);
+    notifier.setRecordDuels(YgoSettingsState.defaults.recordDuels);
     notifier.setFullscreen(true);
     notifier.setSoundEnabled(true);
     notifier.setAiServer233(false);
@@ -332,6 +333,9 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                 _hDivider(),
               ],
               _sectionLabel('等候厅'),
+              _switchRow('录制比赛', settings.recordDuels, notifier.setRecordDuels),
+              _noteLine('只录制自己参与的比赛，观战不录制'),
+              _hDivider(),
               _switchRow('自动猜拳', settings.autoHand, notifier.setAutoHand),
               _hDivider(),
               _switchRow(
@@ -393,11 +397,9 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
               if (!kIsWeb) ...[
                 _hDivider(),
                 _linkRow('2D 场景预览', () {
-                  _close();
                   widget.onOpenPreview?.call(false);
                 }),
                 _linkRow('3D 场景预览', () {
-                  _close();
                   widget.onOpenPreview?.call(true);
                 }),
               ],

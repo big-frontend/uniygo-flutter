@@ -61,23 +61,39 @@ class DuelLogNotifier extends _$DuelLogNotifier {
   ///
   /// [player] 非空时按引擎玩家编号解析出玩家名做前缀——名字解析需要
   /// 座位锚点（board）与玩家列表/回合数（status），这里只 read 不 watch。
-  void addLog(String log, {int? player}) {
-    final text = player == null
-        ? log
-        : '${_nameOf(player)} $log';
-    if (kDebugMode) {
-      console.log('Duel log: $text');
-    }
-    var logs = state.logs;
-    if (logs.length >= maxDuelLogs) {
-      logs = logs.sublist(logs.length - maxDuelLogs + 1);
-    }
-    state = state.copyWith(logs: [...logs, text]);
-  }
-
-  String _nameOf(int player) {
-    final board = ref.read(duelBoardProvider);
+  void addLog(
+    String log, {
+    int? player,
+    DuelAction action = DuelAction.info,
+    int? code,
+    int? amount,
+  }) {
     final hud = ref.read(duelStatusProvider);
-    return board.playerNameOf(player, hud.players, turnCount: hud.turnCount);
+    final name = player == null
+        ? null
+        : ref
+              .read(duelBoardProvider)
+              .playerNameOf(player, hud.players, turnCount: hud.turnCount);
+    final text = name == null ? log : '$name $log';
+    if (kDebugMode) console.log('Duel log: $text');
+    final entry = DuelLogEntry(
+      text: log,
+      turn: hud.turnCount,
+      action: action,
+      player: player,
+      name: name,
+      code: code,
+      amount: amount,
+    );
+    List<T> append<T>(List<T> values, T next) => [
+      ...values.skip(
+        values.length >= maxDuelLogs ? values.length - maxDuelLogs + 1 : 0,
+      ),
+      next,
+    ];
+    state = state.copyWith(
+      logs: append(state.logs, text),
+      entries: append(state.entries, entry),
+    );
   }
 }

@@ -41,7 +41,13 @@ class DeckToolbar extends StatelessWidget {
         children: [
           Expanded(child: choices),
           const SizedBox(width: 12),
-          Expanded(child: field),
+          SizedBox(
+            width: (bounds.maxWidth * .5).clamp(
+              0.0,
+              action == null ? 360.0 : 460.0,
+            ),
+            child: field,
+          ),
         ],
       );
     },

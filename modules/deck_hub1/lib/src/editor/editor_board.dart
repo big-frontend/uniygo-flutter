@@ -28,12 +28,14 @@ class EditorCardTile extends StatelessWidget {
     required this.onInspect,
     required this.onChange,
     this.remove = false,
+    this.small = false,
     this.name,
   });
   final int code;
   final int count;
   final bool selected;
   final bool remove;
+  final bool small;
   final String? name;
   final String? status;
   final VoidCallback onInspect;
@@ -87,9 +89,12 @@ class EditorCardTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                padding: EdgeInsets.symmetric(
+                  horizontal: small ? 1 : 3,
+                  vertical: 2,
+                ),
                 child: Text(
-                  '×$count',
+                  small ? '$count' : '×$count',
                   style: DeckCenterTheme.textStyle(
                     11,
                     weight: FontWeight.bold,
@@ -107,7 +112,7 @@ class EditorCardTile extends StatelessWidget {
             tooltip: remove ? '移出一张' : '加入一张',
             onPressed: onChange,
             style: IconButton.styleFrom(
-              fixedSize: const Size.square(36),
+              fixedSize: Size.square(small ? 23 : 36),
               minimumSize: Size.zero,
               padding: EdgeInsets.zero,
               alignment: Alignment.bottomRight,
@@ -115,18 +120,18 @@ class EditorCardTile extends StatelessWidget {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             icon: Container(
-              width: 26,
-              height: 26,
+              width: small ? 18 : 26,
+              height: small ? 18 : 26,
               margin: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 color: const Color(0xF0091521),
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(small ? 4 : 7),
                 border: Border.all(color: color.withValues(alpha: .8)),
               ),
               child: Icon(
                 remove ? Icons.remove_rounded : Icons.add_rounded,
                 color: color,
-                size: 19,
+                size: small ? 14 : 19,
               ),
             ),
           ),
@@ -161,12 +166,13 @@ class DeckBoard extends StatelessWidget {
         painter: const _MatPainter(),
         child: LayoutBuilder(
           builder: (context, bounds) {
-            if (cards.isEmpty) return _empty(bounds);
+            if (cards.isEmpty) return EmptyDeckZone(zone: zone);
             final short = bounds.maxHeight < 320;
             final gap = short ? 5.0 : 8.0;
-            final columns = ((bounds.maxWidth - gap * 3) / (short ? 68 : 78))
-                .floor()
-                .clamp(3, 12);
+            final columns = math.max(
+              3,
+              ((bounds.maxWidth - gap * 3) / (short ? 68 : 78)).floor(),
+            );
             return GridView.builder(
               key: PageStorageKey('deck-board-${zone.name}'),
               primary: false,
@@ -185,49 +191,68 @@ class DeckBoard extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _empty(BoxConstraints bounds) {
-    final hint = switch (zone) {
-      DeckZone.main => '点击卡池中的 ＋ 添加卡片',
-      DeckZone.extra => '可加入融合、同调、超量和连接怪兽',
-      DeckZone.side => '此时点击 ＋ 将卡片加入副卡组',
-    };
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (bounds.maxHeight > 135) ...[
-              Flexible(
-                child: SizedBox(
-                  width: 230,
-                  height: bounds.maxHeight > 300 ? 140 : 112,
-                  child: const CustomPaint(painter: _EmptyDeckPainter()),
+class EmptyDeckZone extends StatelessWidget {
+  const EmptyDeckZone({super.key, required this.zone});
+  final DeckZone zone;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      if (bounds.maxHeight < 88) {
+        return Center(
+          child: Text(
+            '${zone.label}为空',
+            style: DeckCenterTheme.textStyle(13, color: DuelColors.textMuted),
+          ),
+        );
+      }
+
+      final hint = switch (zone) {
+        DeckZone.main => '点击卡池中的 ＋ 添加卡片',
+        DeckZone.extra => '可加入融合、同调、超量和连接怪兽',
+        DeckZone.side => '此时点击 ＋ 将卡片加入副卡组',
+      };
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (bounds.maxHeight > 135) ...[
+                Flexible(
+                  child: SizedBox(
+                    width: 230,
+                    height: bounds.maxHeight > 300 ? 140 : 112,
+                    child: const CustomPaint(painter: _EmptyDeckPainter()),
+                  ),
+                ),
+                SizedBox(height: bounds.maxHeight > 300 ? 20 : 8),
+              ],
+              Text(
+                '${zone.label}为空',
+                style: DeckCenterTheme.textStyle(
+                  bounds.maxHeight > 300 ? 18 : 15,
+                  weight: FontWeight.w600,
                 ),
               ),
-              SizedBox(height: bounds.maxHeight > 300 ? 20 : 8),
-            ],
-            Text(
-              '${zone.label}为空',
-              style: DeckCenterTheme.textStyle(
-                bounds.maxHeight > 300 ? 18 : 15,
-                weight: FontWeight.w600,
+              const SizedBox(height: 5),
+              Text(
+                hint,
+                style: DeckCenterTheme.textStyle(
+                  13,
+                  color: DuelColors.textMuted,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              hint,
-              style: DeckCenterTheme.textStyle(13, color: DuelColors.textMuted),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 }
 
 class _MatPainter extends CustomPainter {

@@ -24,9 +24,8 @@ import 'package:biz/duel/states/duel_log_state.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
 import 'package:biz/duel/states/random_event_state.dart';
 import 'package:biz/duel/field/random_event_provider.dart';
-import 'package:biz/settings/ygo_settings_provider.dart';
-import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
+import 'package:biz/duel/states/chain_response_mode.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
@@ -404,7 +403,125 @@ void main() {
   DuelChainState chain() => container.read(duelChainProvider);
   DuelLogState log() => container.read(duelLogProvider);
 
+  const location = CardLocation(
+    controller: 0,
+    location: CARD_ZONE_MZONE,
+    sequence: 0,
+  );
+  MsgSelectChain window({
+    bool forced = false,
+    int player = 0,
+    int special = 0,
+  }) => MsgSelectChain(
+    player: player,
+    chainCount: 1,
+    specialCount: special,
+    hint0: 0,
+    hint1: 0,
+    forced: forced,
+    chains: [
+      MsgSelectChainOption(
+        flag: 0,
+        isForced: forced,
+        code: 123,
+        location: location,
+        effectDescription: 0,
+        response: 0,
+      ),
+    ],
+  );
+
+  test('不响应只放弃本机可选连锁，不生成提示，重试恢复手动选择', () {
+    container = makeContainer();
+    final select = container.read(selectProvider.notifier);
+    select.setChainResponseMode(ChainResponseMode.off);
+    select.applySelectChain(window(player: 1));
+    expect(service.lastResponse, isNull);
+    select.applySelectChain(window());
+    expect(service.lastResponse?.selectSinglePtr, -1);
+    expect(container.read(selectProvider).currentSelect, isNull);
+    service.lastResponse = null;
+    select.handleRetry();
+    expect(container.read(selectProvider).currentSelect, isA<ChainPrompt>());
+    expect(service.lastResponse, isNull);
+    select.applySelectChain(window(forced: true));
+    expect(container.read(selectProvider).cancelable, isFalse);
+    expect(container.read(selectProvider).currentSelect, isA<ChainPrompt>());
+    expect(service.lastResponse, isNull);
+  });
+
+  test('每次询问默认开启，智能响应保留对手效果和特殊时点', () {
+    container = makeContainer();
+    final select = container.read(selectProvider.notifier);
+    final links = container.read(duelChainProvider.notifier);
+    links.applyChaining(const MsgChaining(code: 123, location: location));
+    select.applySelectChain(window());
+    expect(container.read(selectProvider).currentSelect, isA<ChainPrompt>());
+    select.setChainResponseMode(ChainResponseMode.smart);
+    expect(service.lastResponse, isNull);
+    select.applySelectChain(window(special: 1));
+    expect(service.lastResponse, isNull);
+    select.applySelectChain(window());
+    expect(service.lastResponse?.selectSinglePtr, -1);
+    service.lastResponse = null;
+    links.applyChaining(
+      const MsgChaining(
+        code: 456,
+        location: CardLocation(
+          controller: 1,
+          location: CARD_ZONE_MZONE,
+          sequence: 1,
+        ),
+      ),
+    );
+    select.applySelectChain(window());
+    expect(container.read(selectProvider).currentSelect, isA<ChainPrompt>());
+    expect(service.lastResponse, isNull);
+  });
+
+  test('战报保留行动方和 LP 变化，等待消息不占记录', () {
+    container = makeContainer();
+    fakeAsync((async) {
+      container.read(duelMessageRouterProvider.notifier).start();
+      service.emit(
+        YgoStocMsg.gameMsg(
+          const StocGameMessage(func: MSG_WAITING, innerMsg: MsgWait()),
+        ),
+      );
+      service.emit(
+        YgoStocMsg.gameMsg(
+          const StocGameMessage(
+            func: MSG_DAMAGE,
+            innerMsg: MsgDamage(player: 1, value: 800),
+          ),
+        ),
+      );
+      async.elapse(const Duration(seconds: 2));
+      expect(log().entries.single.action, DuelAction.lp);
+      expect(log().entries.single.player, 1);
+      expect(log().entries.single.amount, -800);
+      expect(log().logs, hasLength(1));
+    });
+  });
+
   group('DuelMessageRouter 节奏泵接线', () {
+    for (final keepRecording in [true, false]) {
+      test('销毁房间时遵循录制开关（保持录制=$keepRecording）', () async {
+        final store = DuelRecordingStore(storage: _MemoryStorage());
+        container = makeContainer(recordingStore: store);
+        await container.read(ygoSettingsProvider.notifier).ensureLoaded();
+        container.read(duelMessageRouterProvider.notifier)
+          ..start()
+          ..startRecording();
+        service.emit(_startMsg());
+        if (!keepRecording) {
+          container.read(ygoSettingsProvider.notifier).setRecordDuels(false);
+        }
+        container.invalidate(duelMessageRouterProvider);
+        await pumpEventQueue();
+        expect(await store.list(), hasLength(keepRecording ? 1 : 0));
+      });
+    }
     test('开启录制后房间握手与单局消息自动保存为一份录像', () async {
       final storage = _MemoryStorage();
       final store = DuelRecordingStore(storage: storage);

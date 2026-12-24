@@ -314,7 +314,7 @@ class _HandCardsBarState extends State<HandCardsBar>
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [
-                                    widget.cardsVisible
+                                    widget.cardsVisible && code > 0
                                         ? CardImage(
                                             code: code,
                                             width: 64,

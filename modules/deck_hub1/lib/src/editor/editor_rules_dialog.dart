@@ -15,6 +15,7 @@ class EditorRulesDialog extends ConsumerWidget {
     final container = ProviderScope.containerOf(context, listen: false);
     FocusScope.of(context).unfocus();
     return showDialog<void>(
+      useSafeArea: false,
       context: context,
       builder: (_) => UncontrolledProviderScope(
         container: container,

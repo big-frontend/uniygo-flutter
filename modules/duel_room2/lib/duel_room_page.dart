@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'constants.dart';
 import 'duel_room_exit.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/room/duel_wakelock.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'field/duel_field_page.dart';
@@ -120,9 +121,13 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
 
     ref.read(duelRoomProvider.notifier).start();
     // 房间邀码：建房/进房链路带入（没有的房间类型为 null）。
-    ref.read(duelRoomProvider.notifier).setRoomId(roomId);
+    ref.read(duelRoomProvider.notifier)
+      ..setRoomId(roomId)
+      ..setRoomName(args['roomName'] as String?);
     ref.read(duelChatProvider.notifier).start();
-    ref.read(duelMessageRouterProvider.notifier).start();
+    ref.read(duelMessageRouterProvider.notifier)
+      ..start()
+      ..startRecording(roomName: args['roomName'] as String?);
 
     duelService.setPlayerName(username);
     duelService.enterRoom(password);
@@ -211,6 +216,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
     });
 
     final room = ref.watch(duelRoomProvider);
+    watchDuelWakelock(ref, room.stage);
     // 只有真正进入 RoomInDuel 后才挂载 DuelFieldPage。
     // RoomStartDuel / 猜拳 / 先后攻都属于对局启动流程，提前切到场地页会出现
     // “先闪进决斗场，再闪回等待页，然后再进一次场地页”的跳变。

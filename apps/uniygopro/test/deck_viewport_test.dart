@@ -6,10 +6,14 @@ import 'package:go_router/go_router.dart';
 import 'package:uniygopro/app.dart';
 
 void main() {
-  testWidgets('push 卡组路由保留真实窗口和安全区，退出后恢复原画布', (tester) async {
+  testWidgets('卡组路由从缺口边缘铺到窗口右侧，退出恢复原画布', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(844, 390);
-    tester.view.padding = const FakeViewPadding(left: 24);
+    tester.view.padding = const FakeViewPadding(
+      left: 47,
+      right: 32,
+      bottom: 21,
+    );
     addTearDown(tester.view.reset);
 
     const marker = Key('marker');
@@ -45,20 +49,24 @@ void main() {
     router.push(Routes.deckHub);
     await tester.pumpAndSettle();
     final header = find.byKey(const Key('deck-hub-header'));
-    expect(tester.getSize(header).width, 820);
-    expect(tester.getTopLeft(header).dx, 24);
+    expect(tester.getSize(header).width, 844);
+    expect(tester.getTopLeft(header).dx, 0);
     await tester.tap(find.byKey(const Key('deck-market-tab')));
     await tester.pumpAndSettle();
-    tester.view.physicalSize = const Size(1400, 850);
+    tester.view.physicalSize = const Size(2560, 1080);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('deck-hub-rail')), findsOneWidget);
+    final rail = tester.getRect(find.byKey(const Key('deck-hub-rail')));
+    expect(rail.left, 0);
+    expect(rail.height, 1080);
+    expect(tester.getRect(header).left, rail.right);
+    expect(tester.getRect(header).right, 2560);
     expect(find.text('market'), findsOneWidget);
     await tester.tap(find.byKey(const Key('deck-hub-back')));
     await tester.pumpAndSettle();
     expect(mediaSize(), kAppDesignSize);
     router.push(Routes.deckEditor);
     await tester.pumpAndSettle();
-    expect(mediaSize(), const Size(1400, 850));
+    expect(mediaSize(), const Size(2560, 1080));
     expect(tester.getSize(find.byKey(marker)), mediaSize());
     router.pop();
     await tester.pumpAndSettle();

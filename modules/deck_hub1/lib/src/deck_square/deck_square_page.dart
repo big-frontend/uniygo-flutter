@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resource_data/deck_info.dart' show DeckSummary;
 
 import '../deck_theme.dart';
+import '../widgets/deck_navigation.dart';
 import '../widgets/deck_detail_page.dart';
 import '../widgets/deck_tile.dart';
 import '../widgets/deck_toolbar.dart';
@@ -271,11 +272,9 @@ class _DeckSquareTileState extends ConsumerState<_DeckSquareTile> {
       name: deck.name,
       codes: codes,
       onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                ProviderScope(child: DeckDetailDialog(deckId: deck.deckId)),
-          ),
+        DeckNavigation.push(
+          context,
+          ProviderScope(child: DeckDetailDialog(deckId: deck.deckId)),
         );
       },
       badge: deck.rank > 0

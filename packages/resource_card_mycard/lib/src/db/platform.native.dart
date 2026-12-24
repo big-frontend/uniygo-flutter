@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:resource_data/env_config.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import '../../ygo_card_mycard.dart';
 import '../card_dao.dart';
 import 'card_database.dart';
 import '../httper.dart';
@@ -58,11 +57,9 @@ Future<void> initDatabase(String dbPath) async {
   // console.log('Opening database at $dbPath ${_database.rawdb?.isOpen}');
   if (_database.rawdb != null) return;
   sqfliteFfiInit();
-  databaseFactory = databaseFactoryFfi;
-  _database.rawdb = await openDatabase(
+  _database.rawdb = await databaseFactoryFfi.openDatabase(
     dbPath,
-    readOnly: true,
-    singleInstance: true,
+    options: OpenDatabaseOptions(readOnly: true, singleInstance: true),
   );
 
   _database.dao = CardDao(_database.rawdb!);

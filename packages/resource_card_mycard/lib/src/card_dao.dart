@@ -2,7 +2,7 @@ import 'package:applog/console.dart' as console;
 
 import 'package:sqflite/sqflite.dart';
 
-import '../../src/card_info.dart';
+import 'card_info.dart';
 import 'package:resource_data/card_info.dart' as pkg;
 
 /// Pure data-access layer for card queries against a cards.cdb SQLite database.

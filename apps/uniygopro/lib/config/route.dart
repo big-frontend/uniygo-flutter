@@ -1,4 +1,5 @@
 import 'package:biz/route.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
 export 'package:biz/route.dart';
 import 'package:biz/replay/duel_recording.dart';
 import 'package:cardlive/cardlive.dart' show CardLivePage;
@@ -22,13 +23,16 @@ import 'package:deck_hub1/deck_hub.dart';
 /// 启动时恢复偏好（main.dart 初始化期调用）。
 Future<void> restore() async {
   final container = duelRoomServiceContainer;
-  await container.read(ygoSettingsProvider.notifier).ensureLoaded();
+  await Future.wait([
+    container.read(ygoSettingsProvider.notifier).ensureLoaded(),
+    container.read(myCardAccountProvider.notifier).ensureLoaded(),
+  ]);
   final settings = container.read(ygoSettingsProvider);
   await applyFullscreenSetting(settings.fullscreen);
   YgoSoundService.enabled = settings.soundEnabled;
 }
 
-bool get _is3D =>
+bool get use3DDuelRoom =>
     duelRoomServiceContainer.read(ygoSettingsProvider).duelRoomRenderer ==
     DuelRoomRenderer.room3d;
 
@@ -64,7 +68,7 @@ final router = GoRouter(
           state.extra is Map<String, Object?> ? null : Routes.home,
       builder: (_, state) {
         final args = state.extra! as Map<String, Object?>;
-        if (_is3D) {
+        if (use3DDuelRoom) {
           return DuelRoomPage3D(args: args);
         } else {
           return DuelRoomPage(args: args);

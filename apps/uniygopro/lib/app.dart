@@ -15,7 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniygopro/config/route.dart';
 
-/// 使用固定画布的页面沿用原设计分辨率。卡组页面直接使用窗口约束。
+/// 使用固定画布的页面沿用原设计分辨率。卡组和决斗页面直接使用窗口约束。
 const Size kAppDesignSize = Size(1280, 800);
 
 class App extends StatefulWidget {
@@ -255,16 +255,26 @@ class AppViewport extends StatefulWidget {
 class _AppViewportState extends State<AppViewport> {
   late bool _useWindow;
 
-  bool get _isDeckRoute {
+  bool get _usesWindowLayout {
     final matches = widget.router.routerDelegate.currentConfiguration;
-    final path = matches.isEmpty ? null : matches.last.matchedLocation;
-    return path == Routes.deckHub || path == Routes.deckEditor;
+    // 设置是透明浮层，应沿用下方页面的坐标系。
+    for (final match in matches.matches.reversed) {
+      final path = match.matchedLocation;
+      if (path == Routes.settings) continue;
+      return path == Routes.deckHub ||
+          path == Routes.deckEditor ||
+          path == Routes.duelRoomPreview ||
+          path == Routes.replay ||
+          path == Routes.duelRoom3Preview ||
+          path == Routes.duelRoom;
+    }
+    return false;
   }
 
   @override
   void initState() {
     super.initState();
-    _useWindow = _isDeckRoute;
+    _useWindow = _usesWindowLayout;
     widget.router.routerDelegate.addListener(_routeChanged);
   }
 
@@ -273,7 +283,7 @@ class _AppViewportState extends State<AppViewport> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.router != widget.router) {
       oldWidget.router.routerDelegate.removeListener(_routeChanged);
-      _useWindow = _isDeckRoute;
+      _useWindow = _usesWindowLayout;
       widget.router.routerDelegate.addListener(_routeChanged);
     }
   }
@@ -282,7 +292,7 @@ class _AppViewportState extends State<AppViewport> {
   void _routeChanged() {
     scheduleMicrotask(() {
       if (!mounted) return;
-      final next = _isDeckRoute;
+      final next = _usesWindowLayout;
       if (next != _useWindow) setState(() => _useWindow = next);
     });
   }

@@ -1,3 +1,5 @@
+import 'package:deck_hub1/src/deck_hub_page.dart';
+import 'package:deck_hub1/src/widgets/deck_navigation.dart';
 import 'package:deck_hub1/src/editor/deck_editor_page.dart';
 import 'package:deck_hub1/src/editor/editor_controller.dart';
 import 'package:flutter/material.dart';
@@ -52,11 +54,23 @@ void main() {
       const Size(1024, 768),
       const Size(1060, 600),
       const Size(1440, 900),
+      const Size(2560, 1080),
+      const Size(3440, 1440),
     ]) {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('测试'), findsOneWidget);
+      final bar = tester.getRect(find.byKey(const Key('deck-editor-header')));
+      expect(bar.left, 0);
+      expect(bar.right, size.width);
+      if (size.width >= 2560) {
+        expect(tester.getRect(detail).right, closeTo(size.width - 14, .01));
+        expect(
+          tester.getSize(find.byKey(const Key('inspect-pool-123'))).width,
+          lessThan(100),
+        );
+      }
       expect(tester.getTopRight(pool).dx, lessThan(tester.getTopLeft(deck).dx));
       if (size.width < 1060) {
         expect(detail, findsNothing);
@@ -68,6 +82,58 @@ void main() {
         expect(find.text('测试怪兽'), findsOneWidget);
       }
     }
+  });
+
+  testWidgets('从卡组中心打开编辑器，平板横屏和桌面缩放保留工作区与侧栏返回', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [editorControllerProvider.overrideWith(_OfflineEditor.new)],
+        child: MaterialApp(
+          home: DeckHubPage(
+            marketPage: const Center(child: Text('市场内容')),
+            myDecksPage: Builder(
+              builder: (context) => TextButton(
+                onPressed: () =>
+                    DeckNavigation.push(context, const DeckEditorPage()),
+                child: const Text('进入编辑器'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('进入编辑器'));
+    await tester.pumpAndSettle();
+    final search = find.byKey(const Key('deck-editor-search'));
+    await tester.enterText(search, '测试');
+    for (final size in [
+      const Size(1024, 768),
+      const Size(1080, 810),
+      const Size(1180, 820),
+      const Size(1280, 800),
+      const Size(844, 390),
+      const Size(1280, 640),
+      const Size(1920, 1080),
+    ]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(tester.widget<TextField>(search).controller!.text, '测试');
+      final bar = tester.getRect(find.byKey(const Key('deck-editor-header')));
+      expect(bar.left, size.height < 500 ? 0 : 80);
+      expect(bar.right, size.width);
+      expect(find.byKey(const Key('deck-editor-deck')), findsOneWidget);
+      expect(
+        find.byKey(const Key('deck-editor-detail')),
+        size.width >= 1180 ? findsOneWidget : findsNothing,
+      );
+    }
+    await tester.tap(find.byKey(const Key('deck-market-tab')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeckEditorPage), findsNothing);
+    expect(find.text('市场内容').hitTestable(), findsOneWidget);
   });
 
   testWidgets('横屏加减卡、切换副卡组和撤销重做不丢失搜索与名称', (tester) async {
@@ -82,8 +148,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    Future<void> tap(String id) async {
-      final target = find.byKey(Key(id));
+    Future<void> tap(String id, {String? zone}) async {
+      final key = find.byKey(Key(id));
+      final target = zone == null
+          ? key
+          : find.descendant(
+              of: find.byKey(Key('deck-overview-$zone')),
+              matching: key,
+            );
       expect(target.hitTestable(), findsOneWidget, reason: id);
       await tester.tap(target);
       await tester.pumpAndSettle();
@@ -107,7 +179,7 @@ void main() {
     await tap('deck-editor-undo');
     expect(find.text('副卡组为空'), findsOneWidget);
     await tap('deck-editor-redo');
-    await tap('inspect-deck-123');
+    await tap('inspect-deck-123', zone: 'side');
     expect(find.text('移出副卡组'), findsOneWidget);
     await tap('deck-editor-detail-action');
     await tap('editor-pane-1');
@@ -115,7 +187,8 @@ void main() {
     expect(find.text('怪兽'), findsWidgets);
     expect(find.text('新构筑'), findsOneWidget);
     await tap('deck-editor-undo');
-    await tap('editor-remove-123');
+    await tap('editor-remove-123', zone: 'side');
+    expect(find.text('2/60'), findsOneWidget);
     expect(
       tester
           .widget<IconButton>(find.byKey(const Key('deck-editor-redo')))

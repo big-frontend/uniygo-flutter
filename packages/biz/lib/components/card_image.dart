@@ -106,7 +106,8 @@ class CardImage extends Component {
     super.onMount();
     _disposed = false;
     _imageRequested = false;
-    _requestImage();
+    // Flame 在 onMount 返回后才设置 isMounted，首帧也要加载已分配的手牌。
+    _requestImage(mounting: true);
   }
 
   @override
@@ -119,8 +120,13 @@ class CardImage extends Component {
     super.onRemove();
   }
 
-  void _requestImage() {
-    if (_disposed || !isMounted || !_faceVisible || _imageRequested) return;
+  void _requestImage({bool mounting = false}) {
+    if (_disposed ||
+        (!mounting && !isMounted) ||
+        !_faceVisible ||
+        _imageRequested) {
+      return;
+    }
     if (_image != null) return;
     // 预热/已解码的卡图同步上屏：首帧就画卡面，不再先露占位块。
     final cached = CardImageLoader.I.peek(_code, targetWidth: decodeWidth);

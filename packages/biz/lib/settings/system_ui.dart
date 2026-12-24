@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -19,9 +20,31 @@ Future<void> enterImmersiveMode() =>
 Future<void> exitImmersiveMode() =>
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-/// 按开关应用系统 UI。
-Future<void> applyFullscreenSetting(bool fullscreen) =>
-    fullscreen ? enterImmersiveMode() : exitImmersiveMode();
+bool _fullscreenSetting = false;
+int _immersivePages = 0;
+
+/// 全屏页面可嵌套打开。最后一页退出时恢复用户选择，不改持久化设置。
+VoidCallback holdImmersiveMode() {
+  if (kIsWeb ||
+      (defaultTargetPlatform != TargetPlatform.android &&
+          defaultTargetPlatform != TargetPlatform.iOS)) {
+    return () {};
+  }
+  if (++_immersivePages == 1) unawaited(enterImmersiveMode());
+  return () {
+    if (--_immersivePages == 0) {
+      unawaited(applyFullscreenSetting(_fullscreenSetting));
+    }
+  };
+}
+
+/// 路由和前后台切换时保留当前页面的临时全屏要求。
+Future<void> applyFullscreenSetting(bool fullscreen) {
+  _fullscreenSetting = fullscreen;
+  return fullscreen || _immersivePages > 0
+      ? enterImmersiveMode()
+      : exitImmersiveMode();
+}
 
 /// 读取设置 provider 中的全屏开关并应用（缺省 = 全屏）。
 ///

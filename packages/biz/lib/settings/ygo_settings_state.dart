@@ -20,6 +20,7 @@ class YgoSettingsState {
     this.autoTurnOrder = false,
     this.fullscreen = true,
     this.soundEnabled = true,
+    this.recordDuels = true,
     this.aiServer233 = true,
     this.aiModel = AiModel.onDevice,
     this.duelRoomRenderer = DuelRoomRenderer.room2d,
@@ -55,6 +56,9 @@ class YgoSettingsState {
   /// 音效总开关。
   final bool soundEnabled;
 
+  /// 自动保存自己参与的比赛录像；观众身份始终不录制。
+  final bool recordDuels;
+
   /// AI 来源：是否使用 233 服 AI（false = 本地 AI）。
   final bool aiServer233;
 
@@ -82,6 +86,7 @@ class YgoSettingsState {
     bool? autoTurnOrder,
     bool? fullscreen,
     bool? soundEnabled,
+    bool? recordDuels,
     bool? aiServer233,
     AiModel? aiModel,
     DuelRoomRenderer? duelRoomRenderer,
@@ -99,6 +104,7 @@ class YgoSettingsState {
       autoTurnOrder: autoTurnOrder ?? this.autoTurnOrder,
       fullscreen: fullscreen ?? this.fullscreen,
       soundEnabled: soundEnabled ?? this.soundEnabled,
+      recordDuels: recordDuels ?? this.recordDuels,
       aiServer233: aiServer233 ?? this.aiServer233,
       aiModel: aiModel ?? this.aiModel,
       duelRoomRenderer: duelRoomRenderer ?? this.duelRoomRenderer,
@@ -118,6 +124,7 @@ class YgoSettingsState {
       other.autoTurnOrder == autoTurnOrder &&
       other.fullscreen == fullscreen &&
       other.soundEnabled == soundEnabled &&
+      other.recordDuels == recordDuels &&
       other.aiServer233 == aiServer233 &&
       other.aiModel == aiModel &&
       other.duelRoomRenderer == duelRoomRenderer &&
@@ -134,6 +141,7 @@ class YgoSettingsState {
     autoTurnOrder,
     fullscreen,
     soundEnabled,
+    recordDuels,
     aiServer233,
     aiModel,
     duelRoomRenderer,

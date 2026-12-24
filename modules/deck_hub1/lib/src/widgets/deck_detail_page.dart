@@ -12,6 +12,8 @@ import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import '../deck_theme.dart';
+import '../editor/editor_rules.dart' show DeckZone;
+import 'deck_overview_layout.dart';
 import '../deck_square/deck_card_grid.dart';
 import '../my_decks/my_decks_controller.dart';
 
@@ -52,6 +54,7 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailDialog> {
   late final DeckApiClient _api = widget.api ?? DeckApiClient();
   MdPro3DeckInfo? _deck;
   String? _error;
+  int? _selectedCode;
   bool _liked = false;
   bool _copying = false;
 
@@ -124,145 +127,132 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailDialog> {
       builder: (context, bounds) {
         final layout = DeckLayout(bounds);
         final compact = layout.short;
-        final width = bounds.maxWidth - layout.inset * 2;
-        final cardHeight = compact
-            ? 64.0
-            : layout.narrow
-            ? 80.0
-            : 96.0;
-        final gap = layout.gap;
-
-        Widget zone(
-          String id,
-          String title,
-          Color color,
-          List<DeckCard> cards,
-          int count, {
-          bool main = false,
-        }) {
-          final available = main || layout.narrow ? width : (width - gap) / 2;
-          final columns = math.max(
-            1,
-            ((available + 6) / (cardHeight * 44 / 64 + 6)).floor(),
-          );
-          final rows = (cards.length / columns).ceil().clamp(
-            main ? 2 : 1,
-            compact ? (main ? 2 : 1) : (main ? 4 : 2),
-          );
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: compact ? 4 : 12),
-                child: Text(
-                  '$title  $count',
-                  style: DeckCenterTheme.textStyle(
-                    compact ? 13 : 16,
-                    color: color,
-                    weight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: rows * (cardHeight + 6) + 4,
-                child: DeckCardGrid(
-                  key: Key('deck-detail-$id-grid'),
-                  cards: cards,
-                  rows: rows,
-                  cardHeight: cardHeight,
-                  onCardTap: _showCardInfo,
-                ),
-              ),
-            ],
-          );
-        }
-
-        final extra = zone(
-          'extra',
-          '额外卡组',
-          DeckCenterTheme.body,
-          deck.extraDeck,
-          deck.extraCount,
-        );
-        final side = zone(
-          'side',
-          '副卡组',
-          DeckCenterTheme.gold,
-          deck.sideDeck,
-          deck.sideCount,
-        );
-        return SingleChildScrollView(
+        final inspector = layout.showInspector;
+        final selected = inspector
+            ? _selectedCode ?? deck.allCodes.firstOrNull
+            : null;
+        final inspectorWidth = inspector
+            ? (bounds.maxWidth * .26).clamp(280.0, 440.0)
+            : 0.0;
+        final content = Padding(
           padding: EdgeInsets.fromLTRB(
             layout.inset,
             compact ? 2 : 12,
             layout.inset,
-            16,
+            compact ? 4 : 12,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _DetailHeader(
-                deck: deck,
-                liked: _liked,
-                copying: _copying,
-                onBack: () => Navigator.of(context).maybePop(),
-                onLike: widget._isLocal ? null : _like,
-                onExport: _exportYdk,
-                onSave: _copying ? null : _useDeck,
-              ),
-              SizedBox(height: compact ? 4 : 12),
-              Container(
-                key: const Key('deck-detail-stats'),
-                padding: EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: compact ? 7 : 14,
-                ),
-                decoration: DeckCenterTheme.panelDecoration(),
-                child: Wrap(
-                  spacing: 20,
-                  runSpacing: 6,
+          child: CustomScrollView(
+            primary: false,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final item in [
-                      ('怪兽', stats.monster, DeckCenterTheme.gold),
-                      ('魔法', stats.spell, DeckCenterTheme.cyan),
-                      ('陷阱', stats.trap, DeckCenterTheme.danger),
-                    ])
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                    _DetailHeader(
+                      deck: deck,
+                      liked: _liked,
+                      copying: _copying,
+                      onBack: () => Navigator.of(context).maybePop(),
+                      onLike: widget._isLocal ? null : _like,
+                      onExport: _exportYdk,
+                      onSave: _copying ? null : _useDeck,
+                    ),
+                    SizedBox(height: compact ? 4 : 12),
+                    Container(
+                      key: const Key('deck-detail-stats'),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: compact ? 7 : 14,
+                      ),
+                      decoration: DeckCenterTheme.panelDecoration(),
+                      child: Wrap(
+                        spacing: 20,
+                        runSpacing: 6,
                         children: [
-                          Icon(Icons.diamond_rounded, size: 12, color: item.$3),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${item.$1}  ${item.$2}',
-                            style: DeckCenterTheme.textStyle(13),
-                          ),
+                          for (final item in [
+                            ('怪兽', stats.monster, DeckCenterTheme.gold),
+                            ('魔法', stats.spell, DeckCenterTheme.cyan),
+                            ('陷阱', stats.trap, DeckCenterTheme.danger),
+                          ])
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.diamond_rounded,
+                                  size: 12,
+                                  color: item.$3,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${item.$1}  ${item.$2}',
+                                  style: DeckCenterTheme.textStyle(13),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
+                    ),
                   ],
                 ),
               ),
-              zone(
-                'main',
-                '主卡组',
-                DeckCenterTheme.cyan,
-                deck.mainDeck,
-                deck.mainCount,
-                main: true,
+              // 以标题和统计栏排版后的剩余高度为准，避免按固定高度估算。
+              SliverLayoutBuilder(
+                builder: (context, constraints) {
+                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  return SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: math.max(
+                        DeckOverviewLayout.minimumDetailHeight(scale),
+                        constraints.viewportMainAxisExtent -
+                            constraints.precedingScrollExtent,
+                      ),
+                      child: DeckDetailZones(
+                        deck: deck,
+                        selectedCode: selected,
+                        onCardTap: inspector
+                            ? (code) => setState(() => _selectedCode = code)
+                            : _showCardInfo,
+                      ),
+                    ),
+                  );
+                },
               ),
-              if (layout.narrow) ...[
-                extra,
-                side,
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: extra),
-                    SizedBox(width: gap),
-                    Expanded(child: side),
-                  ],
-                ),
             ],
           ),
+        );
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: content),
+            if (inspector)
+              SizedBox(
+                key: const Key('deck-detail-inspector'),
+                width: inspectorWidth,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(0, 16, layout.inset, 16),
+                  child: selected == null
+                      ? Center(
+                          child: Text(
+                            '暂无卡片',
+                            style: DeckCenterTheme.textStyle(
+                              14,
+                              color: DeckCenterTheme.muted,
+                            ),
+                          ),
+                        )
+                      : CardDetailInspector(
+                          key: ValueKey(selected),
+                          code: selected,
+                          info: ServiceSingleton.instance.dataService
+                              .getCardCached(selected),
+                          maxCardWidth: (bounds.maxHeight * .24).clamp(
+                            135.0,
+                            236.0,
+                          ),
+                        ),
+                ),
+              ),
+          ],
         );
       },
     );
@@ -297,6 +287,7 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailDialog> {
     if (info == null || !mounted) return;
     final card = info;
     showDialog<void>(
+      useSafeArea: false,
       context: context,
       barrierColor: Colors.black54,
       builder: (dialogContext) {
@@ -388,6 +379,96 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailDialog> {
       ).showSnackBar(const SnackBar(content: Text('YDK 已复制到剪贴板')));
     }
   }
+}
+
+/// 内置卡组与市场详情共用的只读卡表。
+class DeckDetailZones extends StatelessWidget {
+  const DeckDetailZones({
+    super.key,
+    required this.deck,
+    required this.onCardTap,
+    this.selectedCode,
+  });
+
+  final MdPro3DeckInfo deck;
+  final ValueChanged<int> onCardTap;
+  final int? selectedCode;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final plan = DeckOverviewLayout.forCounts(
+        bounds.biggest,
+        MediaQuery.textScalerOf(context).scale(14) / 14,
+        mainCards: deck.mainDeck.length,
+        extraCards: deck.extraDeck.length,
+        sideCards: deck.sideDeck.length,
+        readOnly: true,
+      );
+
+      return plan.arrange((zone) {
+        final padding = plan.gridPadding(zone);
+        final (title, cards, count, color) = switch (zone) {
+          DeckZone.main => (
+            '主卡组',
+            deck.mainDeck,
+            deck.mainCount,
+            DeckCenterTheme.cyan,
+          ),
+          DeckZone.extra => (
+            '额外卡组',
+            deck.extraDeck,
+            deck.extraCount,
+            DeckCenterTheme.body,
+          ),
+          DeckZone.side => (
+            '副卡组',
+            deck.sideDeck,
+            deck.sideCount,
+            DeckCenterTheme.gold,
+          ),
+        };
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              alignment: Alignment.centerLeft,
+              height: plan.headerHeight,
+              padding: EdgeInsets.symmetric(horizontal: plan.inset),
+              color: DeckCenterTheme.panel,
+              child: Text(
+                '$title  $count',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DeckCenterTheme.textStyle(
+                  bounds.maxHeight < 480 ? 13 : 15,
+                  color: color,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: padding.left,
+                  right: padding.right,
+                ),
+                child: DeckCardGrid(
+                  key: Key('deck-detail-${zone.name}-grid'),
+                  cards: cards,
+                  cardWidth: plan.cardWidth(zone),
+                  gap: plan.gap,
+                  padding: EdgeInsets.symmetric(vertical: padding.top),
+                  selectedCode: selectedCode,
+                  onCardTap: onCardTap,
+                ),
+              ),
+            ),
+          ],
+        );
+      });
+    },
+  );
 }
 
 class _DetailHeader extends StatelessWidget {

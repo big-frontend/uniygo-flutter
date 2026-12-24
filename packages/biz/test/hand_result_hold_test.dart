@@ -180,6 +180,26 @@ void main() {
     container.dispose();
   });
 
+  test('换备期间的对手准备事件保留编辑中的卡组与计时', () async {
+    svc.emitStage(const RoomInLobby(selfType: PlayerType.player1, isHost: false, options: RoomOptions()));
+    await pump();
+    final room = container.read(duelRoomProvider.notifier);
+    await room.loadDecks();
+    await room.selectDeck('stub-deck');
+    svc.emitStage(const RoomSideDecking());
+    await pump();
+    final start = readState().sidingStartedAt;
+    expect(start, isNotNull);
+    expect(room.moveSidingCard(SidingZone.main, SidingZone.side, 0), isTrue);
+    svc.emitStage(const RoomSideDecking(players: [
+      PlayerInfo(name: 'B', pos: 1, ready: true),
+    ]));
+    await pump();
+    expect(readState().sidingStartedAt, start);
+    expect(readState().sidingSide?.single.code, 89631139);
+    expect(readState().isOpponentReady, isTrue);
+  });
+
   test('结果展示不足最短时长：后继 RoomInDuel 被拦下，到期后才推进', () async {
     svc.emitStage(const RoomSelectingHand());
     await pump();

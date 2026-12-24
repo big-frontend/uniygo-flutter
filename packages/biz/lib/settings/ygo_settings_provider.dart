@@ -24,6 +24,7 @@ const _kAutoHand = 'duel.auto_hand_enabled';
 const _kAutoTurnOrder = 'duel.auto_turn_order_enabled';
 const _kFullscreen = 'home_settings.fullscreen';
 const _kSound = 'home_settings.sound_enabled';
+const _kRecordDuels = 'duel_settings.record_duels';
 const _kAiServer233 = 'home_settings.ai_server_233';
 const _kAiModel = 'home_settings.ai_model';
 const _kRenderer = 'duel_room_renderer';
@@ -65,6 +66,7 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
       autoTurnOrder: prefs.getBool(_kAutoTurnOrder) ?? state.autoTurnOrder,
       fullscreen: prefs.getBool(_kFullscreen) ?? state.fullscreen,
       soundEnabled: prefs.getBool(_kSound) ?? state.soundEnabled,
+      recordDuels: prefs.getBool(_kRecordDuels) ?? state.recordDuels,
       aiServer233: prefs.getBool(_kAiServer233) ?? state.aiServer233,
       aiModel:
           AiModel.values[(prefs.getInt(_kAiModel) ?? state.aiModel.index).clamp(
@@ -124,6 +126,11 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
     state = state.copyWith(soundEnabled: value);
     YgoSoundService.enabled = value;
     _persistBool(_kSound, value);
+  }
+
+  void setRecordDuels(bool value) {
+    state = state.copyWith(recordDuels: value);
+    _persistBool(_kRecordDuels, value);
   }
 
   void setAiServer233(bool value) {

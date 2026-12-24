@@ -143,7 +143,11 @@ class RoomDuelEnded extends RoomStage {
 ///
 /// 触发条件：收到 [STOC_CHANGE_SIDE]。
 class RoomSideDecking extends RoomStage {
+  /// 本方换备通过校验。此时仍需等待双方完成并进入选先或下一局。
+  final bool submissionAccepted;
+
   const RoomSideDecking({
+    this.submissionAccepted = false,
     super.players = const [],
     super.observerCount = 0,
   });

@@ -194,7 +194,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           width: 220,
           height: 46,
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // 头像框

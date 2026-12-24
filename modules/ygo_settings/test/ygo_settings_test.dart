@@ -130,6 +130,7 @@ void main() {
       expect(find.text('等候厅'), findsOneWidget);
       expect(find.text('自动猜拳'), findsOneWidget);
       expect(find.text('自动选先后手'), findsOneWidget);
+      expect(find.text('录制比赛'), findsOneWidget);
       expect(find.text('决斗场地'), findsOneWidget);
       expect(find.text('渲染模式'), findsOneWidget);
       expect(find.text('连锁1 也要显示连锁动画'), findsOneWidget);
@@ -151,6 +152,21 @@ void main() {
 
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('duel.auto_hand_enabled'), isTrue);
+    });
+
+    testWidgets('录制开关可关闭并在重启后恢复', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(buildDialog());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('对局'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('录制比赛'));
+      await tester.tap(find.text('录制比赛'));
+      await tester.pumpAndSettle();
+      final restarted = ProviderContainer();
+      addTearDown(restarted.dispose);
+      await restarted.read(ygoSettingsProvider.notifier).ensureLoaded();
+      expect(restarted.read(ygoSettingsProvider).recordDuels, isFalse);
     });
 
     testWidgets('画面页：分辨率/画质/帧率只读展示自动值', (tester) async {
@@ -199,6 +215,7 @@ void main() {
         'duel.auto_hand_enabled': true,
         'duel.auto_turn_order_enabled': true,
         'duel_room_renderer': 'room3d',
+        'duel_settings.record_duels': false,
       });
       await tester.pumpWidget(buildDialog(onClose: () {}));
       await tester.pumpAndSettle();
@@ -214,6 +231,7 @@ void main() {
       expect(prefs.getBool('duel.auto_hand_enabled'), isFalse);
       expect(prefs.getBool('duel.auto_turn_order_enabled'), isFalse);
       expect(prefs.getString('duel_room_renderer'), 'room2d');
+      expect(prefs.getBool('duel_settings.record_duels'), isTrue);
     });
 
     testWidgets('恢复默认：重置全局自动开关', (tester) async {
@@ -271,6 +289,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('duel.auto_hand_enabled'), isFalse);
 
+      await tester.ensureVisible(find.text('自动选先后手'));
       await tester.tap(find.text('自动选先后手'));
       await tester.pumpAndSettle();
       expect(container.read(ygoSettingsProvider).autoTurnOrder, isFalse);
