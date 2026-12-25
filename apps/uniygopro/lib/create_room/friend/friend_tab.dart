@@ -7,12 +7,12 @@ import 'package:biz/settings/ygo_settings_provider.dart';
 import '../../config/servers.dart';
 
 import 'package:ygo_settings/theme/duel_sound.dart';
-import '../free/free_room_launch.dart';
+import '../util/room_rules.dart';
+import '../util/room_launch.dart';
 import '../models/mode_models.dart';
 import '../widgets/floating_cards.dart';
 import '../widgets/mode_rail.dart';
 import '../widgets/match_dial.dart';
-import '../util/banlist_util.dart';
 import '../models/rule_rows.dart';
 import '../widgets/room_rule_panel.dart';
 
@@ -49,6 +49,13 @@ class _FriendTabState extends ConsumerState<FriendTab> {
     final current = ModeSelection.instance.current;
     final index = _tab.entries.indexWhere((e) => identical(e, current));
     if (index >= 0) _selected = index;
+    _config = _config.copyWith(
+      mode: _entry.id == 'friend-tag'
+          ? 2
+          : _entry.id == 'friend-match'
+          ? 1
+          : 0,
+    );
   }
 
   void _selectEntry(int index) {
@@ -56,7 +63,13 @@ class _FriendTabState extends ConsumerState<FriendTab> {
     DuelSounds.tabSwitch();
     setState(() {
       _selected = index;
-      _config = const RoomRuleConfig();
+      _config = const RoomRuleConfig().copyWith(
+        mode: _entry.id == 'friend-tag'
+            ? 2
+            : _entry.id == 'friend-match'
+            ? 1
+            : 0,
+      );
     });
     ModeSelection.instance.select(_entry);
   }
@@ -75,7 +88,7 @@ class _FriendTabState extends ConsumerState<FriendTab> {
         'friend-match' => 1, // 三局两胜
         _ => 0, // 单局
       };
-      await createFreeRoom(
+      await createRoom(
         context,
         env: env,
         config: _config.copyWith(mode: mode),
@@ -89,6 +102,17 @@ class _FriendTabState extends ConsumerState<FriendTab> {
   Widget build(BuildContext context) {
     final is408 = _entry.id == 'friend-408';
     final server = ref.watch(ygoSettingsProvider).effectiveDuelServer;
+    final env = server == DuelServerPreference.koishi
+        ? DuelEnvironment.koishi
+        : DuelEnvironment.mercury233;
+    // 统一 banlist 后两服下标含义不同，切服时回到该服默认选项。
+    ref.listen(
+      ygoSettingsProvider.select((settings) => settings.effectiveDuelServer),
+      (previous, next) {
+        if (previous == null || previous == next) return;
+        setState(() => _config = _config.copyWith(banlist: 0));
+      },
+    );
     return Stack(
       children: [
         ModeRail(
@@ -129,14 +153,11 @@ class _FriendTabState extends ConsumerState<FriendTab> {
                 (v) => setState(() => _config = v),
                 includeCardRule: false,
               ),
-              if (server == DuelServerPreference.koishi)
-                koishiBanlistRow(_config, (v) => setState(() => _config = v))
-              else
-                banlistRow(
-                  _config,
-                  (v) => setState(() => _config = v),
-                  BanlistUtil.getMercury233Labels(),
-                ),
+              banlistRow(
+                _config,
+                (v) => setState(() => _config = v),
+                communityBanlistLabels(env),
+              ),
             ],
             checks: [
               RuleCheckSpec(
@@ -152,13 +173,6 @@ class _FriendTabState extends ConsumerState<FriendTab> {
                 value: _config.noShuffle,
                 onChanged: (v) =>
                     setState(() => _config = _config.copyWith(noShuffle: v)),
-              ),
-              RuleCheckSpec(
-                key: 'autoDeath',
-                label: '40 分钟自动超时',
-                value: _config.autoDeath,
-                onChanged: (v) =>
-                    setState(() => _config = _config.copyWith(autoDeath: v)),
               ),
             ],
             collapsed: _config.collapsed,

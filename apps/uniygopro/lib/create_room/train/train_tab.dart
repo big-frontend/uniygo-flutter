@@ -12,15 +12,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ygo_settings/theme/duel_sound.dart';
 import '../../config/route.dart';
 import '../../config/servers.dart';
+import '../util/room_rules.dart';
 import '../models/mode_models.dart';
+import '../util/room_launch.dart';
 import '../widgets/floating_cards.dart';
 import '../widgets/mode_rail.dart';
 import '../widgets/match_dial.dart';
-import '../util/banlist_util.dart';
 import '../models/rule_rows.dart';
 import '../widgets/room_rule_panel.dart';
 import 'puzzle_panel.dart';
-import 'ai_duel_launch.dart';
 
 class TrainTab extends ConsumerStatefulWidget {
   const TrainTab({super.key});
@@ -41,17 +41,23 @@ class _TrainTabState extends ConsumerState<TrainTab> {
 
   DuelModeEntry get _entry => _tab.entries[_selected];
 
+  DuelEnvironment _environmentOf(YgoSettingsState settings) =>
+      settings.aiServer233 &&
+          settings.effectiveDuelServer == DuelServerPreference.koishi
+      ? DuelEnvironment.koishi
+      : DuelEnvironment.mercury233;
+
+  DuelEnvironment _currentEnv() =>
+      _environmentOf(ref.read(ygoSettingsProvider));
+
   @override
   void initState() {
     super.initState();
     final current = ModeSelection.instance.current;
     final index = _tab.entries.indexWhere((e) => identical(e, current));
     if (index >= 0) _selected = index;
-    // 默认选「无禁限」（下拉最后一项）。
-    _config = _config.copyWith(
-      banlist: BanlistUtil.noBanlistIndex,
-      koishiNoBanlist: true,
-    );
+    // 默认选「无禁限」。
+    _config = _config.copyWith(banlist: communityNoBanlistIndex(_currentEnv()));
   }
 
   void _selectEntry(int index) {
@@ -59,10 +65,7 @@ class _TrainTabState extends ConsumerState<TrainTab> {
     DuelSounds.tabSwitch();
     setState(() {
       _selected = index;
-      _config = RoomRuleConfig(
-        banlist: BanlistUtil.noBanlistIndex,
-        koishiNoBanlist: true,
-      );
+      _config = RoomRuleConfig(banlist: communityNoBanlistIndex(_currentEnv()));
     });
     ModeSelection.instance.select(_entry);
   }
@@ -94,9 +97,21 @@ class _TrainTabState extends ConsumerState<TrainTab> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(ygoSettingsProvider);
-    final koishiAi =
-        settings.aiServer233 &&
-        settings.effectiveDuelServer == DuelServerPreference.koishi;
+    final env = _environmentOf(settings);
+    // 统一 banlist 后两服下标含义不同，环境变化时回到该服「无禁限」。
+    ref.listen(
+      ygoSettingsProvider.select((s) => (s.aiServer233, s.effectiveDuelServer)),
+      (previous, next) {
+        if (previous == null || previous == next) return;
+        final nextEnv = next.$1 && next.$2 == DuelServerPreference.koishi
+            ? DuelEnvironment.koishi
+            : DuelEnvironment.mercury233;
+        if (nextEnv == env) return;
+        setState(() {
+          _config = _config.copyWith(banlist: communityNoBanlistIndex(nextEnv));
+        });
+      },
+    );
     return Stack(
       children: [
         ModeRail(
@@ -131,14 +146,11 @@ class _TrainTabState extends ConsumerState<TrainTab> {
           rows: [
             modeRow(_config, (v) => setState(() => _config = v)),
             ...baseRuleRows(_config, (v) => setState(() => _config = v)),
-            if (koishiAi)
-              koishiBanlistRow(_config, (v) => setState(() => _config = v))
-            else
-              banlistRow(
-                _config,
-                (v) => setState(() => _config = v),
-                BanlistUtil.getMercury233Labels(),
-              ),
+            banlistRow(
+              _config,
+              (v) => setState(() => _config = v),
+              communityBanlistLabels(env),
+            ),
           ],
           checks: [
             RuleCheckSpec(

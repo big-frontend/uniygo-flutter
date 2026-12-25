@@ -10,10 +10,7 @@ import 'package:test/test.dart';
 void main() {
   group('Room233Password.encodeAiHostPassword', () {
     test('单局 + MR2020 + OCG（默认规则）只保留 MR5', () {
-      expect(
-        Room233Password.encodeAiHostPassword(mode: 0),
-        'AI,MR5',
-      );
+      expect(Room233Password.encodeAiHostPassword(mode: 0), 'AI,MR5');
     });
 
     test('非默认规则编码（与 233 房名代码一致）', () {
@@ -22,10 +19,17 @@ void main() {
           mode: 1,
           duelRule: 4,
           rule: 2, // OT 混
-          startLp: 4000,
           noCheckDeck: true,
         ),
-        'AI,M,MR4,OT,LP4000,NC',
+        'AI,M,MR4,OT,NC',
+      );
+      expect(
+        Room233Password.encodeAiHostPassword(
+          mode: 1,
+          duelRule: 4,
+          startLp: 4000,
+        ),
+        'AI,M,MR4,LP4000',
       );
     });
 
@@ -39,13 +43,26 @@ void main() {
       final encoded = Room233Password.encodeAiHostPassword(
         mode: 2, // 双打
         duelRule: 3,
-        rule: 1, // TO
-        startHand: 3,
-        drawCount: 2,
-        noShuffleDeck: true,
         timeLimit: 240,
+        startLp: 4000,
       );
+      expect(encoded, 'AI,T,MR3,TM4,LP4000');
       final parsed = Room233Password.tryParseAiHostPassword(encoded);
+      expect(parsed, isNotNull);
+      expect(parsed!.mode, 2);
+      expect(parsed.duelRule, 3);
+      expect(parsed.startLp, 4000);
+      expect(parsed.timeLimit, 240);
+      expect(parsed.startHand, 5); // 未编码的项保持默认
+      expect(parsed.drawCount, 1);
+      expect(parsed.noShuffleDeck, isFalse);
+      expect(parsed.lfTableIndex, -1); // 未带禁限 token
+    });
+
+    test('完整 token 串解析（不经过长度限制的编码）', () {
+      final parsed = Room233Password.tryParseAiHostPassword(
+        'AI,T,MR3,TO,TM1,ST3,DR2,NS',
+      );
       expect(parsed, isNotNull);
       expect(parsed!.mode, 2);
       expect(parsed.duelRule, 3);
@@ -53,9 +70,7 @@ void main() {
       expect(parsed.startHand, 3);
       expect(parsed.drawCount, 2);
       expect(parsed.noShuffleDeck, isTrue);
-      expect(parsed.timeLimit, 240);
-      expect(parsed.startLp, 8000); // 未编码的项保持默认
-      expect(parsed.lfTableIndex, -1); // 未带禁限 token
+      expect(parsed.timeLimit, 60);
     });
 
     test('非 AI 密码返回 null', () {
@@ -69,9 +84,7 @@ void main() {
     });
 
     test('token 不区分大小写，忽略未知 token，并解析禁限', () {
-      final parsed = Room233Password.tryParseAiHostPassword(
-        'AI,mr4,nc,lf2,nf',
-      );
+      final parsed = Room233Password.tryParseAiHostPassword('AI,mr4,nc,lf2,nf');
       expect(parsed, isNotNull);
       expect(parsed!.duelRule, 4);
       expect(parsed.noCheckDeck, isTrue);
@@ -151,9 +164,7 @@ void main() {
 
     test('与 AI 主机密码的区别：房间串带 #房间名，AI 密码带 AI 前缀', () {
       const roomName = 'room';
-      final roomString = Room233Password.encodeRoomPassword(
-        roomName: roomName,
-      );
+      final roomString = Room233Password.encodeRoomPassword(roomName: roomName);
       final aiPassword = Room233Password.encodeAiHostPassword();
       expect(roomString, contains('#'));
       expect(roomString, startsWith('M,MR5'));
@@ -162,10 +173,7 @@ void main() {
     });
 
     test('房间名为空时只保留 token 部分', () {
-      expect(
-        Room233Password.encodeRoomPassword(mode: 0),
-        'MR5#',
-      );
+      expect(Room233Password.encodeRoomPassword(mode: 0), 'MR5#');
     });
   });
 
@@ -205,10 +213,7 @@ void main() {
         Room233Password.encodeRoomPassword(mode: 0, roomName: '房'),
         'MR5#房',
       );
-      expect(
-        Room233Password.encodeAiHostPassword(mode: 0),
-        'AI,MR5',
-      );
+      expect(Room233Password.encodeAiHostPassword(mode: 0), 'AI,MR5');
     });
   });
 
@@ -221,7 +226,7 @@ void main() {
         mode: 2, // 双打
         duelRule: 4,
       );
-      expect(roomString, 'T,MR4,LF2#R');
+      expect(roomString, 'T,MR4,LP8000,LF2#R');
       final parsed = Room233Password.tryParseRoomPassword(roomString);
       expect(parsed, isNotNull);
       expect(parsed!.roomName, 'R');
@@ -274,6 +279,182 @@ void main() {
       expect(Room233Password.tryParseRoomPassword('  '), isNull);
       expect(Room233Password.tryParseRoomPassword('AI,MR5'), isNull);
       expect(Room233Password.tryParseRoomPassword('AI'), isNull);
+    });
+  });
+
+  group('Koishi / 233 统一 SRVPro 规则', () {
+    test('时间按秒编码，默认时限由 serverDefaultTimeLimit 决定', () {
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 0,
+          roomName: 'abc',
+          timeLimit: 60,
+        ),
+        'MR5,TM1#abc',
+      );
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 0,
+          roomName: 'abc',
+          timeLimit: 120,
+        ),
+        'MR5,TM2#abc',
+      );
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 0,
+          roomName: 'abc',
+          timeLimit: 0,
+        ),
+        'MR5,TM0#abc',
+      );
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 0,
+          roomName: 'abc',
+          timeLimit: 180,
+        ),
+        'MR5,TM3#abc',
+      );
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 0,
+          roomName: 'abc',
+          timeLimit: 180,
+        ),
+        'MR5#abc',
+      );
+      expect(
+        () => Room233Password.encodeRoomPassword(mode: 0, timeLimit: 30),
+        throwsArgumentError,
+      );
+      expect(
+        () => Room233Password.encodeRoomPassword(mode: 0, timeLimit: 1000),
+        throwsArgumentError,
+      );
+    });
+
+    test('双打默认 8000 LP 显式携带 LP8000', () {
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 2,
+          roomName: 'abc',
+          timeLimit: 180,
+        ),
+        'T,MR5,TM3,LP8000#abc',
+      );
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 2,
+          startLp: 4000,
+          roomName: 'abc',
+          timeLimit: 180,
+        ),
+        'T,MR5,LP4000#abc',
+      );
+    });
+
+    test('自制卡、所有卡片与自动超时映射', () {
+      expect(
+        Room233Password.encodeRoomPassword(mode: 0, roomName: 'abc', rule: 3),
+        'MR5,DIY#abc',
+      );
+      expect(
+        Room233Password.encodeRoomPassword(mode: 0, roomName: 'abc', rule: 5),
+        'MR5,OT#abc',
+      );
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 0,
+          roomName: 'abc',
+          autoDeath: true,
+        ),
+        'MR5,DH40#abc',
+      );
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 0,
+          roomName: 'abc',
+          timeLimit: 180,
+          autoDeath: true,
+        ),
+        'MR5,TM3,DH40#abc',
+      );
+      expect(
+        Room233Password.encodeRoomPassword(
+          mode: 0,
+          roomName: 'abc',
+          rule: 3,
+          autoDeath: true,
+        ),
+        'MR5,DIY,DH40#abc',
+      );
+    });
+
+    test('AI 主机密码复用同一时间与规则映射，并受 20 字符上限约束', () {
+      expect(
+        Room233Password.encodeAiHostPassword(
+          mode: 1,
+          timeLimit: 60,
+        ),
+        'AI,M,MR5,TM1',
+      );
+      expect(
+        Room233Password.encodeAiHostPassword(mode: 1, timeLimit: 60),
+        'AI,M,MR5,TM1',
+      );
+      expect(
+        Room233Password.encodeAiHostPassword(
+          mode: 1,
+          timeLimit: 180,
+        ),
+        'AI,M,MR5,TM3',
+      );
+      expect(Room233Password.encodeAiHostPassword(mode: 1), 'AI,M,MR5');
+      expect(
+        Room233Password.encodeAiHostPassword(mode: 1, rule: 3),
+        'AI,M,MR5,DIY',
+      );
+      expect(
+        Room233Password.encodeAiHostPassword(mode: 1, rule: 5),
+        'AI,M,MR5,OT',
+      );
+      expect(Room233Password.encodeAiHostPassword(mode: 2), 'AI,T,MR5,LP8000');
+      expect(
+        Room233Password.encodeAiHostPassword(
+          mode: 1,
+          duelRule: 4,
+          rule: 2,
+          startLp: 4000,
+          noCheckDeck: true,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('TM 解析还原秒数并模拟服务端分钟换算与 999 上限', () {
+      expect(
+        Room233Password.tryParseAiHostPassword('AI,MR5,TM1')?.timeLimit,
+        60,
+      );
+      expect(
+        Room233Password.tryParseAiHostPassword('AI,MR5,TM3')?.timeLimit,
+        180,
+      );
+      expect(
+        Room233Password.tryParseAiHostPassword('AI,MR5,TM61')?.timeLimit,
+        61,
+      );
+      expect(
+        Room233Password.tryParseAiHostPassword('AI,MR5,TM60')?.timeLimit,
+        999,
+      );
+      expect(
+        Room233Password.tryParseAiHostPassword('AI,MR5,TM0')?.timeLimit,
+        0,
+      );
+      final diy = Room233Password.tryParseRoomPassword('M,MR5,DIY#房');
+      expect(diy?.rules.rule, 3);
     });
   });
 }

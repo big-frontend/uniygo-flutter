@@ -149,21 +149,65 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
         ),
         if (collapsible)
           Positioned(
-          right: 12,
-          top: 12,
-          child: DuelHit(
-            onTap: () {
-              _openKey = null;
-              widget.onToggleCollapsed?.call();
-            },
-            child: Text(
-              collapsed ? '展开 ›' : '收起 ›',
-              style: DuelType.sans(8, color: DuelColors.textGhost),
+            right: 12,
+            top: 12,
+            child: DuelHit(
+              onTap: () {
+                _openKey = null;
+                widget.onToggleCollapsed?.call();
+              },
+              child: Text(
+                collapsed ? '展开 ›' : '收起 ›',
+                style: DuelType.sans(8, color: DuelColors.textGhost),
+              ),
             ),
           ),
-        ),
       ],
     );
+  }
+
+  Future<void> _editNumber(RuleRowSpec spec) async {
+    final controller = TextEditingController(text: '${spec.value}');
+    final form = GlobalKey<FormState>();
+    final result = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(spec.label),
+        content: Form(
+          key: form,
+          child: TextFormField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              helperText:
+                  '${spec.min}～${spec.max}${spec.key == 'time' ? ' 秒；不支持不限时' : ''}',
+              border: const OutlineInputBorder(),
+            ),
+            validator: (text) {
+              final n = int.tryParse(text ?? '');
+              return n == null || n < spec.min! || n > spec.max!
+                  ? '请输入 ${spec.min}～${spec.max} 的整数'
+                  : null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate())
+                Navigator.pop(context, int.parse(controller.text));
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    if (result != null) spec.onValueChanged!(result);
   }
 
   List<Widget> _textRow(_RuleRow row) {
@@ -187,7 +231,9 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
         width: 100,
         height: 22,
         child: DuelHit(
-          onTap: selectable
+          onTap: spec.onValueChanged != null
+              ? () => _editNumber(spec)
+              : selectable
               ? () {
                   DuelSounds.tabSwitch();
                   setState(() {
@@ -196,8 +242,12 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
                 }
               : null,
           child: _valueBox(
-            spec.options.isEmpty ? '加载中…' : spec.options[safeIndex],
-            arrow: selectable,
+            spec.value != null
+                ? '${spec.value}'
+                : spec.options.isEmpty
+                ? '加载中…'
+                : spec.options[safeIndex],
+            arrow: selectable || spec.onValueChanged != null,
           ),
         ),
       ),
@@ -329,7 +379,9 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
               decoration: BoxDecoration(
                 color: spec.value ? DuelColors.accent : Colors.transparent,
                 border: Border.all(
-                  color: spec.value ? DuelColors.accent : const Color(0xFF3A4A5E),
+                  color: spec.value
+                      ? DuelColors.accent
+                      : const Color(0xFF3A4A5E),
                 ),
               ),
               alignment: Alignment.center,

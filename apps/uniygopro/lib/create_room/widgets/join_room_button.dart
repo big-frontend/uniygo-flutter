@@ -14,7 +14,7 @@ import 'package:ygo_settings/theme/duel_theme.dart';
 
 import '../../config/servers.dart';
 import '../../util/snack_bar_util.dart';
-import '../free/free_room_launch.dart';
+import '../util/room_launch.dart';
 
 /// 邀请里的服务器地址优先；裸房间串跟随当前社区服务器设置。
 DuelEnvironment? resolveJoinEnvironment(
@@ -74,7 +74,7 @@ Future<void> joinRoomByInviteText(
   }
   // MyCard 用房间 ID + u16Secret 现场编码；233/408 的房间串与邀码本身即密码。
   final password = env.useEncodedPassword ? '' : invite.roomId;
-  await joinFreeRoom(
+  await joinRoom(
     context,
     env: env,
     roomId: invite.roomId,

@@ -4,7 +4,6 @@ export 'src/base_duel_service.dart' show BaseDuelService;
 export 'src/model/player.dart';
 export 'src/model/room_options.dart';
 export 'src/model/room_233.dart';
-export 'src/model/room_koishi.dart';
 export 'src/model/room_mycard.dart';
 export 'src/model/room_stage.dart';
 export 'src/constants.dart';

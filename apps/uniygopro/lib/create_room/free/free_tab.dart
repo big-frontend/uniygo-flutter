@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:biz/settings/ygo_settings_provider.dart';
-import '../util/banlist_util.dart';
 
 import '../../config/servers.dart';
 import 'package:ygo_settings/theme/duel_sound.dart';
@@ -15,7 +14,7 @@ import '../widgets/match_dial.dart';
 import '../widgets/mode_rail.dart';
 import '../models/rule_rows.dart';
 import '../widgets/room_rule_panel.dart';
-import 'free_room_launch.dart';
+import '../util/room_launch.dart';
 
 class FreeTab extends ConsumerStatefulWidget {
   const FreeTab({super.key});
@@ -43,38 +42,26 @@ class _FreeTabState extends ConsumerState<FreeTab> {
     final index = _tab.entries.indexWhere((e) => identical(e, current));
     _selected = index == 1
         ? 1
-        : (ref.read(ygoSettingsProvider).effectiveDuelServer ==
-                  DuelServerPreference.koishi
-              ? 0
-              : 2);
+        : 2;
     _config = RoomRuleConfig(env: _selected, mode: 0);
   }
 
-  /// rail 序号（0=Koishi / 1=mycard / 2=mercury233）→ 决斗环境。
+  /// rail 序号（0=mycard）→ 决斗环境。
   DuelEnvironment _environmentOf(int index) {
-    return switch (index) {
-      1 => DuelEnvironment.mycard,
-      2 => DuelEnvironment.mercury233,
-      _ => DuelEnvironment.koishi,
-    };
+    return DuelEnvironment.mycard;
   }
 
   void _selectEntry(int index) {
     if (index == _selected) return;
     DuelSounds.tabSwitch();
     setState(() {
+      final envChanged = _config.env != index;
       _selected = index;
-      _config = _config.copyWith(env: index);
+      _config = _config.copyWith(
+        env: index,
+        banlist: envChanged ? 0 : _config.banlist,
+      );
     });
-    if (index != 1) {
-      ref
-          .read(ygoSettingsProvider.notifier)
-          .setDuelServer(
-            index == 0
-                ? DuelServerPreference.koishi
-                : DuelServerPreference.mercury233,
-          );
-    }
     ModeSelection.instance.select(_entry);
   }
 
@@ -82,7 +69,7 @@ class _FreeTabState extends ConsumerState<FreeTab> {
     if (_busy) return;
     _busy = true;
     try {
-      await createFreeRoom(context, env: _env, config: _config);
+      await createRoom(context, env: _env, config: _config);
     } finally {
       _busy = false;
     }
@@ -103,8 +90,8 @@ class _FreeTabState extends ConsumerState<FreeTab> {
       (_, server) {
         if (_selected == 1) return;
         setState(() {
-          _selected = server == DuelServerPreference.koishi ? 0 : 2;
-          _config = _config.copyWith(env: _selected);
+          _selected = 2;
+          _config = _config.copyWith(env: _selected, banlist: 0);
         });
         ModeSelection.instance.select(_entry);
       },
@@ -137,14 +124,6 @@ class _FreeTabState extends ConsumerState<FreeTab> {
               (v) => _applyConfig(v),
               includeCardRule: false,
             ),
-            if (_env == DuelEnvironment.koishi)
-              koishiBanlistRow(_config, _applyConfig)
-            else if (_env == DuelEnvironment.mercury233)
-              banlistRow(
-                _config,
-                _applyConfig,
-                BanlistUtil.getMercury233Labels(),
-              ),
           ],
           checks: [
             RuleCheckSpec(

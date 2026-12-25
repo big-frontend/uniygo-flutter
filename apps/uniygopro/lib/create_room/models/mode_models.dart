@@ -266,23 +266,6 @@ abstract final class DuelModes {
 
   static const List<DuelModeEntry> freeEntries = [
     DuelModeEntry(
-      id: 'free-koishi',
-      title: 'Koishi 通用环境',
-      subtitle: '可建房 · 无需登录',
-      rightText: '默认',
-      action: DuelModeAction.freeRoom,
-      environment: DuelEnvironment.koishi,
-      detailTitle: '自由房间',
-      detailSubtitle: '加入公共房 / 自建房间 · 共 8 个环境',
-      configSubtitle: '选择环境后加入或自建房间',
-      rows: [
-        ModeDetailRow('默认环境', 'koishi.momobako.com:7211'),
-        ModeDetailRow('可建房', 'Koishi · mycard · mercury233'),
-        ModeDetailRow('登录', '游客可加入公共房'),
-      ],
-      note: '房间参数走 RoomOptions：赛制 / 初始 LP / 手牌 / 回合时限',
-    ),
-    DuelModeEntry(
       id: 'free-mycard',
       title: 'mycard 环境',
       subtitle: '可建房 · 需 MyCard',
@@ -299,23 +282,6 @@ abstract final class DuelModes {
         ModeDetailRow('登录', '需要 MyCard'),
       ],
       note: '房间参数走 RoomOptions，建房后把房间号/密码发给好友',
-    ),
-    DuelModeEntry(
-      id: 'free-mercury233',
-      title: 'mercury233 环境',
-      subtitle: '可建房 · TCP 协议',
-      rightText: '可建房',
-      action: DuelModeAction.freeRoom,
-      environment: DuelEnvironment.mercury233,
-      detailTitle: 'mercury233 环境',
-      detailSubtitle: '房间字符串 DSL · 裸 TCP',
-      configSubtitle: '选择环境后加入或自建房间',
-      rows: [
-        ModeDetailRow('服务器', 's1.ygo233.com:233'),
-        ModeDetailRow('建房', '可自建房间（房间串）'),
-        ModeDetailRow('登录', '游客可加入'),
-      ],
-      note: '使用 mercury233 房间字符串 DSL；建房会把参数编码进房间串',
     ),
   ];
 

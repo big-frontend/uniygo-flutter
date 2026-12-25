@@ -12,6 +12,10 @@ class RuleRowSpec {
     required this.options,
     required this.selected,
     this.onSelected,
+    this.value,
+    this.min,
+    this.max,
+    this.onValueChanged,
   });
 
   final String key;
@@ -19,6 +23,8 @@ class RuleRowSpec {
   final List<String> options;
   final int selected;
   final ValueChanged<int>? onSelected;
+  final int? value, min, max;
+  final ValueChanged<int>? onValueChanged;
 }
 
 /// 规则面板的一行勾选项。

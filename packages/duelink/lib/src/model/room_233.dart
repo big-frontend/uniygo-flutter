@@ -1,6 +1,6 @@
-/// 233 服（ygo233.com）房间密码 / AI 主机密码编解码。
+/// 233 / Koishi（SRVPro、SRVPro2）房间密码与 AI 主机密码统一编解码。
 ///
-/// 233 服有两种「密码」，都由同一套 game-rule token 拼成：
+/// 233 服（ygo233.com）与 Koishi 使用同源房名代码 token：
 ///
 /// * 房间密码（建房凭证，也是加入凭证）：明文房间串
 ///   「MR5,LP4000,NC#房间名」。服务器按串解析房间规则，同一串即同一间房，
@@ -23,8 +23,9 @@ library;
 ///
 /// * [mode]：0=单局 / 1=三局两胜 / 2=双打
 /// * [duelRule]：3=MR3 / 4=MR4 / 5=MR2020
-/// * [rule]：0=OCG / 1=TCG / 2=OT 混 / 4=专有卡禁止
-/// * [lfTableIndex]：>0=LF<n> 序号 / 0=NF（无禁限） / -1=未指定
+/// * [rule]：0=OCG / 1=TCG / 2=OT 混 / 3=自制卡 / 4=专有卡禁止 / 5=所有卡片
+/// * [timeLimit]：每回合时限（秒，0=不限时）
+/// * [lfTableIndex]：>0=`LF<n>` 序号 / 0=NF（无禁限） / -1=未指定
 typedef Room233Rules = ({
   int mode,
   int duelRule,
@@ -46,7 +47,7 @@ class Room233Password {
   /// AI 主机密码前缀。
   static const String _aiPrefix = 'AI';
 
-  /// 房间密码（房间串）最大长度：服务器解析上限，超出会被拒绝。
+  /// 房间密码 / AI 主机密码最大长度：服务器解析上限，超出会被拒绝。
   static const int _maxRoomStringLength = 20;
 
   // ── 编码 ──────────────────────────────────────────────────────────
@@ -57,7 +58,8 @@ class Room233Password {
   /// [lfTableIndex] 禁限序号：>0 → LFn，0 → NF，-1 → 不写
   /// [mode] 0=单局 / 1=三局两胜 / 2=双打
   /// [duelRule] 3=MR3 / 4=MR4 / 5=MR2020
-  /// [rule] 0=OCG / 1=TCG / 2=OT 混 / 4=专有卡禁止
+  /// [rule] 0=OCG / 1=TCG / 2=OT 混 / 3=自制卡 / 4=专有卡禁止 / 5=所有卡片
+  /// [timeLimit] 每回合时限（秒）
   ///
   /// 返回「tokens#房间名」；没有任何规则 token 时只返回房间名。
   /// 结果会自动收敛到服务器的 20 字符上限以内：超出时**按需截断房间名**
@@ -76,8 +78,9 @@ class Room233Password {
     int drawCount = 1,
     bool noCheckDeck = false,
     bool noShuffleDeck = false,
-    List<String> additionalRules = const [],
+    bool autoDeath = false,
   }) {
+    _validateTimeLimit(timeLimit);
     final tokens = _buildTokens((
       mode: mode,
       duelRule: duelRule,
@@ -90,22 +93,21 @@ class Room233Password {
       noShuffleDeck: noShuffleDeck,
       lfTableIndex: lfTableIndex,
     ));
-    tokens.addAll(additionalRules);
     final name = roomName.trim();
     if (tokens.isEmpty) {
       return _clip(name, _maxRoomStringLength);
     }
     final tokenPart = tokens.join(',');
-    final prefix = tokenPart + '#';
+    final prefix = '$tokenPart#';
     final available = _maxRoomStringLength - prefix.length;
     // token 已占满上限：房间名无可压缩空间，无法生成合法房间串。
     if (available <= 0) return '';
-    return prefix + _clip(name, available);
+    return '$prefix${_clip(name, available)}';
   }
 
   /// 编码 AI 主机密码「AI,token,...」（不含房间名）。
   ///
-  /// 参数语义同 [encodeRoomPassword]；无任何非默认 token 时返回 AI。
+  /// 参数语义同 [encodeRoomPassword]；超过 20 字符上限时返回空串。
   static String encodeAiHostPassword({
     int lfTableIndex = -1,
     int mode = 1,
@@ -117,8 +119,9 @@ class Room233Password {
     int drawCount = 1,
     bool noCheckDeck = false,
     bool noShuffleDeck = false,
-    List<String> additionalRules = const [],
+    bool autoDeath = false,
   }) {
+    _validateTimeLimit(timeLimit);
     final tokens = _buildTokens((
       mode: mode,
       duelRule: duelRule,
@@ -131,8 +134,8 @@ class Room233Password {
       noShuffleDeck: noShuffleDeck,
       lfTableIndex: lfTableIndex,
     ));
-    tokens.addAll(additionalRules);
-    return tokens.isEmpty ? _aiPrefix : _aiPrefix + ',' + tokens.join(',');
+    final value = tokens.isEmpty ? _aiPrefix : '$_aiPrefix,${tokens.join(',')}';
+    return value.length <= _maxRoomStringLength ? value : '';
   }
 
   // ── 解码 ──────────────────────────────────────────────────────────
@@ -142,7 +145,7 @@ class Room233Password {
   /// 仅识别 game-rule token；S（单局）等本地 AI 不关心的 token 会被忽略。
   static Room233Rules? tryParseAiHostPassword(String passwd) {
     final trimmed = passwd.trim();
-    if (trimmed != _aiPrefix && !trimmed.startsWith(_aiPrefix + ',')) {
+    if (trimmed != _aiPrefix && !trimmed.startsWith('$_aiPrefix,')) {
       return null;
     }
     return _parseTokens(trimmed.substring(_aiPrefix.length).split(','));
@@ -154,12 +157,13 @@ class Room233Password {
   static Room233Room? tryParseRoomPassword(String roomString) {
     final trimmed = roomString.trim();
     if (trimmed.isEmpty) return null;
-    if (trimmed == _aiPrefix || trimmed.startsWith(_aiPrefix + ',')) {
+    if (trimmed == _aiPrefix || trimmed.startsWith('$_aiPrefix,')) {
       return null;
     }
     final hashIndex = trimmed.indexOf('#');
-    final tokenPart =
-        hashIndex >= 0 ? trimmed.substring(0, hashIndex) : trimmed;
+    final tokenPart = hashIndex >= 0
+        ? trimmed.substring(0, hashIndex)
+        : trimmed;
     final roomName = hashIndex >= 0 ? trimmed.substring(hashIndex + 1) : '';
     return (rules: _parseTokens(tokenPart.split(',')), roomName: roomName);
   }
@@ -175,6 +179,7 @@ class Room233Password {
     var rule = 0;
     var timeLimit = 180;
     var startLp = 8000;
+    var explicitLp = false;
     var startHand = 5;
     var drawCount = 1;
     var noCheckDeck = false;
@@ -196,12 +201,19 @@ class Room233Password {
         rule = 2;
       } else if (token == 'TO') {
         rule = 1;
+      } else if (token == 'DIY') {
+        rule = 3;
       } else if (token == 'NU') {
         rule = 4;
       } else if (token.startsWith('TM')) {
-        timeLimit = _int(token.substring(2), timeLimit);
+        final raw = _int(token.substring(2), -1);
+        if (raw >= 0) {
+          final seconds = raw == 0 ? 0 : (raw <= 60 ? raw * 60 : raw);
+          timeLimit = seconds > 999 ? 999 : seconds;
+        }
       } else if (token.startsWith('LP')) {
         startLp = _int(token.substring(2), startLp);
+        explicitLp = true;
       } else if (token.startsWith('ST')) {
         startHand = _int(token.substring(2), startHand);
       } else if (token.startsWith('DR')) {
@@ -223,7 +235,7 @@ class Room233Password {
       duelRule: duelRule,
       rule: rule,
       timeLimit: timeLimit,
-      startLp: startLp,
+      startLp: !explicitLp && mode == 2 ? 16000 : startLp,
       startHand: startHand,
       drawCount: drawCount,
       noCheckDeck: noCheckDeck,
@@ -234,7 +246,7 @@ class Room233Password {
 
   // ── 内部实现 ──────────────────────────────────────────────────────
 
-  /// 生成 game-rule token 列表（按 233 解析顺序，已过滤默认项）。
+  /// 生成 game-rule token 列表（按服务器解析顺序，已过滤默认项）。
   ///
   /// 禁限 token 位置固定在 DR 之后、NC/NS 之前。
   static List<String> _buildTokens(Room233Rules r) {
@@ -247,16 +259,17 @@ class Room233Password {
       switch (r.duelRule) {
         3 => 'MR3',
         4 => 'MR4',
-        _ => 'MR5',
+        _ => '',
       },
       switch (r.rule) {
-        2 => 'OT',
         1 => 'TO',
+        2 || 5 => 'OT',
+        3 => 'DIY',
         4 => 'NU',
         _ => '',
       },
-      if (r.timeLimit != 180) 'TM${r.timeLimit}',
-      if (r.startLp != 8000) 'LP${r.startLp}',
+      _timeToken(r.timeLimit),
+      if (r.startLp != (r.mode == 2 ? 16000 : 8000)) 'LP${r.startLp}',
       if (r.startHand != 5) 'ST${r.startHand}',
       if (r.drawCount != 1) 'DR${r.drawCount}',
       // 禁限：>0 → LFn（服务端序号），0 → NF（无禁限），-1 → 不写。
@@ -265,6 +278,23 @@ class Room233Password {
       if (r.noCheckDeck) 'NC',
       if (r.noShuffleDeck) 'NS',
     ]..removeWhere((c) => c.isEmpty);
+  }
+
+  /// 服务器把 1～60 按分钟解释，61～999 按秒解释。
+  static String _timeToken(int seconds) {
+    final value = seconds > 0 && seconds % 60 == 0 ? seconds ~/ 60 : seconds;
+    return 'TM$value';
+  }
+
+  /// 校验秒数落在服务器可表示的范围内（0 或 60～999）。
+  static void _validateTimeLimit(int seconds) {
+    if (seconds < 0 || seconds > 999 || (seconds > 0 && seconds < 60)) {
+      throw ArgumentError.value(
+        seconds,
+        'timeLimit',
+        '时限仅支持 0 秒（不限时）或 60～999 秒',
+      );
+    }
   }
 
   /// 按 UTF-16 长度截断，且不切断代理对（emoji 等）。

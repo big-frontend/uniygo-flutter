@@ -10,15 +10,17 @@ import 'package:duelink/duelink.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'community_room_rules.dart';
+import 'room_rules.dart';
 
 import 'package:account/account.dart' show requireMyCardAccount;
 import '../../config/route.dart';
 import '../../config/servers.dart';
 import '../../util/snack_bar_util.dart';
-import '../util/banlist_util.dart';
 import '../widgets/room_rule_panel.dart';
 
+import 'package:biz/settings/ygo_settings_provider.dart';
+import 'package:go_router/go_router.dart';
+import '../models/room_rule_config.dart';
 /// 6 位随机邀码：服务端不提供房间号时用于本地邀请展示。
 String randomRoomCode() {
   final rnd = math.Random();
@@ -26,46 +28,12 @@ String randomRoomCode() {
 }
 
 /// 按所选环境建立房间，社区服使用完整房间串作为邀请凭证。
-Future<void> createFreeRoom(
+Future<void> createRoom(
   BuildContext context, {
   required DuelEnvironment env,
   required RoomRuleConfig config,
 }) async {
   if (kIsWeb && env == DuelEnvironment.mercury233) env = DuelEnvironment.koishi;
-  if (env == DuelEnvironment.mycard) {
-    final account = await requireMyCardAccount(
-      context,
-      reason: '创建 MyCard 私密房间',
-    );
-    if (account == null) return;
-    if (!context.mounted) return;
-    final u16 = await ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(myCardAccountProvider.notifier).fetchU16Secret();
-    if (!context.mounted) return;
-    final externalId = account.externalId != 0
-        ? account.externalId
-        : account.id;
-    final roomId = '${MyCardRoomPassword.derivePrivateRoomId(externalId)}';
-    final roomName = 'MyCard 私密房 $roomId';
-    final password = MyCardRoomPassword.encodeCreate(
-      mode: config.mode, // 0=单局 / 1=三局两胜 / 2=双打
-      duelRule: config.duelRuleValue,
-      rule: config.rule,
-      noCheckDeck: config.noCheck,
-      noShuffleDeck: config.noShuffle,
-      autoDeath: config.autoDeath,
-      startLp: config.startLpValue,
-      startHand: config.startHandValue,
-      drawCount: config.drawCountValue,
-      roomId: roomId,
-      secret: u16,
-      isPrivate: true,
-    );
-    _enter(context, env, roomName, password, account.username, roomId: roomId);
-    return;
-  }
 
   if (env == DuelEnvironment.mercury233 || env == DuelEnvironment.koishi) {
     // 社区服的进房凭证是「token#房间名」明文房间串：同串即同房，
@@ -83,9 +51,6 @@ Future<void> createFreeRoom(
         config,
         // 随机部分放在最前，协议截短房间名时不会只剩相同的模式前缀。
         roomName: '${randomRoomCode()}-$modeLabel',
-        lfTableIndex: env == DuelEnvironment.mercury233
-            ? BanlistUtil.mercury233IndexAt(config.banlist)
-            : -1,
       );
     } on ArgumentError catch (error) {
       if (context.mounted) showSnackBar(context, '${error.message}');
@@ -140,7 +105,7 @@ Future<void> createFreeRoom(
 }
 
 /// 加入房间：Koishi 直接用密码；MyCard 用房间号 + u16Secret 编码；233 用房间串。
-Future<void> joinFreeRoom(
+Future<void> joinRoom(
   BuildContext context, {
   required DuelEnvironment env,
   String roomId = '',
@@ -209,6 +174,67 @@ void _enter(
       'username': username,
       'roomName': roomName,
       'roomId': roomId,
+    },
+  );
+}
+
+
+/// 人机对决：按规则面板生成 AI 对局参数并直接开局。
+
+
+/// 本地 AI 引擎的连接查询参数（规则经 URI 传给本地引擎）。
+Map<String, String> aiQueryOf(RoomRuleConfig config, {int agent = 0}) => {
+  'lp': config.startLpValue.toString(),
+  'hand': config.startHandValue.toString(),
+  'draw': config.drawCountValue.toString(),
+  'rule': config.rule.toString(),
+  'mode': config.mode.toString(),
+  'mr': config.duelRuleValue.toString(),
+  'nc': config.noCheck ? '1' : '0',
+  'ns': config.noShuffle ? '1' : '0',
+  'tl': config.timeLimitValue.toString(),
+  'agent': agent.toString(),
+};
+
+/// 人机对决：按设置页的 AI 偏好开局（本地引擎 / 所选社区服 AI）。
+Future<void> startAiDuel(BuildContext context, RoomRuleConfig config) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  await container.read(ygoSettingsProvider.notifier).ensureLoaded();
+  if (!context.mounted) return;
+  final settings = container.read(ygoSettingsProvider);
+  final useRemote = settings.aiServer233;
+  final ai = settings.aiSettings;
+  // 远端 AI 的推理模型由服务端决定，agent 固定 -1。
+  final agent = useRemote ? -1 : ai.agent;
+  final env = useRemote
+      ? communityEnvironment(settings.duelServer)
+      : DuelEnvironment.ai;
+  final base = Uri.tryParse('${env.schema}://${env.host}:${env.port}');
+  final account = container.read(myCardAccountProvider);
+  final username = account?.username.isNotEmpty == true
+      ? account?.username
+      : "Guest";
+  final String password;
+  try {
+    password = communityRoomPassword(env, config, roomName: '', ai: true);
+  } on ArgumentError catch (error) {
+    if (context.mounted) showSnackBar(context, '${error.message}');
+    return;
+  }
+  if (password.isEmpty) {
+    if (context.mounted) showSnackBar(context, '当前规则选项过多，请精简后创建人机房间');
+    return;
+  }
+  context.go(
+    Routes.duelRoom,
+    extra: <String, Object?>{
+      'uri': base?.replace(queryParameters: aiQueryOf(config, agent: agent)),
+      'serverPassword': password,
+      'username': username,
+      // 人机房间：等待室底栏据此提供「呼叫 AI」（发 /ai 让 AI 入座）。
+      'aiRoom': true,
+      'roomName': 'AI 人机对战',
+      'roomId': 'AI 人机对战',
     },
   );
 }

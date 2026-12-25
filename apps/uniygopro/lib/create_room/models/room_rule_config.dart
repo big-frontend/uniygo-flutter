@@ -12,7 +12,7 @@ class RoomRuleConfig {
     this.env = 0,
     this.rule = 0,
     this.master = 0,
-    this.lp = 8000,
+    int? lp,
     this.hand = 5,
     this.draw = 1,
     this.time = 180,
@@ -20,8 +20,7 @@ class RoomRuleConfig {
     this.noCheck = false,
     this.noShuffle = false,
     this.autoDeath = false,
-    this.koishiNoBanlist = false,
-  });
+  }) : lp = lp ?? (mode == 2 ? 16000 : 8000);
 
   final bool collapsed;
 
@@ -42,7 +41,6 @@ class RoomRuleConfig {
   final bool noCheck;
   final bool noShuffle;
   final bool autoDeath;
-  final bool koishiNoBanlist;
 
   // ── 协议数值（编解码用）────────────────────────────────────────
 
@@ -58,7 +56,7 @@ class RoomRuleConfig {
   /// 每回合抽卡数。
   int get drawCountValue => draw;
 
-  /// 每回合时限（秒）；0 表示无限制。
+  /// 每回合时限（60～999 秒），客户端不允许不限时。
   int get timeLimitValue => time;
 
   RoomRuleConfig copyWith({
@@ -75,7 +73,6 @@ class RoomRuleConfig {
     bool? noCheck,
     bool? noShuffle,
     bool? autoDeath,
-    bool? koishiNoBanlist,
   }) {
     return RoomRuleConfig(
       collapsed: collapsed ?? this.collapsed,
@@ -83,15 +80,18 @@ class RoomRuleConfig {
       env: env ?? this.env,
       rule: rule ?? this.rule,
       master: master ?? this.master,
-      lp: lp ?? this.lp,
+      lp:
+          lp ??
+          (mode != null && this.lp == (this.mode == 2 ? 16000 : 8000)
+              ? (mode == 2 ? 16000 : 8000)
+              : this.lp),
       hand: hand ?? this.hand,
       draw: draw ?? this.draw,
-      time: time ?? this.time,
+      time: (time ?? this.time).clamp(60, 999),
       banlist: banlist ?? this.banlist,
       noCheck: noCheck ?? this.noCheck,
       noShuffle: noShuffle ?? this.noShuffle,
       autoDeath: autoDeath ?? this.autoDeath,
-      koishiNoBanlist: koishiNoBanlist ?? this.koishiNoBanlist,
     );
   }
 
@@ -109,22 +109,29 @@ class RoomRuleConfig {
     'noCheck': noCheck,
     'noShuffle': noShuffle,
     'autoDeath': autoDeath,
-    'koishiNoBanlist': koishiNoBanlist,
   };
 
-  factory RoomRuleConfig.fromJson(Map<String, dynamic> json) => RoomRuleConfig(
-    mode: (json['mode'] ?? 0) as int,
-    env: (json['env'] ?? 0) as int,
-    rule: (json['rule'] ?? 0) as int,
-    master: (json['master'] ?? 0) as int,
-    lp: (json['lp'] ?? 1) as int,
-    hand: (json['hand'] ?? 1) as int,
-    draw: (json['draw'] ?? 0) as int,
-    time: (json['time'] ?? 2) as int,
-    banlist: (json['banlist'] ?? 0) as int,
-    noCheck: (json['noCheck'] ?? false) as bool,
-    noShuffle: (json['noShuffle'] ?? false) as bool,
-    autoDeath: (json['autoDeath'] ?? false) as bool,
-    koishiNoBanlist: (json['koishiNoBanlist'] ?? false) as bool,
-  );
+  factory RoomRuleConfig.fromJson(Map<String, dynamic> json) {
+    final env = (json['env'] ?? 0) as int;
+    final hasLegacyKoishiNoBanlist = json.containsKey('koishiNoBanlist');
+    final legacyKoishiNoBanlist = (json['koishiNoBanlist'] ?? false) as bool;
+    return RoomRuleConfig(
+      mode: (json['mode'] ?? 0) as int,
+      env: env,
+      rule: (json['rule'] ?? 0) as int,
+      master: (json['master'] ?? 0) as int,
+      lp: (json['lp'] ?? (json['mode'] == 2 ? 16000 : 8000)) as int,
+      hand: (json['hand'] ?? 5) as int,
+      draw: (json['draw'] ?? 1) as int,
+      time: ((json['time'] ?? 180) as int).clamp(60, 999),
+      // 旧版 Koishi 的独立「无禁限」开关迁移为统一 banlist 下标：
+      // true → 无禁限(1)，false → 服务器默认(0)；不能沿用旧的 233 banlist。
+      banlist: env == 0 && hasLegacyKoishiNoBanlist
+          ? (legacyKoishiNoBanlist ? 1 : 0)
+          : (json['banlist'] ?? 0) as int,
+      noCheck: (json['noCheck'] ?? false) as bool,
+      noShuffle: (json['noShuffle'] ?? false) as bool,
+      autoDeath: (json['autoDeath'] ?? false) as bool,
+    );
+  }
 }
