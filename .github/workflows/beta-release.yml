@@ -18,6 +18,8 @@ name: Beta Release Uniygopro(内测渠道)
 #     FIREBASE_PROJECT_ID        Firebase Hosting 项目 ID（Web 部署）
 #   iOS 签名（同 upload-pgyer）：
 #     IOS_P12_BASE64 / IOS_P12_PASSWORD / IOS_MOBILEPROVISION_BASE64 / IOS_TEAM_ID
+#   Windows / macOS Beta 上传百度网盘（可选，仅 Windows / macOS）：
+#     BYPY_TOKEN_JSON            本机 `bypy info` 授权后的 ~/.bypy/bypy.json 内容
 #
 # 可选 Vars：
 #   IOS_EXPORT_METHOD    ad-hoc（默认）/ app-store / enterprise / development
@@ -428,6 +430,58 @@ jobs:
           hdiutil create -volname "${APP_NAME}" -srcfolder "${APP_NAME_CAP}.app" -ov -format UDZO \
             "${{ github.workspace }}/artifacts/${APP_NAME}-${{ matrix.target }}.dmg"
           tar -czf "${{ github.workspace }}/artifacts/${APP_NAME}-${{ matrix.target }}.tar.gz" "${APP_NAME_CAP}.app"
+
+      - name: Setup Python (Windows / macOS Baidu upload)
+        if: matrix.target == 'windows' || matrix.target == 'macos'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 仅 Windows / macOS Beta 包上传百度网盘（bypy 可写范围：网盘「我的应用数据/bypy」）。
+      - name: Upload Windows beta to Baidu Netdisk
+        if: matrix.target == 'windows'
+        env:
+          BYPY_TOKEN_JSON: ${{ secrets.BYPY_TOKEN_JSON }}
+          REMOTE_DIR: /uniygopro/beta/${{ inputs.tag_name || format('beta-{0}', github.sha) }}
+        shell: pwsh
+        run: |
+          if (-not $env:BYPY_TOKEN_JSON) {
+            Write-Host "::warning::未配置 BYPY_TOKEN_JSON，跳过百度网盘上传。"
+            exit 0
+          }
+
+          python -m pip install --quiet --disable-pip-version-check "bypy==1.8.9"
+          $tokenDir = Join-Path $HOME ".bypy"
+          New-Item -ItemType Directory -Force -Path $tokenDir | Out-Null
+          $tokenPath = Join-Path $tokenDir "bypy.json"
+          [System.IO.File]::WriteAllText(
+            $tokenPath,
+            $env:BYPY_TOKEN_JSON,
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+          python -m bypy upload artifacts "$env:REMOTE_DIR"
+          python -m bypy list "$env:REMOTE_DIR"
+
+      - name: Upload macOS beta to Baidu Netdisk
+        if: matrix.target == 'macos'
+        env:
+          BYPY_TOKEN_JSON: ${{ secrets.BYPY_TOKEN_JSON }}
+          REMOTE_DIR: /uniygopro/beta/${{ inputs.tag_name || format('beta-{0}', github.sha) }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BYPY_TOKEN_JSON:-}" ]; then
+            echo "::warning::未配置 BYPY_TOKEN_JSON，跳过百度网盘上传。"
+            exit 0
+          fi
+
+          python3 -m pip install --quiet --disable-pip-version-check 'bypy==1.8.9'
+          mkdir -p "$HOME/.bypy"
+          printf '%s' "$BYPY_TOKEN_JSON" > "$HOME/.bypy/bypy.json"
+          chmod 600 "$HOME/.bypy/bypy.json"
+
+          python3 -m bypy upload artifacts "$REMOTE_DIR"
+          python3 -m bypy list "$REMOTE_DIR"
 
       # 暂时停用 artifact 上传：GitHub Actions 存储配额不足。
       # 恢复时同步取消 github-release 中对应 download-artifact 的注释。
