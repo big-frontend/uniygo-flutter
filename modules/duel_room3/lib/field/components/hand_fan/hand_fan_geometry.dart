@@ -36,6 +36,28 @@ class HandFanProfile {
     this.radial = false,
   });
 
+  /// 牌桌、投影模式和飞牌落点共用。固定扇面外包宽度，牌多时只收间距。
+  static HandFanProfile table(int count, {required bool self}) {
+    final half = (count - 1) / 2;
+    final bend = half > 0 ? (self ? 8.0 : -8.0) : 0.0;
+    return HandFanProfile(
+      cardW: 125 * 59 / 86,
+      cardH: 125,
+      stepAngleDeg: half > 0 ? (self ? -6 : 10) / half : 0,
+      centerGap: self ? 87 : 58,
+      minGap: 0,
+      dropPerStep: half > 0 ? bend / (half * half) : 0,
+      designedHalfCount: math.max(1, half),
+      dropExp: 2,
+      boxW: self
+          ? math.min(900, math.max(470, count * 68 + 20)).toDouble()
+          : 420,
+      boxH: 125,
+      arcTop: -bend,
+      boxOverhang: 0,
+    );
+  }
+
   /// 己方正面手牌的**统一基准**（设计稿 `648:253`「C/HandFan/Front · 6 张」）。
   ///
   /// 卡面 89×125、卡心间距 54.4、实例盒 396.47×160.14、二次弧下沉

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../theme/hud_theme.dart';
+import 'dialog_hint.dart';
 import '../card/card_widget.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 
@@ -188,11 +189,7 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            widget.title,
-            style: HudTheme.title,
-            textAlign: TextAlign.center,
-          ),
+          DialogHint(widget.title),
           const SizedBox(height: 12),
           Flexible(
             child: GridView.builder(

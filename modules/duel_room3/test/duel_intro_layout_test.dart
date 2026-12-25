@@ -49,6 +49,28 @@ void main() {
     });
   }
 
+  testWidgets('短屏长玩家名不覆盖中间 VS，按房间规则显示 LP', (tester) async {
+    tester.view.physicalSize = const Size(568, 320);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const names = DuelIntroSceneData(
+      myName: '第一位玩家名字很长很长',
+      opponentName: '第二位玩家名字也很长',
+      iGoFirst: true,
+      startLp: 4000,
+    );
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: PhaseVs(t: 1, data: names)),
+      ),
+    );
+    final left = tester.getRect(find.text(names.myName));
+    final right = tester.getRect(find.text(names.opponentName));
+    expect(right.left - left.right, greaterThan(180));
+    expect(find.text('决斗开始  ·  双方 LP 4000'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('vs 方名左右分列且不重叠', (tester) async {
     await pumpPhase(tester, DuelIntroPhase.vs);
     final myRect = tester.getRect(find.text('混沌龙博士'));

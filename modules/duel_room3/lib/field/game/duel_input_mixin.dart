@@ -26,6 +26,7 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
 
   /// 卡槽点击回调（参数为 [ZoneSlot3D.id]）。
   void Function(String slotId)? onSlotTap;
+  void Function()? onBlankTap;
 
   /// 卡片菜单请求（菜单跟随手牌用；由 [DuelSceneMixin] 提供）。
   ValueNotifier<CardMenuRequest?> get cardMenu;
@@ -209,11 +210,11 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
     handFanSelf.setHover(handIndex);
     zoneGrid.setHovered(cardKey);
     lastHoverResult = handIndex != null
-        ? 'hand:' + handIndex.toString()
+        ? 'hand:$handIndex'
         : cardKey != null
-        ? 'card:' + cardKey
+        ? 'card:$cardKey'
         : phaseIndex != null
-        ? 'rail:' + phaseIndex.toString()
+        ? 'rail:$phaseIndex'
         : null;
     final interactive =
         handIndex != null || cardKey != null || phaseIndex != null;
@@ -224,6 +225,7 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
 
   /// 鼠标离开画布 / 场景重置：清掉 hover 态。
   void clearHover() {
+    if (!isSceneReady) return;
     handFanSelf.setHover(null);
     zoneGrid.setHovered(null);
     lastHoverResult = null;
@@ -307,7 +309,7 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
         projectionMatrix: camera.projectionMatrix,
       );
       if (phaseIndex != null) {
-        lastTapResult = 'rail:' + phaseIndex.toString();
+        lastTapResult = 'rail:$phaseIndex';
         onPhaseTap?.call(phaseIndex);
         return;
       }
@@ -345,12 +347,12 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
       );
       final tolerantHand = handFanSelf.tapAt(tolerantRay);
       if (tolerantHand != null) {
-        lastTapResult = 'hand:' + tolerantHand.toString() + '(tolerance)';
+        lastTapResult = 'hand:$tolerantHand(tolerance)';
         return;
       }
       final tolerantCard = zoneGrid.tapAt(tolerantRay);
       if (tolerantCard != null) {
-        lastTapResult = 'card:' + tolerantCard + '(tolerance)';
+        lastTapResult = 'card:$tolerantCard(tolerance)';
         return;
       }
     }
@@ -373,10 +375,11 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
       }
     }
     if (best != null) {
-      lastTapResult = 'slot:' + best.id;
+      lastTapResult = 'slot:${best.id}';
       onSlotTap?.call(best.id);
     } else {
       lastTapResult = 'none';
+      onBlankTap?.call();
     }
   }
 }

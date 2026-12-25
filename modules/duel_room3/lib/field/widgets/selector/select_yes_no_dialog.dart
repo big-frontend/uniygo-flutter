@@ -5,6 +5,7 @@ import '../../../theme/hud_theme.dart';
 /// 是否/效果确认对话框：是与否按钮恒显（对照 room2 yes_no_dialog）。
 class DuelYesNoDialog extends StatelessWidget {
   const DuelYesNoDialog({
+    super.key,
     required this.title,
     required this.onYes,
     required this.onNo,
@@ -23,7 +24,16 @@ class DuelYesNoDialog extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(title, style: HudTheme.title, textAlign: TextAlign.center),
+          Flexible(
+            child: SingleChildScrollView(
+              primary: false,
+              child: Text(
+                title,
+                style: HudTheme.title,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
           const SizedBox(height: 18),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,

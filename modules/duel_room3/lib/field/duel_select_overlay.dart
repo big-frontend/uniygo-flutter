@@ -28,7 +28,10 @@ import 'package:biz/util/idle_hint.dart';
 /// 响应回包的 generation 在 build 时捕获并逐处传入，
 /// 迟到响应由 biz 的 _acceptGeneration 门卫丢弃。
 class DuelSelectOverlay extends ConsumerWidget {
-  const DuelSelectOverlay({super.key});
+  const DuelSelectOverlay({super.key, this.modalOnly = false});
+
+  /// 实战的非模态操作由 FieldCommands 常驻展示，独立预览可继续单独挂载。
+  final bool modalOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,6 +62,9 @@ class DuelSelectOverlay extends ConsumerWidget {
     final current = select.currentSelect;
     if (current == null) return const SizedBox.shrink();
     final mode = ref.watch(selectPromptModeProvider);
+    if (modalOnly && mode != SelectPromptMode.modal) {
+      return const SizedBox.shrink();
+    }
     // 与场地页同一条 s：提示横幅是常驻浮层，尺寸/字号都按设计 canvas 收。
     final s = hudScaleOf(context);
     // 可放置处数：与 room1 的 place 提示同一来源（槽位 key 数量）。
@@ -98,6 +104,7 @@ class DuelSelectOverlay extends ConsumerWidget {
         // 模态对话框（含遮罩与返回键拦截）
         if (mode == SelectPromptMode.modal)
           Positioned.fill(
+            key: ValueKey(select.generation),
             // 作答槽位元数据（generation / hint / cancelable）从 state 取出后传参：
             // 题面本身只描述「这道题的内容」。
             child: _ModalScaffold(
@@ -188,7 +195,9 @@ class _ModalScaffold extends StatelessWidget {
         color: Colors.black.withValues(alpha: 0.65),
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(
+              MediaQuery.viewInsetsOf(context).bottom > 0 ? 2 : 16,
+            ),
             child: _ModalForSelect(
               select: select,
               generation: generation,
@@ -290,7 +299,7 @@ class _ModalForSelect extends ConsumerWidget {
           select: select,
           hint: hint,
           cardNameBuilder: (code) =>
-              cardInfoN.getCardInfo(code)?.name ?? 'Card #' + code.toString(),
+              cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
           onSubmit: (counts) =>
               notifier.respondSelectCounter(counts, generation: generation),
           onCancel: cancelable

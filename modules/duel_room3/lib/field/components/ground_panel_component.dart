@@ -67,6 +67,7 @@ class GroundPanelComponent extends Component3D {
 
   @override
   Future<void> onLoad() async {
+    _dirty = false;
     _bake();
     _quad = MeshComponent(
       mesh: PlaneMesh(
@@ -106,19 +107,24 @@ class GroundPanelComponent extends Component3D {
     picture
         .toImage(w, h)
         .then((image) async {
-          if (seq != _bakeSeq) return;
-          final bytes = await image.toByteData(
-            format: ui.ImageByteFormat.rawRgba,
-          );
-          if (bytes == null || seq != _bakeSeq) return;
-          _material.albedoTexture = ImageTexture(
-            bytes,
-            width: image.width,
-            height: image.height,
-          );
+          try {
+            if (seq != _bakeSeq) return;
+            final bytes = await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            if (bytes == null || seq != _bakeSeq) return;
+            _material.albedoTexture = ImageTexture(
+              bytes,
+              width: image.width,
+              height: image.height,
+            );
+          } finally {
+            image.dispose();
+          }
         })
         .catchError((Object _) {})
         .whenComplete(() {
+          picture.dispose();
           if (seq == _bakeSeq) _baking = false;
         });
   }

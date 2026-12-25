@@ -186,7 +186,7 @@ class ZoneGridComponent extends Component3D {
   String _textureKey(ZoneSlot3D slot) {
     // 贴片内容只由边框色（内沿柔光的颜色）决定，所以 key 只要能区分出
     // 柔光色即可，不必细到单个槽位。
-    if (slot.isSideZone) return 'side:${slot.role.name}';
+    if (slot.isSideZone) return 'side:${slot.side.name}';
     if (slot.role == ZoneRole.extraMonster) return 'emz';
     return 'card:${slot.role.name}:${slot.side.name}';
   }
@@ -361,7 +361,7 @@ class ZoneGridComponent extends Component3D {
     card.chainSequence = sequence;
   }
 
-  /// 按**区域 label**（self_grave / opp_removed / self_extra …）写连锁角标。
+  /// 按**区域 label**（self_grave / opp_banish / self_extra …）写连锁角标。
   ///
   /// 侧区的卡在 _byKey 里用的是卡槽 key（0_16_0 这种），而连锁映射按区域
   /// 归并（墓地整叠共用一个序号），所以这里按 label 反查。
@@ -614,6 +614,7 @@ class ZoneGridComponent extends Component3D {
     component.setStats(
       visible: Field3DLayout.isMonsterRole(slot.role),
       defense: Field3DLayout.isDefensePosition(card.position),
+      level: card.level,
       attack: card.attack,
       defenseValue: card.defense,
     );

@@ -13,16 +13,20 @@ import 'package:biz/duel/field/duel_message_router.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/room/duel_wakelock.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
-import 'package:biz/duel/states/select_state.dart';
+import 'package:biz/duel/field/action_menu_provider.dart';
+import 'package:biz/duel/field/duel_card_info_provider.dart';
+import 'package:biz/duel/field/random_event_provider.dart';
+import 'package:flutter/services.dart';
 import 'package:biz/service_providers.dart';
 import 'package:duel_room3/tab.dart';
 import 'package:duelink/duelink.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
+import 'widgets/room_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'constants.dart';
 import 'util/duel_room_exit.dart';
 import 'end/duel_end_page.dart';
 import 'field/duel_field_page.dart';
@@ -34,15 +38,12 @@ import 'side_decking/side_decking_page.dart';
 import 'hand/hand_page.dart';
 import 'turn/turn_page.dart';
 
-/// duel_room3 决斗房间入口：纯 flame_3d 3D 场地 + MDPro3 风格 HUD。
+/// duel_room3 决斗房间入口。场地渲染方式与房间生命周期独立。
 ///
 /// 接线方式与 duel_room2 一致：每次进房创建独立 [ProviderScope]，
 /// 房间/对局/聊天状态随页面销毁自动回收；服务 provider 解析上溯到
 /// 应用级容器保持单例。
 ///
-/// **仅支持原生平台**（flame_3d 依赖 Flutter GPU）。本模块内不再做
-/// `kIsWeb` 判断：「Web 走哪个页面」属于宿主的降级路由职责，放在这里
-/// 只会多一层永远不会命中的分支。
 class DuelRoomPage3D extends StatelessWidget {
   const DuelRoomPage3D({super.key, required this.args});
 
@@ -72,6 +73,9 @@ class DuelRoomPage3D extends StatelessWidget {
           selectProvider.overrideWith(SelectNotifier.new),
           cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
           inspectorProvider.overrideWith(InspectorNotifier.new),
+          actionMenuProvider.overrideWith(ActionMenuNotifier.new),
+          duelCardInfoProvider.overrideWith(DuelCardInfoNotifier.new),
+          randomEventProvider.overrideWith(RandomEventNotifier.new),
           duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
           // 连接生命周期钩子必须在房间 scope 内实例化：它只 watch 应用级
           // duelServiceProvider，不 override 会解析到根容器，onDispose 只在
@@ -93,8 +97,7 @@ class _DuelRoomView extends ConsumerStatefulWidget {
   ConsumerState<_DuelRoomView> createState() => _DuelRoomViewState();
 }
 
-class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
-    with SingleTickerProviderStateMixin {
+class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
   /// 断连提醒弹窗是否展示中：弹窗弹出后若 MSG_WIN 才从节奏泵
   /// 消费到（服务端在关连接前的最后一个 TCP 段里发了结果），
   /// 需要关掉断连弹窗让结算 overlay 展示。
@@ -119,15 +122,6 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
   /// 演出只有 2.7 秒），生命周期比加载页长（见 DuelIntroAudio 的注释）。
   DuelIntroAudio? _introAudio;
 
-  /// 三页的 tab 控制器：索引完全由状态驱动，用户不可滑动。
-  late final TabController _tabController = TabController(
-    length: DuelRoomTab.values.length,
-    vsync: this,
-    // 状态驱动的阶段切换不需要滑动动画：直接跳页，避免入场/猜拳切换时
-    // 两页短暂共存，也避免动画期间重复构建。
-    animationDuration: Duration.zero,
-  );
-
   @override
   void initState() {
     super.initState();
@@ -138,7 +132,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
   void dispose() {
     _resumeFallbackTimer?.cancel();
     _introAudio?.dispose();
-    _tabController.dispose();
+
     super.dispose();
   }
 
@@ -248,7 +242,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
       if (!mounted) return;
       showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => RoomDialog(
           title: const Text('进入房间失败'),
           content: Text(message),
           actions: [
@@ -303,6 +297,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
           ? oppName
           : (isSpectator ? '玩家 2' : '对手'),
       iGoFirst: iGoFirst,
+      startLp: room.roomOptions?.startLp ?? ref.read(duelLpProvider).startLp,
       isSpectator: isSpectator,
     );
   }
@@ -416,6 +411,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     });
 
     final room = ref.watch(duelRoomProvider);
+    watchDuelWakelock(ref, room.stage);
     final stage = room.stage;
     final isInDuel = stage is RoomInDuel;
     // 结果非空即进入谢幕阶段（第 ④ 页）。换备阶段（RoomSideDecking）同样
@@ -424,53 +420,12 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
     final hasResult = ref.watch(
       duelStatusProvider.select((s) => s.duelResult != null),
     );
-    // 下一局已经进入开赛/猜拳/选攻/场地时，上一局的 duelResult 可能
-    // 仍留在 field 状态里；不能把它当成「本局结束」，否则换备确认后
-    // 会被 stale result 拉回结算页。
-    final inNextDuel =
-        stage is RoomStartDuel ||
-        stage is RoomSelectingHand ||
-        stage is RoomHandResult ||
-        stage is RoomSelectingTurn ||
-        isInDuel;
-    final isEnded = hasResult && !inNextDuel;
-
-    // 六页解耦：大厅 / 猜拳 / 选攻 / 加载 / 场地 / 结束 各自独立，
-    // 页面之间**不共享任何实例**。
-    //
-    // 索引完全由状态驱动，禁止用户滑动（入场动画不能被滑回去）。
-    // 结算优先：进入换备阶段后先展示本局结算，玩家点「进入换备阶段」
-    // 才切到换备页；不能因为没有 result 就抢跳到换备。
-    final sideDeckingVisible = stage is RoomSideDecking && _sideDeckingOpen;
-    final roomIdArg = widget.args['roomId'] as String?;
-    final roomNameArg = widget.args['roomName'] as String?;
-    final isAiArg = widget.args['aiRoom'] == true;
-    final serverHostArg = (widget.args['uri'] as Uri?)?.host;
-    final serverPortArg = (widget.args['uri'] as Uri?)?.port;
-    final tabIndex = sideDeckingVisible
-        ? DuelRoomTab.sideDecking
-        : stage is RoomSideDecking
-        ? DuelRoomTab.end
-        : isEnded
-        ? DuelRoomTab.end
-        : (stage is RoomSelectingHand || stage is RoomHandResult)
-        ? DuelRoomTab.hand
-        : stage is RoomSelectingTurn
-        ? DuelRoomTab.turn
-        : !isInDuel
-        ? DuelRoomTab.lobby
-        : (_introDone ? DuelRoomTab.field : DuelRoomTab.loading);
-
-    // 状态驱动 tab：索引变了才切（避免每帧 animateTo 打断动画）。
-    if (_tabController.index != tabIndex.index) {
-      // 不能在 build 中直接改 controller：排到帧后执行。
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (_tabController.index != tabIndex.index) {
-          _tabController.animateTo(tabIndex.index);
-        }
-      });
-    }
+    final tab = DuelRoomTab.resolve(
+      stage,
+      hasResult: hasResult,
+      introDone: _introDone,
+      editingSide: _sideDeckingOpen,
+    );
 
     // 兜底：闸门还压着、但加载页已经不在台上 → 放开消息消费。
     //
@@ -495,88 +450,62 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
       }
     }
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        // 对局中若正有模态选择窗口，返回键由模态自己处理（取消选择），
-        // 这里不再叠加房间退出确认（对齐 room2）。
-        // 这里不再叠加房间退出确认。
-        final mode = ref.watch(selectPromptModeProvider);
-        if (mode == SelectPromptMode.modal) return;
-        backHomeDialog(
-          context: context,
-          ref: ref,
-          title: '退出房间',
-          content: '是否确认退出当前房间？',
-        );
+    // 同一条返回路径处理系统返回、浏览器和 ESC。场地和入场各自持有
+    // PopScope，避免一次返回同时取消选择、关闭面板并触发离房确认。
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.maybePop(context),
       },
-      child: Scaffold(
-        key: const ValueKey('duel-room3-page'),
-        backgroundColor: const Color(0xFF05070F),
-        // 聊天是盖在房间上的弹层：键盘弹起时房间本身不跟着压缩，只让弹层上移。
-        resizeToAvoidBottomInset: false,
-        // 无 AppBar：等待室/对局 HUD 自带沉浸式顶栏，退出入口在等待室顶栏的返回箭头。
-        appBar: null,
-        // 六个阶段是平级的 tab 页，没有叠层：结算不再盖在场地之上，
-        // 而是独立的第 ⑥ 页。
-        body: TabBarView(
-          controller: _tabController,
-          // 禁止滑动：tab 只能由状态驱动切换。
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            // ① 等待大厅
-            LobbyPage3D(
-              key: const PageStorageKey('duel-room3-waiting-lobby'),
-              roomId: roomIdArg,
-              roomName: roomNameArg,
-              isAiRoom: isAiArg,
-              serverHost: serverHostArg,
-              serverPort: serverPortArg,
-            ),
-
-            // ② 猜拳（含出拳结果）
-            const HandPage3D(key: PageStorageKey('duel-room3-waiting-hand')),
-
-            // ③ 选择先后攻
-            const TurnPage3D(key: PageStorageKey('duel-room3-waiting-turn')),
-
-            // ④ 加载页：入场演出（Seamless Loading Screen）。
-            //
-            // 演完才切 ⑤；_introDone 为真后本页立刻换成
-            // SizedBox.shrink()（无 Key → 换成一棵新子树，旧的连同动画
-            // controller 一起销毁）。
-            if (_introDone)
-              const SizedBox.shrink()
-            else
-              DuelFieldLoadingPage(
+      child: Focus(
+        autofocus: true,
+        child: PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop ||
+                tab == DuelRoomTab.loading ||
+                tab == DuelRoomTab.field) {
+              return;
+            }
+            backHomeDialog(
+              context: context,
+              ref: ref,
+              title: '退出房间',
+              content: '是否确认退出当前房间？',
+            );
+          },
+          child: Scaffold(
+            key: const ValueKey('duel-room3-page'),
+            backgroundColor: const Color(0xFF05070F),
+            resizeToAvoidBottomInset: false,
+            body: switch (tab) {
+              DuelRoomTab.lobby => LobbyPage3D(
+                key: const PageStorageKey('duel-room3-waiting-lobby'),
+                roomId: widget.args['roomId'] as String?,
+                roomName: widget.args['roomName'] as String?,
+                isAiRoom: widget.args['aiRoom'] == true,
+                serverHost: (widget.args['uri'] as Uri?)?.host,
+                serverPort: (widget.args['uri'] as Uri?)?.port,
+              ),
+              DuelRoomTab.hand => const HandPage3D(
+                key: PageStorageKey('duel-room3-waiting-hand'),
+              ),
+              DuelRoomTab.turn => const TurnPage3D(
+                key: PageStorageKey('duel-room3-waiting-turn'),
+              ),
+              DuelRoomTab.loading => DuelFieldLoadingPage(
                 data: _buildIntroData(ref, room),
                 bgm: _ensureIntroAudio(),
                 onFinished: _onIntroFinished,
               ),
-
-            // ⑤ 场地页：加载页演完才露出。
-            //
-            // 3D 实例由本页**自己创建**（见 DuelFieldPage3D 的
-            // `_ensureGame`）：页面之间不共享任何实例，也就不存在
-            // 「同一 Game 被两个 GameWidget 同时持有」的约束（flame 的
-            // `_gameRenderBox` 是单值，同时持有会互相覆盖）。
-            if (_introDone)
-              DuelFieldPage3D(players: room.players)
-            else
-              const SizedBox.shrink(),
-
-            // ⑥ 结束页：可见性由它自己按 duelResult 判断——房间页只负责
-            // 「该切过来了」，去重（换备阶段点过「进入换备阶段」后不再
-            // 展示同一局结果）留在页面内部，避免两处各写一遍。
-            const SideDeckingPage3D(),
-
-            DuelEndPage(
-              onEnterSideDecking: () {
-                if (mounted) setState(() => _sideDeckingOpen = true);
-              },
-            ),
-          ],
+              DuelRoomTab.field => DuelFieldPage3D(players: room.players),
+              DuelRoomTab.sideDecking => const SideDeckingPage3D(),
+              DuelRoomTab.end => DuelEndPage(
+                onEnterSideDecking: () =>
+                    setState(() => _sideDeckingOpen = true),
+              ),
+            },
+          ),
         ),
       ),
     );

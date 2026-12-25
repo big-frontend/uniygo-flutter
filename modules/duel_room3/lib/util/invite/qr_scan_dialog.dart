@@ -115,7 +115,7 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(24),
+      insetPadding: const EdgeInsets.all(12),
       child: Container(
         width: 340,
         decoration: BoxDecoration(
@@ -124,49 +124,52 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
           borderRadius: BorderRadius.circular(6),
         ),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Text(
-                  '扫码加入房间',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+        child: SingleChildScrollView(
+          primary: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Text(
+                    '扫码加入房间',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const Spacer(),
-                IconButton(
-                  key: const ValueKey('qr-scan-close'),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: '关闭',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
-                    Icons.close,
-                    size: 18,
-                    color: Colors.white70,
+                  const Spacer(),
+                  IconButton(
+                    key: const ValueKey('qr-scan-close'),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: '关闭',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 18,
+                      color: Colors.white70,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (_camera) _cameraView() else _manualView(),
-            const SizedBox(height: 8),
-            Text(
-              _camera ? '把好友的邀请二维码放进取景框' : '粘贴邀请链接或房间号',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white54, fontSize: 11),
-            ),
-            const SizedBox(height: 4),
-            TextButton(
-              key: const ValueKey('qr-scan-toggle-mode'),
-              onPressed: _camera ? _toManual : _toCamera,
-              child: Text(_camera ? '没有相机权限？手动输入' : '改用相机扫码'),
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (_camera) _cameraView() else _manualView(),
+              const SizedBox(height: 8),
+              Text(
+                _camera ? '把好友的邀请二维码放进取景框' : '粘贴邀请链接或房间号',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white54, fontSize: 11),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                key: const ValueKey('qr-scan-toggle-mode'),
+                onPressed: _camera ? _toManual : _toCamera,
+                child: Text(_camera ? '没有相机权限？手动输入' : '改用相机扫码'),
+              ),
+            ],
+          ),
         ),
       ),
     );

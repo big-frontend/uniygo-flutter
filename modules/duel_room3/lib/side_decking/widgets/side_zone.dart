@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/astral_frame.dart';
 
 import '../../theme/cyber_side_tokens.dart';
 import 'side_top_bar.dart' show SideText;
@@ -22,23 +23,26 @@ class SideSectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 14,
+      height: 20,
       child: Row(
         children: [
-          SideText(
-            label,
-            size: CyberSideTokens.fsLabel,
-            color: CyberSideTokens.textLabel,
-            weight: FontWeight.w500,
-            letterSpacing: 0.4,
+          Expanded(
+            child: SideText(
+              label,
+              size: 11,
+              color: CyberSideTokens.textLabel,
+              weight: FontWeight.w500,
+              letterSpacing: 0.4,
+            ),
           ),
-          const Spacer(),
           if (trailing != null)
-            SideText(
-              trailing!,
-              size: CyberSideTokens.fsLabel,
-              color: trailingColor,
-              mono: true,
+            Flexible(
+              child: SideText(
+                trailing!,
+                size: 11,
+                color: trailingColor,
+                mono: true,
+              ),
             ),
         ],
       ),
@@ -63,14 +67,12 @@ class SideZoneBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AstralFrame(
+      color: line == CyberSideTokens.zoneLine ? CyberSideTokens.textRule : line,
       padding: padding,
-      decoration: BoxDecoration(
-        color: fill,
-        border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(CyberSideTokens.radius),
-      ),
-      child: child,
+      child: fill == CyberSideTokens.zoneBg
+          ? child
+          : ColoredBox(color: fill, child: child),
     );
   }
 }
@@ -89,7 +91,7 @@ class SideButton extends StatelessWidget {
     this.filled = false,
     this.accent = CyberSideTokens.cyan,
     this.width = 88,
-    this.height = 26,
+    this.height = 44,
     this.loading = false,
   });
 
@@ -122,7 +124,7 @@ class SideButton extends StatelessWidget {
           )
         : SideText(
             label,
-            size: CyberSideTokens.fsButton,
+            size: 13,
             color: textColor,
             weight: filled ? FontWeight.w700 : FontWeight.w400,
           );
@@ -164,12 +166,12 @@ class SideFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
         width: width,
-        height: 18,
+        height: 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? CyberSideTokens.cyanChipBg : CyberSideTokens.barBg,
@@ -180,7 +182,7 @@ class SideFilterChip extends StatelessWidget {
         ),
         child: SideText(
           label,
-          size: CyberSideTokens.fsSmall,
+          size: 12,
           color: active ? CyberSideTokens.cyan : CyberSideTokens.textSecondary,
         ),
       ),

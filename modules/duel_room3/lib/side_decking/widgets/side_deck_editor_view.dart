@@ -11,25 +11,7 @@ import 'side_deck_list.dart';
 import 'side_top_bar.dart';
 import 'side_zone.dart';
 
-/// 换备编辑界面（Ardot 531:2「08z-01 换备 · 主界面」）。
-///
-/// 版式：844×390 三栏
-/// ```
-/// ┌ 顶条：[SIDE] 换备 / 副标 ──── GAME 1/3 · 比分 ──── [01:33] 换备计时 ┐
-/// ├ 左栏（0–530）──────────────┬ 中栏（546–702）┬ 右栏（642–828）──────┤
-/// │ MAIN DECK · 主卡组  40/40  │ SIDE 15 张     │ 换牌清单 · N 组      │
-/// │  [搜索] [怪兽21][魔陷19]   │ ┌────────────┐ │ ┌──────────────────┐ │
-/// │  ┌ 40 格 13 列网格 ─────┐  │ │▌增殖的G    │ │ │换入 …  换出 …    │ │
-/// │  └──────────────────────┘  │ │▌灰流丽     │ │ │主40·副15 张数守恒│ │
-/// │ EXTRA DECK · 额外卡组 15   │ │▌羽毛扇     │ │ └──────────────────┘ │
-/// │  ┌ 15 格紫卡 ───────────┐  │ └────────────┘ │ READY · 双方就绪     │
-/// │  └──────────────────────┘  │                │ [我 已提交][他 换备中]│
-/// ├ 底注 ─────────────────────────────────── [提交卡组][取消编辑] ────┤
-/// ```
-///
-/// 与旧实现（480px 竖排面板）的差异：卡组从「文字 chip 流式换行」变成
-/// 「等宽卡面网格」，换备从「点卡片 + 选去向按钮」变成「点一张主卡 →
-/// 点一张副卡完成互换」——后者才是三局两胜实际的操作节奏。
+/// 主卡与额外卡使用各自的局部下标。窄窗口将换牌清单收进可切换的第二栏。
 class SideDeckEditorView extends StatefulWidget {
   const SideDeckEditorView({
     super.key,
@@ -61,6 +43,22 @@ class SideDeckEditorView extends StatefulWidget {
 class _SideDeckEditorViewState extends State<SideDeckEditorView> {
   /// 主卡组里被选中、等待与副卡组互换的那一张（[DuelRoomState.sidingMain] 下标）。
   int? _selectedMainIndex;
+  SidingZone _selectedZone = SidingZone.main;
+  bool? _monsterFilter;
+  bool _showSummary = false;
+
+  List<CardInfo>? get _battleCards =>
+      _selectedZone == SidingZone.main ? room.sidingMain : room.sidingExtra;
+
+  void _reset(VoidCallback action) {
+    if (_submitting) return;
+    setState(() {
+      _selectedMainIndex = null;
+      _selectedSideIndex = null;
+      _error = null;
+    });
+    action();
+  }
 
   /// 副卡组里被选中的那一张，与 [_selectedMainIndex] 二选一。
   int? _selectedSideIndex;
@@ -75,7 +73,7 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
   void didUpdateWidget(covariant SideDeckEditorView oldWidget) {
     super.didUpdateWidget(oldWidget);
     // 卡组被外部替换（重置 / 重新初始化）后，旧下标可能越界，清掉选中。
-    final main = widget.room.sidingMain;
+    final main = _battleCards;
     final side = widget.room.sidingSide;
     if (_selectedMainIndex != null &&
         (main == null || _selectedMainIndex! >= main.length)) {
@@ -120,7 +118,10 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
       return;
     }
     setState(() {
-      _selectedMainIndex = _selectedMainIndex == index ? null : index;
+      _selectedMainIndex = _selectedZone == zone && _selectedMainIndex == index
+          ? null
+          : index;
+      _selectedZone = zone;
       _selectedSideIndex = null;
       _error = null;
     });
@@ -132,7 +133,7 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
   /// - 已选主卡 → 与选中那张原子互换。
   void _tapSideCard(int index) {
     final mainIdx = _selectedMainIndex;
-    final main = room.sidingMain;
+    final main = _battleCards;
     final side = room.sidingSide;
     if (mainIdx != null &&
         main != null &&
@@ -162,14 +163,6 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
       _selectedMainIndex = null;
       _error = null;
     });
-  }
-
-  /// 当前选中的主卡位于哪个分区（main / extra）。
-  SidingZone get _selectedZone {
-    final idx = _selectedMainIndex;
-    final main = room.sidingMain;
-    if (idx == null || main == null) return SidingZone.main;
-    return idx < main.length ? SidingZone.main : SidingZone.extra;
   }
 
   Future<void> _submit() async {
@@ -231,30 +224,51 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final k = (constraints.maxWidth / CyberSideTokens.designSize.width)
-            .clamp(0.6, 2.4);
+        final narrow = constraints.maxWidth < 760;
+        final gap = narrow ? 8.0 : 12.0;
         return Column(
           children: [
             _topBar(),
             Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // 左栏：主卡组 + 额外卡组（可滑动，40 格在 390 高度里放不下）。
-                    Expanded(flex: 63, child: _battleColumn(k)),
-                    const SizedBox(width: 16),
-                    // 中栏：副卡组列表。
-                    Expanded(flex: 19, child: _sideColumn()),
-                    const SizedBox(width: 16),
-                    // 右栏：换牌清单 + 双方就绪。
-                    Expanded(flex: 22, child: _statusColumn()),
-                  ],
+              child: AbsorbPointer(
+                absorbing: _submitting,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(gap, 4, gap, 0),
+                  child: Row(
+                    spacing: gap,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            final battle = _battleColumn(box.maxHeight < 320);
+                            if (box.maxHeight >= 218) return battle;
+                            return SingleChildScrollView(
+                              primary: false,
+                              child: SizedBox(height: 218, child: battle),
+                            );
+                          },
+                        ),
+                      ),
+                      if (!narrow || !_showSummary)
+                        SizedBox(
+                          width: (constraints.maxWidth * .23).clamp(146, 300),
+                          child: _sideColumn(),
+                        ),
+                      if (!narrow || _showSummary)
+                        SizedBox(
+                          width: (constraints.maxWidth * .24).clamp(190, 328),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            child: _statusColumn(),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            _bottomBar(),
+            _bottomBar(narrow),
           ],
         );
       },
@@ -276,7 +290,7 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
       onExpired: _submitOnTimeout,
       builder: (context, remaining, critical) => SideTopBar(
         title: '换备',
-        subtitle: '本地编辑卡组 · 提交后服务端校验',
+        subtitle: '调整出战卡组 · 提交后等待对手',
         accent: CyberSideTokens.cyan,
         gameLabel: room.matchGameLabel,
         myName: myName,
@@ -292,13 +306,17 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
   }
 
   /// 左栏：主卡组网格 + 额外卡组横排。
-  Widget _battleColumn(double k) {
+  Widget _battleColumn(bool compact) {
     final main = room.sidingMain!;
     final extra = room.sidingExtra!;
     final baselineMain = room.sidingBaseline?.main.length ?? main.length;
     final baselineExtra = room.sidingBaseline?.extra.length ?? extra.length;
     final mainShort = baselineMain - main.length;
     final mainFull = main.length == baselineMain;
+    final visible = [
+      for (var i = 0; i < main.length; i++)
+        if (_monsterFilter == null || main[i].isMonster == _monsterFilter) i,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,20 +331,26 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
         const SizedBox(height: 2),
         Expanded(
           child: SideZoneBox(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _filterRow(main),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Expanded(
                   child: SingleChildScrollView(
                     child: SideCardGrid(
-                      items: [for (final c in main) _name(c)],
+                      items: [for (final i in visible) _name(main[i])],
+                      codes: [for (final i in visible) main[i].code],
+                      cardWidth: compact ? 44 : 64,
+                      cardHeight: (compact ? 44 : 64) * 86 / 59,
                       kind: SideCardKind.main,
-                      selectedIndex: _selectedMainIndex,
+                      selectedIndex: _selectedZone == SidingZone.main
+                          ? visible.indexOf(_selectedMainIndex ?? -1)
+                          : null,
                       pendingCount: mainShort > 0 ? mainShort : 0,
-                      onTapIndex: (i) => _tapBattleCard(SidingZone.main, i),
+                      onTapIndex: (i) =>
+                          _tapBattleCard(SidingZone.main, visible[i]),
                     ),
                   ),
                 ),
@@ -342,9 +366,9 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
         ),
         const SizedBox(height: 2),
         SizedBox(
-          height: 40,
+          height: compact ? 72 : 96,
           child: SideZoneBox(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             child: Row(
               children: [
                 Expanded(
@@ -353,8 +377,12 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
                     child: SideCardGrid(
                       items: [for (final c in extra) _name(c)],
                       kind: SideCardKind.extra,
-                      cardWidth: CyberSideTokens.extraCardSize.width,
-                      cardHeight: CyberSideTokens.extraCardSize.height,
+                      codes: [for (final c in extra) c.code],
+                      selectedIndex: _selectedZone == SidingZone.extra
+                          ? _selectedMainIndex
+                          : null,
+                      cardWidth: compact ? 44 : 60,
+                      cardHeight: (compact ? 44 : 60) * 86 / 59,
                       gap: 4,
                       pendingCount: (baselineExtra - extra.length).clamp(
                         0,
@@ -364,12 +392,6 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                SideText(
-                  '额外卡组随 main 段一并提交',
-                  size: CyberSideTokens.fsSmall,
-                  color: CyberSideTokens.textDim,
-                ),
               ],
             ),
           ),
@@ -378,45 +400,30 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
     );
   }
 
-  /// 搜索框 + 怪兽/魔陷筛选。
-  ///
-  /// 设计稿有筛选功能，这里先只做**视觉占位**：点击不生效。换备的卡组
-  /// 规模只有 40+15+15，滚动找卡完全够用，实现筛选反而要维护一套
-  /// 「过滤后的下标 → 原下标」映射，容易在换卡时点错位置。
   Widget _filterRow(List<CardInfo> main) {
     final monsters = main.where((c) => c.isMonster).length;
-    final spells = main.length - monsters;
     return Row(
       children: [
-        Container(
-          width: 200,
-          height: 20,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: CyberSideTokens.barBg,
-            border: Border.all(color: CyberSideTokens.controlLine),
-            borderRadius: BorderRadius.circular(CyberSideTokens.radius),
+        for (final (value, label) in <(bool?, String)>[
+          (null, '全部'),
+          (true, '怪兽 $monsters'),
+          (false, '魔陷 ${main.length - monsters}'),
+        ])
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: SideFilterChip(
+                label: label,
+                width: 86,
+                active: value == _monsterFilter,
+                onTap: () => setState(() {
+                  _monsterFilter = value;
+                  _selectedMainIndex = null;
+                  _error = null;
+                }),
+              ),
+            ),
           ),
-          child: SideText(
-            '搜索卡名 / 类型 / 卡片编号',
-            size: CyberSideTokens.fsSmall,
-            color: CyberSideTokens.textFaint,
-          ),
-        ),
-        const SizedBox(width: 10),
-        SideFilterChip(label: '怪兽 $monsters', active: false),
-        const SizedBox(width: 8),
-        SideFilterChip(label: '魔陷 $spells', active: false),
-        const Spacer(),
-        Padding(
-          padding: const EdgeInsets.only(right: 2),
-          child: SideText(
-            '排序',
-            size: CyberSideTokens.fsSmall,
-            color: CyberSideTokens.textSecondary,
-          ),
-        ),
       ],
     );
   }
@@ -491,7 +498,8 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
               const SizedBox(height: 6),
               Container(height: 1, color: CyberSideTokens.rule),
               const SizedBox(height: 6),
-              Row(
+              Wrap(
+                spacing: 8,
                 children: [
                   SideText(
                     '主 ${main.length} · 副 ${side.length}',
@@ -499,7 +507,6 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
                     color: CyberSideTokens.textSecondary,
                     mono: true,
                   ),
-                  const Spacer(),
                   SideText(
                     _countsValid ? '张数守恒 ✓' : '张数待补',
                     size: CyberSideTokens.fsSmall,
@@ -510,16 +517,16 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
                 ],
               ),
               const SizedBox(height: 6),
-              Row(
+              Wrap(
+                spacing: 8,
                 children: [
                   SideText(
                     '基准 主 $baselineMain · 副 $baselineSide',
                     size: CyberSideTokens.fsMicro,
                     color: CyberSideTokens.textDim,
                   ),
-                  const Spacer(),
                   GestureDetector(
-                    onTap: widget.onReset,
+                    onTap: () => _reset(widget.onReset),
                     behavior: HitTestBehavior.opaque,
                     child: SideText(
                       '重置未提交',
@@ -551,7 +558,6 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
           ready: room.isOpponentReady,
           mine: false,
         ),
-        const Spacer(),
       ],
     );
   }
@@ -650,72 +656,63 @@ class _SideDeckEditorViewState extends State<SideDeckEditorView> {
   }
 
   /// 底栏：错误条 + 底注 + 提交/取消。
-  Widget _bottomBar() {
+  Widget _bottomBar(bool narrow) {
+    final hint = _error != null
+        ? _errorBar(_error!)
+        : SideText(
+            _selectedSideIndex != null
+                ? '再选一张主卡或额外卡完成互换'
+                : _selectedMainIndex != null
+                ? '再选一张副卡完成互换'
+                : '各选一张出战卡和副卡，立即互换',
+            size: 12,
+            color: CyberSideTokens.textSecondary,
+          );
+    final buttons = [
+      if (narrow)
+        SideButton(
+          label: _showSummary ? '副卡组' : '换牌清单',
+          onPressed: () => setState(() => _showSummary = !_showSummary),
+        ),
+      SideButton(
+        key: const ValueKey('side-decking-submit'),
+        label: '提交卡组',
+        filled: true,
+        loading: _submitting,
+        onPressed: _countsValid && !_submitting ? _submit : null,
+      ),
+      SideButton(
+        key: const ValueKey('side-decking-cancel'),
+        label: '取消编辑',
+        onPressed: _submitting ? null : () => _reset(widget.onCancel),
+      ),
+    ];
     return Container(
-      height: CyberSideTokens.bottomBarHeight,
-      padding: const EdgeInsets.symmetric(
-        horizontal: CyberSideTokens.pagePadding,
+      padding: EdgeInsets.symmetric(
+        horizontal: narrow ? 8 : CyberSideTokens.pagePadding,
+        vertical: 4,
       ),
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: CyberSideTokens.rule)),
       ),
       child: Row(
+        spacing: 8,
         children: [
-          if (_error != null)
-            Expanded(child: _errorBar(_error!))
-          else
-            const Expanded(
-              child: SideText(
-                '换备为客户端编辑，提交后由服务端整包校验；主 40 / 额 15 / 副 15，不符将被驳回。',
-                size: CyberSideTokens.fsBody,
-                color: CyberSideTokens.textDim,
-              ),
-            ),
-          const SizedBox(width: 16),
-          SideButton(
-            key: const ValueKey('side-decking-submit'),
-            label: '提交卡组',
-            filled: true,
-            loading: _submitting,
-            onPressed: _countsValid && !_submitting ? _submit : null,
-          ),
-          const SizedBox(width: 8),
-          SideButton(
-            key: const ValueKey('side-decking-cancel'),
-            label: '取消编辑',
-            onPressed: _submitting ? null : widget.onCancel,
-          ),
+          Expanded(child: hint),
+          ...buttons,
         ],
       ),
     );
   }
 
   Widget _errorBar(String message) {
-    return Container(
-      height: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: CyberSideTokens.dangerBg,
-        border: Border.all(color: CyberSideTokens.danger),
-        borderRadius: BorderRadius.circular(CyberSideTokens.radius),
-      ),
-      child: Row(
-        children: [
-          SideText(
-            '!',
-            size: 8,
-            color: CyberSideTokens.danger,
-            weight: FontWeight.w700,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: SideText(
-              message,
-              size: CyberSideTokens.fsSmall,
-              color: CyberSideTokens.danger,
-            ),
-          ),
-        ],
+    return Tooltip(
+      message: message,
+      child: Text(
+        message,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: CyberSideTokens.danger, fontSize: 12),
       ),
     );
   }

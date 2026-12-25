@@ -3,7 +3,7 @@ import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../theme/cyber_side_tokens.dart';
+import '../widgets/room_layout.dart';
 import '../widgets/duel_backdrop.dart';
 import 'widgets/side_deck_editor_view.dart';
 import 'widgets/side_waiting_view.dart';
@@ -29,16 +29,11 @@ class SideDeckingPage3D extends ConsumerWidget {
 
     return DuelRoomBackdrop(
       child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // 设计基准 844×390。整页按比例缩放文字，让手机横屏与桌面
-            // 窗口都能保持设计稿的疏密关系。
-            final k = (constraints.maxWidth / CyberSideTokens.designSize.width)
-                .clamp(0.7, 2.6);
-            return MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: TextScaler.linear(k)),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1600),
+            child: RoomReveal(
+              key: ValueKey(waiting),
               child: waiting
                   ? SideWaitingView(
                       room: room,
@@ -57,8 +52,8 @@ class SideDeckingPage3D extends ConsumerWidget {
                       onSubmit: () => _submit(notifier),
                       onCancel: notifier.resetSiding,
                     ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );

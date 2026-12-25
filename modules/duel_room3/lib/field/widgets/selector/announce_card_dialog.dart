@@ -128,61 +128,71 @@ class _AnnounceCardDialogState extends State<AnnounceCardDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 420,
-        constraints: const BoxConstraints(maxHeight: 480),
-        padding: const EdgeInsets.all(16),
-        decoration: HudTheme.glowPanel(radius: 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.hint ?? '宣言一个卡名',
-              textAlign: TextAlign.center,
-              style: HudTheme.title,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _restricted ? '从下方可宣言的卡片中选择。' : '输入卡名关键字检索后选择。',
-              textAlign: TextAlign.center,
-              style: HudTheme.caption,
-            ),
-            const SizedBox(height: 12),
-            if (!_restricted) ...[
-              TextField(
-                controller: _controller,
-                autofocus: true,
-                onChanged: _onQueryChanged,
-                style: HudTheme.body,
-                decoration: InputDecoration(
-                  hintText: '输入卡名检索…',
-                  hintStyle: HudTheme.caption,
-                  isDense: true,
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    color: HudTheme.textSecondary,
-                    size: 18,
-                  ),
-                  suffixIcon: _isSearching
-                      ? const Padding(
-                          padding: EdgeInsets.all(10),
-                          child: SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : null,
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final typing = !_restricted && keyboard > 0;
+    return Padding(
+      padding: EdgeInsets.only(bottom: typing ? keyboard : 0),
+      child: Center(
+        child: Container(
+          width: typing ? 580 : 420,
+          constraints: const BoxConstraints(maxHeight: 480),
+          padding: EdgeInsets.all(typing ? 4 : 16),
+          decoration: HudTheme.glowPanel(radius: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!typing) ...[
+                Text(
+                  widget.hint ?? '宣言一个卡名',
+                  textAlign: TextAlign.center,
+                  style: HudTheme.title,
                 ),
+                const SizedBox(height: 6),
+                Text(
+                  _restricted ? '从下方可宣言的卡片中选择。' : '输入卡名关键字检索后选择。',
+                  textAlign: TextAlign.center,
+                  style: HudTheme.caption,
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (!_restricted) ...[
+                TextField(
+                  controller: _controller,
+                  autofocus: true,
+                  onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                  onChanged: _onQueryChanged,
+                  style: HudTheme.body,
+                  decoration: InputDecoration(
+                    hintText: '输入卡名检索…',
+                    hintStyle: HudTheme.caption,
+                    isDense: true,
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: HudTheme.textSecondary,
+                      size: 18,
+                    ),
+                    suffixIcon: _isSearching
+                        ? const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+                SizedBox(height: typing ? 2 : 10),
+              ],
+              Flexible(
+                child: _restricted
+                    ? _buildDeclarableBody()
+                    : _buildSearchBody(),
               ),
-              const SizedBox(height: 10),
             ],
-            Flexible(
-              child: _restricted ? _buildDeclarableBody() : _buildSearchBody(),
-            ),
-          ],
+          ),
         ),
       ),
     );

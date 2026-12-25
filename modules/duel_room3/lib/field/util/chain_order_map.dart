@@ -3,7 +3,7 @@
 /// 为什么 room3 要单独再造一份：room1 的 `buildChainOrderMaps` 把序号直接
 /// 喂给 2D 卡槽组件，返回的 key 体系与组件层绑死；room3 的显示目标是 3D
 /// 场景里的槽位 key（`controller_zone_sequence`）、手牌扇形下标与区域堆
-/// label（`self_grave` / `opp_removed` …），和 room1 不共享组件，但共享
+/// label（`self_grave` / `opp_banish` …），和 room1 不共享组件，但共享
 /// 同一套「连锁链 → 显示目标」的语义：序号从 1 起、后入链覆盖先入链。
 /// 这里只保留这份纯函数骨架，让 3D 组件按自己已有的 key 查角标，而不是
 /// 各自把连锁链再遍历一遍——遍历逻辑一散开，「同一槽位多次入链显示哪个
@@ -103,7 +103,7 @@ Map<int, int> chainOrderByHandSequence(
 /// 区域堆 label → 连锁序号（1 起）。
 ///
 /// 墓地/除外/额外卡组/卡组在 3D 场地里是「整堆一个可点目标」，没有卡槽
-/// 下标可标，所以用 `<self|opp>_<grave|removed|extra|deck>` 这类 label
+/// 下标可标，所以用 `<self|opp>_<grave|banish|extra|deck>` 这类 label
 /// 作为 key（与 `Field3DLayout` 的槽位 label 同一套命名）。归属只看
 /// controller 是否等于 [myController]，因此镜像座位（myController=1）时
 /// 前缀会自动对调，调用方不需要再写一遍座位翻转。
@@ -133,7 +133,7 @@ Map<String, bool> chainNegatedByPileLabel(
     final String? label = switch (link.zone) {
       CARD_ZONE_DECK => '${side}_deck',
       CARD_ZONE_GRAVE => '${side}_grave',
-      CARD_ZONE_REMOVED => '${side}_removed',
+      CARD_ZONE_REMOVED => '${side}_banish',
       CARD_ZONE_EXTRA => '${side}_extra',
       _ => null,
     };
@@ -158,7 +158,7 @@ Map<String, int> chainOrderByPileLabel(
     final String? label = switch (link.zone) {
       CARD_ZONE_DECK => '${side}_deck',
       CARD_ZONE_GRAVE => '${side}_grave',
-      CARD_ZONE_REMOVED => '${side}_removed',
+      CARD_ZONE_REMOVED => '${side}_banish',
       CARD_ZONE_EXTRA => '${side}_extra',
       _ => null,
     };
@@ -218,7 +218,7 @@ Map<String, ChainFailure> chainFailureByPileLabel(
     final String? label = switch (link.zone) {
       CARD_ZONE_DECK => '${side}_deck',
       CARD_ZONE_GRAVE => '${side}_grave',
-      CARD_ZONE_REMOVED => '${side}_removed',
+      CARD_ZONE_REMOVED => '${side}_banish',
       CARD_ZONE_EXTRA => '${side}_extra',
       _ => null,
     };
@@ -226,4 +226,3 @@ Map<String, ChainFailure> chainFailureByPileLabel(
   }
   return map;
 }
-

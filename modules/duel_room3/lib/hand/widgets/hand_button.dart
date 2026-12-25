@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/astral_frame.dart';
 import '../../theme/duel_style.dart';
 import '../../theme/hud_theme.dart';
 
@@ -25,32 +26,36 @@ class HandButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = enabled ? duelCyan : duelSub;
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(2),
-        child: Container(
-          width: width,
-          height: height,
-          decoration: BoxDecoration(
-            color: const Color(0xFF09121C),
-            borderRadius: BorderRadius.circular(2),
-            border: Border.all(color: duelLine),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: color, size: height * 0.4),
-              SizedBox(height: height * 0.1),
-              Text(
-                label,
-                style: HudTheme.caption.copyWith(
-                  fontSize: 9,
-                  color: enabled ? duelTextColor : duelSub,
-                ),
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Opacity(
+        opacity: enabled ? 1 : .55,
+        child: AstralFrame(
+          color: color,
+          highlight: enabled,
+          cut: 12,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: enabled ? onTap : null,
+              hoverColor: color.withValues(alpha: .16),
+              splashColor: color.withValues(alpha: .3),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, color: color, size: height * 0.4),
+                  SizedBox(height: height * 0.1),
+                  Text(
+                    label,
+                    style: HudTheme.caption.copyWith(
+                      fontSize: 12,
+                      color: enabled ? duelTextColor : duelSub,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

@@ -1,3 +1,4 @@
+import 'package:duel_room3/field/components/card/astral_sleeve.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -753,7 +754,7 @@ class BoardVfxComponent extends Component3D {
       // 可见卡优先异步加载卡面：加载中显示 code 占位图，不用卡背兜底。
       return;
     }
-    CardTextureCache.instance.cardBack().then((texture) => apply(texture));
+    AstralSleeve.texture().then((texture) => apply(texture));
   }
 
   @override

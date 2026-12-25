@@ -1,3 +1,4 @@
+import 'package:duel_room3/field/components/card/astral_sleeve.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -5,7 +6,6 @@ import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 
-import 'package:biz/components/card_image3d.dart';
 import '../../util/tween_3d.dart';
 import '../../vfx/vfx_runtime.dart';
 
@@ -25,7 +25,7 @@ class PileEffects {
     if (visibleCards <= 0) return;
     final vfx = VfxRuntime.instance;
     if (!vfx.isConfigured) return;
-    final back = await CardTextureCache.instance.cardBack();
+    final back = await AstralSleeve.texture();
     final mats = <UnlitMaterial>[];
     final plates = <MeshComponent>[];
     final starts = <Vector3>[];

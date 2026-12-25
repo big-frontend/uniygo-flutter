@@ -8,8 +8,7 @@ import 'package:duelink/duelink.dart'
         POS_FACEUP_ATTACK,
         POS_FACEDOWN_ATTACK,
         POS_FACEUP_DEFENSE,
-        POS_FACEDOWN_DEFENSE,
-        POS_FACEDOWN;
+        POS_FACEDOWN_DEFENSE;
 
 /// 与 flame_3d `CameraComponent3D` 同构的投影：返回 NDC 坐标。
 ///
@@ -310,20 +309,23 @@ void main() {
       // 对称：i 与 4-i 绕中心互为镜像
       for (var i = 0; i < 2; i++) {
         expect(targets[i].x, closeTo(-targets[4 - i].x, 1e-6));
-        expect(targets[i].y, closeTo(targets[4 - i].y, 1e-6));
+        expect(targets[i].y, lessThan(targets[4 - i].y));
       }
       expect(targets[2].x, closeTo(0, 1e-6));
       // 手牌是**平铺**的，所以扇形的凸弧落在 Z 上：中心那张最"靠里"
-      // （z 更负），两侧递减，最外侧回到基准 z；Y 只有统一的抬高量。
+      // （z 更负），两侧递减，最外侧回到基准 z；Y 按叠牌次序微抬，避免共面闪烁。
       final base = Field3DLayout.handFanBase(self: true);
       expect(targets[2].z, lessThan(targets[1].z));
       expect(targets[1].z, lessThan(targets[0].z));
       expect(targets[0].z, closeTo(base.z, 1e-6));
-      expect(targets[2].y, closeTo(base.y, 1e-6));
-      // 横向间距 = 手牌自然卡心间距 72px / designPxPerUnit
+      expect(
+        targets[2].y,
+        closeTo(base.y + Field3DLayout.handStagger / 2, 1e-6),
+      );
+      // 横向间距 = 手牌自然卡心间距 87px × handUnit
       expect(
         targets[3].x - targets[2].x,
-        closeTo(72 / Field3DLayout.designPxPerUnit, 1e-6),
+        closeTo(87 * Field3DLayout.handUnit, 1e-6),
       );
     });
 
@@ -345,7 +347,11 @@ void main() {
       expect(theirs.z, lessThan(0));
       // 下标 0：我方在左（负 X），对方在右（正 X）。
       expect(mine.x, lessThan(0));
-      expect(theirs.x, closeTo(-mine.x, 1e-6));
+      expect(theirs.x, closeTo(2 * 58 * Field3DLayout.handUnit, 1e-6));
+      expect(
+        theirs.x,
+        closeTo(-Field3DLayout.handFanTarget(4, 5, self: false).x, 1e-6),
+      );
     });
 
     test('落点必须投影在画幅内（不能飞出上下边缘）', () {

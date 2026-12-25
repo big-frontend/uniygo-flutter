@@ -47,37 +47,18 @@ class CenterTimerComponent extends GroundPanelComponent {
   void paintComponent(ui.Canvas canvas, ui.Size size) {
     final w = size.width;
     final h = size.height;
-    // 己方回合青、对方回合品红（与名牌/导轨同一套阵营色）。
-    final accent = mine ? HudTheme.cyan : const ui.Color(0xFFFF2E88);
-    final rect = ui.Rect.fromLTWH(0, 0, w, h);
-
-    final rrect = ui.RRect.fromRectAndRadius(
-      rect,
-      const ui.Radius.circular(14),
-    );
-    canvas.drawRRect(
-      rrect,
-      ui.Paint()..color = const ui.Color(0xFF0A1424).withValues(alpha: 0.82),
-    );
-    canvas.drawRRect(
-      rrect.deflate(1.5),
-      ui.Paint()
-        ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = accent.withValues(alpha: 0.55),
-    );
-
+    final accent = mine ? HudTheme.cyan : HudTheme.danger;
     final painter =
         ui.ParagraphBuilder(
             ui.ParagraphStyle(
               textAlign: ui.TextAlign.center,
-              fontSize: 58,
+              fontSize: 46,
               fontWeight: ui.FontWeight.w700,
               fontFamily: 'monospace',
               maxLines: 1,
             ),
           )
-          ..pushStyle(ui.TextStyle(color: accent, letterSpacing: 3))
+          ..pushStyle(ui.TextStyle(color: accent, letterSpacing: 1))
           ..addText(label.isEmpty ? '--:--' : label);
     final paragraph = painter.build()
       ..layout(ui.ParagraphConstraints(width: w));

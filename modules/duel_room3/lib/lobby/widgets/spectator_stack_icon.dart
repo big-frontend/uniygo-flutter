@@ -25,7 +25,8 @@ class SpectatorStackIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final k = (MediaQuery.sizeOf(context).width / 844).clamp(0.85, 2.4);
+    final compact = MediaQuery.sizeOf(context).width < 560;
+    const k = 1.15;
     double s(double v) => v * k;
 
     final shown = count < 0 ? 0 : count;
@@ -68,34 +69,42 @@ class SpectatorStackIcon extends StatelessWidget {
       key: const ValueKey('waiting-spectators-entry'),
       onTap: onTap,
       borderRadius: BorderRadius.circular(s(13)),
-      child: Container(
-        width: s(120),
-        height: s(26),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0A121B),
-          borderRadius: BorderRadius.circular(s(13)),
-          border: Border.all(color: duelLine),
-        ),
-        child: Stack(
-          children: [
-            for (var i = 0; i < 3; i++)
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Container(
+          width: compact ? 85 : s(120),
+          height: s(26),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0A121B),
+            borderRadius: BorderRadius.circular(s(13)),
+            border: Border.all(color: duelLine),
+          ),
+          child: Stack(
+            children: [
+              for (var i = 0; i < (compact ? 1 : 3); i++)
+                Positioned(
+                  left: compact ? 8 : s(18 + i * 12),
+                  top: s(6),
+                  child: KeyedSubtree(
+                    key: ValueKey('spectator-avatar-$i'),
+                    child: person(i),
+                  ),
+                ),
               Positioned(
-                left: s(18 + i * 12),
-                top: s(6),
-                child: KeyedSubtree(
-                  key: ValueKey('spectator-avatar-' + i.toString()),
-                  child: person(i),
+                left: compact ? 26 : s(62),
+                right: 6,
+                top: 2,
+                bottom: 2,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '观战 $shown',
+                    style: TextStyle(fontSize: 12, color: duelMuted),
+                  ),
                 ),
               ),
-            Positioned(
-              left: s(62),
-              top: s(4),
-              child: Text(
-                '观战 ' + shown.toString(),
-                style: TextStyle(fontSize: s(9), color: duelMuted),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

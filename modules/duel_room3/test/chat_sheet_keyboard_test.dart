@@ -6,12 +6,12 @@ void main() {
   const design = Size(1280, 800);
   final panel = find.byKey(const ValueKey('chat-sheet-panel'));
 
-  Widget subject({double keyboard = 0}) {
+  Widget subject({double keyboard = 0, Size size = design}) {
     return MaterialApp(
       home: Builder(
         builder: (context) => MediaQuery(
           data: MediaQueryData(
-            size: design,
+            size: size,
             viewInsets: EdgeInsets.only(bottom: keyboard),
           ),
           // 弹层在真实调用里由 ModalBottomSheet 贴底摆放，这里用 same 的
@@ -28,6 +28,20 @@ void main() {
       ),
     );
   }
+
+  testWidgets('矮横屏键盘只留 100 高时仍能输入和发送', (tester) async {
+    const size = Size(640, 320);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(subject(keyboard: 220, size: size));
+    await tester.enterText(find.byType(TextField), '收到');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pump();
+    expect(find.text('收到'), findsNothing);
+    expect(tester.getRect(panel).bottom, lessThanOrEqualTo(100));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('无键盘：聊天抽屉 360 高并贴底', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);

@@ -302,13 +302,10 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('tunnel 显示 LINK 与传输读数', (tester) async {
+    testWidgets('tunnel 显示 LINK 与连接提示', (tester) async {
       await pumpPhase(tester, DuelIntroPhase.tunnel, 1);
       expect(find.text('LINK'), findsWidgets);
-      expect(
-        find.text('ARENA STREAM  1024 KB/s   //   ZONE 07'),
-        findsOneWidget,
-      );
+      expect(find.text('ARENA STREAM  //  CONNECTING'), findsOneWidget);
     });
 
     testWidgets('field 显示 DUEL FIELD 与 SEAT 标识', (tester) async {

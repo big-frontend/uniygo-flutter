@@ -1,3 +1,4 @@
+import 'package:duel_room3/field/components/card/astral_sleeve.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -182,6 +183,7 @@ class CardComponent extends Component3D {
 
   /// 右下角数量（超量素材数）；null = 不显示。牌堆张数由 PileComponent 自己画。
   int? _count;
+  int? _level;
   int? _attack;
   int? _defense;
   bool _statsVisibleBase = false;
@@ -256,8 +258,18 @@ class CardComponent extends Component3D {
 
   double get opacity => _opacity;
 
+  bool _dimmed = false;
+  set dimmed(bool value) {
+    if (_dimmed == value) return;
+    _dimmed = value;
+    _applyOpacity();
+  }
+
   void _applyOpacity() {
     _faceImage.opacity = _opacity;
+    _faceImage.material.albedoColor =
+        (_dimmed ? const ui.Color(0xFF454B59) : const ui.Color(0xFFFFFFFF))
+            .withValues(alpha: _opacity);
     _cardBack.opacity = _opacity;
     _applyFrameColor();
     _chainBadge.opacity = _opacity;
@@ -297,17 +309,20 @@ class CardComponent extends Component3D {
   void setStats({
     required bool visible,
     required bool defense,
+    int? level,
     int? attack,
     int? defenseValue,
   }) {
     if (_statsVisibleBase == visible &&
         _statsAreDefense == defense &&
+        _level == level &&
         _attack == attack &&
         _defense == defenseValue) {
       return;
     }
     _statsVisibleBase = visible;
     _statsAreDefense = defense;
+    _level = level;
     _attack = attack;
     _defense = defenseValue;
     _applyStats();
@@ -333,6 +348,7 @@ class CardComponent extends Component3D {
     }
     _statsBadge.show(
       () => CardBadge.stats(
+        level: _level,
         attack: _attack,
         defense: _defense,
         defensePosition: _statsAreDefense,
@@ -562,7 +578,7 @@ class CardComponent extends Component3D {
     if (_hasOverlayTexture) return;
     // 不判 isLoaded：cardBack() 命中缓存时是同步回调，而本方法在 onLoad
     // 里就会调，判了会让素材薄片永远停在占位色。
-    CardTextureCache.instance.cardBack().then((texture) {
+    AstralSleeve.texture().then((texture) {
       _hasOverlayTexture = true;
       _overlayMaterial.albedoTexture = texture;
     });
@@ -653,6 +669,11 @@ class CardComponent extends Component3D {
 
   @override
   void update(double dt) {
+    if (_dimmed) {
+      _faceImage.material.albedoColor = const ui.Color(
+        0xFF454B59,
+      ).withValues(alpha: _opacity);
+    }
     super.update(dt);
     _advanceFlip(dt);
     _advanceChainPop(dt);

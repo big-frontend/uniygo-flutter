@@ -9,15 +9,19 @@ import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/replay/duel_recording.dart';
 import 'package:biz/replay/duel_recording_store.dart';
 import 'package:biz/route.dart';
+import 'package:biz/widgets/card_image.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/hud_theme.dart';
+import '../widgets/astral_frame.dart';
+import '../widgets/duel_backdrop.dart';
+import '../widgets/room_layout.dart';
 import '../util/duel_room_exit.dart';
 
-/// 844×434 横屏设计坐标；整个画布按可用空间等比缩放。
+/// 两栏或三栏战报，操作始终停靠底部。
 class DuelEndPage extends ConsumerStatefulWidget {
   const DuelEndPage({super.key, this.onEnterSideDecking});
   final VoidCallback? onEnterSideDecking;
@@ -62,7 +66,10 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
     final lp = ref.watch(duelLpProvider);
     final logs = ref.watch(duelLogProvider.select((s) => s.logs));
     final result = hud.duelResult;
-    if (result == null || identical(_dismissed, result)) {
+    if (result == null) {
+      return const DuelRoomBackdrop(child: Center(child: Text('正在获取本局结果…')));
+    }
+    if (identical(_dismissed, result)) {
       return const ColoredBox(color: HudTheme.bgDeep);
     }
     final room = ref.watch(duelRoomProvider);
@@ -79,7 +86,7 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
     final reason = result['reason'] as int?;
     final accent = isDraw
         ? HudTheme.textSecondary
-        : (didWin ? HudTheme.gold : HudTheme.cyan);
+        : (didWin ? HudTheme.gold : HudTheme.danger);
     final title = isDraw ? '平局' : (isDuelist ? (didWin ? '胜利' : '失败') : '决斗结束');
     final subtitle = isDraw
         ? '双方战平'
@@ -97,81 +104,108 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
     );
     final isSideDecking = room.stage is RoomSideDecking;
 
-    return ColoredBox(
-      color: HudTheme.bgDeep,
-      child: SizedBox.expand(
-        child: FittedBox(
-          fit: BoxFit.fill,
-          child: SizedBox(
-            key: const Key('duel-end-design-canvas'),
-            width: 844,
-            height: 434,
-            child: ColoredBox(
-              color: const Color(0xFF05070F),
-              child: Column(
-                children: [
-                  _TopBar(
-                    room: room,
-                    turnCount: hud.turnCount,
-                    opponentName: opponentName,
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            width: 270,
-                            child: _OutcomePanel(
-                              title: title,
-                              subtitle: subtitle,
-                              accent: accent,
-                              reason: reason,
-                              selfName: selfName,
-                              opponentName: opponentName,
-                              selfLp: selfLp,
-                              opponentLp: opponentLp,
-                              didWin: didWin,
-                              room: room,
-                              startLp: lp.startLp,
-                            ),
+    return DuelRoomBackdrop(
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final layout = RoomLayout.of(box);
+            final threeColumns = box.maxWidth >= 920;
+            final stats = _StatsPanel(
+              turnCount: hud.turnCount,
+              startLp: lp.startLp,
+              room: room,
+              selfLp: selfLp,
+              onYdk: () => _unavailable(' YDK 导出'),
+            );
+            Widget section(Widget child, int flex) => Expanded(
+              flex: flex,
+              child: AstralFrame(
+                color: child is _OutcomePanel ? accent : HudTheme.panelBorder,
+                cut: 16,
+                child: SingleChildScrollView(
+                  primary: false,
+                  padding: EdgeInsets.all(layout.dense ? 12 : 22),
+                  child: child,
+                ),
+              ),
+            );
+
+            final sections = <Widget>[
+              section(
+                _OutcomePanel(
+                  title: title,
+                  subtitle: subtitle,
+                  accent: accent,
+                  reason: reason,
+                  selfName: selfName,
+                  opponentName: opponentName,
+                  selfLp: selfLp,
+                  opponentLp: opponentLp,
+                  room: room,
+                  startLp: lp.startLp,
+                ),
+                10,
+              ),
+              section(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _HistoryPanel(history: history),
+                    if (!threeColumns) ...[const Divider(height: 24), stats],
+                  ],
+                ),
+                12,
+              ),
+              if (threeColumns) section(stats, 9),
+            ];
+            return Column(
+              key: const Key('duel-end-design-canvas'),
+              children: [
+                _TopBar(
+                  room: room,
+                  turnCount: hud.turnCount,
+                  opponentName: opponentName,
+                ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: 1500,
+                        maxHeight:
+                            threeColumns &&
+                                history.events.isEmpty &&
+                                room.submittedDeck == null
+                            ? 380
+                            : 500,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(layout.gap),
+                        child: RoomReveal(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: layout.gap,
+                            children: sections,
                           ),
-                          const SizedBox(width: 30),
-                          SizedBox(
-                            width: 270,
-                            child: _HistoryPanel(history: history),
-                          ),
-                          const SizedBox(width: 30),
-                          Expanded(
-                            child: _StatsPanel(
-                              turnCount: hud.turnCount,
-                              startLp: lp.startLp,
-                              room: room,
-                              selfLp: selfLp,
-                              onYdk: () => _unavailable(' YDK 导出'),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                  _BottomBar(
-                    isSideDecking: isSideDecking,
-                    onReplay: () => unawaited(_openReplay()),
-                    onRematch: isSideDecking
-                        ? () {
-                            setState(() => _dismissed = result);
-                            widget.onEnterSideDecking?.call();
-                          }
-                        : () => _unavailable('再战'),
-                    onLeave: () =>
-                        unawaited(leaveRoomAfterNotJoined(context, ref)),
-                  ),
-                ],
-              ),
-            ),
-          ),
+                ),
+                _BottomBar(
+                  isSideDecking: isSideDecking,
+                  onReplay: () => unawaited(_openReplay()),
+                  onRematch: isSideDecking
+                      ? () {
+                          setState(() => _dismissed = result);
+                          widget.onEnterSideDecking?.call();
+                        }
+                      : () => _unavailable('再战'),
+                  onLeave: () =>
+                      unawaited(leaveRoomAfterNotJoined(context, ref)),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -200,42 +234,47 @@ class _TopBar extends StatelessWidget {
     height: 49,
     padding: const EdgeInsets.symmetric(horizontal: 16),
     decoration: const BoxDecoration(
-      color: Color(0xFF070D16),
+      color: Color(0xE70B1425),
       border: Border(bottom: BorderSide(color: Color(0xFF16263A))),
     ),
-    child: Row(
-      children: [
-        _Tag(text: 'RESULT'),
-        const SizedBox(width: 12),
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(_mode, style: _style(11, const Color(0xFFEAF2FF))),
-            Text(
-              '房间 #${room.roomId ?? '--'} · ${room.roomOptions?.mode == RoomMode.match ? 'BO3' : 'BO1'}',
-              style: _style(8, const Color(0xFF6F7A8C)),
+    child: LayoutBuilder(
+      builder: (context, box) => Row(
+        spacing: 12,
+        children: [
+          if (box.maxWidth >= 440) _Tag(text: 'RESULT'),
+          Expanded(
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              fit: BoxFit.scaleDown,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_mode, style: _style(11, const Color(0xFFEAF2FF))),
+                  Text(
+                    '房间 #${room.roomId ?? '--'} · ${room.roomOptions?.mode == RoomMode.match ? 'BO3' : 'BO1'}',
+                    style: _style(8, const Color(0xFF8C9EB6)),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-        const Spacer(),
-        Text('用时 --:--', style: _style(9, const Color(0xFF8A93A7))),
-        const SizedBox(width: 20),
-        Text(
-          'TURN ${turnCount.toString().padLeft(2, '0')}',
-          style: _style(9, const Color(0xFF8A93A7)),
-        ),
-        const SizedBox(width: 34),
-        SizedBox(
-          width: 128,
-          child: Text(
-            '对手 $opponentName',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _style(9, const Color(0xFF8A93A7)),
           ),
-        ),
-      ],
+          Text(
+            'TURN ${turnCount.toString().padLeft(2, '0')}',
+            style: _style(10, HudTheme.gold),
+          ),
+          if (box.maxWidth >= 520)
+            SizedBox(
+              width: 128,
+              child: Text(
+                opponentName,
+                textAlign: TextAlign.end,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _style(9, const Color(0xFFB2C1D8)),
+              ),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -250,7 +289,7 @@ class _OutcomePanel extends StatelessWidget {
     required this.opponentName,
     required this.selfLp,
     required this.opponentLp,
-    required this.didWin,
+
     required this.room,
     required this.startLp,
   });
@@ -258,17 +297,20 @@ class _OutcomePanel extends StatelessWidget {
   final Color accent;
   final int? reason;
   final int selfLp, opponentLp, startLp;
-  final bool didWin;
+
   final DuelRoomState room;
 
   @override
   Widget build(BuildContext context) {
     final deck = room.submittedDeck;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _label('OUTCOME'),
-        const SizedBox(height: 3),
+        DuelCrest(
+          color: accent,
+          size: MediaQuery.sizeOf(context).height < 500 ? 44 : 76,
+        ),
+        const SizedBox(height: 8),
         Text(
           title,
           style: _style(
@@ -284,56 +326,36 @@ class _OutcomePanel extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           '结束原因 · ${reason == null ? '未知' : _reasonText(reason!)}',
-          style: _style(8, const Color(0xFF727D90)),
+          style: _style(8, const Color(0xFFAFBDD4)),
         ),
         const SizedBox(height: 16),
         _LpLine(
           label: selfName,
           lp: selfLp,
           startLp: startLp,
-          color: didWin ? accent : const Color(0xFFCED7E6),
-          player: 0,
+          color: HudTheme.cyan,
         ),
         const SizedBox(height: 10),
         _LpLine(
           label: opponentName,
           lp: opponentLp,
           startLp: startLp,
-          color: didWin ? const Color(0xFF788499) : accent,
-          player: 1,
+          color: const Color(0xFFE54B68),
         ),
-        const SizedBox(height: 22),
-        _label('出战卡组'),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                room.selectedDeckName ?? '未记录卡组名称',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _style(
-                  11,
-                  const Color(0xFFDCE7F7),
-                  weight: FontWeight.w600,
-                ),
-              ),
-            ),
+        if (deck != null || room.selectedDeckName != null) ...[
+          const Divider(height: 28),
+          Text(
+            room.selectedDeckName ?? '出战卡组',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _style(11, const Color(0xFFDCE7F7), weight: FontWeight.w600),
+          ),
+          if (deck != null)
             Text(
-              deck == null
-                  ? '--/--/--'
-                  : '${deck.main.length}/${deck.extra.length}/${deck.side.length}',
-              style: _style(9, HudTheme.gold, weight: FontWeight.w700),
+              '主卡 ${deck.main.length}  ·  额外 ${deck.extra.length}  ·  副卡 ${deck.side.length}',
+              style: _style(9, HudTheme.gold),
             ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          deck == null
-              ? 'MAIN -- · EXTRA -- · SIDE --'
-              : 'MAIN ${deck.main.length} · EXTRA ${deck.extra.length} · SIDE ${deck.side.length}',
-          style: _style(8, const Color(0xFF707C90)),
-        ),
+        ],
       ],
     );
   }
@@ -345,10 +367,9 @@ class _LpLine extends StatelessWidget {
     required this.lp,
     required this.startLp,
     required this.color,
-    required this.player,
   });
   final String label;
-  final int lp, startLp, player;
+  final int lp, startLp;
   final Color color;
 
   @override
@@ -358,7 +379,8 @@ class _LpLine extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              '$label  玩家 $player',
+              label,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: _style(9, const Color(0xFFBDC8D8)),
             ),
@@ -389,12 +411,12 @@ class _HistoryPanel extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        'LP 曲线 · 每回合边界采样（台阶形）',
+        'LP 变化',
         style: _style(9, const Color(0xFFD8E0EC), weight: FontWeight.w600),
       ),
       const SizedBox(height: 5),
       SizedBox(
-        height: 174,
+        height: (MediaQuery.sizeOf(context).height * .23).clamp(104.0, 248.0),
         width: double.infinity,
         child: CustomPaint(
           key: const Key('lp-step-chart'),
@@ -459,17 +481,17 @@ class _StatsPanel extends StatelessWidget {
         Row(
           children: [
             _Stat('TURNS', turnCount.toString().padLeft(2, '0')),
-            const SizedBox(width: 35),
-            const _Stat('TIME', '--:--'),
+            const SizedBox(width: 12),
+            _Stat('LP', '$selfLp'),
           ],
         ),
         const SizedBox(height: 15),
         Row(
           children: [
-            _Stat('TAKEN', '${math.max(0, startLp - selfLp)}', gold: true),
-            const SizedBox(width: 35),
+            _Stat('LP 减少', '${math.max(0, startLp - selfLp)}', gold: true),
+            const SizedBox(width: 12),
             _Stat(
-              'SEEN',
+              '主 / 额外',
               deck == null
                   ? '-- / --'
                   : '${deck.main.length} / ${deck.extra.length}',
@@ -485,37 +507,41 @@ class _StatsPanel extends StatelessWidget {
                 style: _style(9, const Color(0xFFB7C2D2)),
               ),
             ),
-            GestureDetector(
-              onTap: onYdk,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Text('导出 YDK', style: _style(8, HudTheme.cyan)),
+            TextButton(
+              onPressed: deck == null ? null : onYdk,
+              child: Text(
+                '导出 YDK',
+                style: _style(
+                  9,
+                  deck == null ? HudTheme.textSecondary : HudTheme.cyan,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 4),
-        Row(
-          children: List.generate(
-            5,
-            (i) => Expanded(
-              child: Container(
-                height: 42,
-                margin: EdgeInsets.only(right: i == 4 ? 0 : 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF11283A),
-                  border: Border.all(color: const Color(0xFF203D53)),
+        if (deck != null && deck.main.isNotEmpty)
+          Row(
+            spacing: 6,
+            children: [
+              for (final card in deck.main.take(5))
+                Expanded(
+                  child: AspectRatio(
+                    aspectRatio: 59 / 86,
+                    child: CardImage(code: card, fit: BoxFit.cover),
+                  ),
                 ),
-              ),
-            ),
+            ],
           ),
-        ),
         const SizedBox(height: 10),
         Text(
           deck == null
               ? '卡表快照不可用'
               : '卡表快照 · ${deck.main.length} / ${deck.extra.length} / ${deck.side.length}',
-          style: _style(8, const Color(0xFF3DDFA8)),
+          style: _style(
+            8,
+            deck == null ? HudTheme.textSecondary : HudTheme.heal,
+          ),
         ),
         const SizedBox(height: 9),
         const Divider(height: 1, color: Color(0xFF253649)),
@@ -570,33 +596,30 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 36,
+    height: 56,
     padding: const EdgeInsets.fromLTRB(16, 5, 16, 4),
     decoration: const BoxDecoration(
       border: Border(top: BorderSide(color: Color(0xFF26384B))),
       color: Color(0xFF060B13),
     ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            '复盘仅存本机内存：断线重连或换设备即丢失；导出 YDK 只含卡组，不含对局记录。',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _style(8, const Color(0xFF59667A)),
+    child: LayoutBuilder(
+      builder: (context, box) => Row(
+        spacing: 8,
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(child: _FooterButton('看回放', onReplay, 96)),
+          Flexible(
+            flex: 2,
+            child: _FooterButton(
+              isSideDecking ? '进入换备阶段' : '再战一局',
+              onRematch,
+              142,
+              primary: true,
+            ),
           ),
-        ),
-        _FooterButton('看回放', onReplay, 82),
-        const SizedBox(width: 8),
-        _FooterButton(
-          isSideDecking ? '进入换备阶段' : '再战一局',
-          onRematch,
-          isSideDecking ? 112 : 92,
-          primary: true,
-        ),
-        const SizedBox(width: 8),
-        _FooterButton('返回大厅', onLeave, 88),
-      ],
+          Flexible(child: _FooterButton('返回大厅', onLeave, 96)),
+        ],
+      ),
     ),
   );
 }
@@ -615,21 +638,25 @@ class _FooterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: width,
-    height: 26,
+    height: 44,
     child: Material(
-      color: primary ? HudTheme.cyan : Colors.transparent,
-      shape: const RoundedRectangleBorder(
+      color: primary ? HudTheme.gold : Colors.transparent,
+      shape: const BeveledRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
         side: BorderSide(color: Color(0xFF35506B)),
       ),
       child: InkWell(
         onTap: onTap,
         child: Center(
-          child: Text(
-            label,
-            style: _style(
-              9,
-              primary ? const Color(0xFF001018) : const Color(0xFF9BA7B9),
-              weight: FontWeight.w600,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: _style(
+                11,
+                primary ? const Color(0xFF001018) : const Color(0xFF9BA7B9),
+                weight: FontWeight.w600,
+              ),
             ),
           ),
         ),
@@ -740,7 +767,7 @@ class _LpChartPainter extends CustomPainter {
       ..color = const Color(0xFF172B3E)
       ..strokeWidth = 1;
     for (var i = 0; i < 3; i++) {
-      final y = 35.0 + i * 57;
+      final y = 12 + (size.height - 30) * (i + 1) / 4;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
     final maxTurn = math.max(1, history.turns.fold<int>(1, math.max));
@@ -764,11 +791,29 @@ class _LpChartPainter extends CustomPainter {
       path.lineTo(x(i), y(values[i - 1]));
       path.lineTo(x(i), y(values[i]));
     }
+    final area = Path.from(path)
+      ..lineTo(x(values.length - 1), size.height - 12)
+      ..lineTo(x(0), size.height - 12)
+      ..close();
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: .18), color.withValues(alpha: 0)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawCircle(
+      Offset(x(values.length - 1), y(values.last)),
+      3,
+      Paint()..color = color,
+    );
     canvas.drawPath(
       path,
       Paint()
         ..color = color
-        ..strokeWidth = 1
+        ..strokeWidth = 2
         ..style = PaintingStyle.stroke,
     );
   }
@@ -797,7 +842,7 @@ TextStyle _style(
   double spacing = 0,
 }) => TextStyle(
   color: color,
-  fontSize: size,
+  fontSize: size < 12 ? size + 3 : size,
   fontWeight: weight,
   fontFamily: family,
   height: height,

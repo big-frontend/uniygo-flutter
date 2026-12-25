@@ -1,34 +1,28 @@
 import 'package:flutter/material.dart';
 
-/// 换备界面设计 token（Ardot「08 对战-换备」744179416852082 / node 531:1）。
-///
-/// 与 [CyberIntroTokens] 的关系：两者同源（都是赛博暗底 + 亮青强调），
-/// 但载入页只用「青 / 品红 / 酸绿」三色，换备界面多出一整套**区域语义色**
-/// ——主卡组青、额外卡组紫、副卡组青绿、待补空位橄榄、错误条品红底。
-/// 混进 `CyberIntroTokens` 会让载入页读到一个它永远不用的色板，故单开一份。
-///
-/// ⚠️ 数值全部是设计稿原值，改色请回设计稿核对，不要凭观感调。
-/// 尺寸一律按 844×390 设计基准书写，界面消费时乘缩放系数 k。
+import 'cyber_palette.dart';
+
+/// 房间主题色与本页的尺寸、字阶。
 abstract final class CyberSideTokens {
   // ── 底板 ──
   /// 顶条 / 搜索框 / 就绪行底（比页面底亮一档）。
-  static const Color barBg = Color(0xFF070D16);
+  static const Color barBg = Color(0xef0b1529);
 
   /// 分区容器底（主卡组区 / 副卡组区 / 清单区 / 交换台）。
-  static const Color zoneBg = Color(0xFF05090F);
+  static const Color zoneBg = Color(0xec0c1529);
 
   /// 分区容器描边。
-  static const Color zoneLine = Color(0xFF19293C);
+  static const Color zoneLine = CyberPalette.panelBorder;
 
   /// 分隔线 / 进度槽。
   static const Color rule = Color(0xFF16263A);
 
   /// 输入框 / 次级按钮描边。
-  static const Color controlLine = Color(0xFF2A4763);
+  static const Color controlLine = CyberPalette.panelBorder;
 
   // ── 强调 ──
   /// 主强调青：主卡组、我方、当前筛选。
-  static const Color cyan = Color(0xFF37E2FF);
+  static const Color cyan = CyberPalette.cyan;
 
   /// 筛选选中底（青的低透明度实色，设计稿直接给了实色）。
   static const Color cyanChipBg = Color(0xFF163342);
@@ -46,17 +40,17 @@ abstract final class CyberSideTokens {
   /// 就绪 / 换入 / 通过（青绿）。
   static const Color heal = Color(0xFF5FD38A);
 
-  /// 换出 / 错误 / 超时（品红）。
-  static const Color danger = Color(0xFFFF2E88);
+  /// 换出 / 错误 / 超时（绯红）。
+  static const Color danger = CyberPalette.magenta;
 
   /// 错误条底。
   static const Color dangerBg = Color(0xFF25070F);
 
-  /// 倒计时 / 张数读数（酸绿）。
-  static const Color acid = Color(0xFFD7FF3E);
+  /// 倒计时 / 张数读数（金色）。
+  static const Color acid = CyberPalette.gold;
 
   /// 待补空位描边（橄榄绿，弱于强调色，只在缺卡时出现）。
-  static const Color pendingLine = Color(0xFF668026);
+  static const Color pendingLine = Color(0xffc59250);
 
   /// 选中卡描边同 [danger]，底为紫红混合。
   static const Color cardSelectedBg = Color(0xFF5C3268);
@@ -69,10 +63,10 @@ abstract final class CyberSideTokens {
   static const Color textLabel = Color(0xFF8A93A8);
 
   /// 副标 / 卡类 / 说明。
-  static const Color textSecondary = Color(0xFF6F7A8C);
+  static const Color textSecondary = CyberPalette.textSecondary;
 
   /// 底注 / 时限值（最暗的可读档）。
-  static const Color textDim = Color(0xFF5A6A7E);
+  static const Color textDim = Color(0xff90a4bf);
 
   /// 搜索占位（几乎不可读，仅作提示）。
   static const Color textFaint = Color(0xFF3F4F65);
@@ -91,19 +85,19 @@ abstract final class CyberSideTokens {
   static const double fsTimer = 13;
 
   /// 按钮文案。
-  static const double fsButton = 8.5;
+  static const double fsButton = 11;
 
   /// 分区标题 / 张数读数。
-  static const double fsLabel = 7.5;
+  static const double fsLabel = 10;
 
   /// 正文（副卡卡名、清单行）。
-  static const double fsBody = 7;
+  static const double fsBody = 12;
 
   /// 次级正文（卡类、筛选 chip、换牌清单）。
-  static const double fsSmall = 6.5;
+  static const double fsSmall = 10;
 
   /// 角标（卡面 ×N、待补、就绪态）。
-  static const double fsMicro = 6;
+  static const double fsMicro = 9;
 
   // ── 版式（设计稿 844×390 基准）──
   /// 设计基准尺寸，界面按 min(w/844, h/390) 求缩放系数。

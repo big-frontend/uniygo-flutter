@@ -1,3 +1,4 @@
+import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/cyber_side_tokens.dart';
@@ -21,11 +22,7 @@ enum SideCardKind {
   pending,
 }
 
-/// 换备卡面。
-///
-/// 三种尺寸复用同一个组件：主卡组网格 30×30、额外卡组 28×24、
-/// 副卡组缩略 28×38。设计稿卡面内不画卡图，只画色块 + 右下角的
-/// `×N` 张数角标——换备是数字操作，认卡牌靠名字不靠图案。
+/// 卡图加载期间保留名字，选中和缺卡状态不依赖卡图。
 class SideCard extends StatelessWidget {
   const SideCard({
     super.key,
@@ -35,6 +32,7 @@ class SideCard extends StatelessWidget {
     this.count,
     this.badge,
     this.label,
+    this.code,
     this.onTap,
     this.selected = false,
   });
@@ -49,7 +47,7 @@ class SideCard extends StatelessWidget {
   /// 中央角标（「选中」/「待补」），null 不显示。
   final String? badge;
 
-  /// 卡名（副卡组列表用；卡面网格不显示）。
+  final int? code;
   final String? label;
 
   final VoidCallback? onTap;
@@ -83,51 +81,85 @@ class SideCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = _colors;
-    final card = Container(
+    final card = AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
       width: width,
       height: height,
       decoration: BoxDecoration(
         color: c.fill,
         borderRadius: BorderRadius.circular(CyberSideTokens.radius),
-        border: Border.all(
-          color: c.line,
-          width: selected && kind != SideCardKind.selected ? 1.5 : 1,
-        ),
+        border: Border.all(color: c.line, width: selected ? 2 : 1),
       ),
       child: Stack(
         children: [
+          if (code != null)
+            Positioned.fill(
+              child: CardImage(
+                code: code!,
+                width: width,
+                height: height,
+                showCodeFallback: false,
+              ),
+            ),
+          if (label != null)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                width: double.infinity,
+                color: Colors.black87,
+                child: Text(
+                  label!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 10, color: Colors.white),
+                ),
+              ),
+            ),
           if (badge != null)
             Center(
-              child: SideText(
-                badge!,
-                size: CyberSideTokens.fsMicro,
-                color: kind == SideCardKind.pending
-                    ? CyberSideTokens.acid
-                    : CyberSideTokens.danger,
+              child: ColoredBox(
+                color: Colors.black87,
+                child: SideText(
+                  badge!,
+                  size: 11,
+                  color: kind == SideCardKind.pending
+                      ? CyberSideTokens.acid
+                      : CyberSideTokens.danger,
+                ),
               ),
             ),
           if (count != null)
             Positioned(
               right: 2,
-              bottom: 1,
-              child: SideText(
-                count!,
-                size: CyberSideTokens.fsSmall,
-                color: CyberSideTokens.acid,
-                weight: FontWeight.w700,
-                mono: true,
+              top: 1,
+              child: ColoredBox(
+                color: Colors.black87,
+                child: SideText(
+                  count!,
+                  size: 11,
+                  color: CyberSideTokens.acid,
+                  weight: FontWeight.w700,
+                  mono: true,
+                ),
               ),
             ),
         ],
       ),
     );
     if (onTap == null) return card;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: card,
+    return Tooltip(
+      message: label ?? badge ?? '',
+      child: Stack(
+        children: [
+          card,
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(onTap: onTap, hoverColor: Colors.white24),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -146,6 +178,7 @@ class SideCardGrid extends StatelessWidget {
   const SideCardGrid({
     super.key,
     required this.items,
+    this.codes,
     required this.kind,
     this.cardWidth = CyberSideTokens.gridCardSize,
     this.cardHeight = CyberSideTokens.gridCardSize,
@@ -158,6 +191,7 @@ class SideCardGrid extends StatelessWidget {
 
   /// 逐张卡的名字（同名卡会出现多次）。
   final List<String> items;
+  final List<int>? codes;
 
   final SideCardKind kind;
   final double cardWidth;
@@ -205,6 +239,9 @@ class SideCardGrid extends StatelessWidget {
       children: [
         for (final g in groups)
           SideCard(
+            code: codes?[g.start],
+            label: g.name,
+            selected: _isSelected(g),
             kind: _isSelected(g) ? SideCardKind.selected : kind,
             width: cardWidth,
             height: cardHeight,

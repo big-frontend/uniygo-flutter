@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../theme/cyber_palette.dart';
+import '../../widgets/astral_frame.dart';
 import '../../theme/hud_theme.dart';
 
 /// 先后攻提示：居中短暂展示一次，自带淡入 → 停留 → 淡出 → onDismiss 生命周期。
@@ -82,23 +82,11 @@ class _TurnOrderHintState extends State<TurnOrderHint> {
       opacity: _opacity,
       duration: _fadeDuration,
       curve: Curves.easeOutCubic,
-      child: Container(
+      child: AstralFrame(
+        color: accent,
+        highlight: true,
+        cut: 14 * s,
         padding: EdgeInsets.symmetric(horizontal: 32 * s, vertical: 20 * s),
-        decoration: BoxDecoration(
-          color: CyberPalette.voidBlack.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(16 * s),
-          border: Border.all(
-            color: accent.withValues(alpha: 0.85),
-            width: (1.5 * s).clamp(0.6, 1.5),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: 0.28),
-              blurRadius: 24 * s,
-              spreadRadius: 2 * s,
-            ),
-          ],
-        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

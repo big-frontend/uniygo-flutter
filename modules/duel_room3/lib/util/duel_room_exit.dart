@@ -3,6 +3,7 @@ import 'package:applog/console.dart' as console;
 
 import 'package:biz/service_providers.dart';
 import 'package:flutter/material.dart';
+import '../widgets/room_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -17,7 +18,7 @@ void backHomeDialog({
 }) {
   showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => RoomDialog(
       title: Text(title),
       content: Text(content),
       actions: [
@@ -45,7 +46,7 @@ void backHomeDialog({
 void surrenderDialog({required BuildContext context, required WidgetRef ref}) {
   showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => RoomDialog(
       title: const Text('投降'),
       content: const Text('是否确认向对手投降？'),
       actions: [
@@ -83,7 +84,7 @@ Future<void> showDisconnectDialog({
   return showDialog(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => RoomDialog(
       title: const Text('连接已断开'),
       content: Text(
         canReconnect

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../theme/cyber_palette.dart';
 import '../../../theme/hud_theme.dart';
+import 'dialog_hint.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// 选项/宣言数值/宣言属性种族的列表弹窗。
@@ -32,7 +33,7 @@ class DuelOptionDialog extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(hint ?? '请选择一项', style: HudTheme.title),
+          DialogHint(hint ?? '请选择一项'),
           const SizedBox(height: 12),
           Flexible(
             child: ListView(

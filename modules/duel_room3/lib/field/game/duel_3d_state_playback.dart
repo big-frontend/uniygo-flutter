@@ -3,7 +3,6 @@ import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
-import 'package:biz/duel/states/duel_lp_state.dart';
 import 'package:biz/duel/states/duel_shuffle_state.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:flame_3d/camera.dart';
@@ -19,7 +18,6 @@ import '../components/zone/zone_grid_component.dart';
 import '../vfx/board_vfx_component.dart';
 import '../vfx/status_vfx_component.dart';
 
-import '../models/camera_shot.dart';
 import '../models/field_layout.dart';
 import '../components/card/card_state.dart';
 import 'package:biz/util/field_zone_key.dart' show zoneKeyOf;
@@ -118,6 +116,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   StatusVfxComponent get statusVfx;
   HandFanComponent get handFanSelf;
   HandFanComponent get handFanOpp;
+  bool get screenHud;
   PhaseRailComponent get phaseRail;
   PlayerStatusComponent get selfPlate;
   PlayerStatusComponent get oppPlate;
@@ -165,6 +164,8 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // 场景就绪时先把暂存器对齐到当前快照，后续离场判断才有基线。
     final baseline = pending ?? field;
     _departureStage.update(board: baseline.board, chain: baseline.chain);
+    // 重连或观战时手牌可能已在初始快照中。首帧也要排扇面，不能等下一次抽牌。
+    if (screenHud) _syncHud(baseline, _departureStage.displayBoard);
     // 就绪前的快照若 board 里没有牌，**不要**拿它回放：演示页（debug）的
     // 场地是 zoneGrid 直接喂的静态卡，按空 board 回放会把它们全清掉；
     // 真实房间这份快照有牌时照常落位。
@@ -223,12 +224,11 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // 这样点某一张能弹检查器（观战/公开手牌场景需要）。
     opp.setCodes(displayBoard.opponentHand);
 
+    if (screenHud) return;
     final phase = state.hud.phase == DuelPhase.idle
         ? DuelPhase.dp
         : state.hud.phase;
-    final turn = state.hud.turnCount <= 0 ? 1 : state.hud.turnCount;
-    final selfTurn = _isSelfTurn(state);
-    phaseRail..setPhase(phase);
+    phaseRail.setPhase(phase);
 
     // 名字取房间玩家列表：tag 模式下 playerNameOf 会按 turnCount 推导
     // 当前上场队友，正好用于「队友名牌」；房间信息缺失时退回固定文案。
@@ -252,14 +252,6 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
           '${selfName.isEmpty ? 'DUELIST' : selfName}  ·  LP ${state.lp.selfLp}'
       ..oppLabel =
           '${oppName.isEmpty ? 'NEON_RIVAL' : oppName}  ·  LP ${state.lp.opponentLp}';
-  }
-
-  /// 当前是否己方行动：`turnCount` 为奇数时先手方行动，先手方由
-  /// `myController` 判定（先手 = controller 0 那一侧）。
-  bool _isSelfTurn(FieldSnapshot state) {
-    final firstIsSelf = state.board.myController == 0;
-    final odd = state.hud.turnCount.isOdd;
-    return firstIsSelf == odd;
   }
 
   // ───────────────────────── 场地快照 ─────────────────────────
@@ -358,11 +350,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       final lp = isSelf ? selfLpComponent : oppoLpComponent;
       lp.show(event);
       final heal = event.kind == LpChangeKind.recover;
-      if (isSelf) {
-        selfPlate.flash(heal: heal);
-      } else {
-        oppPlate.flash(heal: heal);
-      }
+      if (!screenHud) (isSelf ? selfPlate : oppPlate).flash(heal: heal);
       cameraRig.shake(intensity: 0.12, duration: 0.3);
     }
 
@@ -645,7 +633,12 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     final my = board.myController;
     pile(my, CARD_ZONE_DECK, counts['self_deck']!);
     pile(1 - my, CARD_ZONE_DECK, counts['opp_deck']!);
-    pile(my, CARD_ZONE_EXTRA, counts['self_extra']!);
+    pile(
+      my,
+      CARD_ZONE_EXTRA,
+      counts['self_extra']!,
+      faceUpCode: topFaceUpCode(board.selfExtraCodes),
+    );
     pile(1 - my, CARD_ZONE_EXTRA, counts['opp_extra']!);
     // 墓地 / 除外是公开区：顶牌按已知卡码画卡面（双方都能看到）。
     pile(
@@ -771,24 +764,6 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
         SummonEffectType.link => CardEntrance.summon,
       };
       zoneGrid.playEntrance(event.zoneKey, entrance);
-    }
-    // 运镜：推近特写后回默认位
-    if (ground != null) {
-      cameraRig.flyTo(
-        CameraShot(
-          // 新机位离场地前缘很近（z≈3.9），特写只能抬高、不能后撤。
-          position: Vector3(ground.x * 0.5, 3.6, ground.z + 1.6),
-          target: Vector3(ground.x, 0.5, ground.z),
-          duration: 0.5,
-        ),
-      );
-      cameraRig.enqueue(
-        CameraShot(
-          position: Field3DLayout.defaultCameraPosition.clone(),
-          target: Field3DLayout.defaultCameraTarget.clone(),
-          duration: 0.8,
-        ),
-      );
     }
   }
 
@@ -937,6 +912,9 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // （就绪后的快照回放会补一次全量同步）。
     if (!_gate.offerEvent()) return;
 
+    final choosing =
+        selectableFieldKeys.isNotEmpty || selectableHandSequences.isNotEmpty;
+    handFanSelf.dimUnselectable(selectableHandSequences, active: choosing);
     final selectable = selectableFieldKeys;
     final checked = selectedFieldKeys;
     final placeTargets = placeTargetFieldKeys;
@@ -999,8 +977,8 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     for (final label in const [
       'self_grave',
       'opp_grave',
-      'self_removed',
-      'opp_removed',
+      'self_banish',
+      'opp_banish',
       'self_extra',
       'opp_extra',
       'self_deck',
@@ -1030,6 +1008,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       if (zoneGrid.at(key) == null) continue;
       final isSelected = checked.contains(key) || confirmed.contains(key);
       final isSelectable = selectable.contains(key);
+      zoneGrid.at(key)?.dimmed = choosing && !isSelectable && !isSelected;
       zoneGrid
         ..setSelectable(key, isSelectable)
         ..setSelected(key, isSelected)

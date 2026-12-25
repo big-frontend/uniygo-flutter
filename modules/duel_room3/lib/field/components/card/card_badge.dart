@@ -30,8 +30,8 @@ class CardBadge extends TexturePlaneComponent {
   static const double alertSize = 0.11;
 
   /// 表侧怪兽 ATK/DEF 角标的世界尺寸。
-  static const double statsW = 0.30;
-  static const double statsH = 0.105;
+  static const double statsW = 0.82;
+  static const double statsH = 0.20;
 
   /// CL 角标贴图。
   static Future<ImageTexture> chain(int sequence, {bool negated = false}) {
@@ -53,25 +53,31 @@ class CardBadge extends TexturePlaneComponent {
 
   /// 表侧怪兽 ATK/DEF 角标贴图；守备显示 DEF，攻击显示 ATK。
   static Future<ImageTexture> stats({
+    int? level,
     required int? attack,
     required int? defense,
     required bool defensePosition,
   }) {
-    final label = defensePosition ? 'DEF' : 'ATK';
-    final value = defensePosition ? defense : attack;
-    return CardTextureCache.instance.bakedTexture((
-      'badge',
-      'stats',
-      label,
-      value,
-    ), () => _imageTexture(_paintStats(label, value, defensePosition)));
+    return CardTextureCache.instance.bakedTexture(
+      ('badge', 'stats', level, attack, defense, defensePosition),
+      () => _imageTexture(
+        _paintStats(
+          'ATK / DEF',
+          null,
+          defensePosition,
+          both:
+              '${level == null ? "" : "★$level  "}${attack ?? "?"} / ${defense ?? "?"}',
+        ),
+      ),
+    );
   }
 
   static Future<ui.Image> _paintStats(
     String label,
     int? value,
-    bool defensePosition,
-  ) async {
+    bool defensePosition, {
+    String? both,
+  }) async {
     const w = 320.0;
     const h = 112.0;
     final recorder = ui.PictureRecorder();
@@ -91,7 +97,7 @@ class CardBadge extends TexturePlaneComponent {
         ..strokeWidth = 5
         ..color = accent.withValues(alpha: 0.8),
     );
-    final text = value == null ? label : '$label $value';
+    final text = both ?? (value == null ? label : '$label $value');
     final fontSize = text.length <= 7 ? 52.0 : 44.0;
     final builder =
         ui.ParagraphBuilder(
