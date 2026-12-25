@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:biz/service_providers.dart';
 import 'package:biz/replay/replay_duel_service.dart';
@@ -30,6 +31,10 @@ import 'package:resource_data/card_info.dart' as pkg;
 import 'package:flutter/material.dart';
 import 'package:flutter_portal/flutter_portal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:duel_room1/field/components/player_status/player_status_layout.dart';
+import 'package:duel_room1/field/util/duel_field_layout.dart';
+import 'package:duel_room1/field/util/camera_viewport_layout.dart';
+import 'package:flame/components.dart' show Vector2;
 
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
@@ -73,7 +78,15 @@ class DuelFieldPage extends ConsumerStatefulWidget {
   /// （对齐 godot：duel_ui 决斗开始才显示）。
   final bool isInDuel;
 
-  const DuelFieldPage(this.players, {super.key, this.isInDuel = true});
+  /// 对局页上报 HUD 锚点（棋盘右缘、回合轨道屏幕矩形）供房间级工具条贴靠。
+  final void Function(double boardRight, Rect railRect)? onHudAnchorChanged;
+
+  const DuelFieldPage(
+    this.players, {
+    super.key,
+    this.isInDuel = true,
+    this.onHudAnchorChanged,
+  });
 
   @override
   ConsumerState<DuelFieldPage> createState() => _DuelFieldPageState();
@@ -88,6 +101,9 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   final _gameWidgetKey =
       GlobalKey<RiverpodAwareGameWidgetState<DuelFieldGame>>();
   PlaymatAnchorData? _fieldAnchors;
+
+  /// 最近一次上报给房间页的 HUD 锚点，避免同值重复 setState。
+  ({double boardRight, Rect railRect})? _lastHudAnchor;
 
   // 先后攻提示：进入场地页时居中短暂展示一次。
   bool _showTurnOrderHint = false;
@@ -138,6 +154,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     if (_layoutSpec == spec) return;
     _layoutSpec = spec;
     _flameGame?.setLayoutSpec(spec);
+    _reportHudAnchor();
   }
 
   @override
@@ -259,11 +276,29 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       return;
     }
     _fieldAnchors = anchors;
+    _reportHudAnchor();
     // Defer setState to post-frame: onGameResize may fire during Flame's
     // LayoutBuilder build, and calling setState during build is forbidden.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });
+  }
+
+  /// 把棋盘右缘与回合轨道矩形上报给房间级工具条（同口径见 `DuelFieldAnchorMixin`）。
+  void _reportHudAnchor() {
+    final callback = widget.onHudAnchorChanged;
+    final anchors = _fieldAnchors;
+    final game = _flameGame;
+    if (callback == null || anchors == null || game == null) return;
+    final boardRight = game
+        .worldToWidget(
+          Vector2(DuelFieldLayout.boardHalfWidth + game.columnExtension, 0),
+        )
+        .dx;
+    final next = (boardRight: boardRight, railRect: anchors.phaseLampRect);
+    if (_lastHudAnchor == next) return;
+    _lastHudAnchor = next;
+    callback(next.boardRight, next.railRect);
   }
 
   // ---- 视图数据与锚点 ----
@@ -391,7 +426,8 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
                 ),
                 portalFollower: ActionMenu(
                   actions: entries,
-                  onDismiss: () => ref.read(actionMenuProvider.notifier).close(),
+                  onDismiss: () =>
+                      ref.read(actionMenuProvider.notifier).close(),
                 ),
                 child: const SizedBox.shrink(),
               ),
@@ -564,10 +600,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
             return Positioned.fill(
               top: 10 * _layout.uiScale,
               child: Center(
-                child: NoticeToast(
-                  scale: _layout.uiScale,
-                  notice: notice,
-                ),
+                child: NoticeToast(scale: _layout.uiScale, notice: notice),
               ),
             );
           },
@@ -825,4 +858,87 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
         ? ref.read(actionMenuProvider.notifier).openPhase()
         : ref.read(actionMenuProvider.notifier).close();
   }
+}
+
+/// 按 [DuelRoomLayoutSpec] 推算棋盘右缘与回合轨道屏幕矩形，口径与
+/// `DuelFieldGame.applyImmersiveCamera` + `DuelFieldAnchorMixin.buildAnchorDataForSize`
+/// 一致：横屏挖孔按左右对称、上下并入 HUD 预留带；`columnStretch` 只拉伸列距。
+({double boardRight, Rect railRect}) fieldHudAnchorForLayout(
+  DuelRoomLayoutSpec layout,
+) {
+  final safe = layout.safeRect;
+  final stage = layout.stageRect;
+  if (safe.isEmpty || stage.isEmpty) {
+    return (boardRight: 0, railRect: Rect.zero);
+  }
+  final side = math.max(layout.safePadding.left, layout.safePadding.right);
+  final insets = stage.top - safe.top;
+  final columnExtension = DuelFieldLayout.lastColX * (layout.columnStretch - 1);
+  final contentWidth = PhaseRailLayout.boardContentWidth + 2 * columnExtension;
+  final cameraLayout = CameraViewportLayout.resolve(
+    layout.viewport,
+    safePadding: layout.safePadding.copyWith(left: side, right: side),
+    hudInsets: EdgeInsets.fromLTRB(
+      PlayerStatusLayout.horizontalReserve(
+        safe,
+        contentWidth,
+        scale: layout.statusScale,
+      ),
+      insets,
+      0,
+      insets,
+    ),
+  );
+  final fit = CameraViewportFit.resolve(
+    layout: cameraLayout,
+    contentSize: Size(contentWidth, 510),
+    minZoom: 0.1,
+    maxZoom: math.max(2.6, 2.6 * layout.scale),
+  );
+  final zoom = fit.zoom;
+  final center =
+      Offset(layout.viewport.width / 2, layout.viewport.height / 2) +
+      fit.worldCenter * zoom;
+  final boardRight =
+      center.dx + (DuelFieldLayout.boardHalfWidth + columnExtension) * zoom;
+  final railCenter = Offset(
+    center.dx + (PhaseRailLayout.centerX + columnExtension) * zoom,
+    center.dy +
+        (PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift) * zoom,
+  );
+  final railRect = Rect.fromCenter(
+    center: railCenter,
+    width: (PhaseRailLayout.turnBadgeWidth + 20) * zoom,
+    height: (PhaseRailLayout.heightWithSurrenderBadgeAndButton + 20) * zoom,
+  );
+  return (boardRight: boardRight, railRect: railRect);
+}
+
+/// 连锁工具贴我方 LP 上沿，右侧贴额外卡组左沿。
+Offset fieldChainToolAnchor(
+  DuelRoomLayoutSpec layout,
+  double boardRight,
+  Rect rail,
+) {
+  final zoom =
+      rail.height / (PhaseRailLayout.heightWithSurrenderBadgeAndButton + 20);
+  final extension = DuelFieldLayout.lastColX * (layout.columnStretch - 1);
+  final centerX =
+      boardRight - (DuelFieldLayout.boardHalfWidth + extension) * zoom;
+  final centerY =
+      rail.center.dy -
+      (PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift) * zoom;
+  final edge = Offset(
+    centerX +
+        (-252 * layout.columnStretch - DuelFieldLayout.slotWidth / 2) * zoom,
+    centerY + DuelFieldLayout.boardRect.bottom * zoom,
+  );
+  final lp = PlayerStatusLayout.screenRect(
+    isSelf: true,
+    safeRect: layout.safeRect,
+    extraEdge: edge,
+    scale: layout.statusScale,
+    gap: 8 * layout.scale,
+  );
+  return Offset(edge.dx - 6 * layout.toolbarScale, lp.top);
 }

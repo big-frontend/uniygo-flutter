@@ -88,7 +88,9 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
   /// 恢复默认：默认值立即写回偏好，不再依赖随后点「保存」。
   Future<void> _restoreDefaults() async {
     final notifier = ref.read(ygoSettingsProvider.notifier);
-    notifier.setShowChain1Animation(false);
+    notifier.setChainResponseMode(
+      YgoSettingsState.defaults.chainResponseMode,
+    );
     notifier.setAutoMonsterPosition(false);
     notifier.setAutoSpellTrapPosition(false);
     notifier.setSpectateJumpToCurrent(false);
@@ -329,9 +331,16 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
               ),
               _hDivider(),
               _sectionLabel('决斗场地'),
-              _switchRow('连锁1 也要显示连锁动画', settings.showChain1Animation, (v) {
-                notifier.setShowChain1Animation(v);
-              }),
+              _chipRow(
+                '连锁响应模式',
+                const ['每次询问', '智能响应', '不响应'],
+                settings.chainResponseMode.index,
+                (index) => notifier.setChainResponseMode(
+                  ChainResponseMode.values[index],
+                ),
+                width: 72,
+              ),
+              _noteLine('可选连锁窗口的响应策略；智能响应跳过非必要的普通连锁'),
               _hDivider(),
               _switchRow(
                 '自动选择怪兽卡片位置',

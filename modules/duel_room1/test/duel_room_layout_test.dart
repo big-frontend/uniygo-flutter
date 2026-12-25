@@ -104,6 +104,70 @@ void main() {
     expect(spec.handCardHeight, closeTo(151.2, 1e-9));
   });
 
+  testWidgets('沉浸式挖孔屏：padding 被消费为 0 时仍按 viewPadding 让开挖孔', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    const size = Size(844, 390);
+    tester.view.physicalSize = size;
+    late DuelRoomLayoutSpec spec;
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          padding: EdgeInsets.zero,
+          viewPadding: EdgeInsets.fromLTRB(44, 0, 44, 20),
+        ),
+        child: DuelRoomViewport(
+          child: Builder(
+            builder: (context) {
+              spec = DuelRoomLayout.of(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    expect(spec.safeRect, const Rect.fromLTRB(44, 0, 800, 370));
+    expect(spec.safePadding.left, 44);
+    expect(spec.safePadding.right, 44);
+    expect(spec.safePadding.bottom, 20);
+    // 卡详情抽屉整体左移一个安全区左内边距：到物理屏幕左缘的距离与桌面一致
+    // （即 panelGap），宽度不变。
+    final drawer = cardDetailDrawerRect(spec);
+    expect(drawer.left, closeTo(spec.panelGap, 1e-9));
+    expect(
+      drawer.width,
+      closeTo(cardDetailDrawerWidth(spec).clamp(0.0, spec.safeRect.width), 1e-9),
+    );
+  });
+
+  testWidgets('padding 与 viewPadding 逐侧取大：系统栏保留、挖孔额外让开', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    const size = Size(844, 390);
+    tester.view.physicalSize = size;
+    late DuelRoomLayoutSpec spec;
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          padding: EdgeInsets.fromLTRB(36, 10, 20, 16),
+          viewPadding: EdgeInsets.fromLTRB(44, 0, 44, 20),
+        ),
+        child: DuelRoomViewport(
+          child: Builder(
+            builder: (context) {
+              spec = DuelRoomLayout.of(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    // 左 44（viewPadding 大）、顶 10（padding 大）、右 44、底 20。
+    expect(spec.safeRect, const Rect.fromLTRB(44, 10, 800, 370));
+  });
+
   group('DuelRoomLayoutSpec.fixed', () {
     test('桌面基准几何（1920×1080，scale=1）', () {
       const spec = DuelRoomLayoutSpec.fixed;

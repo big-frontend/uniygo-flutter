@@ -57,7 +57,8 @@ class ChainDepartureStage {
   /// 失败标记 sticky 表（key 空间同场槽 / 手牌下标）。
   final Map<String, _StickyFailure> _fieldFailures = {};
   final Map<(int, int), _StickyFailure> _handFailures = {};
-  // 同轮连锁的后续快照仍含旧失败环，不能把离场卡的标记重新挂回源槽位。
+  // 同轮连锁的后续快照仍含旧失败环，不能把已离场的场上/手牌卡标记重新
+  // 挂回源槽位（卡堆按整堆标记，不参与这套屏蔽）。
   final Set<(int, int, int)> _departedFailureLocations = {};
   double _now = 0;
 
@@ -240,7 +241,8 @@ class ChainDepartureStage {
       zone = CARD_ZONE_SZONE;
       sequence = 5;
     }
-    if (_departedFailureLocations.contains((link.controller, zone, sequence))) {
+    if (!_isPileZone(zone) &&
+        _departedFailureLocations.contains((link.controller, zone, sequence))) {
       return false;
     }
     final expireAt = _now + failureHoldSeconds;
@@ -281,18 +283,17 @@ class ChainDepartureStage {
       zone = CARD_ZONE_SZONE;
       sequence = 5;
     }
+    // 卡堆是整堆共用的显示目标：单张卡离场（如「无效并除外」先把卡
+    // 移出墓地再通知效果无效）不应该清掉堆上的 sticky，否则 BAN 在
+    // 生效的同一轮就被抹掉；堆标记交给 sticky 过期或新一轮连锁清理。
+    if (_isPileZone(zone)) return false;
     _departedFailureLocations.add((controller, zone, sequence));
     if (zone == CARD_ZONE_HAND) {
       return _handFailures.remove((controller, sequence)) != null;
     }
-    final side = controller == _authBoard.myController ? 'self' : 'opp';
     final key = switch (zone) {
       CARD_ZONE_MZONE ||
       CARD_ZONE_SZONE => zoneKeyOf(controller, zone, sequence),
-      CARD_ZONE_DECK => '${side}_deck',
-      CARD_ZONE_EXTRA => '${side}_extra',
-      CARD_ZONE_GRAVE => '${side}_grave',
-      CARD_ZONE_REMOVED => '${side}_removed',
       _ => null,
     };
     return key != null && _fieldFailures.remove(key) != null;
@@ -912,6 +913,13 @@ class ChainDepartureStage {
 
   static bool _isFieldZone(int zone) =>
       (zone & (CARD_ZONE_MZONE | CARD_ZONE_SZONE | CARD_ZONE_FZONE)) != 0;
+
+  /// 卡组/额外/墓地/除外：整堆共用一个显示目标与失败标记。
+  static bool _isPileZone(int zone) =>
+      zone == CARD_ZONE_DECK ||
+      zone == CARD_ZONE_GRAVE ||
+      zone == CARD_ZONE_REMOVED ||
+      zone == CARD_ZONE_EXTRA;
 }
 
 class _StickyFailure {

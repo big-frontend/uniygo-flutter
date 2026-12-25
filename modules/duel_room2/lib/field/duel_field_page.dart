@@ -741,13 +741,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
   }
 
   Widget _buildChainOverlay() {
-    final showChain1 = ref.watch(ygoSettingsProvider).showChain1Animation;
     return Positioned.fill(
       child: IgnorePointer(
         child: ChainStackOverlay(
           chains: _chain.chains,
           chainSealed: _chain.chainSealed,
-          showChain1Animation: showChain1,
           cardNameBuilder: (code) =>
               _cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
         ),

@@ -22,6 +22,7 @@ dependencies:
   flutter_riverpod: ^3.4.2
   audioplayers: ^6.8.1
   flame: ^1.38.0
+  flame_riverpod: ^5.5.5
   path: ^1.9.1
   shared_preferences: ^2.5.3
   service_loader:

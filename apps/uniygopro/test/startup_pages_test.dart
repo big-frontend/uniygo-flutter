@@ -202,7 +202,8 @@ void main() {
     // 对局页签需包含旧版设置的全部选项
     await tester.tap(find.text('对局'));
     await tester.pumpAndSettle();
-    expect(find.text('连锁1 也要显示连锁动画'), findsOneWidget);
+    expect(find.text('连锁响应模式'), findsOneWidget);
+    expect(find.text('连锁1 也要显示连锁动画'), findsNothing);
     expect(find.text('自动选择怪兽卡片位置'), findsOneWidget);
     expect(find.text('自动选择魔陷卡片位置'), findsOneWidget);
     expect(find.text('观战历史'), findsOneWidget);

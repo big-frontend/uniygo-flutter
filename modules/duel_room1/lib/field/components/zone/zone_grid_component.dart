@@ -262,13 +262,26 @@ class ZoneGridComponent extends PositionComponent
       )
       // 守备表示：仅怪兽卡横放；魔陷卡始终竖放。
       ..rotated = isDefense && fieldCard.zone == CARD_ZONE_MZONE
-      // ATK/DEF 徽章只画在表侧怪兽上，不受横置旋转影响。
+      // 星级/阶级/连接值 + ATK/DEF（含基础值）徽章只画在表侧怪兽上，
+      // 不受横置旋转影响；攻守同时展示。
       ..setStats(
         visible: !isFacedown && isMonster,
         defense: isDefense,
+        level: fieldCard.level,
+        rank: fieldCard.rank,
+        linkValue: fieldCard.link,
         attack: fieldCard.attack,
         defenseValue: fieldCard.defense,
-      );
+        baseAttack: fieldCard.baseAttack,
+        baseDefense: fieldCard.baseDefense,
+      )
+      ..setPendulumScales(
+        lscale: fieldCard.lscale,
+        rscale: fieldCard.rscale,
+      )
+      // 指示物（金色总数角标）与超量素材数（右下角数量角标）。
+      ..counters = fieldCard.counters
+      ..count = fieldCard.overlayCount > 0 ? fieldCard.overlayCount : null;
   }
 
   void _dispatchSecondary(int index) {

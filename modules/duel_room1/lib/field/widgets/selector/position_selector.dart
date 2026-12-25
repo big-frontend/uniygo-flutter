@@ -75,10 +75,7 @@ class PositionSelector extends StatelessWidget {
     double s,
   ) {
     final position = option.position ?? 0;
-    final itemHeight = math.max(
-      44.0,
-      math.min(184.0 * s, availableHeight),
-    );
+    final itemHeight = math.max(44.0, math.min(184.0 * s, availableHeight));
     return InkWell(
       onTap: () => onSelect(position),
       borderRadius: BorderRadius.circular(8),
@@ -108,11 +105,9 @@ class PositionSelector extends StatelessWidget {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.contain,
-                          child: _buildPreviewCard(option.code, position),
-                        ),
+                      child: FittedBox(
+                        fit: BoxFit.contain,
+                        child: _buildPreviewCard(option.code, position),
                       ),
                     ),
                   ],

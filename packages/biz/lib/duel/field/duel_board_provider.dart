@@ -101,18 +101,51 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   /// 不改变「服务器值 = 当前值」的语义优先级。负值（? 怪）不兜底。
   void backfillBattleStats(pkg.CardInfo info) {
     if (_disposed) return;
-    if (info.attack < 0 && info.defense < 0) return;
+    final isXyz = info.isXyz;
+    final isLink = info.isLink;
+    // CardInfo.level 对 XYZ 存负的阶级值；连接怪兽存连接值；其余为等级。
+    final infoRank = isXyz && info.level != 0 ? info.level.abs() : null;
+    final infoLink = isLink && info.level > 0 ? info.level : null;
+    final infoLevel = !isXyz && !isLink && info.level > 0 ? info.level : null;
     Map<String, FieldCard>? patched;
     for (final entry in state.fieldCards.entries) {
       final card = entry.value;
       if (card.code != info.code || card.zone != CARD_ZONE_MZONE) continue;
       final fillAttack = card.attack == null && info.attack >= 0;
       final fillDefense = card.defense == null && info.defense >= 0;
-      if (!fillAttack && !fillDefense) continue;
+      // 基础攻守始终兜底：之后协议下发修正值后，展示层才能与基准对比。
+      final fillBaseAttack = card.baseAttack == null && info.attack >= 0;
+      final fillBaseDefense = card.baseDefense == null && info.defense >= 0;
+      final fillLevel =
+          infoLevel != null && (card.level == null || card.level! <= 0);
+      final fillRank = infoRank != null && (card.rank == null || card.rank! <= 0);
+      final fillLink = infoLink != null && (card.link == null || card.link! <= 0);
+      final fillLscale =
+          info.lscale > 0 && (card.lscale == null || card.lscale! <= 0);
+      final fillRscale =
+          info.rscale > 0 && (card.rscale == null || card.rscale! <= 0);
+      if (!fillAttack &&
+          !fillDefense &&
+          !fillBaseAttack &&
+          !fillBaseDefense &&
+          !fillLevel &&
+          !fillRank &&
+          !fillLink &&
+          !fillLscale &&
+          !fillRscale) {
+        continue;
+      }
       patched ??= Map<String, FieldCard>.from(state.fieldCards);
       patched[entry.key] = card.copyWith(
-        attack: card.attack ?? info.attack,
-        defense: card.defense ?? info.defense,
+        attack: fillAttack ? info.attack : null,
+        defense: fillDefense ? info.defense : null,
+        baseAttack: fillBaseAttack ? info.attack : null,
+        baseDefense: fillBaseDefense ? info.defense : null,
+        level: fillLevel ? infoLevel : card.level,
+        rank: fillRank ? infoRank : null,
+        link: fillLink ? infoLink : null,
+        lscale: fillLscale ? info.lscale : null,
+        rscale: fillRscale ? info.rscale : null,
       );
     }
     if (patched != null) {
@@ -1173,8 +1206,24 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       position: position != 0 ? position : (base?.position ?? 0),
       overlayCount: overlayCount,
       disabled: base?.disabled ?? false,
+      level: action.level ?? base?.level,
       attack: action.attack ?? base?.attack,
       defense: action.defense ?? base?.defense,
+      // 协议对非对应类别会下发 0（如普通怪兽 rank=0/link=0），只有正值才覆盖。
+      rank: action.rank != null && action.rank! > 0
+          ? action.rank
+          : base?.rank,
+      link: action.link != null && action.link! > 0
+          ? action.link
+          : base?.link,
+      lscale: action.lscale != null && action.lscale! > 0
+          ? action.lscale
+          : base?.lscale,
+      rscale: action.rscale != null && action.rscale! > 0
+          ? action.rscale
+          : base?.rscale,
+      baseAttack: action.baseAttack ?? base?.baseAttack,
+      baseDefense: action.baseDefense ?? base?.baseDefense,
       name: base?.name,
       // counters 有 UPDATE_FLAG_COUNTERS 时是权威快照；否则沿用旧值。
       counters: action.hasCounters

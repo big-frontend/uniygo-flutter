@@ -201,7 +201,9 @@ List<ActionMenuEntry> _handActionMenu(Ref ref) {
   }
   final cardInfo = _cardInfoForHandSequence(selectedSequence, board, cardInfoN);
   final actions = handActionsForSequence(selectedSequence, select, board);
-  final labels = disambiguateActionLabels(actions, cardInfo);
+  final labels = [
+    for (final action in actions) resolvedActionLabel(action, cardInfo),
+  ];
   return [
     for (var i = 0; i < actions.length; i++)
       ActionMenuEntry(
@@ -248,7 +250,9 @@ List<ActionMenuEntry> _fieldActionMenu(Ref ref) {
   }
   final cardInfo = cardInfoN.getCardInfo(fieldCard.code);
   final actions = resolveFieldActions(fieldCard, select, board);
-  final labels = disambiguateActionLabels(actions, cardInfo);
+  final labels = [
+    for (final action in actions) resolvedActionLabel(action, cardInfo),
+  ];
   return [
     for (var i = 0; i < actions.length; i++)
       ActionMenuEntry(

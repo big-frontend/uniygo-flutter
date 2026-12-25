@@ -153,6 +153,27 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
 
   bool _fieldReady = false;
   int _handEpoch = 0;
+
+  /// 场地锚点（棋盘右缘 / 回合轨道）优先来自对局页上报，未上报时按相机公式推算。
+  ({double boardRight, Rect railRect})? _fieldHudAnchor;
+
+  /// 对局页上报的棋盘右缘与回合轨道（含底板）屏幕矩形。
+  void _handleFieldHudAnchor(double boardRight, Rect railRect) {
+    final next = (boardRight: boardRight, railRect: railRect);
+    if (_fieldHudAnchor == next || !mounted) return;
+    setState(() => _fieldHudAnchor = next);
+  }
+
+  /// 工具条定位用：优先上报值；否则按 [DuelRoomLayoutSpec] 与相机同口径推算，
+  /// 避免首帧工具条先落在右下角再跳到轨道旁。
+  ({double boardRight, Rect railRect}) _resolveFieldHudAnchor(
+    DuelRoomLayoutSpec layout,
+  ) {
+    final reported = _fieldHudAnchor;
+    if (reported != null) return reported;
+    return fieldHudAnchorForLayout(layout);
+  }
+
   int _turnEpoch = 0;
   int _loadingEpoch = 0;
   Timer? _loadingFallbackTimer;
@@ -477,6 +498,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
                 room.players,
                 key: const PageStorageKey('duel-room1-field'),
                 isInDuel: isInDuel,
+                onHudAnchorChanged: _handleFieldHudAnchor,
               )
             : const SizedBox.shrink(),
         tab == DuelRoomTab.end && effectiveRoundResult != null
@@ -511,16 +533,32 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
               onClose: () => Navigator.of(context).maybePop(),
             ),
           ),
-        if (!showResult && tab != DuelRoomTab.lobby)
+        if (tab == DuelRoomTab.field &&
+            shouldShowDuelRoomTools(
+              stage: stage,
+              hasResult: showResult,
+              isLobby: tab == DuelRoomTab.lobby,
+            ))
           Positioned.fill(
             child: Builder(
-              builder: (context) => DuelRoomTools(
-                scale: DuelRoomLayout.of(context).toolbarScale,
-                playing: tab == DuelRoomTab.field,
-                onSettings: () => context.push(Routes.settings),
-                replay: isReplay,
-                duelist: room.selfType.isDuelist,
-              ),
+              builder: (context) {
+                final layout = DuelRoomLayout.of(context);
+                final anchor = _resolveFieldHudAnchor(layout);
+                return DuelRoomTools(
+                  scale: layout.toolbarScale,
+                  railRect: anchor.railRect,
+                  boardRight: anchor.boardRight,
+                  chainAnchor: fieldChainToolAnchor(
+                    layout,
+                    anchor.boardRight,
+                    anchor.railRect,
+                  ),
+                  playing: tab == DuelRoomTab.field,
+                  onSettings: () => context.push(Routes.settings),
+                  replay: isReplay,
+                  duelist: room.selfType.isDuelist,
+                );
+              },
             ),
           ),
       ],
@@ -578,12 +616,26 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
 }
 
 /// 猜拳开始后（猜拳出拳 / 猜拳结果 / 选先后攻 / 决斗中）隐藏左上角回退按钮，
-/// 避免在开局流程中途误触退出确认；等候室、开局读条与换备阶段仍可回退。
+/// 避免在开局流程与对局中途误触退出确认；等候室、开局读条与换备阶段仍显示。
 bool backButtonHiddenForStage(RoomStage stage) =>
     stage is RoomSelectingHand ||
     stage is RoomHandResult ||
     stage is RoomSelectingTurn ||
     stage is RoomInDuel;
+
+/// 工具栏（设置/日志/聊天/托管）挂载条件：结算态、等候室与猜拳/选先后攻流程
+/// 中隐藏；**决斗进行中显示**（竖排停靠在场地左侧，与右侧回合轨道一左一右）。
+bool shouldShowDuelRoomTools({
+  required RoomStage stage,
+  required bool hasResult,
+  required bool isLobby,
+}) =>
+    !hasResult &&
+    !isLobby &&
+    (stage is RoomInDuel ||
+        (stage is! RoomSelectingHand &&
+            stage is! RoomHandResult &&
+            stage is! RoomSelectingTurn));
 
 bool shouldShowDuelRoomBackButton({
   required bool inMatch,

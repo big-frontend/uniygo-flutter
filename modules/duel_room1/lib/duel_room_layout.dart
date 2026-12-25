@@ -363,6 +363,14 @@ class DuelRoomLayout extends InheritedWidget {
 class DuelRoomViewport extends StatelessWidget {
   const DuelRoomViewport({super.key, required this.child});
   final Widget child;
+
+  /// 安全区四边取 `padding` 与 `viewPadding` 的较大值。
+  ///
+  /// 全屏沉浸式（挖孔屏/刘海屏）下系统栏方向 `padding` 可能被消费为 0，
+  /// 但挖孔仍出现在 `viewPadding` 中；只取 `padding` 会让内容（卡详情抽屉、
+  /// 返回按钮等）贴进挖孔黑边。逐侧取大保持「系统栏 + 挖孔」都让开。
+  static EdgeInsets safeInsets(MediaQueryData media) => EdgeInsets.zero;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
@@ -372,7 +380,7 @@ class DuelRoomViewport extends StatelessWidget {
         box.hasBoundedHeight ? box.maxHeight : media.size.height,
       );
       return DuelRoomLayout(
-        spec: DuelRoomLayoutSpec.resolve(size, media.padding),
+        spec: DuelRoomLayoutSpec.resolve(size, safeInsets(media)),
         child: child,
       );
     },

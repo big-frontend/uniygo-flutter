@@ -68,49 +68,29 @@ String resolvedActionLabel(
   }
 }
 
-/// 「坏兽」系列的卡组代码（setcode 低 16 位），用于区分往双方场上的特召。
-const int _kaijuSetcode = 0xd3;
-
-/// 是否为「坏兽」系列卡（如坏星坏兽 基兹基尔）。
-bool isKaiju(pkg.CardInfo? cardInfo) => cardInfo != null &&
-    cardInfo.setcode.any((sc) => (sc & 0xffff) == _kaijuSetcode);
-
-/// 当一张卡有多个特殊召唤动作时，为其生成可区分的展示标签。
-String disambiguatedSpLabel(int ordinal, bool kaiju) {
-  // 坏兽的顺序约定：脚本里「往对方场上特召（解放对方怪兽）」先注册、
-  // 「往自己场上特召（对方场上有坏兽时）」后注册，引擎按效果注册顺序下发。
-  if (kaiju) {
-    if (ordinal == 0) return '特殊召唤（到对方场上）';
-    if (ordinal == 1) return '特殊召唤（到自己场上）';
-  }
-  return '特殊召唤（方式${ordinal + 1}）';
-}
-
-/// 为同一张卡的一组动作生成展示标签。
+/// 去掉同一张卡重复下发的等效特殊召唤动作，只保留第一条。
 ///
-/// 引擎（ocgcore）对一张卡注册了多个特召规则时（如坏兽可同时「解放对方怪兽
-/// 往对方场上特召」与「对方场上有坏兽时往自己场上特召」），会下发多个同为
-/// 「特殊召唤」的选项，且协议里不带特召去向。这里按去向/序号区分，避免菜单里
-/// 出现多个一模一样、无法区分的条目。
-List<String> disambiguateActionLabels(
+/// 引擎（ocgcore）生成 MSG_SELECT_IDLECMD 的特召列表时按「效果」枚举
+/// （processor.cpp 的 EFFECT_SPSUMMON_PROC 循环），却用整卡级
+/// is_special_summonable 判定：一张卡注册了多个特召手续（如坏兽「到对方场上」/
+/// 「到自己场上」）时，只要任意一个手续条件成立，同一张卡会按手续数重复出现在
+/// 下发列表里。这些重复条目的 response 只定位到卡、选中后行为完全等价（引擎
+/// 在 special_summon_rule 里重新筛真正可用的手续，有多个时会再发 SELECT_OPTION
+/// 让玩家选去向），故菜单只保留第一条。
+List<PlaymatResolvedAction> deduplicateSpecialSummons(
   List<PlaymatResolvedAction> actions,
-  pkg.CardInfo? cardInfo,
 ) {
-  final labels = actions
-      .map((action) => resolvedActionLabel(action, cardInfo))
-      .toList();
-
-  final spIndexes = <int>[
-    for (var i = 0; i < actions.length; i++)
-      if (actions[i].kind == PlaymatResolvedActionKind.specialSummon) i,
-  ];
-  if (spIndexes.length <= 1) return labels;
-
-  final kaiju = isKaiju(cardInfo);
-  for (var k = 0; k < spIndexes.length; k++) {
-    labels[spIndexes[k]] = disambiguatedSpLabel(k, kaiju);
+  final seen = <String>{};
+  final result = <PlaymatResolvedAction>[];
+  for (final action in actions) {
+    if (action.kind == PlaymatResolvedActionKind.specialSummon) {
+      final key =
+          '${action.controller}:${action.location}:${action.sequence}:${action.code}';
+      if (!seen.add(key)) continue;
+    }
+    result.add(action);
   }
-  return labels;
+  return result.length == actions.length ? actions : result;
 }
 
 PlaymatResolvedAction _resolveIdleAction(IdleAction action, int myController) {
@@ -146,15 +126,17 @@ List<PlaymatResolvedAction> resolveHandActions(
       !select.hasActivePrompt) {
     return const [];
   }
-  return select.selectedIdleActions
-      .where(
-        (action) =>
-            action.controller == board.myController &&
-            action.location == CARD_ZONE_HAND &&
-            action.locationSequence == sequence,
-      )
-      .map((action) => _resolveIdleAction(action, board.myController))
-      .toList(growable: false);
+  return deduplicateSpecialSummons(
+    select.selectedIdleActions
+        .where(
+          (action) =>
+              action.controller == board.myController &&
+              action.location == CARD_ZONE_HAND &&
+              action.locationSequence == sequence,
+        )
+        .map((action) => _resolveIdleAction(action, board.myController))
+        .toList(growable: false),
+  );
 }
 
 List<PlaymatResolvedAction> _resolveFieldActions(
@@ -203,7 +185,7 @@ List<PlaymatResolvedAction> _resolveFieldActions(
           .map(_resolveBattleAction),
     );
   }
-  return actions;
+  return deduplicateSpecialSummons(actions);
 }
 
 List<PlaymatResolvedAction> resolveZoneActions(
@@ -247,7 +229,7 @@ List<PlaymatResolvedAction> resolveZoneActions(
           .map(_resolveBattleAction),
     );
   }
-  return actions;
+  return deduplicateSpecialSummons(actions);
 }
 
 List<PlaymatResolvedAction> resolvePhaseActions(

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'tools_theme.dart';
 import 'duel_chat_drawer.dart';
 import 'duel_log_drawer.dart';
+import 'duel_tool_group.dart';
 
 enum _Panel { log, chat }
 
@@ -25,6 +26,12 @@ extension on ChainResponseMode {
   };
 }
 
+/// 决斗常驻工具，按能力分为三组并各自独立定位（设计坐标 = 视口逻辑像素）：
+/// - 系统（设置）：屏幕右上角，当前仅一个按钮，后续在此组追加；
+/// - 沟通（聊天 / 决斗日志）：回合轨道右侧水平并排；
+/// - 连锁/托管（托管 / 连锁响应）：紧靠决斗场地（棋盘）右缘、垂直排列。
+///
+/// 未传 [railRect] 的旧调用（无场地锚点）退化为原右下角单条工具栏。
 class DuelRoomTools extends ConsumerStatefulWidget {
   const DuelRoomTools({
     super.key,
@@ -34,13 +41,35 @@ class DuelRoomTools extends ConsumerStatefulWidget {
     required this.onSettings,
     this.top,
     this.scale = 1.0,
+    this.railRect,
+    this.boardRight,
+    this.chainAnchor,
   });
   final VoidCallback onSettings;
   final double? top;
 
   /// 整体等比缩放（桌面基准 1080 屏高 → scale；1.0 为桌面原尺寸）。
   final double scale;
+
+  /// 回合轨道（含底板）矩形，来自场地锚点或相机推算；为空时退化为右下角工具栏。
+  final Rect? railRect;
+
+  /// 棋盘右缘（世界 → 屏幕）；为空时连锁/托管组贴轨道，但仍与其合并避免重叠。
+  final double? boardRight;
+
+  /// 连锁组右下角的屏幕锚点。
+  final Offset? chainAnchor;
+
   final bool playing, replay, duelist;
+
+  /// 屏幕右缘内缩：避开安全区与系统手势区。
+  static double _screenRight(MediaQueryData media) =>
+      math.max(media.viewPadding.right, media.systemGestureInsets.right) + 12;
+  static double _screenTop(MediaQueryData media) =>
+      math.max(media.viewPadding.top, media.systemGestureInsets.top) + 8;
+  static double _screenBottom(MediaQueryData media) =>
+      math.max(media.padding.bottom, media.systemGestureInsets.bottom);
+
   @override
   ConsumerState<DuelRoomTools> createState() => _DuelRoomToolsState();
 }
@@ -79,332 +108,65 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
         : null;
     final chat = panel == _Panel.chat;
     final media = MediaQuery.of(context);
-    final s = widget.scale.isFinite && widget.scale > 0 ? widget.scale : 1.0;
-    // 横屏抽屉限制在约四分之一屏宽，安全距离只影响外部定位。
-    final panelWidth = media.orientation == Orientation.landscape
-        ? math.max(220.0, media.size.width * .26)
-        : media.size.width * .88;
-    // 系统手势区和安全区可能重合。先按屏幕坐标取并集，再换算到工具坐标。
-    final gestures = media.systemGestureInsets;
-    final padding = media.viewPadding;
-    final right = (math.max(padding.right, gestures.right) + 12) / s;
-    final bottom = (math.max(media.padding.bottom, gestures.bottom) + 10) / s;
-    final top = (math.max(padding.top, gestures.top) + 8) / s;
+    final phone = media.size.height < 540 || media.size.width < 960;
+    final baseScale = widget.scale.isFinite && widget.scale > 0
+        ? widget.scale
+        : 1.0;
+    final s = panel != null && phone
+        ? math.min(
+            baseScale,
+            .62 * math.min(media.size.width / 844, media.size.height / 390),
+          )
+        : baseScale;
+    // 以下坐标均按「工具自身设计坐标」计算，最后由外层按 s 缩放。
+    final padRight = DuelRoomTools._screenRight(media) / s;
+    final padBottom = (DuelRoomTools._screenBottom(media) + 10) / s;
+    final padTop = DuelRoomTools._screenTop(media) / s;
     final availableWidth = math.max(
       0.0,
-      media.size.width - padding.left - right * s - 8,
+      media.size.width - media.padding.left - padRight * s - 8,
     );
-    // 在工具栏自身的设计坐标中判断是否需要折叠。
+
+    final rail = widget.railRect;
+    final hasRail =
+        rail != null &&
+        rail.width > 0 &&
+        rail.height > 0 &&
+        media.size.width > media.size.height;
     final compact =
         widget.top == null &&
-        MediaQuery.sizeOf(context).width -
-                MediaQuery.paddingOf(context).horizontal <
-            780 * widget.scale;
+        media.size.width - media.padding.horizontal < 780 * s;
     final vertical =
         widget.top == null &&
         widget.playing &&
         s < 1 &&
         media.size.width > media.size.height &&
         media.size.height < 600 &&
-        media.size.height / s >= (compact ? 288 : 240) + top + bottom;
-    final overlay = Stack(
-      children: [
-        if (panel == null)
-          Positioned(
-            right: right,
-            top: widget.top,
-            bottom: widget.top == null ? bottom : null,
-            child: SafeArea(
-              right: false,
-              bottom: false,
-              child: Material(
-                color: ToolsTheme.panelGlass,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: ToolsTheme.panelBorder),
-                ),
-                child: compact && !expanded
-                    ? IconButton(
-                        tooltip: '决斗工具',
-                        onPressed: () => setState(() => expanded = true),
-                        icon: Badge.count(
-                          count: unseen,
-                          isLabelVisible: unseen > 0,
-                          child: Icon(
-                            Icons.menu_rounded,
-                            color: mode == ChainResponseMode.off
-                                ? ToolsTheme.rose
-                                : ToolsTheme.gold,
-                          ),
-                        ),
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (mode != null)
-                            PopupMenuButton<ChainResponseMode>(
-                              tooltip: '连锁响应',
-                              color: ToolsTheme.panel,
-                              initialValue: mode,
-                              onSelected: (value) => ref
-                                  .read(selectProvider.notifier)
-                                  .setChainResponseMode(value),
-                              itemBuilder: (_) => [
-                                const PopupMenuItem(
-                                  enabled: false,
-                                  child: Text(
-                                    '连锁响应 · 从下一次生效\n强制连锁始终询问',
-                                    style: TextStyle(
-                                      color: ToolsTheme.gold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ),
-                                for (final option in ChainResponseMode.values)
-                                  PopupMenuItem(
-                                    value: option,
-                                    height: 66,
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          option == mode
-                                              ? Icons.check_circle
-                                              : Icons.circle_outlined,
-                                          size: 18,
-                                          color: option == mode
-                                              ? ToolsTheme.aqua
-                                              : ToolsTheme.textMuted,
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                option.title,
-                                                style: const TextStyle(
-                                                  color: ToolsTheme.ivory,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                              Text(
-                                                option.description,
-                                                style: const TextStyle(
-                                                  color:
-                                                      ToolsTheme.textSecondary,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                child: vertical
-                                    ? Tooltip(
-                                        message: mode.title,
-                                        child: Icon(
-                                          mode == ChainResponseMode.off
-                                              ? Icons.link_off
-                                              : Icons.link,
-                                          color: mode == ChainResponseMode.off
-                                              ? ToolsTheme.rose
-                                              : ToolsTheme.aqua,
-                                        ),
-                                      )
-                                    : Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            mode == ChainResponseMode.off
-                                                ? Icons.link_off
-                                                : Icons.link,
-                                            color: mode == ChainResponseMode.off
-                                                ? ToolsTheme.rose
-                                                : ToolsTheme.aqua,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            mode.title,
-                                            style: const TextStyle(
-                                              color: ToolsTheme.ivory,
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                              ),
-                            ),
-                          Flex(
-                            direction: vertical
-                                ? Axis.vertical
-                                : Axis.horizontal,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (compact)
-                                IconButton(
-                                  tooltip: '收起工具',
-                                  onPressed: () =>
-                                      setState(() => expanded = false),
-                                  icon: const Icon(
-                                    Icons.close,
-                                    color: ToolsTheme.ivory,
-                                  ),
-                                ),
-                              if (canPlay)
-                                const Tooltip(
-                                  message: '自动托管 · 暂未开放',
-                                  child: IconButton(
-                                    onPressed: null,
-                                    disabledColor: ToolsTheme.textMuted,
-                                    icon: Icon(Icons.smart_toy_outlined),
-                                  ),
-                                ),
-                              if (widget.playing)
-                                IconButton(
-                                  tooltip: '设置',
-                                  onPressed: widget.onSettings,
-                                  icon: const Icon(
-                                    Icons.settings_outlined,
-                                    color: ToolsTheme.gold,
-                                  ),
-                                ),
-                              IconButton(
-                                key: const ValueKey('duel-log-button'),
-                                tooltip: '决斗日志',
-                                onPressed: () => open(_Panel.log),
-                                icon: const Icon(
-                                  Icons.history_edu,
-                                  color: ToolsTheme.gold,
-                                ),
-                              ),
-                              if (!widget.replay)
-                                IconButton(
-                                  tooltip: '聊天',
-                                  onPressed: () => open(_Panel.chat),
-                                  icon: Badge.count(
-                                    count: unseen,
-                                    isLabelVisible: unseen > 0,
-                                    child: const Icon(
-                                      Icons.forum_outlined,
-                                      color: ToolsTheme.gold,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-          ),
-        if (panel != null)
-          Positioned(
-            top: top,
-            bottom:
-                bottom +
-                (widget.top != null && chat ? media.viewInsets.bottom / s : 0),
-            right: right,
-            width: math.min(368.0, math.min(panelWidth, availableWidth) / s),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 1, end: 0),
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              builder: (_, x, child) => FractionalTranslation(
-                translation: Offset(x, 0),
-                child: child,
-              ),
-              child: Material(
-                color: ToolsTheme.panelGlass,
-                textStyle: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: Colors.white),
-                key: const ValueKey('duel-tools-drawer'),
-                borderRadius: BorderRadius.circular(12),
-                clipBehavior: Clip.antiAlias,
-                elevation: 14,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 14),
-                      child: Row(
-                        children: [
-                          Icon(
-                            chat ? Icons.forum_outlined : Icons.history_edu,
-                            color: ToolsTheme.gold,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              chat ? '房间聊天' : '决斗日志',
-                              style: ToolsTheme.display.copyWith(fontSize: 17),
-                            ),
-                          ),
-                          if (!widget.replay)
-                            IconButton(
-                              tooltip: chat ? '决斗日志' : '聊天',
-                              onPressed: () =>
-                                  open(chat ? _Panel.log : _Panel.chat),
-                              icon: Badge.count(
-                                count: unseen,
-                                isLabelVisible: !chat && unseen > 0,
-                                child: Icon(
-                                  chat
-                                      ? Icons.history_edu
-                                      : Icons.forum_outlined,
-                                  color: ToolsTheme.gold,
-                                ),
-                              ),
-                            ),
-                          IconButton(
-                            tooltip: '关闭',
-                            onPressed: () => open(null),
-                            icon: const Icon(
-                              Icons.close,
-                              color: ToolsTheme.ivory,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1, color: ToolsTheme.brass),
-                    Expanded(
-                      child: chat
-                          ? DuelChatDrawer(
-                              messages: ref.watch(duelChatProvider).messages,
-                              draft: draft,
-                              onSend: ref
-                                  .read(duelChatProvider.notifier)
-                                  .sendChat,
-                            )
-                          : DuelLogDrawer(
-                              entries: ref.watch(
-                                duelLogProvider.select((s) => s.entries),
-                              ),
-                              duelist: widget.duelist,
-                              myController: ref.watch(
-                                duelBoardProvider.select((s) => s.myController),
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
+        media.size.height / s - padTop - padBottom >= 96 * s;
+
+    // 贴轨道 / 贴场地时的布局缝隙（设计坐标）。
+    final railGap = 6.0 * s;
+    final fieldGap = 8.0 * s;
+
+    final content = _overlay(
+      context: context,
+      media: media,
+      s: s,
+      padRight: padRight,
+      padTop: padTop,
+      padBottom: padBottom,
+      availableWidth: availableWidth,
+      hasRail: hasRail,
+      rail: rail,
+      compact: compact,
+      vertical: vertical,
+      canPlay: canPlay,
+      mode: mode,
+      chat: chat,
+      railGap: railGap,
+      fieldGap: fieldGap,
     );
-    final content = IconButtonTheme(
+    final themed = IconButtonTheme(
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: Size.square(
@@ -413,9 +175,9 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
           visualDensity: VisualDensity.standard,
         ),
       ),
-      child: overlay,
+      child: content,
     );
-    if ((s - 1).abs() < 1e-4) return content;
+    if ((s - 1).abs() < 1e-4) return themed;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth / s;
@@ -445,6 +207,12 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
                     media.viewPadding.right / s,
                     media.viewPadding.bottom / s,
                   ),
+                  systemGestureInsets: EdgeInsets.fromLTRB(
+                    media.systemGestureInsets.left / s,
+                    media.systemGestureInsets.top / s,
+                    media.systemGestureInsets.right / s,
+                    media.systemGestureInsets.bottom / s,
+                  ),
                   viewInsets: EdgeInsets.fromLTRB(
                     media.viewInsets.left / s,
                     media.viewInsets.top / s,
@@ -452,7 +220,7 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
                     media.viewInsets.bottom / s,
                   ),
                 ),
-                child: SizedBox(width: width, height: height, child: content),
+                child: SizedBox(width: width, height: height, child: themed),
               ),
             ),
           ),
@@ -460,4 +228,473 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
       },
     );
   }
+
+  /// 构建当前可用的三个工具组（不依赖定位）。
+  List<DuelToolGroup> _buildGroups({
+    required bool canPlay,
+    required ChainResponseMode? mode,
+  }) {
+    final system = DuelToolGroup(
+      id: 'system',
+      layout: DuelToolGroupLayout.horizontal,
+      tools: [
+        if (widget.playing)
+          DuelTool(
+            id: 'settings',
+            icon: Icons.settings_outlined,
+            color: ToolsTheme.gold,
+            tooltip: '设置',
+            onTap: widget.onSettings,
+          ),
+      ],
+    );
+    final communication = DuelToolGroup(
+      id: 'communication',
+      layout: DuelToolGroupLayout.horizontal,
+      tools: [
+        DuelTool(
+          id: 'log',
+          icon: Icons.history_edu,
+          color: ToolsTheme.gold,
+          tooltip: '决斗日志',
+          onTap: () => open(_Panel.log),
+        ),
+        if (!widget.replay)
+          DuelTool(
+            id: 'chat',
+            icon: Icons.forum_outlined,
+            color: ToolsTheme.gold,
+            tooltip: '聊天',
+            onTap: () => open(_Panel.chat),
+            badgeCount: unseen,
+          ),
+      ],
+    );
+    final chainTools = <DuelTool>[];
+    if (canPlay && mode != null) {
+      chainTools.add(
+        DuelTool(
+          id: 'chain-response',
+          icon: Icons.link,
+          color: ToolsTheme.aqua,
+          builder: (_) => _chainResponseButton(mode, vertical: true),
+        ),
+      );
+      chainTools.add(
+        const DuelTool(
+          id: 'auto-play',
+          icon: Icons.smart_toy_outlined,
+          color: ToolsTheme.textMuted,
+          disabledColor: ToolsTheme.textMuted,
+          tooltip: '自动托管 · 暂未开放',
+          enabled: false,
+        ),
+      );
+    }
+    final chain = DuelToolGroup(
+      id: 'chain',
+      layout: DuelToolGroupLayout.vertical,
+      tools: chainTools,
+    );
+    return [system, communication, chain];
+  }
+
+  Widget _overlay({
+    required BuildContext context,
+    required MediaQueryData media,
+    required double s,
+    required double padRight,
+    required double padTop,
+    required double padBottom,
+    required double availableWidth,
+    required bool hasRail,
+    required Rect? rail,
+    required bool compact,
+    required bool vertical,
+    required bool canPlay,
+    required ChainResponseMode? mode,
+    required bool chat,
+    required double railGap,
+    required double fieldGap,
+  }) {
+    if (panel != null) {
+      return Stack(
+        children: [
+          _drawer(
+            context,
+            media,
+            s,
+            chat,
+            padRight,
+            padTop,
+            padBottom,
+            availableWidth,
+            hasRail,
+            rail,
+            fieldGap,
+          ),
+        ],
+      );
+    }
+    final groups = _buildGroups(canPlay: canPlay, mode: mode);
+    final system = groups[0];
+    final communication = groups[1];
+    final chain = groups[2];
+
+    if (!hasRail) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            right: padRight,
+            top: widget.top,
+            bottom: widget.top == null ? padBottom : null,
+            child: SafeArea(
+              right: false,
+              bottom: false,
+              child: _legacyBar(
+                compact: compact,
+                vertical: vertical,
+                system: system,
+                communication: communication,
+                chain: chain,
+                mode: mode,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // 以下坐标均为工具层「设计坐标」：工具层整体由外层按 [s] 等比缩放，
+    // 传入的 [DuelRoomTools.railRect] / [DuelRoomTools.boardRight] 是未缩放视口
+    // 的逻辑像素，因此统一除以 s 换算；gap 也按设计坐标（6/8）定义。
+    final railLeftD = rail!.left / s;
+    final railRightD = rail.right / s;
+
+    final railCenterYD = rail.center.dy / s;
+    final boardRightD = widget.boardRight == null
+        ? null
+        : widget.boardRight! / s;
+    // _overlay 收到的 media 是外层（未缩放）逻辑尺寸；设计坐标下屏宽 = 屏宽/s，
+    // 与 railRect/s、padRight 同属设计坐标。
+
+    // 连锁/托管组：紧靠（棋盘右缘与轨道左缘之间）垂直排列并以轨道中心居中。
+    final chainWidth = 48.0; // 垂直排列，组宽为单按钮宽
+    final chainHeight = 48.0 * chain.tools.length;
+    final gapX = 6.0;
+    // 贴靠对象取棋盘右缘与轨道左缘中更靠右者（r1 中轨道通常已越过棋盘右缘，
+    // 因此实际贴轨道左缘），再让出 6px 缝隙，确保不与棋盘/轨道重叠。
+    final anchorRight = boardRightD == null
+        ? railLeftD
+        : math.max(boardRightD, railLeftD);
+    final double chainToolLeft = widget.chainAnchor != null
+        ? widget.chainAnchor!.dx / s - chainWidth
+        : anchorRight - gapX - chainWidth;
+    final chainToolTop =
+        (widget.chainAnchor != null
+                ? widget.chainAnchor!.dy / s - chainHeight
+                : railCenterYD - chainHeight / 2)
+            .clamp(
+              padTop,
+              math.max(padTop, media.size.height - padBottom - chainHeight),
+            )
+            .toDouble();
+
+    // 沟通组（决斗日志 + 聊天）：回合轨道右侧水平并排、与轨道中心垂直居中。
+    // 桌面/平板始终水平并排（即使轨道贴近右缘也夹取到屏幕内，不退化为竖排）；
+    // 仅手机竖排模式（[vertical]）保留垂直布局。
+
+    final railGroupLeft = railRightD + gapX;
+    final railGroupTop = rail.bottom / s - 48.0 * communication.tools.length;
+    const railGroupLayout = DuelToolGroupLayout.vertical;
+
+    final settingsGroupTop = padTop;
+
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        if (chain.tools.isNotEmpty)
+          Positioned(
+            left: chainToolLeft,
+            top: chainToolTop,
+            child: duelToolGroup(chain),
+          ),
+        if (communication.tools.isNotEmpty)
+          Positioned(
+            left: railGroupLeft,
+            top: railGroupTop,
+            child: duelToolGroup(
+              communication.copyWith(layout: railGroupLayout),
+            ),
+          ),
+        if (system.tools.isNotEmpty)
+          Positioned(
+            right: padRight,
+            top: settingsGroupTop,
+            child: duelToolGroup(system),
+          ),
+      ],
+    );
+  }
+
+  Widget _chainResponseButton(
+    ChainResponseMode mode, {
+    required bool vertical,
+  }) {
+    return PopupMenuButton<ChainResponseMode>(
+      tooltip: '连锁响应',
+      color: ToolsTheme.panel,
+      initialValue: mode,
+      padding: EdgeInsets.zero,
+      onSelected: (value) =>
+          ref.read(selectProvider.notifier).setChainResponseMode(value),
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          enabled: false,
+          child: Text(
+            '连锁响应 · 从下一次生效\n强制连锁始终询问',
+            style: TextStyle(color: ToolsTheme.gold, fontSize: 13),
+          ),
+        ),
+        for (final option in ChainResponseMode.values)
+          PopupMenuItem(
+            value: option,
+            height: 66,
+            child: Row(
+              children: [
+                Icon(
+                  option == mode ? Icons.check_circle : Icons.circle_outlined,
+                  size: 18,
+                  color: option == mode
+                      ? ToolsTheme.aqua
+                      : ToolsTheme.textMuted,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        option.title,
+                        style: const TextStyle(
+                          color: ToolsTheme.ivory,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        option.description,
+                        style: const TextStyle(
+                          color: ToolsTheme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: SizedBox(
+        width: vertical ? 48 : null,
+        height: 48,
+        child: Center(
+          child: vertical
+              ? Tooltip(
+                  message: mode.title,
+                  child: Icon(
+                    mode == ChainResponseMode.off ? Icons.link_off : Icons.link,
+                    color: mode == ChainResponseMode.off
+                        ? ToolsTheme.rose
+                        : ToolsTheme.aqua,
+                  ),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      mode == ChainResponseMode.off
+                          ? Icons.link_off
+                          : Icons.link,
+                      color: mode == ChainResponseMode.off
+                          ? ToolsTheme.rose
+                          : ToolsTheme.aqua,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      mode.title,
+                      style: const TextStyle(
+                        color: ToolsTheme.ivory,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  /// 无场地锚点时的旧版单条工具栏（右下角 / 窄屏折叠为菜单按钮）。
+  Widget _legacyBar({
+    required bool compact,
+    required bool vertical,
+    required DuelToolGroup system,
+    required DuelToolGroup communication,
+    required DuelToolGroup chain,
+    required ChainResponseMode? mode,
+  }) {
+    final allTools = [...system.tools, ...communication.tools, ...chain.tools];
+    return Material(
+      color: ToolsTheme.panelGlass,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: ToolsTheme.panelBorder),
+      ),
+      child: compact && !expanded
+          ? IconButton(
+              tooltip: '决斗工具',
+              onPressed: () => setState(() => expanded = true),
+              icon: Badge.count(
+                count: unseen,
+                isLabelVisible: unseen > 0,
+                child: const Icon(Icons.menu_rounded, color: ToolsTheme.gold),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flex(
+                  direction: vertical ? Axis.vertical : Axis.horizontal,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (compact)
+                      IconButton(
+                        tooltip: '收起工具',
+                        onPressed: () => setState(() => expanded = false),
+                        icon: const Icon(Icons.close, color: ToolsTheme.ivory),
+                      ),
+                    for (final tool in allTools)
+                      if (tool.id == 'chain-response' && mode != null)
+                        _chainResponseButton(mode, vertical: vertical)
+                      else
+                        duelToolButton(tool),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _drawer(
+    BuildContext context,
+    MediaQueryData media,
+    double s,
+    bool chat,
+    double padRight,
+    double padTop,
+    double padBottom,
+    double availableWidth,
+    bool hasRail,
+    Rect? rail,
+    double fieldGap,
+  ) {
+    final phone = media.size.height < 540 || media.size.width < 960;
+    final edgeGap =
+        18 * math.min(media.size.width / 1920, media.size.height / 1080) / s;
+    final width = math.min(
+      phone ? 340.0 : 368.0,
+      math.min(panelWidthFor(media), availableWidth) / s,
+    );
+    return Positioned(
+      top: edgeGap,
+      bottom: edgeGap + (chat ? media.viewInsets.bottom / s : 0),
+      right: edgeGap,
+      width: width,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 1, end: 0),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        builder: (_, x, child) =>
+            FractionalTranslation(translation: Offset(x, 0), child: child),
+        child: Material(
+          color: ToolsTheme.panelGlass,
+          textStyle: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: Colors.white),
+          key: const ValueKey('duel-tools-drawer'),
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          elevation: 14,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: '关闭',
+                      onPressed: () => open(null),
+                      icon: const Icon(Icons.close, color: ToolsTheme.ivory),
+                    ),
+                    Icon(
+                      chat ? Icons.forum_outlined : Icons.history_edu,
+                      color: ToolsTheme.gold,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        chat ? '房间聊天' : '决斗日志',
+                        style: ToolsTheme.display.copyWith(fontSize: 17),
+                      ),
+                    ),
+                    if (!widget.replay)
+                      IconButton(
+                        tooltip: chat ? '决斗日志' : '聊天',
+                        onPressed: () => open(chat ? _Panel.log : _Panel.chat),
+                        icon: Badge.count(
+                          count: unseen,
+                          isLabelVisible: !chat && unseen > 0,
+                          child: Icon(
+                            chat ? Icons.history_edu : Icons.forum_outlined,
+                            color: ToolsTheme.gold,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: ToolsTheme.brass),
+              Expanded(
+                child: chat
+                    ? DuelChatDrawer(
+                        messages: ref.watch(duelChatProvider).messages,
+                        draft: draft,
+                        onSend: ref.read(duelChatProvider.notifier).sendChat,
+                      )
+                    : DuelLogDrawer(
+                        entries: ref.watch(
+                          duelLogProvider.select((s) => s.entries),
+                        ),
+                        duelist: widget.duelist,
+                        myController: ref.watch(
+                          duelBoardProvider.select((s) => s.myController),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  double panelWidthFor(MediaQueryData media) =>
+      media.orientation == Orientation.landscape
+      ? math.max(220.0, media.size.width * .26)
+      : media.size.width * .88;
 }

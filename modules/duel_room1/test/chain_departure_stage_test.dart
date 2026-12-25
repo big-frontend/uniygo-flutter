@@ -3,7 +3,12 @@ import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/util/chain_departure_stage.dart';
 import 'package:duelink/duelink.dart'
-    show CARD_ZONE_GRAVE, CARD_ZONE_HAND, CARD_ZONE_MZONE, CARD_ZONE_SZONE;
+    show
+        CARD_ZONE_GRAVE,
+        CARD_ZONE_HAND,
+        CARD_ZONE_MZONE,
+        CARD_ZONE_REMOVED,
+        CARD_ZONE_SZONE;
 import 'package:flutter_test/flutter_test.dart';
 
 CardMoveEvent _move({
@@ -214,7 +219,7 @@ void main() {
       expect(stage.failureMaps(0).field, isEmpty);
     });
 
-    for (final zone in [CARD_ZONE_SZONE, CARD_ZONE_HAND, CARD_ZONE_GRAVE]) {
+    for (final zone in [CARD_ZONE_SZONE, CARD_ZONE_HAND]) {
       test('$failure 普通移动离开 $zone：移动快照提交时清掉旧标记', () {
         final stage = ChainDepartureStage();
         final board = DuelBoardState(
@@ -659,4 +664,78 @@ void main() {
     expect(stage.takeReleasedMoves().map((e) => e.id), [21]);
     expect(stage.failureMaps(0).oppHand, isEmpty);
   });
+
+  for (final zone in [CARD_ZONE_GRAVE, CARD_ZONE_REMOVED]) {
+    test('卡堆（$zone）：先移出再报无效仍挂上 BAN，单张离场不清标记', () {
+      final stage = ChainDepartureStage();
+      final key = zone == CARD_ZONE_GRAVE ? 'self_grave' : 'self_removed';
+      final board = DuelBoardState(
+        cardMoveTick: 1,
+        selfGrave: zone == CARD_ZONE_GRAVE ? 1 : 0,
+        selfGraveCodes: zone == CARD_ZONE_GRAVE ? const [10] : const [],
+        selfRemoved: zone == CARD_ZONE_REMOVED ? 1 : 0,
+        selfRemovedCodes: zone == CARD_ZONE_REMOVED ? const [10] : const [],
+      );
+      final pileLink = ChainLink(
+        code: 10,
+        controller: 0,
+        zone: zone,
+        sequence: 0,
+      );
+      stage.update(board: board, chain: const DuelChainState());
+      stage.update(
+        board: board,
+        chain: DuelChainState(chains: [pileLink]),
+      );
+      // 先移出卡堆（如「无效并除外」），再收到效果被无效。
+      final move = _move(
+        id: 1,
+        code: 10,
+        fromLocation: zone,
+        toLocation: CARD_ZONE_MZONE,
+        toSeq: 1,
+      );
+      final moved = board.copyWith(
+        selfGrave: 0,
+        selfGraveCodes: const [],
+        selfRemoved: 0,
+        selfRemovedCodes: const [],
+        fieldCards: const {
+          '0_4_1': FieldCard(
+            code: 10,
+            controller: 0,
+            zone: CARD_ZONE_MZONE,
+            sequence: 1,
+          ),
+        },
+        cardMoveTick: 2,
+        cardMoveEvent: move,
+      );
+      stage.update(
+        board: moved,
+        chain: DuelChainState(chains: [pileLink]),
+      );
+      expect(stage.failureMaps(0).field, isEmpty);
+      final failed = DuelChainState(
+        chains: [pileLink.copyWith(disabled: true)],
+      );
+      stage.update(board: moved, chain: failed);
+      expect(stage.failureMaps(0).field[key], ChainFailure.disabled);
+      // 之后再移走卡堆里的卡，标记也不被清（只按 sticky 过期/新一轮连锁清理）。
+      final move2 = _move(
+        id: 2,
+        code: 10,
+        fromLocation: zone,
+        toLocation: CARD_ZONE_MZONE,
+        toSeq: 2,
+      );
+      stage.update(
+        board: moved.copyWith(cardMoveTick: 3, cardMoveEvent: move2),
+        chain: failed,
+      );
+      expect(stage.failureMaps(0).field[key], ChainFailure.disabled);
+      stage.tick(ChainDepartureStage.failureHoldSeconds + 0.01);
+      expect(stage.failureMaps(0).field, isEmpty);
+    });
+  }
 }

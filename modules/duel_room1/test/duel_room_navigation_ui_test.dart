@@ -47,6 +47,28 @@ void main() {
     );
   });
 
+  test('工具栏：决斗中显示，猜拳/结果/选先后攻隐藏，等候室/读条/换备/结算按条件', () {
+    bool tools(RoomStage stage, {bool result = false, bool lobby = false}) =>
+        shouldShowDuelRoomTools(
+          stage: stage,
+          hasResult: result,
+          isLobby: lobby,
+        );
+    expect(tools(const RoomSelectingHand()), isFalse);
+    expect(tools(const RoomHandResult(myHand: 1, opponentHand: 2)), isFalse);
+    expect(tools(const RoomSelectingTurn()), isFalse);
+    expect(tools(const RoomInDuel(isFirstTurn: true)), isTrue);
+    expect(tools(const RoomStartDuel()), isTrue);
+    expect(tools(const RoomSideDecking()), isTrue);
+    expect(tools(const RoomSelectingHand(), result: true), isFalse);
+    expect(tools(const RoomInDuel(isFirstTurn: true), result: true), isFalse);
+    expect(tools(const RoomInLobby(
+      selfType: PlayerType.player1,
+      isHost: true,
+      options: RoomOptions(),
+    ), lobby: true), isFalse);
+  });
+
   testWidgets('room back button uses safe padding and opens exit action', (
     tester,
   ) async {

@@ -113,6 +113,156 @@ void main() {
     expect(find.byTooltip('聊天'), findsOneWidget);
   });
 
+  testWidgets('场地锚点：三组工具各自贴靠（设置右上 / 沟通贴轨道右侧并排 / 连锁托管贴棋盘右缘）', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    const rail = Rect.fromLTWH(660, 200, 84, 272);
+    const boardRight = 640.0;
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          selectProvider.overrideWith(_Select.new),
+          duelBoardProvider.overrideWith(_Board.new),
+          duelLogProvider.overrideWith(_Log.new),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: DuelRoomTools(
+              scale: 1.0,
+              railRect: rail,
+              boardRight: boardRight,
+              playing: true,
+              replay: false,
+              duelist: true,
+              onSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    // 系统组：设置位于屏幕右上角。
+    final settings = t.getRect(find.byTooltip('设置'));
+    expect(settings.right, closeTo(1280 - 12, .01));
+    expect(settings.top, closeTo(8, .01));
+    // 沟通组：聊天与决斗日志在轨道右侧水平并排、垂直居中于轨道。
+    final logRect = t.getRect(find.byTooltip('决斗日志'));
+    final chatRect = t.getRect(find.byTooltip('聊天'));
+    expect(logRect.left, closeTo(rail.right + 6, .01));
+    expect(chatRect.left, closeTo(logRect.right, .01));
+    expect(chatRect.top, closeTo(logRect.top, .01));
+    expect(logRect.center.dy, closeTo(rail.center.dy, .01));
+    // 连锁/托管组：紧靠棋盘右缘垂直排列、垂直居中于轨道。
+    final chain = t.getRect(find.byTooltip('连锁响应'));
+    final autoPlay = t.getRect(find.byTooltip('自动托管 · 暂未开放'));
+    // 连锁/托管组：贴靠棋盘右缘（r1 中轨道左缘更靠右时取轨道左缘）再让 6px，
+    // 组宽 48、位于棋盘与轨道之间。
+    final chainAnchor = boardRight > rail.left ? boardRight : rail.left;
+    expect(chain.left, closeTo(chainAnchor - 6 - 48, .01));
+    expect(chain.right, closeTo(chainAnchor - 6, .01));
+    expect(autoPlay.left, closeTo(chain.left, .01));
+    expect(chain.width, closeTo(48, .01));
+    expect(autoPlay.top, closeTo(chain.bottom, .01));
+    expect(
+      (chain.top + autoPlay.bottom) / 2,
+      closeTo(rail.center.dy, .01),
+    );
+    // 点击聊天打开抽屉。
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('duel-tools-drawer')), findsOneWidget);
+  });
+
+  testWidgets('轨道贴近右缘：沟通组仍水平并排（夹取到屏幕内，不退化竖排）', (t) async {
+    await t.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    // 轨道右缘几乎贴到屏幕右缘：右侧剩余空间不足以并排，旧逻辑会退化为竖排。
+    const rail = Rect.fromLTWH(1180, 200, 84, 272);
+    const boardRight = 1160.0;
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          selectProvider.overrideWith(_Select.new),
+          duelBoardProvider.overrideWith(_Board.new),
+          duelLogProvider.overrideWith(_Log.new),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: DuelRoomTools(
+              scale: 1.0,
+              railRect: rail,
+              boardRight: boardRight,
+              playing: true,
+              replay: false,
+              duelist: true,
+              onSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    final logRect = t.getRect(find.byTooltip('决斗日志'));
+    final chatRect = t.getRect(find.byTooltip('聊天'));
+    // 水平并排：聊天在日志右侧、同一高度。
+    expect(chatRect.left, greaterThan(logRect.left));
+    expect(chatRect.top, closeTo(logRect.top, .01));
+    // 夹取到屏幕内，不溢出右缘。
+    expect(chatRect.right, lessThanOrEqualTo(1280 - 12 + .01));
+  });
+
+  testWidgets('缩放与窄屏：工具组按屏幕像素锚点落到设计坐标', (t) async {
+    await t.binding.setSurfaceSize(const Size(1180, 820));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    t.view.physicalSize = const Size(1180, 820);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    const s = 0.75;
+    const rail = Rect.fromLTWH(805, 400, 84, 272);
+    const boardRight = 780.0;
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          selectProvider.overrideWith(_Select.new),
+          duelBoardProvider.overrideWith(_Board.new),
+          duelLogProvider.overrideWith(_Log.new),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: DuelRoomTools(
+              scale: s,
+              railRect: rail,
+              boardRight: boardRight,
+              playing: true,
+              replay: false,
+              duelist: true,
+              onSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    final logRect = t.getRect(find.byTooltip('决斗日志'));
+    final chatRect = t.getRect(find.byTooltip('聊天'));
+    // railRect/boardRight 是外层逻辑像素；工具内容在 scale(s) 下设计坐标，
+    // 实际屏幕坐标 = 设计坐标 * s。
+    final designRailLeft = rail.left / s;
+    final designRailRight = rail.right / s;
+    final designBoardRight = boardRight / s;
+    expect(logRect.left, closeTo((designRailRight + 6) * s, 1.5));
+    expect(chatRect.left, closeTo(logRect.right, .01));
+    expect(chatRect.top, closeTo(logRect.top, .01));
+    final chain = t.getRect(find.byTooltip('连锁响应'));
+    final chainAnchor = designBoardRight > designRailLeft ? designBoardRight : designRailLeft;
+    expect(chain.left, closeTo((chainAnchor - 6 - 48) * s, 1.5));
+  });
+
   for (final top in <double?>[null, 32]) {
     testWidgets('工具栏 $top 切换连锁、日志筛选、聊天草稿与设置', (t) async {
       await t.binding.setSurfaceSize(const Size(844, 390));

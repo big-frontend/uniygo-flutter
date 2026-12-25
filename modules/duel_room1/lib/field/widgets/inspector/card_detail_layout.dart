@@ -30,10 +30,14 @@ double cardDetailMaxCardWidth(DuelRoomLayoutSpec spec) {
 }
 
 Rect cardDetailDrawerRect(DuelRoomLayoutSpec spec) {
-  // 走左侧边缘锚点：顶部贴安全区，底部让出核心舞台下方的 HUD 带
-  // （手牌 + LP 名牌），任何档位都不会盖住左下名牌。
   final width = cardDetailDrawerWidth(
     spec,
   ).clamp(0.0, spec.safeRect.width).toDouble();
-  return spec.leftEdgeAnchor(width);
+  final height = math.max(0.0, spec.safeRect.height - 2 * spec.panelGap);
+  return Rect.fromLTWH(
+    spec.panelGap,
+    spec.safeRect.center.dy - height / 2,
+    width,
+    height,
+  );
 }

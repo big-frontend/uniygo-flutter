@@ -540,8 +540,16 @@ class HandFanComponent extends PositionComponent {
   @override
   void render(Canvas canvas) {
     // 所有柔光先于任何卡面绘制；暗色选卡遮罩仍由各卡前景独立处理。
+    //
+    // 父级在屏幕坐标里统一绘制：卡的位姿（当前位置/扇形角/选中缩放）必须
+    // 体现在发光里——之前直接画在 HandFanComponent 原点，发光整体错位到
+    // 屏幕左上角，手牌下方只剩零散残留的「残影」。
     for (final entry in _cards) {
-      if (entry.card.isMounted) entry.card.renderOuterGlow(canvas);
+      final card = entry.card;
+      if (!card.isMounted || !card.isVisible) continue;
+      // card.transform 与卡体渲染同口径（position=卡心 / angle=扇形角 /
+      // scale=选中放大），前景层据此在父级坐标系里画出同位置的柔光。
+      card.renderOuterGlow(canvas, worldTransform: card.transform);
     }
   }
 

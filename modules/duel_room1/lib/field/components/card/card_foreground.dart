@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flame/components.dart';
-import 'package:flame/text.dart';
-import 'package:flutter/material.dart';
+import 'package:flame/extensions.dart' show CanvasExtension;
+import 'package:flame/game.dart' show Transform2D;
+import 'package:flutter/material.dart' hide Matrix4;
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
@@ -63,15 +64,14 @@ class CardForeground extends Component {
 
   /// 外发光层：只画在卡体轮廓之外，避免前景层绘制时盖染卡面。
   /// 守备横置时与卡体一起旋转/缩放，保持原来的视觉位置。
-  void renderOuterGlow(Canvas canvas) {
+  ///
+  /// [worldTransform] 为卡体相对当前画布的全局变换（手牌栏父级在屏幕空间
+  /// 统一绘制外发光时传入卡体的 `transform`）；为 null 时按组件自身局部绘制
+  /// （普通场卡：前景层挂在卡体下，画布已带卡体变换）。
+  void renderOuterGlow(Canvas canvas, {Transform2D? worldTransform}) {
     final color = owner.glowColor;
     if (color == null) return;
-    canvas.save();
-    canvas.translate(width / 2, height / 2);
-    if (owner.rotated) {
-      canvas.rotate(math.pi / 2);
-      canvas.scale(0.74, 0.74);
-    }
+    // 发光以卡体中心为原点，单位与卡体局部尺寸一致。
     final cardRect = Rect.fromCenter(
       center: Offset.zero,
       width: width,
@@ -85,10 +85,24 @@ class CardForeground extends Component {
       outerBounds,
       cardPath,
     );
+    final glow = _glowPaint..color = color;
+    canvas.save();
+    if (worldTransform != null) {
+      // 卡体世界变换：position（卡心）/ 旋转（扇形角）/ 缩放（选中放大）。
+      canvas.transform2D(worldTransform);
+      canvas.translate(width / 2, height / 2);
+    } else {
+      canvas.translate(width / 2, height / 2);
+      if (owner.rotated) {
+        canvas.rotate(math.pi / 2);
+        canvas.scale(0.74, 0.74);
+      }
+    }
+    // 柔光模糊半径已在画布坐标系下随世界矩阵缩放，随卡体尺寸一起放大。
     canvas.clipPath(outside);
     canvas.drawRRect(
       RRect.fromRectAndRadius(cardRect.inflate(4), const Radius.circular(8)),
-      _glowPaint..color = color,
+      glow,
     );
     canvas.restore();
   }

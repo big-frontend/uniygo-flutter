@@ -1,3 +1,4 @@
+import '../duel/states/chain_response_mode.dart';
 import 'ai_settings.dart';
 import 'duel_room_renderer.dart';
 import 'duel_server.dart';
@@ -11,7 +12,7 @@ import 'duel_server.dart';
 ///   `context.push(Routes.settings)` 打开。
 class YgoSettingsState {
   const YgoSettingsState({
-    this.showChain1Animation = false,
+    this.chainResponseMode = ChainResponseMode.always,
     this.autoMonsterPosition = false,
     this.autoSpellTrapPosition = false,
     this.spectateJumpToCurrent = false,
@@ -26,8 +27,9 @@ class YgoSettingsState {
     this.duelServer = DuelServerPreference.mercury233,
   });
 
-  /// 连锁 1 也显示连锁叠层动画（默认只显示 2 张及以上）。
-  final bool showChain1Animation;
+  /// 可选连锁（MSG_SELECT_CHAIN）的响应模式：每次询问 / 智能响应 / 不响应。
+  /// 设置弹窗与对局工具栏共用这一份全局设置。
+  final ChainResponseMode chainResponseMode;
 
   /// 自动选择怪兽卡放置位置（MSG_SELECT_PLACE 时自动回包）。
   final bool autoMonsterPosition;
@@ -73,7 +75,7 @@ class YgoSettingsState {
   static const defaults = YgoSettingsState();
 
   YgoSettingsState copyWith({
-    bool? showChain1Animation,
+    ChainResponseMode? chainResponseMode,
     bool? autoMonsterPosition,
     bool? autoSpellTrapPosition,
     bool? spectateJumpToCurrent,
@@ -88,7 +90,7 @@ class YgoSettingsState {
     DuelServerPreference? duelServer,
   }) {
     return YgoSettingsState(
-      showChain1Animation: showChain1Animation ?? this.showChain1Animation,
+      chainResponseMode: chainResponseMode ?? this.chainResponseMode,
       autoMonsterPosition: autoMonsterPosition ?? this.autoMonsterPosition,
       autoSpellTrapPosition:
           autoSpellTrapPosition ?? this.autoSpellTrapPosition,
@@ -109,7 +111,7 @@ class YgoSettingsState {
   @override
   bool operator ==(Object other) =>
       other is YgoSettingsState &&
-      other.showChain1Animation == showChain1Animation &&
+      other.chainResponseMode == chainResponseMode &&
       other.autoMonsterPosition == autoMonsterPosition &&
       other.autoSpellTrapPosition == autoSpellTrapPosition &&
       other.spectateJumpToCurrent == spectateJumpToCurrent &&
@@ -125,7 +127,7 @@ class YgoSettingsState {
 
   @override
   int get hashCode => Object.hash(
-    showChain1Animation,
+    chainResponseMode,
     autoMonsterPosition,
     autoSpellTrapPosition,
     spectateJumpToCurrent,
