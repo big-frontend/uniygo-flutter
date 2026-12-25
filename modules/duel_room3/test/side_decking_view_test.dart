@@ -199,6 +199,68 @@ void main() {
   });
 
   group('SideDeckEditorView 换牌交互', () {
+    testWidgets('Web 窗口跨断点后保留已选分区和提交入口', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(640, 360);
+      addTearDown(tester.view.reset);
+      final swaps = <(int, int, SidingZone)>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SideDeckEditorView(
+              room: _room(main: [_main(101)], side: [_spell(402)]),
+              onSwapCards: (b, s, z) => swaps.add((b, s, z)),
+              onReset: () {},
+              onSubmit: () async => null,
+              onCancel: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.widgetWithText(SideCard, '主101'));
+      await tester.pump();
+      expect(find.text('再选一张副卡完成互换'), findsOneWidget);
+      tester.view.physicalSize = const Size(844, 390);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('魔402'));
+      await tester.pump();
+      expect(swaps, [(0, 0, SidingZone.main)]);
+      expect(
+        find.byKey(const ValueKey('side-decking-submit')).hitTestable(),
+        findsOneWidget,
+      );
+    });
+    testWidgets('额外卡与主卡下标相同，按分区交换；筛选后保留原下标', (tester) async {
+      final swaps = <(int, int, SidingZone)>[];
+      await tester.pumpWidget(
+        _wrap(
+          SideDeckEditorView(
+            room: _room(
+              main: [_main(101), _spell(102)],
+              side: [_extra(401), _spell(402)],
+            ),
+            onSwapCards: (b, s, z) => swaps.add((b, s, z)),
+            onReset: () {},
+            onSubmit: () async => null,
+            onCancel: () {},
+          ),
+        ),
+      );
+      await tester.tap(find.widgetWithText(SideCard, '额201'));
+      await tester.pump();
+      await tester.tap(find.text('额401'));
+      await tester.pump();
+      expect(swaps, [(0, 0, SidingZone.extra)]);
+      await tester.tap(find.text('魔陷 1'));
+      await tester.pump();
+      expect(find.text('主101'), findsNothing);
+      await tester.tap(find.widgetWithText(SideCard, '魔102'));
+      await tester.pump();
+      await tester.tap(find.text('魔402'));
+      await tester.pump();
+      expect(swaps.last, (1, 1, SidingZone.main));
+    });
+
     testWidgets('点主卡再点副卡 = 一次原子互换', (tester) async {
       final swaps = <(int, int, SidingZone)>[];
       await tester.pumpWidget(
@@ -212,7 +274,7 @@ void main() {
           ),
         ),
       );
-      // 主卡面不显示卡名，按 SideCard 顺序定位：第一格是主卡组第 0 张。
+      // 按 SideCard 顺序定位：第一格是主卡组第 0 张。
       await tester.tap(find.byType(SideCard).first);
       await tester.pump();
       // 副卡组第 0 行（带卡名）。
@@ -451,12 +513,17 @@ void main() {
 
 /// 844×390 与几种真实窗口尺寸下的布局健康度。
 ///
-/// 三栏版式的最大风险是横向溢出（主卡组卡宽固定 30、13 列）与右栏纵向
-/// 溢出（换牌清单 + 就绪行）。本机 `toImage` 会被系统 kill，无法做截图
-/// 比对，改用「渲染不抛异常」替代人工核对——任何 RenderFlex 溢出都会在
-/// `pumpWidget` 期间抛出，`takeException` 能捕获到。
+/// 检查手机横屏、平板、桌面和可缩放 Web 窗口下的编辑与等待状态。
 void _layoutHealthChecks() {
   const viewports = [
+    Size(640, 360),
+    Size(480, 320),
+    Size(1024, 768),
+    Size(1180, 820),
+    Size(1280, 800),
+    Size(756, 278),
+    Size(568, 320),
+    Size(1920, 1080),
     Size(844, 390), // 设计稿基准
     Size(1280, 720), // 桌面窗口
     Size(960, 540), // 手机横屏
@@ -488,6 +555,15 @@ void _layoutHealthChecks() {
         ),
       );
       await tester.pump();
+      if (vp.width < 760) {
+        await tester.tap(find.text('换牌清单'));
+        await tester.pumpAndSettle();
+        expect(find.text('副卡组').hitTestable(), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('side-decking-submit')).hitTestable(),
+          findsOneWidget,
+        );
+      }
       expect(tester.takeException(), isNull);
     });
 

@@ -17,29 +17,45 @@ class HandCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final color = highlight ? duelCyan : duelDanger;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: highlight ? const Color(0xFF0A1F2F) : const Color(0xFF09121C),
-        border: Border.all(color: highlight ? duelCyan : duelLine),
+        gradient: RadialGradient(
+          colors: [
+            const Color(0xff060c1c),
+            const Color(0xff101c33),
+            color.withValues(alpha: .42),
+            const Color(0xff050e21),
+          ],
+          stops: const [0, .72, .93, 1],
+        ),
+        border: Border.all(color: color, width: 1.5),
+        boxShadow: [
+          BoxShadow(color: color.withValues(alpha: .25), blurRadius: 18),
+        ],
       ),
       alignment: Alignment.center,
-      child: hand == null
-          ? Text(
-              '?',
-              style: TextStyle(
-                color: highlight ? duelCyan : duelSub,
-                fontSize: size * 0.34,
-                fontWeight: FontWeight.w700,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 160),
+        child: hand == null
+            ? Text(
+                '?',
+                style: TextStyle(
+                  color: color,
+                  fontSize: size * 0.34,
+                  fontWeight: FontWeight.w700,
+                ),
+              )
+            : Icon(
+                _handIcon(hand!),
+                color: highlight ? duelCyan : duelTextColor,
+                size: size * 0.4,
               ),
-            )
-          : Icon(
-              _handIcon(hand!),
-              color: highlight ? duelCyan : duelTextColor,
-              size: size * 0.4,
-            ),
+      ),
     );
   }
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:biz/service_providers.dart';
+import 'package:biz/replay/replay_duel_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:biz/duel/states/playmat_anchor_data.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
@@ -29,6 +31,10 @@ import 'package:resource_data/card_info.dart' as pkg;
 import 'package:flutter/material.dart';
 import 'package:flutter_portal/flutter_portal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:duel_room1/field/components/player_status/player_status_layout.dart';
+import 'package:duel_room1/field/util/duel_field_layout.dart';
+import 'package:duel_room1/field/util/camera_viewport_layout.dart';
+import 'package:flame/components.dart' show Vector2;
 
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
@@ -38,12 +44,10 @@ import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:duel_room1/field/widgets/menus/duel_field_popover_layout.dart';
 import 'package:duel_room1/field/widgets/menus/action_menu.dart';
 import 'package:duel_room1/field/widgets/menus/action_popover.dart';
-import 'package:duel_room1/field/widgets/menus/phase_action_menu.dart';
 import 'package:duel_room1/field/widgets/turn_order_hint.dart';
 import 'package:duel_room1/field/widgets/phase_banner.dart';
-import 'package:duel_room1/platform/platform_adaptive.dart';
 import 'package:duel_room1/duel_room_exit.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 
 import 'package:biz/duel/states/select_state.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
@@ -74,7 +78,15 @@ class DuelFieldPage extends ConsumerStatefulWidget {
   /// （对齐 godot：duel_ui 决斗开始才显示）。
   final bool isInDuel;
 
-  const DuelFieldPage(this.players, {super.key, this.isInDuel = true});
+  /// 对局页上报 HUD 锚点（棋盘右缘、回合轨道屏幕矩形）供房间级工具条贴靠。
+  final void Function(double boardRight, Rect railRect)? onHudAnchorChanged;
+
+  const DuelFieldPage(
+    this.players, {
+    super.key,
+    this.isInDuel = true,
+    this.onHudAnchorChanged,
+  });
 
   @override
   ConsumerState<DuelFieldPage> createState() => _DuelFieldPageState();
@@ -89,6 +101,9 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   final _gameWidgetKey =
       GlobalKey<RiverpodAwareGameWidgetState<DuelFieldGame>>();
   PlaymatAnchorData? _fieldAnchors;
+
+  /// 最近一次上报给房间页的 HUD 锚点，避免同值重复 setState。
+  ({double boardRight, Rect railRect})? _lastHudAnchor;
 
   // 先后攻提示：进入场地页时居中短暂展示一次。
   bool _showTurnOrderHint = false;
@@ -122,6 +137,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
 
   YgoSoundService get _sound => ref.read(ygoSoundServiceProvider);
 
+  bool get _isReplay => ref.read(duelServiceProvider) is ReplayDuelService;
+  bool get _canAct =>
+      !_isReplay && ref.read(duelRoomProvider).selfType.isDuelist;
+
   @override
   void initState() {
     super.initState();
@@ -135,6 +154,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     if (_layoutSpec == spec) return;
     _layoutSpec = spec;
     _flameGame?.setLayoutSpec(spec);
+    _reportHudAnchor();
   }
 
   @override
@@ -201,12 +221,14 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   /// 用 ref.read 而非 ref.watch：本方法也会被 Flame 侧的
   /// isPhaseLampEnabled 回调（build 之外）调用。
   bool _canTapPhaseLamp() =>
+      _canAct &&
       _status.currentPlayer == _board.myController &&
       ref.read(phaseActionsProvider).isNotEmpty;
 
   /// 投降按钮（阶段轨道顶端）可用性：对局进行中且非观战。
   /// 用 ref.read：会被 Flame 侧 isSurrenderEnabled 回调在 build 外调用。
   bool _canSurrender() =>
+      !_isReplay &&
       _status.duelResult == null &&
       ref.read(duelRoomProvider).selfType.isDuelist;
 
@@ -222,7 +244,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
     final game = DuelFieldGame(
       players: widget.players,
       listenProviders: true,
-      contextMenuEnabled: PlatformAdaptive.of(context).supportsContextMenu,
+      contextMenuEnabled: true,
     );
     game
       ..onCardSelect = handleFieldCardTap
@@ -231,9 +253,14 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       ..isPhaseLampEnabled = _canTapPhaseLamp
       ..onSurrenderTap = _handleSurrenderTap
       ..isSurrenderEnabled = _canSurrender
-      ..onPlaceSlotTap = _selectN.respondSelectPlaceKey
+      ..onPlaceSlotTap = (key) {
+        if (_canAct) _selectN.respondSelectPlaceKey(key);
+      }
       ..onHandCardTap = handleHandCardTap
       ..onHandCardSecondaryTap = handleHandCardSecondaryTap
+      ..onHandCardLongPress = (_, code) {
+        inspectCard(code);
+      }
       ..onFieldCardSecondaryTap = handleFieldCardSecondaryTap
       ..onAnchorsChanged = _handleAnchorsChanged;
     _flameGame = game;
@@ -249,11 +276,29 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       return;
     }
     _fieldAnchors = anchors;
+    _reportHudAnchor();
     // Defer setState to post-frame: onGameResize may fire during Flame's
     // LayoutBuilder build, and calling setState during build is forbidden.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });
+  }
+
+  /// 把棋盘右缘与回合轨道矩形上报给房间级工具条（同口径见 `DuelFieldAnchorMixin`）。
+  void _reportHudAnchor() {
+    final callback = widget.onHudAnchorChanged;
+    final anchors = _fieldAnchors;
+    final game = _flameGame;
+    if (callback == null || anchors == null || game == null) return;
+    final boardRight = game
+        .worldToWidget(
+          Vector2(DuelFieldLayout.boardHalfWidth + game.columnExtension, 0),
+        )
+        .dx;
+    final next = (boardRight: boardRight, railRect: anchors.phaseLampRect);
+    if (_lastHudAnchor == next) return;
+    _lastHudAnchor = next;
+    callback(next.boardRight, next.railRect);
   }
 
   // ---- 视图数据与锚点 ----
@@ -379,9 +424,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
                   offset: const Offset(-8, 0),
                   safePadding: _layout.safePadding,
                 ),
-                portalFollower: PhaseActionMenu(
+                portalFollower: ActionMenu(
                   actions: entries,
-                  onClose: () => ref.read(actionMenuProvider.notifier).close(),
+                  onDismiss: () =>
+                      ref.read(actionMenuProvider.notifier).close(),
                 ),
                 child: const SizedBox.shrink(),
               ),
@@ -552,14 +598,16 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
             final notice = ref.watch(duelLogProvider.select((s) => s.notice));
             // 居中展示：屏幕正中（而非顶部），有必答弹窗时上方已隐藏。
             return Positioned.fill(
-              top: 10,
-              child: Center(child: NoticeToast(scale: 1, notice: notice)),
+              top: 10 * _layout.uiScale,
+              child: Center(
+                child: NoticeToast(scale: _layout.uiScale, notice: notice),
+              ),
             );
           },
         ),
         // 选择提示弹层：模式判定、呈现与 respondXxx 分发
         // 全部收口在 DuelSelectPrompt。
-        DuelSelectPrompt(onInspectCard: inspectCard),
+        if (!_isReplay) DuelSelectPrompt(onInspectCard: inspectCard),
         // 随机判定揭示（抛硬币/掷骰子/随机选中/猜拳结果，只展示不拦截点击）。
         Consumer(
           builder: (context, ref, _) {
@@ -567,6 +615,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
             final event = ref.watch(randomEventProvider.select((s) => s.event));
             return RandomEventOverlay(
               event: event,
+              scale: _layout.uiScale,
               tick: ref.watch(randomEventProvider.select((s) => s.tick)),
               isSelf:
                   event != null &&
@@ -616,8 +665,10 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
         code: inspectedCardCode,
         info: inspectedCardInfo,
         onClose: _overlayN.dismissInspector,
-        style: DuelTheme.cardDetailInspectorStyle,
-        maxCardWidth: 126,
+        // 抽屉标题/正文随 HUD 局部缩放同步，避免大卡图配小字号。
+        style: DuelTheme.cardDetailInspectorStyle.scaled(spec.uiScale),
+        maxCardWidth: cardDetailMaxCardWidth(spec),
+        closeExtent: (44 * spec.uiScale).clamp(30.0, 44.0),
       ),
     );
   }
@@ -628,6 +679,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   /// 主动加载避免非常规路径（连锁确认等）得知 code 的卡
   /// 一直停留在 Card #xxxx 占位。
   void _inspectCardMut(int? code, {bool preserveMultiCardInspector = false}) {
+    if (_isReplay) return;
     if (code == null || code <= 0) return;
     unawaited(_cardInfoN.ensureCardInfo(code));
     _overlayN.applyInspect(
@@ -638,6 +690,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void inspectCard(int code) {
+    if (_isReplay) return;
     if (code <= 0) return;
     _sound.playDialogOpen();
     _inspectCardMut(code);
@@ -648,6 +701,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
       ref.read(selectPromptModeProvider) == SelectPromptMode.inline;
 
   void inspectPanelCard(int code) {
+    if (_isReplay) return;
     if (code <= 0) return;
     _sound.playDialogOpen();
     _inspectCardMut(code, preserveMultiCardInspector: true);
@@ -656,6 +710,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
 
   /// 手牌单击：选中该手牌并检视（清掉浏览器/场上选中与阶段菜单）。
   void handleHandCardTap(int sequence, int code) {
+    if (_isReplay || code <= 0) return;
+    if (!_canAct) {
+      _inspectCardMut(code);
+      return;
+    }
     // HUD 隐藏（猜拳/等待阶段场地页仅作背景）时不响应手牌点击：
     // HandFanComponent 靠 renderTree 早退隐藏，但 Flame 点击分发不
     // 随渲染关闭，隐形卡仍可被点中。
@@ -678,6 +737,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   /// 右键/辅助点击手牌：始终打开检视与手牌动作菜单，
   /// 不受就地选择窗口影响。
   void handleHandCardSecondaryTap(int sequence, int code) {
+    if (_isReplay || code <= 0) return;
+    if (!_canAct) {
+      _inspectCardMut(code);
+      return;
+    }
     if (!widget.isInDuel) return;
     _sound.playDialogOpen();
     _showHandCardMenu(sequence, code);
@@ -690,6 +754,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void handleFieldCardTap(FieldCard? fieldCard, int? code) {
+    if (_isReplay) return;
+    if (!_canAct) {
+      _inspectCardMut(code ?? fieldCard?.code);
+      return;
+    }
     // 与 handleHandCardTap 同理：HUD 隐藏阶段不响应场上点击。
     if (!widget.isInDuel) return;
     // 就地选择窗口优先：高亮卡点击即选择/连锁，其余卡仅检视。
@@ -706,6 +775,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   /// 右键/辅助点击场上卡：始终打开检视与动作菜单，
   /// 不受就地选择窗口影响。
   void handleFieldCardSecondaryTap(FieldCard fieldCard, int code) {
+    if (_isReplay) return;
+    if (!_canAct) {
+      _inspectCardMut(code);
+      return;
+    }
     if (!widget.isInDuel) return;
     _sound.playDialogOpen();
     _showFieldCardMenu(fieldCard, code);
@@ -742,12 +816,14 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void handleZoneInspect(String zoneKey) {
+    if (_isReplay) return;
     if (isBrowsableZone(zoneKey)) {
       openMultiCardInspector(zoneKey);
     }
   }
 
   void openMultiCardInspector(String zoneKey) {
+    if (_isReplay) return;
     _sound.playZoneOpen();
     _overlayN.openMultiCardInspector(zoneKey);
   }
@@ -758,6 +834,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void inspectMultiCardCard(int sequence, int code) {
+    if (_isReplay) return;
     unawaited(_cardInfoN.ensureCardInfo(code));
     _overlayN.applyMultiCardCardInspect(
       sequence,
@@ -767,6 +844,7 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
   }
 
   void togglePhaseMenu() {
+    if (!_canAct) return;
     if (ref.read(phaseActionsProvider).isEmpty) {
       return;
     }
@@ -780,4 +858,87 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage> {
         ? ref.read(actionMenuProvider.notifier).openPhase()
         : ref.read(actionMenuProvider.notifier).close();
   }
+}
+
+/// 按 [DuelRoomLayoutSpec] 推算棋盘右缘与回合轨道屏幕矩形，口径与
+/// `DuelFieldGame.applyImmersiveCamera` + `DuelFieldAnchorMixin.buildAnchorDataForSize`
+/// 一致：横屏挖孔按左右对称、上下并入 HUD 预留带；`columnStretch` 只拉伸列距。
+({double boardRight, Rect railRect}) fieldHudAnchorForLayout(
+  DuelRoomLayoutSpec layout,
+) {
+  final safe = layout.safeRect;
+  final stage = layout.stageRect;
+  if (safe.isEmpty || stage.isEmpty) {
+    return (boardRight: 0, railRect: Rect.zero);
+  }
+  final side = math.max(layout.safePadding.left, layout.safePadding.right);
+  final insets = stage.top - safe.top;
+  final columnExtension = DuelFieldLayout.lastColX * (layout.columnStretch - 1);
+  final contentWidth = PhaseRailLayout.boardContentWidth + 2 * columnExtension;
+  final cameraLayout = CameraViewportLayout.resolve(
+    layout.viewport,
+    safePadding: layout.safePadding.copyWith(left: side, right: side),
+    hudInsets: EdgeInsets.fromLTRB(
+      PlayerStatusLayout.horizontalReserve(
+        safe,
+        contentWidth,
+        scale: layout.statusScale,
+      ),
+      insets,
+      0,
+      insets,
+    ),
+  );
+  final fit = CameraViewportFit.resolve(
+    layout: cameraLayout,
+    contentSize: Size(contentWidth, 510),
+    minZoom: 0.1,
+    maxZoom: math.max(2.6, 2.6 * layout.scale),
+  );
+  final zoom = fit.zoom;
+  final center =
+      Offset(layout.viewport.width / 2, layout.viewport.height / 2) +
+      fit.worldCenter * zoom;
+  final boardRight =
+      center.dx + (DuelFieldLayout.boardHalfWidth + columnExtension) * zoom;
+  final railCenter = Offset(
+    center.dx + (PhaseRailLayout.centerX + columnExtension) * zoom,
+    center.dy +
+        (PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift) * zoom,
+  );
+  final railRect = Rect.fromCenter(
+    center: railCenter,
+    width: (PhaseRailLayout.turnBadgeWidth + 20) * zoom,
+    height: (PhaseRailLayout.heightWithSurrenderBadgeAndButton + 20) * zoom,
+  );
+  return (boardRight: boardRight, railRect: railRect);
+}
+
+/// 连锁工具贴我方 LP 上沿，右侧贴额外卡组左沿。
+Offset fieldChainToolAnchor(
+  DuelRoomLayoutSpec layout,
+  double boardRight,
+  Rect rail,
+) {
+  final zoom =
+      rail.height / (PhaseRailLayout.heightWithSurrenderBadgeAndButton + 20);
+  final extension = DuelFieldLayout.lastColX * (layout.columnStretch - 1);
+  final centerX =
+      boardRight - (DuelFieldLayout.boardHalfWidth + extension) * zoom;
+  final centerY =
+      rail.center.dy -
+      (PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift) * zoom;
+  final edge = Offset(
+    centerX +
+        (-252 * layout.columnStretch - DuelFieldLayout.slotWidth / 2) * zoom,
+    centerY + DuelFieldLayout.boardRect.bottom * zoom,
+  );
+  final lp = PlayerStatusLayout.screenRect(
+    isSelf: true,
+    safeRect: layout.safeRect,
+    extraEdge: edge,
+    scale: layout.statusScale,
+    gap: 8 * layout.scale,
+  );
+  return Offset(edge.dx - 6 * layout.toolbarScale, lp.top);
 }

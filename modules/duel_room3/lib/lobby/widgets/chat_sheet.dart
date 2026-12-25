@@ -41,68 +41,75 @@ class ChatSheetState extends State<ChatSheet> {
   @override
   Widget build(BuildContext context) {
     final messages = widget.messages;
-    // 软键盘弹起时整条抽屉贴着键盘顶部：让出 insets，并把高度收进键盘上方
-    // 的剩余空间（应用在 app.dart 里已把真实键盘高度换算成设计坐标）。
     final insets = MediaQuery.viewInsetsOf(context).bottom;
-    final available = MediaQuery.sizeOf(context).height - insets - 24;
-    final height = available < 180
-        ? 180.0
-        : (available > 360 ? 360.0 : available);
-    return Padding(
-      padding: EdgeInsets.only(bottom: insets),
-      child: Container(
-        key: const ValueKey('chat-sheet-panel'),
-        height: height,
-        margin: const EdgeInsets.all(12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: duelPanel,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: duelLine),
-        ),
-        child: Column(
-          children: [
-            const Text('聊天', style: HudTheme.title),
-            const Divider(color: duelLine),
-            Expanded(
-              child: ListView(
-                reverse: true,
-                children: [
-                  for (final msg in messages.reversed)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        '${msg.name}: ${msg.message}',
-                        style: HudTheme.body,
-                      ),
-                    ),
-                ],
-              ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final available = box.maxHeight - insets;
+        final compact = available < 180;
+        final margin = compact ? 4.0 : 12.0;
+        final height = (available - margin * 2).clamp(0.0, 360.0);
+        return Padding(
+          padding: EdgeInsets.only(bottom: insets),
+          child: Container(
+            key: const ValueKey('chat-sheet-panel'),
+            height: height,
+            margin: EdgeInsets.all(margin),
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: compact ? 4 : 14,
             ),
-            Row(
+            decoration: BoxDecoration(
+              color: duelPanel,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: duelLine),
+            ),
+            child: Column(
               children: [
+                if (!compact) ...[
+                  const Text('聊天', style: HudTheme.title),
+                  const Divider(color: duelLine),
+                ],
                 Expanded(
-                  child: TextField(
-                    controller: _input,
-                    style: HudTheme.body,
-                    decoration: const InputDecoration(
-                      hintText: '发送消息…',
-                      hintStyle: HudTheme.caption,
-                      isDense: true,
-                    ),
-                    onSubmitted: _send,
+                  child: ListView(
+                    reverse: true,
+                    children: [
+                      for (final msg in messages.reversed)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Text(
+                            '${msg.name}: ${msg.message}',
+                            style: HudTheme.body,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.send, size: 18),
-                  color: duelCyan,
-                  onPressed: () => _send(_input.text),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        style: HudTheme.body,
+                        decoration: const InputDecoration(
+                          hintText: '发送消息…',
+                          hintStyle: HudTheme.caption,
+                          isDense: true,
+                        ),
+                        onSubmitted: _send,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.send, size: 18),
+                      color: duelCyan,
+                      onPressed: () => _send(_input.text),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 

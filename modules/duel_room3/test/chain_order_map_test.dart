@@ -157,7 +157,7 @@ void main() {
       ], myController: 0);
       expect(order, {
         'self_grave': 1,
-        'opp_removed': 2,
+        'opp_banish': 2,
         'self_extra': 3,
         'opp_deck': 4,
       });
@@ -175,7 +175,7 @@ void main() {
       final order = chainOrderByPileLabel([
         link(controller: 1, zone: CARD_ZONE_REMOVED, sequence: 0),
       ], myController: 0);
-      expect(order, {'opp_removed': 1});
+      expect(order, {'opp_banish': 1});
     });
 
     test('同一区域堆多环连锁取最后一次', () {

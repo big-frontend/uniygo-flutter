@@ -12,6 +12,7 @@ import 'package:biz/route.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duel_room3/hand/hand_page.dart';
+import 'package:duel_room3/tab.dart';
 import 'package:duel_room3/lobby/lobby_page.dart';
 import 'package:duel_room3/turn/turn_page.dart';
 import 'package:duel_room3/widgets/phase_status_bar.dart';
@@ -41,6 +42,9 @@ class _FakeRoomNotifier extends DuelRoomNotifier {
   _FakeRoomNotifier(this._state);
 
   final DuelRoomState _state;
+  final orders = <bool>[];
+  @override
+  void sendTp(bool first) => orders.add(first);
 
   @override
   DuelRoomState build() => _state;
@@ -157,6 +161,89 @@ void main() {
         ),
       ),
     );
+  }
+
+  test('阶段由服务端驱动，旧结果不抢下一局，换备须先进入结算', () {
+    DuelRoomTab resolve(
+      RoomStage stage, {
+      bool result = true,
+      bool intro = false,
+      bool editing = false,
+    }) => DuelRoomTab.resolve(
+      stage,
+      hasResult: result,
+      introDone: intro,
+      editingSide: editing,
+    );
+    expect(resolve(const RoomSideDecking(), result: false), DuelRoomTab.end);
+    expect(
+      resolve(const RoomSideDecking(), editing: true),
+      DuelRoomTab.sideDecking,
+    );
+    expect(resolve(const RoomSelectingHand()), DuelRoomTab.hand);
+    expect(resolve(const RoomSelectingTurn()), DuelRoomTab.turn);
+    const field = RoomInDuel(isFirstTurn: true);
+    expect(resolve(field), DuelRoomTab.loading);
+    expect(resolve(field, intro: true), DuelRoomTab.field);
+    expect(resolve(const RoomDuelEnded()), DuelRoomTab.end);
+  });
+
+  for (final stage in <RoomStage?>[
+    null,
+    const RoomSelectingHand(),
+    const RoomHandResult(myHand: 1, opponentHand: 3),
+    const RoomSelectingTurn(),
+  ]) {
+    testWidgets('横屏断点与安全区 · ${stage?.runtimeType ?? "大厅"}', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        subject(
+          stage: stage,
+          isAiRoom: true,
+          roomId: '12345678',
+          observerCount: 3,
+          players: const [
+            PlayerInfo(name: '很长很长很长的玩家名字', pos: 0, ready: true),
+            PlayerInfo(name: '测试玩家', pos: 1, ready: false),
+          ],
+        ),
+      );
+      for (final size in const [
+        Size(640, 360),
+        Size(480, 320),
+        Size(1280, 800),
+        Size(756, 278),
+        Size(568, 320),
+        Size(667, 375),
+        Size(844, 390),
+        Size(1024, 768),
+        Size(1280, 720),
+        Size(1920, 1080),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.padding = size.width == 844
+            ? const FakeViewPadding(left: 44, right: 44, bottom: 21)
+            : FakeViewPadding.zero;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(tester.takeException(), isNull, reason: '$size');
+        if (stage == null) {
+          for (final action in [
+            'chat',
+            'call-ai',
+            'ready',
+            'become-observer',
+          ]) {
+            expect(
+              find.byKey(ValueKey('waiting-$action')).hitTestable(),
+              findsOneWidget,
+              reason: '$size / $action',
+            );
+          }
+        }
+      }
+    });
   }
 
   testWidgets('05 等候页：顶部状态栏 / 选手卡 / 等待舞台 / 规则条', (tester) async {
@@ -326,6 +413,23 @@ void main() {
     expect(find.text('先攻'), findsOneWidget);
     expect(find.text('后攻'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('连续选择先后攻仅提交一次，等服务端确认时保留页面', (tester) async {
+    await tester.pumpWidget(subject(stage: const RoomSelectingTurn()));
+    await tester.pump(const Duration(milliseconds: 250));
+    final room =
+        ProviderScope.containerOf(
+              tester.element(find.byType(TurnPage3D)),
+              listen: false,
+            ).read(duelRoomProvider.notifier)
+            as _FakeRoomNotifier;
+    await tester.tap(find.text('后攻'));
+    await tester.tap(find.text('先攻'));
+    await tester.pump();
+    expect(room.orders, [false]);
+    expect(find.text('已选择后攻，等待确认…'), findsOneWidget);
+    expect(find.byType(WaitingPhaseStatusBar), findsNothing);
   });
 
   testWidgets('05c2 等待对手选择：按钮禁用', (tester) async {
@@ -679,6 +783,40 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('2v2 横屏切换观战与邀请弹窗，长列表和按钮可用', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 768);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      subject(
+        roomId: '462890',
+        mode: RoomMode.tag,
+        observerCount: 100,
+        players: List.generate(
+          4,
+          (i) => PlayerInfo(name: '第 ${i + 1} 位玩家名字很长', pos: i, ready: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('waiting-spectators-entry')));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(568, 280);
+    await tester.pumpAndSettle();
+    expect(find.text('观战位 1').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('waiting-invite')));
+    await tester.pumpAndSettle();
+    expect(find.text('复制分享链接').hitTestable(), findsOneWidget);
+    tester.view.physicalSize = const Size(1024, 768);
+    await tester.pumpAndSettle();
+    expect(find.text('关闭').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 

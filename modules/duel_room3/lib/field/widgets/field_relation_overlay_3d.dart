@@ -99,8 +99,7 @@ class _FieldRelationPainter3D extends CustomPainter {
   static const Color _equipColor = Color(0xFFFFD700);
   static const Color _cancelColor = Color(0xFFFF6B6B);
 
-  Rect? _rectOf(String key, Size size) =>
-      game.fieldCardScreenRect(key, size);
+  Rect? _rectOf(String key, Size size) => game.fieldCardScreenRect(key, size);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -126,7 +125,8 @@ class _FieldRelationPainter3D extends CustomPainter {
         to.center,
         link.kind,
         sx,
-        activePulse && event != null &&
+        activePulse &&
+            event != null &&
             event.sourceKey == link.sourceKey &&
             event.targetKeys.contains(link.targetKey),
       );
@@ -182,10 +182,7 @@ class _FieldRelationPainter3D extends CustomPainter {
       width: cardRect.width * scale + 12 * sx,
       height: cardRect.height * scale + 12 * sx,
     );
-    final rrect = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(8 * sx),
-    );
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(8 * sx));
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke

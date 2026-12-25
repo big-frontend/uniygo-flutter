@@ -1,5 +1,6 @@
 import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/material.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 import '../../util/card_back_art.dart';
@@ -216,11 +217,12 @@ class CardBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = DuelRoomLayout.of(context).uiScale;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+      padding: EdgeInsets.symmetric(horizontal: 3 * s, vertical: 1 * s),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(3 * s),
         border: bordered
             ? Border.all(color: DuelTheme.accent.withValues(alpha: 0.6))
             : null,
@@ -229,7 +231,7 @@ class CardBadge extends StatelessWidget {
         text,
         style: TextStyle(
           color: foreground,
-          fontSize: 8,
+          fontSize: s < 1 ? 8.0 : 8 * s,
           fontWeight: FontWeight.w900,
           height: 1.2,
         ),
@@ -246,9 +248,11 @@ class CardAlertDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = DuelRoomLayout.of(context).uiScale;
+    final resolvedSize = size * s;
     return Container(
-      width: size,
-      height: size,
+      width: resolvedSize,
+      height: resolvedSize,
       decoration: BoxDecoration(
         color: DuelTheme.danger,
         shape: BoxShape.circle,

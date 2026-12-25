@@ -1,6 +1,6 @@
+import 'package:duel_room3/field/components/card/astral_sleeve.dart';
 import 'dart:ui' as ui;
 
-import 'package:biz/components/card_image3d.dart';
 import 'package:flame_3d/resources.dart';
 
 import 'texture_plane_component.dart';
@@ -18,6 +18,6 @@ class CardBack extends TexturePlaneComponent {
 
   /// 显示共享的卡背纹理。
   void showCardBack() {
-    show(CardTextureCache.instance.cardBack);
+    show(AstralSleeve.texture);
   }
 }

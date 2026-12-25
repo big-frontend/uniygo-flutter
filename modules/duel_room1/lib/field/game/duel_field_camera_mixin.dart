@@ -4,6 +4,8 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import 'package:duel_room1/duel_room_layout.dart';
+
 import '../util/camera_viewport_layout.dart';
 
 /// 沉浸式相机：自适应 fit、双指缩放/平移、滚轮缩放与坐标换算。
@@ -11,6 +13,9 @@ mixin DuelFieldCameraMixin on FlameGame
     implements ScaleDetector, ScrollDetector {
   /// 视口四周需为 HUD 预留的空间。
   EdgeInsets get viewPadding;
+
+  /// 当前生效的响应式布局规格（手牌缩放 / HUD 预留 / 名牌缩放）。
+  DuelRoomLayoutSpec get activeLayout;
 
   // ── 布局常量 ──
 
@@ -31,7 +36,7 @@ mixin DuelFieldCameraMixin on FlameGame
   double? _lastPinchScale;
 
   static const double _minZoom = 0.1;
-  static const double _maxZoom = 2.6;
+  double get _maxZoom => math.max(2.6, 2.6 * activeLayout.scale);
 
   // ── 事件震屏（交换 / Match Kill 等）──
   double _shakeIntensity = 0;
@@ -66,12 +71,12 @@ mixin DuelFieldCameraMixin on FlameGame
   /// 手牌栏重排（布局参数变化时）。
   void relayoutHandBars();
 
-  static const double _topReserved = 96.0;
-  static const double _bottomReserved = 96.0;
-
+  /// 上下 HUD 预留：不写死 96/82，而是跟随布局规格里由视口推导的
+  /// 手牌高度预留（[DuelRoomLayoutSpec.fieldHudInset]），手牌与棋盘同源缩放。
   EdgeInsets cameraHudInsetsFor({required bool hudVisible}) {
     if (!hudVisible) return EdgeInsets.zero;
-    return EdgeInsets.only(top: _topReserved, bottom: _bottomReserved);
+    final reserve = activeLayout.stageRect.top - activeLayout.safeRect.top;
+    return EdgeInsets.symmetric(vertical: reserve);
   }
 
   void applyImmersiveCamera() {
@@ -79,9 +84,11 @@ mixin DuelFieldCameraMixin on FlameGame
     final vw = size.x;
     final vh = size.y;
     if (vw <= 0 || vh <= 0) return;
+    // 横屏单侧挖孔只限制可用宽度，场地与背景共用屏幕中线。
+    final side = math.max(viewPadding.left, viewPadding.right);
     final layout = CameraViewportLayout.resolve(
       Size(vw, vh),
-      safePadding: viewPadding,
+      safePadding: viewPadding.copyWith(left: side, right: side),
       hudInsets: EdgeInsets.fromLTRB(
         horizontalReserved,
         insets.top,
@@ -188,6 +195,7 @@ mixin DuelFieldCameraMixin on FlameGame
     _panScreen.setFrom((_fitCenter - vf.position) * newZoom);
     clampPan();
     vf.position = _fitCenter - _panScreen / newZoom;
+    relayoutHandBars();
     emitAnchors();
   }
 
@@ -201,6 +209,7 @@ mixin DuelFieldCameraMixin on FlameGame
     _userZoom = 1.0;
     _panScreen.setZero();
     applyUserTransform();
+    relayoutHandBars();
     emitAnchors();
   }
 

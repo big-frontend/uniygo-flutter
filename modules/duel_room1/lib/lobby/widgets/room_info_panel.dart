@@ -1,3 +1,4 @@
+import '../../duel_room_layout.dart';
 import '../../theme/duel_theme.dart';
 import '../../widgets/arena.dart';
 import 'package:biz/widgets/banlist_detail_dialog.dart';
@@ -36,6 +37,8 @@ class RoomInfoPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.stageBodyScale;
     final modeStr = switch (opts.mode) {
       RoomMode.single => '单局模式',
       RoomMode.match => '三局两胜',
@@ -57,41 +60,42 @@ class RoomInfoPanel extends StatelessWidget {
     };
 
     return ArenaPanel(
+      padding: EdgeInsets.all(spec.stagePanelPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const ArenaSection(Icons.tune_rounded, '房间规则'),
-          const SizedBox(height: 16),
+          SizedBox(height: 16 * s),
           Text(
             '$modeStr · $ruleStr',
-            style: const TextStyle(
+            style: TextStyle(
               color: DuelTheme.ivory,
-              fontSize: 18,
+              fontSize: 18 * s,
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 5),
+          SizedBox(height: 5 * s),
           Text(
             duelRuleStr,
-            style: const TextStyle(
+            style: TextStyle(
               color: DuelTheme.textSecondary,
-              fontSize: 14,
+              fontSize: 14 * s,
             ),
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: 18 * s),
           Row(
             children: [
-              _stat('初始 LP', '${opts.startLp}'),
-              _stat('起手', '${opts.startHand}'),
-              _stat('抽卡', '${opts.drawCount}'),
+              _stat('初始 LP', '${opts.startLp}', s),
+              _stat('起手', '${opts.startHand}', s),
+              _stat('抽卡', '${opts.drawCount}', s),
             ],
           ),
-          const Divider(height: 34, color: DuelTheme.panelBorder),
-          _rule('回合时限', opts.timeLimit > 0 ? '${opts.timeLimit} 秒' : '无限制'),
-          if (opts.autoDeath) _rule('自动超时', '40 分钟'),
-          _rule('检查卡组', opts.noCheckDeck ? '关闭' : '开启'),
-          _rule('切洗卡组', opts.noShuffleDeck ? '关闭' : '开启'),
-          const SizedBox(height: 8),
+          Divider(height: 34 * s, color: DuelTheme.panelBorder),
+          _rule('回合时限', opts.timeLimit > 0 ? '${opts.timeLimit} 秒' : '无限制', s),
+          if (opts.autoDeath) _rule('自动超时', '40 分钟', s),
+          _rule('检查卡组', opts.noCheckDeck ? '关闭' : '开启', s),
+          _rule('切洗卡组', opts.noShuffleDeck ? '关闭' : '开启', s),
+          SizedBox(height: 8 * s),
           Material(
             color: DuelTheme.background.withAlpha(125),
             borderRadius: BorderRadius.circular(6),
@@ -104,15 +108,15 @@ class RoomInfoPanel extends StatelessWidget {
                       cardLoader: cardLoader,
                     ),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.all(12 * s),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.gavel_rounded,
                       color: DuelTheme.gold,
-                      size: 17,
+                      size: 17 * s,
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8 * s),
                     Expanded(
                       child: Text(
                         '禁限卡表 · ${_banlistText()}',
@@ -120,15 +124,15 @@ class RoomInfoPanel extends StatelessWidget {
                           color: lfTable == null
                               ? DuelTheme.textBody
                               : DuelTheme.accent,
-                          fontSize: 13,
+                          fontSize: 13 * s,
                         ),
                       ),
                     ),
                     if (lfTable != null)
-                      const Icon(
+                      Icon(
                         Icons.chevron_right,
                         color: DuelTheme.accent,
-                        size: 18,
+                        size: 18 * s,
                       ),
                   ],
                 ),
@@ -140,22 +144,22 @@ class RoomInfoPanel extends StatelessWidget {
     );
   }
 
-  Widget _stat(String name, String value) => Expanded(
+  Widget _stat(String name, String value, double s) => Expanded(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           name,
-          style: const TextStyle(color: DuelTheme.textSecondary, fontSize: 12),
+          style: TextStyle(color: DuelTheme.textSecondary, fontSize: 12 * s),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: 4 * s),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             value,
             style: DuelTheme.display.copyWith(
               color: DuelTheme.gold,
-              fontSize: 23,
+              fontSize: 23 * s,
               letterSpacing: 1,
             ),
           ),
@@ -164,24 +168,24 @@ class RoomInfoPanel extends StatelessWidget {
     ),
   );
 
-  Widget _rule(String name, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
+  Widget _rule(String name, String value, double s) => Padding(
+    padding: EdgeInsets.symmetric(vertical: 6 * s),
     child: Row(
       children: [
         Expanded(
           child: Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               color: DuelTheme.textSecondary,
-              fontSize: 14,
+              fontSize: 14 * s,
             ),
           ),
         ),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             color: DuelTheme.textBody,
-            fontSize: 14,
+            fontSize: 14 * s,
             fontWeight: FontWeight.w600,
           ),
         ),

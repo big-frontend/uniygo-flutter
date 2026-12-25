@@ -105,7 +105,7 @@ class FieldRelationOverlay extends PositionComponent
       _ => null,
     };
     if (boardPos == null) return null;
-    return boardPos;
+    return Offset(boardPos.dx * game.columnStretch, boardPos.dy);
   }
 
   @override

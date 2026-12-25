@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/widgets/cyber_button.dart';
+import 'package:biz/widgets/hidden_zone_placeholder.dart';
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
 import 'package:duel_room1/field/widgets/docked_panel_shell.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
-import 'package:duel_room1/platform/platform_adaptive.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import 'package:duel_room1/widgets/pointer_feedback.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
@@ -110,9 +111,13 @@ class _MultiCardInspectorState extends State<MultiCardInspector>
 
   @override
   Widget build(BuildContext context) {
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.uiScale;
     return DockedPanelShell(
       title: _zoneTitle(widget.multiCardKey),
-      count: widget.cards.length,
+      count: widget.hiddenCount > widget.cards.length
+          ? widget.hiddenCount
+          : widget.cards.length,
       onClose: widget.onClose,
       titleSuffix: widget.activatableSequences.isEmpty
           ? null
@@ -132,8 +137,17 @@ class _MultiCardInspectorState extends State<MultiCardInspector>
                 glowPulse: _glowController,
               ),
             ),
+            if (widget.cards.isNotEmpty &&
+                widget.hiddenCount > widget.cards.length)
+              Text(
+                '另有 ${widget.hiddenCount - widget.cards.length} 张未公开卡片',
+                style: TextStyle(
+                  color: DockedPanelShell.subtitle,
+                  fontSize: 12 * s,
+                ),
+              ),
             if (widget.selectedActions.isNotEmpty) ...[
-              SizedBox(height: 8),
+              SizedBox(height: 8 * s),
               _ActionsSection(actions: widget.selectedActions),
             ],
           ],
@@ -175,25 +189,32 @@ class _CardsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (cards.isEmpty) {
+      final s = DuelRoomLayout.of(context).uiScale;
       return Center(
-        child: Text(
-          hiddenCount > 0 ? '该区域有 $hiddenCount 张里侧卡片，无法查看' : '该区域当前没有卡片',
-          style: TextStyle(
-            color: DockedPanelShell.subtitle,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'Noto Sans SC',
-          ),
-        ),
+        child: hiddenCount > 0
+            ? HiddenZonePlaceholder(
+                count: hiddenCount,
+                color: DockedPanelShell.subtitle,
+              )
+            : Text(
+                '该区域当前没有卡片',
+                style: TextStyle(
+                  color: DockedPanelShell.subtitle,
+                  fontSize: 13 * s,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'Noto Sans SC',
+                ),
+              ),
       );
     }
     final spec = DuelRoomLayout.of(context);
+    final spacing = DockedPanelShell.gridSpacingFor(spec);
     return GridView.builder(
       key: const ValueKey('zone-browser-grid'),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: spec.gridColumns,
-        mainAxisSpacing: DockedPanelShell.gridSpacing,
-        crossAxisSpacing: DockedPanelShell.gridSpacing,
+        crossAxisCount: spec.dockedGridColumns,
+        mainAxisSpacing: spacing,
+        crossAxisSpacing: spacing,
         childAspectRatio: _gridAspect,
       ),
       itemCount: cards.length,
@@ -221,8 +242,9 @@ class _ActionsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = DuelRoomLayout.of(context).uiScale;
     return Container(
-      padding: EdgeInsets.all(14),
+      padding: EdgeInsets.all(14 * s),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(12),
@@ -235,19 +257,19 @@ class _ActionsSection extends StatelessWidget {
             '可直接执行的动作',
             style: TextStyle(
               color: DockedPanelShell.accent,
-              fontSize: 11,
+              fontSize: 11 * s,
               fontWeight: FontWeight.w900,
               fontFamily: 'Orbitron',
               letterSpacing: 0.8,
             ),
           ),
-          SizedBox(height: 10),
+          SizedBox(height: 10 * s),
           ListView.separated(
             key: const ValueKey('zone-browser-actions-scroll'),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: actions.length,
-            separatorBuilder: (_, _) => SizedBox(height: 8),
+            separatorBuilder: (_, _) => SizedBox(height: 8 * s),
             itemBuilder: (context, index) => CyberButton(
               label: actions[index].label,
               width: double.infinity,
@@ -294,6 +316,14 @@ class _MultiCardTile extends StatelessWidget {
   }
 
   Widget _buildTile({required double glow}) {
+    return Builder(
+      builder: (context) => _buildTileWithContext(context, glow: glow),
+    );
+  }
+
+  Widget _buildTileWithContext(BuildContext context, {required double glow}) {
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.uiScale;
     return ClickableCursor(
       child: HoverHighlight(
         hoverColor: Colors.white.withValues(alpha: 0.06),
@@ -318,7 +348,7 @@ class _MultiCardTile extends StatelessWidget {
             ),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: EdgeInsets.all(8),
+              padding: EdgeInsets.all(8 * s),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: isSelected ? 0.09 : 0.04),
                 borderRadius: BorderRadius.circular(10),
@@ -370,22 +400,22 @@ class _MultiCardTile extends StatelessWidget {
                           // 描边区分，非选中也可辨识）。
                           if (isActivatable)
                             Positioned(
-                              left: 3,
-                              top: 3,
-                              child: _ActivatableBadge(),
+                              left: 3 * s,
+                              top: 3 * s,
+                              child: const _ActivatableBadge(),
                             ),
                         ],
                       ),
                     ),
                   ),
-                  SizedBox(height: 8),
+                  SizedBox(height: 8 * s),
                   Text(
                     name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: isSelected ? Colors.white : DuelTheme.textBody,
-                      fontSize: 11,
+                      fontSize: spec.scaledFont(11),
                       fontWeight: FontWeight.w700,
                       fontFamily: 'Noto Sans SC',
                       height: 1.25,
@@ -409,8 +439,9 @@ class _ActivatableBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = DuelRoomLayout.of(context).uiScale;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: 5 * s, vertical: 2 * s),
       decoration: BoxDecoration(
         color: activatableGold,
         borderRadius: BorderRadius.circular(5),
@@ -425,13 +456,13 @@ class _ActivatableBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.bolt, color: Colors.black, size: 10),
-          SizedBox(width: 1),
+          Icon(Icons.bolt, color: Colors.black, size: 10 * s),
+          SizedBox(width: 1 * s),
           Text(
             '可发动',
             style: TextStyle(
               color: Colors.black,
-              fontSize: 10,
+              fontSize: 10 * s,
               fontWeight: FontWeight.w900,
               fontFamily: 'Noto Sans SC',
               height: 1.2,
@@ -452,8 +483,9 @@ class _ActivatableCountChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = DuelRoomLayout.of(context).uiScale;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: 7 * s, vertical: 2 * s),
       decoration: BoxDecoration(
         color: activatableGold.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(6),
@@ -462,13 +494,13 @@ class _ActivatableCountChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.bolt, color: activatableGold, size: 12),
-          SizedBox(width: 2),
+          Icon(Icons.bolt, color: activatableGold, size: 12 * s),
+          SizedBox(width: 2 * s),
           Text(
             '$count 可发动',
             style: TextStyle(
               color: activatableGold,
-              fontSize: 10,
+              fontSize: 10 * s,
               fontWeight: FontWeight.w900,
               fontFamily: 'Noto Sans SC',
               height: 1.2,

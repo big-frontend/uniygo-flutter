@@ -30,46 +30,53 @@ class DuelPositionDialog extends StatelessWidget {
           ),
     ];
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(12),
       decoration: HudTheme.glowPanel(radius: 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('选择表示形式', style: HudTheme.title),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (label, icon, pos) in entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: InkWell(
-                    onTap: () => onPick(pos),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: HudTheme.panel(radius: 12),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(icon, color: HudTheme.cyan, size: 26),
-                          const SizedBox(height: 6),
-                          Text(
-                            label,
-                            style: HudTheme.caption.copyWith(
-                              color: HudTheme.textPrimary,
+      child: SingleChildScrollView(
+        primary: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('选择表示形式', style: HudTheme.title),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              runSpacing: 8,
+              children: [
+                for (final (label, icon, pos) in entries)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: InkWell(
+                      onTap: () => onPick(pos),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: HudTheme.panel(radius: 12),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(icon, color: HudTheme.cyan, size: 26),
+                            const SizedBox(height: 6),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                style: HudTheme.caption.copyWith(
+                                  color: HudTheme.textPrimary,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

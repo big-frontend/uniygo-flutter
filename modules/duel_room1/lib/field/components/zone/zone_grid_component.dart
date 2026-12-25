@@ -115,6 +115,15 @@ class ZoneGridComponent extends PositionComponent
     }
   }
 
+  double _stretch = 1;
+  void layoutColumns(double stretch) {
+    if (_stretch == stretch) return;
+    _stretch = stretch;
+    for (var i = 0; i < _slots.length; i++) {
+      _slots[i].position.x = _specs[i].boardX * stretch;
+    }
+  }
+
   void _buildAllSlots(DuelBoardState boardState) {
     // 朝向变化触发的重建：先移除旧槽位（卡体是槽位子节点，一并回收）。
     for (final slot in _slots) {
@@ -135,7 +144,7 @@ class ZoneGridComponent extends PositionComponent
               pileKey: spec.pileKey!,
             )
           : SlotComponent(label: spec.label, isEMZ: spec.isEMZ);
-      slot.position = Vector2(spec.boardX, spec.boardY);
+      slot.position = Vector2(spec.boardX * _stretch, spec.boardY);
       if (slot is PileComponent) _pilesByKey[slot.pileKey] = slot;
       final card =
           CardComponent(
@@ -253,13 +262,26 @@ class ZoneGridComponent extends PositionComponent
       )
       // 守备表示：仅怪兽卡横放；魔陷卡始终竖放。
       ..rotated = isDefense && fieldCard.zone == CARD_ZONE_MZONE
-      // ATK/DEF 徽章只画在表侧怪兽上，不受横置旋转影响。
+      // 星级/阶级/连接值 + ATK/DEF（含基础值）徽章只画在表侧怪兽上，
+      // 不受横置旋转影响；攻守同时展示。
       ..setStats(
         visible: !isFacedown && isMonster,
         defense: isDefense,
+        level: fieldCard.level,
+        rank: fieldCard.rank,
+        linkValue: fieldCard.link,
         attack: fieldCard.attack,
         defenseValue: fieldCard.defense,
-      );
+        baseAttack: fieldCard.baseAttack,
+        baseDefense: fieldCard.baseDefense,
+      )
+      ..setPendulumScales(
+        lscale: fieldCard.lscale,
+        rscale: fieldCard.rscale,
+      )
+      // 指示物（金色总数角标）与超量素材数（右下角数量角标）。
+      ..counters = fieldCard.counters
+      ..count = fieldCard.overlayCount > 0 ? fieldCard.overlayCount : null;
   }
 
   void _dispatchSecondary(int index) {
@@ -282,7 +304,11 @@ class ZoneGridComponent extends PositionComponent
       if (slot.onTap == null) continue;
       final dx = point.x - slot.position.x;
       final dy = point.y - slot.position.y;
-      final halfWidth = (84.0 > minWorldExtent ? 84.0 : minWorldExtent) / 2;
+      final halfWidth =
+          (84.0 * _stretch > minWorldExtent
+              ? 84.0 * _stretch
+              : minWorldExtent) /
+          2;
       final halfHeight = (100.0 > minWorldExtent ? 100.0 : minWorldExtent) / 2;
       if (dx.abs() > halfWidth || dy.abs() > halfHeight) continue;
       final distance = dx * dx + dy * dy;

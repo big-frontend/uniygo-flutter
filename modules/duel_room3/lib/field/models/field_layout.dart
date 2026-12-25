@@ -31,7 +31,7 @@ import 'package:duelink/duelink.dart'
         POS_FACEDOWN;
 import 'package:vector_math/vector_math.dart';
 
-import '../components/hand_fan/hand_fan_layout.dart';
+import '../components/hand_fan/hand_fan_geometry.dart';
 
 /// 场地魔法区。biz 的 `_normalizeFieldZone` 把它归一到魔陷区 5 号位，
 /// 这里保留原值只为在 `CardMoveEvent.fromLocation` 上做同样的归一。
@@ -388,46 +388,24 @@ abstract final class Field3DLayout {
 
   static bool isFacedown(int position) => position & POS_FACEDOWN != 0;
 
-  // ── 手牌扇形落点（设计稿 08 行「开场 5 张飞入」）───────────────────
+  // 近端整手牌落在相机下沿与平台之间，远端留出卡背上沿与平台的间隙。
+  static const handUnit = .0068;
+  static const handY = .1;
+  static const handStagger = .012;
+  static Vector3 handFanBase({required bool self}) =>
+      Vector3(0, handY, self ? 3.02 : -3.12);
 
-  /// 手牌 HUD 的可用宽度（设计稿按 620 取，与
-  /// `components/hand_fan/hand_fan_geometry.dart` 的 `maxWidth` 一致）。
-  static const double handFanWidth = 620;
-
-  /// 抽牌飞行的基准落点：己方落进底部手牌扇形，对方落进顶部手牌扇形。
-  ///
-  /// 坐标由默认机位反投影得到（fovY 61.14°、2400×1080 视口）：
-  /// - `(0, 0.6, 2.85)` → 屏幕 `(1200, 900)`，正是己方手牌扇形的中心；
-  /// - `(0, 0.3, -3.0)` → 屏幕 `(1200, 47)`，对方手牌扇形的中心。
-  ///
-  /// 早前用的是 `(0, 1.0, 3.4)` / `(0, 1.4, -3.4)`，分别投影到 y=1056 与
-  /// y=-153——两端都在画幅外，5 张牌是「飞出屏幕」而不是落进扇形，
-  /// 08 行要看的就是扇形被填满的过程，因此贴回手牌区。
-  static Vector3 handFanBase({required bool self}) => self
-      ? Vector3(0, _handY, fieldD / 2 + 0.25)
-      : Vector3(0, _handY, -fieldD / 2 - 0.25);
-
-  /// 手牌平铺后的高度（世界 Y）：与 Duel3DGame 里的 handY 保持一致。
-  static const double _handY = 0.10;
-
-  /// 第 [index] / 共 [count] 张牌的手牌槽位落点。
-  ///
-  /// 几何直接复用 [HandFanLayout]（纯 Dart、与 3D 手牌扇形同一份参数）：
-  /// 横向 `centerDx` 按 [designPxPerUnit] 换成世界 X，凸弧 `arcLift`
-  /// 换成世界 Y（屏上方向 = +Y）。这样 5 张牌会落成一排扇形，而不是
-  /// 全叠在同一个点上；对方侧传 `mirrored: true`，下标 0 落最右。
   static Vector3 handFanTarget(int index, int count, {required bool self}) {
     final base = handFanBase(self: self);
     if (count <= 1) return base;
-    final fan = HandFanLayout(
-      count: count,
-      maxWidth: handFanWidth,
-      mirrored: !self,
-    );
-    final offset = fan.centerAt(index.clamp(0, count - 1));
-    // 手牌是平铺的：扇形的"上"方向对应世界 -Z（远离相机），所以纵向凸弧
-    // 要落到 Z 上，而不是 Y（Y 只剩统一的抬高量）。
+    final i = index.clamp(0, count - 1);
+    final fan = HandFanProfile.table(count, self: self);
+    final pose = fan.poseAt(i, count, mirrored: !self);
     return base +
-        Vector3(offset.dx / designPxPerUnit, 0, offset.dy / designPxPerUnit);
+        Vector3(
+          (pose.centerX - fan.boxW / 2) * handUnit,
+          handStagger * i / (count - 1),
+          (pose.top + pose.height / 2 - fan.boxH / 2) * handUnit,
+        );
   }
 }

@@ -11,18 +11,18 @@ class SlotLabel {
   /// 短码，如 `M1`、`ST2`、`DECK`。
   final String code;
 
-  /// 强调色（ARGB int）：我方青、对方品红、EMZ 酸绿。
+  /// 强调色（ARGB int）：我方青、对方绯红、EMZ 金色。
   final int accentArgb;
 }
 
 /// 我方强调色（与 `CyberPalette.cyan` 同值，此处用 int 保持纯 Dart）。
-const int _selfAccent = 0xFF22E6FF;
+const int _selfAccent = 0xFF64EAFF;
 
 /// 对方强调色（与 `CyberPalette.fieldRowOppSt` 同值）。
-const int _oppAccent = 0xFFFF2E88;
+const int _oppAccent = 0xFFFF6688;
 
 /// 额外怪兽区强调色（与 `CyberPalette.fieldRowEmz` 同值）。
-const int _emzAccent = 0xFFD7FF3E;
+const int _emzAccent = 0xFFFFD78D;
 
 /// 卡槽 → 场地垫标识。
 ///

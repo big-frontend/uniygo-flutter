@@ -38,6 +38,9 @@ class HandFanComponent extends PositionComponent {
   /// 右键（辅助点击）手牌回调（index, code）；对方手牌栏为 null。
   void Function(int index, int code)? onCardSecondaryTap;
 
+  /// 长按手牌回调（index, code）：触屏端「按住预览大图」。
+  void Function(int index, int code)? onCardLongPress;
+
   /// 是否允许右键打开操作菜单（外部配置）。
   final bool contextMenuEnabled;
 
@@ -107,17 +110,29 @@ class HandFanComponent extends PositionComponent {
     required bool isSelfSide,
     required double viewportHeight,
     required double edgeInset,
+    double scale = 1.0,
   }) {
+    final s = scale.isFinite && scale > 0 ? scale : 1.0;
+    final padding =
+        (viewportHeight < 360 ? bottomPadding - 10 : bottomPadding) * s;
+    final halfCard = HandFanLayout.cardHeight * s / 2;
     return isSelfSide
-        ? viewportHeight -
-              edgeInset -
-              bottomPadding -
-              HandFanLayout.cardHeight / 2
-        : edgeInset + bottomPadding + HandFanLayout.cardHeight / 2;
+        ? viewportHeight - edgeInset - padding - halfCard
+        : edgeInset + padding + halfCard;
   }
 
+  /// 当前局部缩放系数（相对设计基准 64×90）。
+  double get scaleAmount => _scale;
+
+  /// 当前缩放下的单张手牌尺寸。
+  Size get cardSize =>
+      Size(HandFanLayout.cardWidth * _scale, HandFanLayout.cardHeight * _scale);
+
   /// 手牌栏的屏幕像素高度。
-  double get visualBarHeight => barHeight;
+  double get visualBarHeight => barHeight * _scale;
+
+  /// 当前手牌张数。
+  int get cardCount => _cards.length;
 
   /// 某张手牌的卡体（测试 / 调试用）。
   @visibleForTesting
@@ -125,16 +140,43 @@ class HandFanComponent extends PositionComponent {
       index >= 0 && index < _cards.length ? _cards[index].card : null;
 
   Rect? _safeRect;
+  double _scale = 1.0;
 
   /// 由外部在视口尺寸/安全区变化时调用：同步组件尺寸并重排。
   ///
   /// 组件不再反向读取游戏实例，[safeRect] 为空时按整块视口兜底
-  ///（构造期/单测未提供布局参数）。
-  void layoutFor({required Vector2 viewportSize, required Rect safeRect}) {
+  ///（构造期/单测未提供布局参数）。[handScale] 由布局规格给出，
+  /// 变化时按新尺寸重建卡体（卡图缓存保留在 loader 层，不重复解码）。
+  void layoutFor({
+    required Vector2 viewportSize,
+    required Rect safeRect,
+    double handScale = 1.0,
+  }) {
+    final nextScale = handScale.isFinite && handScale > 0 ? handScale : 1.0;
+    if ((nextScale - _scale).abs() > 1e-4) {
+      _scale = nextScale;
+      _rebuildForScale();
+    }
     scale = Vector2.all(1.0);
     size.setFrom(viewportSize);
     _safeRect = safeRect;
     _relayout();
+  }
+
+  /// 局部缩放变化后按新卡体尺寸重建手牌组件，并重新套用当前显示状态。
+  void _rebuildForScale() {
+    final hadCards = _cards.isNotEmpty;
+    for (final entry in _cards) {
+      entry.dispose();
+    }
+    _cards.clear();
+    _hoveredCard = null;
+    _concealed.clear();
+    if (!hadCards) return;
+    for (var i = 0; i < _codes.length; i++) {
+      _cards.add(HandFanCard(index: i, card: _createCard(i)));
+    }
+    _syncEntries(animate: false);
   }
 
   @override
@@ -197,30 +239,7 @@ class HandFanComponent extends PositionComponent {
       if (identical(_hoveredCard, entry)) _hoveredCard = null;
       entry.dispose();
     }
-    for (var i = 0; i < _cards.length; i++) {
-      final entry = _cards[i];
-      final stateChanged =
-          entry.selected != (selectedIndex == i) ||
-          entry.highlighted != highlightedIndices.contains(i) ||
-          entry.checked != checkedIndices.contains(i);
-      entry
-        ..code = codes[i]
-        ..selected = selectedIndex == i
-        ..highlighted = highlightedIndices.contains(i)
-        ..checked = checkedIndices.contains(i)
-        ..dimmed =
-            highlightedIndices.isNotEmpty && !highlightedIndices.contains(i)
-        ..concealed = _concealed.contains(i);
-      entry.card
-        ..priority = i
-        ..isVisible = !entry.concealed
-        ..setFace(code: entry.code, faceDown: !faceUp)
-        ..chainSequence = chainOrderByIndex[i]
-        ..chainFailure = chainFailureByIndex[i];
-      if (stateChanged) _animateState(entry);
-      _syncCardStyle(entry);
-      _syncCardInput(entry);
-    }
+    _syncEntries(animate: true);
     // 洗牌信号：变化且张数稳定（张数也变了说明是抽/丢引发的快照，
     // 原 Flutter 版同样以 tick 为准）时播放一次洗牌动效。
     if (shuffleTick != _lastShuffleTick) {
@@ -230,19 +249,51 @@ class HandFanComponent extends PositionComponent {
     _relayout();
   }
 
+  /// 按当前显示状态同步每张卡（尺寸/选中/高亮/连锁/输入）。
+  void _syncEntries({required bool animate}) {
+    for (var i = 0; i < _cards.length; i++) {
+      final entry = _cards[i];
+      final code = i < _codes.length ? _codes[i] : 0;
+      final stateChanged =
+          entry.selected != (_selectedIndex == i) ||
+          entry.highlighted != _highlightedIndices.contains(i) ||
+          entry.checked != _checkedIndices.contains(i);
+      entry
+        ..code = code
+        ..selected = _selectedIndex == i
+        ..highlighted = _highlightedIndices.contains(i)
+        ..checked = _checkedIndices.contains(i)
+        ..dimmed =
+            _highlightedIndices.isNotEmpty && !_highlightedIndices.contains(i)
+        ..concealed = _concealed.contains(i);
+      entry.card
+        ..priority = i
+        ..isVisible = !entry.concealed
+        // Tag 换人后的队友手牌可能只有数量，未知卡必须显示卡背。
+        ..setFace(code: entry.code, faceDown: !_faceUp || entry.code <= 0)
+        ..chainSequence = _chainOrderByIndex[i]
+        ..chainFailure = _chainFailureByIndex[i];
+      if (animate && stateChanged) _animateState(entry);
+      _syncCardStyle(entry);
+      _syncCardInput(entry);
+    }
+  }
+
   CardComponent _createCard(int index) {
     // 直接复用 CardComponent：位置/旋转/缩放都以卡中心为轴。
+    // 手牌局部缩放直接落到卡体尺寸（动效里的 ScaleEffect 占用 card.scale）。
+    final s = _scale;
     final card =
         CardComponent(
-            width: HandFanLayout.cardWidth,
-            height: HandFanLayout.cardHeight,
-            radius: 5,
+            width: HandFanLayout.cardWidth * s,
+            height: HandFanLayout.cardHeight * s,
+            radius: 5 * s,
             anchor: Anchor.center,
           )
           ..priority = index
           ..glowRenderedByParent = true
-          ..hitPaddingX = _cardHitPadding
-          ..hitPaddingY = _cardHitPadding;
+          ..hitPaddingX = _cardHitPadding * s
+          ..hitPaddingY = _cardHitPadding * s;
     add(card);
     return card;
   }
@@ -259,25 +310,35 @@ class HandFanComponent extends PositionComponent {
       viewport: Size(size.x, size.y),
       safeRect: safeRect,
     );
+    // 手牌可覆盖名牌，不为临时浮层压缩牌间距。只在触及安全边界时偏移。
+    final s = _scale;
+    final left = safeRect.left + 8;
+    final right = safeRect.right - 8;
     final layout = HandFanLayout(
       count: _cards.length,
       maxWidth: geometry.maxWidth,
       // 对方手牌栏镜像排布（右→左），使新抽卡（trailing 下标）落在
       // 对方手牌左端，与对方左侧卡组飞入方向一致。
       mirrored: !isSelfSide,
+      scale: s,
     );
+    final half = layout.totalWidth / 2;
+    final center = right - left >= layout.totalWidth
+        ? (size.x / 2).clamp(left + half, right - half)
+        : (left + right) / 2;
     // 双方手牌关于屏幕水平中线严格镜像：己方底对齐贴屏底
     //（让开 Home 指示条安全区），对方贴屏顶且间距一致；
     // 凸弧各自朝向场地中心（己方向上、对方向下），倾斜角倒影。
     final baseLineY = baseLineYFor(
       isSelfSide: isSelfSide,
       viewportHeight: size.y,
-      edgeInset: geometry.edgeInset,
+      edgeInset: isSelfSide ? geometry.edgeInset : safeRect.top,
+      scale: s,
     );
     for (var i = 0; i < _cards.length; i++) {
       final entry = _cards[i];
       entry.baseCenter.setValues(
-        geometry.centerX + layout.centerDx(i),
+        center + layout.centerDx(i),
         baseLineY + layout.centerAt(i).dy,
       );
       entry.card.angle = layout.angleAt(i);
@@ -321,18 +382,30 @@ class HandFanComponent extends PositionComponent {
               if (!contextMenuEnabled) return;
               onCardSecondaryTap?.call(entry.index, entry.code);
             }
+          : null
+      ..onLongPress =
+          barVisible &&
+              isSelfSide &&
+              !entry.concealed &&
+              onCardLongPress != null
+          ? () => onCardLongPress?.call(entry.index, entry.code)
           : null;
   }
 
   /// 上浮/放大动效：从当前值起播，中途反向不跳变（实现见 [HandFanEffects]）。
   void _animateState(HandFanCard entry) {
     _syncCardStyle(entry);
-    _effects.animateState(entry, () => _syncPosition(entry));
+    _effects.animateState(entry, () => _syncPosition(entry), scale: _scale);
   }
 
   /// 洗牌动效：每卡随机横向偏移（实现见 [HandFanEffects]）。
   void _startShuffle() {
-    _effects.startShuffle(_cards, parent: this, syncPosition: _syncPosition);
+    _effects.startShuffle(
+      _cards,
+      parent: this,
+      syncPosition: _syncPosition,
+      scale: _scale,
+    );
   }
 
   /// 外部事件（如 MSG_TAG_SWAP）直接触发一次手牌扇形洗切抖动。
@@ -417,20 +490,28 @@ class HandFanComponent extends PositionComponent {
   /// 第 [index] 张卡的基准卡位矩形（屏幕坐标，不含上浮动效），
   /// 抽卡/发牌飞行的终点。
   Rect cardSlotRect(int index) {
+    final cardW = HandFanLayout.cardWidth * _scale;
+    final cardH = HandFanLayout.cardHeight * _scale;
     if (index < 0 || index >= _cards.length) {
       // 兜底：栏中央（理论上调用方按下标闭合，不会触达）。
-      // 兜底位置保持双方镜像口径（屏底 -50 ↔ 屏顶 50）。
+      // 兜底位置保持双方镜像口径（屏底 ↔ 屏顶）。
+      final fallbackY = baseLineYFor(
+        isSelfSide: isSelfSide,
+        viewportHeight: size.y,
+        edgeInset: 0,
+        scale: _scale,
+      );
       return Rect.fromCenter(
-        center: Offset(size.x / 2, isSelfSide ? size.y - 50 : 50),
-        width: HandFanLayout.cardWidth,
-        height: HandFanLayout.cardHeight,
+        center: Offset(size.x / 2, fallbackY),
+        width: cardW,
+        height: cardH,
       );
     }
     final c = _cards[index].baseCenter;
     return Rect.fromCenter(
       center: Offset(c.x, c.y),
-      width: HandFanLayout.cardWidth,
-      height: HandFanLayout.cardHeight,
+      width: cardW,
+      height: cardH,
     );
   }
 
@@ -447,20 +528,28 @@ class HandFanComponent extends PositionComponent {
     final card = _cards[index];
     final lifted = Offset(
       card.baseCenter.x + card.shuffleDx,
-      card.baseCenter.y - HandFanLayout.activeLift,
+      card.baseCenter.y - HandFanLayout.activeLift * _scale,
     );
     return Rect.fromCenter(
       center: lifted,
-      width: HandFanLayout.cardWidth * HandFanLayout.activeScale,
-      height: HandFanLayout.cardHeight * HandFanLayout.activeScale,
+      width: HandFanLayout.cardWidth * _scale * HandFanLayout.activeScale,
+      height: HandFanLayout.cardHeight * _scale * HandFanLayout.activeScale,
     );
   }
 
   @override
   void render(Canvas canvas) {
     // 所有柔光先于任何卡面绘制；暗色选卡遮罩仍由各卡前景独立处理。
+    //
+    // 父级在屏幕坐标里统一绘制：卡的位姿（当前位置/扇形角/选中缩放）必须
+    // 体现在发光里——之前直接画在 HandFanComponent 原点，发光整体错位到
+    // 屏幕左上角，手牌下方只剩零散残留的「残影」。
     for (final entry in _cards) {
-      if (entry.card.isMounted) entry.card.renderOuterGlow(canvas);
+      final card = entry.card;
+      if (!card.isMounted || !card.isVisible) continue;
+      // card.transform 与卡体渲染同口径（position=卡心 / angle=扇形角 /
+      // scale=选中放大），前景层据此在父级坐标系里画出同位置的柔光。
+      card.renderOuterGlow(canvas, worldTransform: card.transform);
     }
   }
 

@@ -38,6 +38,29 @@ void main() {
     expect(find.text('扫码加入房间'), findsNothing);
   });
 
+  testWidgets('横屏手动加入时，键盘上方仍可滚动并提交', (tester) async {
+    tester.view.physicalSize = const Size(568, 320);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    String? scanned;
+    await tester.pumpWidget(host((value) => scanned = value));
+    await tester.tap(find.text('scan'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 190);
+    await tester.enterText(
+      find.byKey(const ValueKey('qr-scan-input')),
+      '462890',
+    );
+    await tester.pumpAndSettle();
+    final submit = find.byKey(const ValueKey('qr-scan-submit'));
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(scanned, '462890');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('空白输入不返回', (tester) async {
     String? scanned;
     await tester.pumpWidget(host((value) => scanned = value));

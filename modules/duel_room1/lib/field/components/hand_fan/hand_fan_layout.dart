@@ -42,6 +42,10 @@ class HandFanLayout {
   /// 排布可用的最大宽度（一般为视口宽减去左右边距）。
   final double maxWidth;
 
+  /// 局部缩放系数（相对设计基准 64×90）。舞台 HUD 随视口缩放时，
+  /// 手牌几何（卡宽高/间距/凸弧）按同一系数换算，不改静态设计常量。
+  final double scale;
+
   /// 是否镜像（对方手牌栏）：对方手牌是己方手牌关于屏幕水平中线的
   /// 上下镜像（而非平移复制）——下标排布翻转为「右→左」（抽卡新卡
   /// trailing 下标落到对方手牌左端，与对方左侧卡组飞入方向一致）、
@@ -53,7 +57,14 @@ class HandFanLayout {
     required this.count,
     required this.maxWidth,
     this.mirrored = false,
+    this.scale = 1.0,
   });
+
+  double get _s => scale.isFinite && scale > 0 ? scale : 1.0;
+
+  /// 当前缩放下的卡宽 / 卡高。
+  double get cardW => cardWidth * _s;
+  double get cardH => cardHeight * _s;
 
   /// 镜像方向系数：己方 +1（左→右），对方 -1（右→左）。
   double get _direction => mirrored ? -1.0 : 1.0;
@@ -63,9 +74,9 @@ class HandFanLayout {
 
   /// 卡心间距：自然铺开或按可用宽度压缩（不低于 [minSpacing]）。
   double get spacing {
-    if (count <= 1) return baseSpacing;
-    final compressed = (maxWidth - cardWidth) / (count - 1);
-    return compressed.clamp(minSpacing, baseSpacing).toDouble();
+    if (count <= 1) return baseSpacing * _s;
+    final compressed = (maxWidth - cardW) / (count - 1);
+    return compressed.clamp(minSpacing * _s, baseSpacing * _s).toDouble();
   }
 
   /// 第 [index] 张卡的卡心相对扇形中心的水平偏移。
@@ -76,7 +87,7 @@ class HandFanLayout {
     final rel = (index - centerIndex).abs();
     final maxAbs = math.max(centerIndex, 1.0);
     final factor = (1.0 - rel / maxAbs).clamp(0.0, 1.0);
-    return factor * arcLift;
+    return factor * arcLift * _s;
   }
 
   /// 放射旋转角：左侧逆时针、右侧顺时针。
@@ -88,7 +99,7 @@ class HandFanLayout {
   double angleAt(int index) => (index - centerIndex) * rotationStep;
 
   /// 扇形整体宽度（首张到末张卡心的距离 + 一张卡宽）。
-  double get totalWidth => count <= 0 ? 0 : (count - 1) * spacing + cardWidth;
+  double get totalWidth => count <= 0 ? 0 : (count - 1) * spacing + cardW;
 
   /// 第 [index] 张卡的卡心（相对扇形锚点的局部坐标）。
   ///

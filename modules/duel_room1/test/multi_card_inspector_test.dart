@@ -1,5 +1,6 @@
 import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/widgets/card_detail_inspector.dart';
+import 'package:biz/widgets/hidden_zone_placeholder.dart';
 import 'package:duel_room1/field/widgets/inspector/multi_card_inspector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +107,8 @@ void main() {
     // 面板进场动画（220ms）播完后再断言/点击。
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('C1001'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('C1001'));
     expect(s.cardTaps, [(0, 1001)]);
   });
@@ -114,13 +117,30 @@ void main() {
     final hidden = buildSubject(entries: const [], hiddenCount: 3);
     await tester.pumpWidget(hidden.widget);
     expect(find.text('该区域有 3 张里侧卡片，无法查看'), findsOneWidget);
+    expect(find.text('3 张'), findsOneWidget);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(HiddenZonePlaceholder));
+    expect(hidden.cardTaps, isEmpty);
 
     final empty = buildSubject(entries: const []);
     await tester.pumpWidget(empty.widget);
     expect(find.text('该区域当前没有卡片'), findsOneWidget);
   });
 
-  testWidgets('桌面视口下停靠几何不变（上136/下126/右18/宽440）', (tester) async {
+  testWidgets('部分公开区域保留总数并注明未公开数量', (tester) async {
+    final s = buildSubject(hiddenCount: 5);
+    await tester.pumpWidget(s.widget);
+    await tester.pumpAndSettle();
+    expect(find.text('5 张'), findsOneWidget);
+    expect(find.text('另有 3 张未公开卡片'), findsOneWidget);
+    expect(find.text('C1001'), findsOneWidget);
+    await tester.ensureVisible(find.text('C1001'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('C1001'));
+    expect(s.cardTaps, [(0, 1001)]);
+  });
+
+  testWidgets('桌面基准停靠几何（上/下 141.98、右18、宽520）', (tester) async {
     // 桌面尺寸（≥760 高）：HUD 缩放恒 1.0，停靠几何保持设计值。
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -136,14 +156,14 @@ void main() {
           .ancestor(of: find.text('己方墓地'), matching: find.byType(Positioned))
           .first,
     );
-    expect(pos.top, 136);
-    expect(pos.bottom, 126);
+    expect(pos.top, closeTo(141.984, 1e-3));
+    expect(pos.bottom, closeTo(141.984, 1e-3));
     expect(pos.right, 18);
-    expect(pos.width, 440);
+    expect(pos.width, 520);
     expect(pos.left, isNull);
   });
 
-  testWidgets('区域网格固定使用 4 列', (tester) async {
+  testWidgets('区域网格按停靠宽度使用 3 列（缩略图不被压太小）', (tester) async {
     tester.view
       ..physicalSize = const Size(1280, 800)
       ..devicePixelRatio = 1;

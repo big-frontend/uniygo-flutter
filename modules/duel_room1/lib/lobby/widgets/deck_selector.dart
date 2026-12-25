@@ -1,3 +1,4 @@
+import '../../duel_room_layout.dart';
 import '../../theme/duel_theme.dart';
 import '../../widgets/arena.dart';
 import 'package:duelink/duelink.dart';
@@ -35,6 +36,8 @@ class DeckSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!selfType.isDuelist) return const SizedBox.shrink();
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.stageBodyScale;
     // A rename can leave the last selected name pointing to a missing deck.
     final deck = decks.where((d) => d.deckName == selectedDeckName).firstOrNull;
     final invalid = invalidationResult?.isNotEmpty == true;
@@ -57,14 +60,17 @@ class DeckSelector extends StatelessWidget {
                       : invalidationResult == null
                       ? '卡组未校验'
                       : '卡组合规',
-                  style: TextStyle(color: checkColor, fontSize: 13),
+                  style: TextStyle(color: checkColor, fontSize: 13 * s),
                 ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12 * s),
         if (decks.isEmpty)
           Text(
             deckListLoading ? '卡组加载中…' : '没有可用卡组，请先在主页创建卡组',
-            style: const TextStyle(color: DuelTheme.textSecondary),
+            style: TextStyle(
+              color: DuelTheme.textSecondary,
+              fontSize: 14 * s,
+            ),
           )
         else ...[
           Row(
@@ -76,24 +82,27 @@ class DeckSelector extends StatelessWidget {
                     color: DuelTheme.background.withAlpha(155),
                     border: Border.all(color: DuelTheme.panelBorder),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  padding: EdgeInsets.symmetric(horizontal: 14 * s),
                   child: DropdownButton<String>(
                     value: deck?.deckName,
-                    hint: const Text(
+                    hint: Text(
                       '选择卡组',
-                      style: TextStyle(color: DuelTheme.textSecondary),
+                      style: TextStyle(
+                        color: DuelTheme.textSecondary,
+                        fontSize: 16 * s,
+                      ),
                     ),
                     underline: const SizedBox.shrink(),
                     isExpanded: true,
                     icon: Icon(
                       enabled ? Icons.expand_more_rounded : Icons.lock_outline,
-                      size: 20,
+                      size: 20 * s,
                       color: DuelTheme.gold,
                     ),
                     dropdownColor: DuelTheme.panelHigh,
                     style: DefaultTextStyle.of(context).style.copyWith(
                       color: Colors.white,
-                      fontSize: 16,
+                      fontSize: 16 * s,
                       fontWeight: FontWeight.w600,
                     ),
                     items: [
@@ -112,7 +121,7 @@ class DeckSelector extends StatelessWidget {
                 ),
               ),
               if (deck != null) ...[
-                const SizedBox(width: 8),
+                SizedBox(width: 8 * s),
                 IconButton(
                   tooltip: '编辑当前卡组',
                   onPressed: enabled ? onEditDeck : null,
@@ -121,20 +130,20 @@ class DeckSelector extends StatelessWidget {
                     disabledForegroundColor: DuelTheme.textMuted,
                     foregroundColor: DuelTheme.gold,
                   ),
-                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  icon: Icon(Icons.edit_outlined, size: 20 * s),
                 ),
               ],
             ],
           ),
           if (deck != null) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: 12 * s),
             Wrap(
-              spacing: 24,
-              runSpacing: 6,
+              spacing: 24 * s,
+              runSpacing: 6 * s,
               children: [
-                _count('主卡', deck.mainCount),
-                _count('额外', deck.extraCount),
-                _count('副卡', deck.sideCount),
+                _count('主卡', deck.mainCount, s),
+                _count('额外', deck.extraCount, s),
+                _count('副卡', deck.sideCount, s),
               ],
             ),
           ],
@@ -144,7 +153,10 @@ class DeckSelector extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   '• $error',
-                  style: const TextStyle(color: DuelTheme.danger, fontSize: 13),
+                  style: TextStyle(
+                    color: DuelTheme.danger,
+                    fontSize: 13 * s,
+                  ),
                 ),
               ),
         ],
@@ -152,16 +164,16 @@ class DeckSelector extends StatelessWidget {
     );
   }
 
-  Widget _count(String label, int count) => Text.rich(
+  Widget _count(String label, int count, double s) => Text.rich(
     TextSpan(
       text: '$label  ',
-      style: const TextStyle(color: DuelTheme.textSecondary, fontSize: 13),
+      style: TextStyle(color: DuelTheme.textSecondary, fontSize: 13 * s),
       children: [
         TextSpan(
           text: '$count',
-          style: const TextStyle(
+          style: TextStyle(
             color: DuelTheme.textBody,
-            fontSize: 15,
+            fontSize: 15 * s,
             fontWeight: FontWeight.bold,
           ),
         ),

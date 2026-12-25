@@ -32,9 +32,34 @@ class _StubCardService extends ICardService {
       return const CardInfo(
         code: 93808927,
         type: 0x800021, // XYZ|效果
+        level: -4, // XYZ 在卡查库中以负值存阶级
         attack: 2600,
         defense: 2100,
         name: '宵星之机神 丁吉尔苏',
+        desc: '',
+      );
+    }
+    if (code == 88888888) {
+      return const CardInfo(
+        code: 88888888,
+        type: 0x4000001, // 连接怪兽
+        level: 2,
+        attack: 1600,
+        defense: 0,
+        name: '连接测试怪',
+        desc: '',
+      );
+    }
+    if (code == 77777777) {
+      return const CardInfo(
+        code: 77777777,
+        type: 0x1000021, // 灵摆效果怪兽
+        level: 4,
+        attack: 1800,
+        defense: 1000,
+        lscale: 2,
+        rscale: 7,
+        name: '灵摆测试怪',
         desc: '',
       );
     }
@@ -207,6 +232,9 @@ void main() {
     await container.read(duelCardInfoProvider.notifier).ensureCardInfo(93808927);
     expect(read().fieldCards[key]!.attack, 2600);
     expect(read().fieldCards[key]!.defense, 2100);
+    expect(read().fieldCards[key]!.baseAttack, 2600);
+    expect(read().fieldCards[key]!.rank, 4, reason: 'XYZ 负等级回填为阶级');
+    expect(read().fieldCards[key]!.level, isNull);
 
     // 后续整区重建不得丢值（fallback 链 base.attack 已非 null）。
     notifier().applyUpdateData(
@@ -236,6 +264,83 @@ void main() {
     );
     expect(read().fieldCards[key]!.attack, 1300, reason: '服务器当前值优先');
     expect(read().fieldCards[key]!.defense, 2100, reason: '未推送的字段保留');
+    expect(read().fieldCards[key]!.baseAttack, 2600, reason: '基准攻守不回改');
+    expect(read().fieldCards[key]!.baseDefense, 2100);
+  });
+
+  test('UPDATE_DATA 协议字段 rank/link/lscale/rscale/baseAttack 写入 FieldCard', () {
+    notifier().applyUpdateData(
+      MsgUpdateData(
+        player: 0,
+        zone: CARD_ZONE_MZONE,
+        actions: const [
+          MsgUpdateAction(
+            flag: 0x3,
+            code: 89631139,
+            location: CardLocation(
+              controller: 0,
+              location: CARD_ZONE_MZONE,
+              sequence: 0,
+              position: POS_FACEUP_ATTACK,
+            ),
+            rank: 4,
+            link: 2,
+            lscale: 3,
+            rscale: 5,
+            attack: 2000,
+            baseAttack: 2500,
+            defense: 1800,
+            baseDefense: 2100,
+          ),
+        ],
+        rawData: Uint8List(0),
+      ),
+    );
+    final card = read().fieldCards['0_4_0']!;
+    expect(card.rank, 4);
+    expect(card.link, 2);
+    expect(card.lscale, 3);
+    expect(card.rscale, 5);
+    expect(card.attack, 2000);
+    expect(card.baseAttack, 2500);
+    expect(card.defense, 1800);
+    expect(card.baseDefense, 2100);
+  });
+
+  test('连接值 / 灵摆刻度 由卡查库回填', () async {
+    notifier().applyMove(
+      const MsgMove(
+        code: 88888888,
+        from: CardLocation(
+            controller: 0, location: CARD_ZONE_EXTRA, sequence: 0, position: 0),
+        to: CardLocation(
+            controller: 0, location: CARD_ZONE_MZONE, sequence: 5, position: 1),
+        reason: 2048,
+      ),
+    );
+    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(88888888);
+    final linkCard = read().fieldCards['0_4_5']!;
+    expect(linkCard.link, 2);
+    expect(linkCard.level, isNull);
+    expect(linkCard.baseAttack, 1600);
+
+    notifier().applyMove(
+      const MsgMove(
+        code: 77777777,
+        from: CardLocation(
+            controller: 1, location: CARD_ZONE_HAND, sequence: 0, position: 0),
+        to: CardLocation(
+            controller: 1, location: CARD_ZONE_MZONE, sequence: 1, position: 1),
+        reason: 0,
+      ),
+    );
+    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(77777777);
+    final pendCard = read().fieldCards['1_4_1']!;
+    expect(pendCard.level, 4);
+    expect(pendCard.lscale, 2);
+    expect(pendCard.rscale, 7);
+    expect(pendCard.baseAttack, 1800);
+    expect(pendCard.baseDefense, 1000);
   });
 
   test('魔陷区卡片不回填攻守；? 怪（负值）不兜底', () async {

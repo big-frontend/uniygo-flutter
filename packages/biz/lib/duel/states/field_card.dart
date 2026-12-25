@@ -10,9 +10,25 @@ class FieldCard {
   final int position;
   final int overlayCount;
   final bool disabled;
+  final int? level;
   final int? attack;
   final int? defense;
   final String? name;
+
+  /// 超量阶级（XYZ 怪兽；非超量为 null/0）。
+  final int? rank;
+
+  /// 连接值（Link 怪兽；非连接为 null/0）。
+  final int? link;
+
+  /// 灵摆刻度（左/右；非灵摆为 null/0）。
+  final int? lscale;
+  final int? rscale;
+
+  /// 基础攻守（未被效果修正的原始值）；与当前 [attack]/[defense] 对比，
+  /// 展示层据此提示上升/下降。
+  final int? baseAttack;
+  final int? baseDefense;
 
   /// 卡上指示物：counterType -> 数量。空表示没有指示物。
   ///
@@ -28,9 +44,16 @@ class FieldCard {
     this.position = 0,
     this.overlayCount = 0,
     this.disabled = false,
+    this.level,
     this.attack,
     this.defense,
     this.name,
+    this.rank,
+    this.link,
+    this.lscale,
+    this.rscale,
+    this.baseAttack,
+    this.baseDefense,
     this.counters = const {},
   });
 
@@ -57,9 +80,16 @@ class FieldCard {
     int? position,
     int? overlayCount,
     bool? disabled,
-    Object? attack = _undefined,
-    Object? defense = _undefined,
+    Object? level = _undefined,
+    int? attack,
+    int? defense,
     Object? name = _undefined,
+    int? rank,
+    int? link,
+    int? lscale,
+    int? rscale,
+    int? baseAttack,
+    int? baseDefense,
     Map<int, int>? counters,
   }) {
     return FieldCard(
@@ -70,9 +100,16 @@ class FieldCard {
       position: position ?? this.position,
       overlayCount: overlayCount ?? this.overlayCount,
       disabled: disabled ?? this.disabled,
-      attack: identical(attack, _undefined) ? this.attack : attack as int?,
-      defense: identical(defense, _undefined) ? this.defense : defense as int?,
+      level: identical(level, _undefined) ? this.level : level as int?,
+      attack: attack ?? this.attack,
+      defense: defense ?? this.defense,
       name: identical(name, _undefined) ? this.name : name as String?,
+      rank: rank ?? this.rank,
+      link: link ?? this.link,
+      lscale: lscale ?? this.lscale,
+      rscale: rscale ?? this.rscale,
+      baseAttack: baseAttack ?? this.baseAttack,
+      baseDefense: baseDefense ?? this.baseDefense,
       counters: counters ?? this.counters,
     );
   }

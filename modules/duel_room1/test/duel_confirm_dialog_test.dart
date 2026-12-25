@@ -8,7 +8,7 @@ import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
 import 'package:duel_room1/field/widgets/confirm/confirm_floating_card.dart';
 import 'package:duel_room1/field/widgets/confirm/duel_confirm_dialog.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

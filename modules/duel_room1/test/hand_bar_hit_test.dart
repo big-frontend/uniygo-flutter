@@ -1,3 +1,4 @@
+import 'package:flame/components.dart' show Vector2;
 import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
@@ -18,6 +19,97 @@ Widget _gameHost(DuelFieldGame game, {Size? size}) {
 }
 
 void main() {
+  testWidgets('窗口变化后 LP 始终对齐额外卡组外侧，长手牌可覆盖名牌', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    final game = DuelFieldGame(listenProviders: false);
+    await tester.pumpWidget(_gameHost(game));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    game.setHandBarsVisible(true);
+    for (final size in const [
+      Size(1440, 900),
+      Size(800, 800),
+      Size(667, 320),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      for (final self in [true, false]) {
+        final slot = DuelFieldLayout.extraSlotPos(isSelf: self);
+        final edge = game.worldToWidget(
+          Vector2(
+            slot.dx * game.activeLayout.columnStretch +
+                (self ? -.5 : .5) * DuelFieldLayout.slotWidth,
+            slot.dy + (self ? .5 : -.5) * DuelFieldLayout.slotHeight,
+          ),
+        );
+        final status = self
+            ? game.selfStatusComponent
+            : game.oppStatusComponent;
+        final rect = status.toRect();
+        expect(self ? rect.right : rect.left, closeTo(edge.dx, .01));
+        expect(
+          self ? rect.top - edge.dy : edge.dy - rect.bottom,
+          greaterThan(0),
+        );
+      }
+    }
+    final bar = game.handFanSelfComponent;
+    final lp = game.selfStatusComponent.toRect();
+    bar.applyState(
+      codes: List.filled(30, 1001),
+      faceUp: false,
+      selectedIndex: null,
+      highlightedIndices: const {},
+      checkedIndices: const {},
+      chainOrderByIndex: const {},
+      shuffleTick: 0,
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(game.selfStatusComponent.toRect(), lp);
+    expect(bar.priority, greaterThan(game.selfStatusComponent.priority));
+    final coversLp = List.generate(
+      bar.cardCount,
+      (i) => bar.cardSlotRect(i).overlaps(lp),
+    ).any((v) => v);
+    expect(coversLp, isTrue);
+  });
+
+  testWidgets('手机横屏常规手牌同样居中布扇并可覆盖名牌', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view
+      ..physicalSize = const Size(844, 390)
+      ..devicePixelRatio = 1;
+    final game = DuelFieldGame(listenProviders: false);
+    await tester.pumpWidget(_gameHost(game));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    game.setHandBarsVisible(true);
+    final bar = game.handFanSelfComponent;
+    bar.applyState(
+      codes: List.filled(15, 1001),
+      faceUp: false,
+      selectedIndex: null,
+      highlightedIndices: const {},
+      checkedIndices: const {},
+      chainOrderByIndex: const {},
+      shuffleTick: 0,
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final lp = game.selfStatusComponent.toRect();
+    final coversLp = List.generate(
+      bar.cardCount,
+      (i) => bar.cardSlotRect(i).overlaps(lp),
+    ).any((v) => v);
+    expect(coversLp, isTrue, reason: '手牌应可覆盖左下 LP 名牌（与桌面一致）');
+    // 扇形以屏幕中线对称居中（首末卡槽中心的中点落在屏幕中心附近）。
+    final first = bar.cardSlotRect(0).center.dx;
+    final last = bar.cardSlotRect(bar.cardCount - 1).center.dx;
+    expect((first + last) / 2, closeTo(844 / 2, 2));
+  });
+
   testWidgets('compact hand cards have unique 44px screen targets', (
     tester,
   ) async {
@@ -95,6 +187,47 @@ void main() {
     await tester.sendEventToBinding(pointer.up());
     await tester.pump();
     expect(secondary, [0]);
+  });
+
+  testWidgets('长按手牌触发预览回调且不触发主点击（触屏断点）', (tester) async {
+    final taps = <int>[];
+    final previews = <int>[];
+    final game = DuelFieldGame(listenProviders: false);
+    game.onHandCardTap = (index, _) => taps.add(index);
+    await tester.pumpWidget(_gameHost(game, size: const Size(640, 360)));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    game.setHandBarsVisible(true);
+    game.onHandCardLongPress = (index, _) => previews.add(index);
+    final bar = game.handFanSelfComponent;
+    bar.applyState(
+      codes: const [1001],
+      faceUp: false,
+      selectedIndex: null,
+      highlightedIndices: const {},
+      checkedIndices: const {},
+      chainOrderByIndex: const {},
+      shuffleTick: 0,
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final center = bar.cardSlotRect(0).center;
+    final pointer = TestPointer(1, PointerDeviceKind.touch);
+    await tester.sendEventToBinding(pointer.down(center));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(previews, isEmpty, reason: '未达长按阈值不应触发预览');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(previews, [0]);
+    await tester.sendEventToBinding(pointer.up());
+    await tester.pump();
+    expect(taps, isEmpty, reason: '长按结束后抬起不应再触发主点击');
+
+    // 快速点击仍旧走主点击。
+    await tester.sendEventToBinding(pointer.down(center));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.sendEventToBinding(pointer.up());
+    await tester.pump();
+    expect(taps, [0]);
   });
 
   testWidgets('hover 让手牌上浮，移出后回落', (tester) async {

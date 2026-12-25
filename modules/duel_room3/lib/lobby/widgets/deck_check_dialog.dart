@@ -1,5 +1,6 @@
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/room_dialog.dart';
 
 import '../../theme/hud_theme.dart';
 import '../../theme/duel_style.dart';
@@ -9,8 +10,7 @@ void showDeckCheckDialog(BuildContext context, DuelRoomState room) {
   final ok = issues.isEmpty;
   showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: duelPanel,
+    builder: (ctx) => RoomDialog(
       title: const Text('卡组校验明细', style: HudTheme.title),
       content: SizedBox(
         width: 380,

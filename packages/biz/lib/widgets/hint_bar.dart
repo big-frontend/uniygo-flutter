@@ -53,7 +53,7 @@ class HintBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = scale.isFinite && scale > 0 ? scale : 1.0;
-    final tap = (44 * s).clamp(44.0, 60.0);
+    final tap = 44 * s;
     final text = Text(
       hint,
       textAlign: TextAlign.center,
@@ -100,6 +100,7 @@ class HintBar extends StatelessWidget {
       onPressed: onCancel,
       style: TextButton.styleFrom(
         foregroundColor: Colors.redAccent,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         minimumSize: Size(0, tap),
         padding: EdgeInsets.symmetric(horizontal: 10 * s),
         textStyle: TextStyle(fontSize: 14 * s),
@@ -116,6 +117,7 @@ class HintBar extends StatelessWidget {
         foregroundColor: Colors.black,
         disabledBackgroundColor: Colors.grey.shade800,
         disabledForegroundColor: Colors.grey.shade500,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         minimumSize: Size(44 * s, tap),
         padding: EdgeInsets.symmetric(horizontal: 14 * s),
         textStyle: TextStyle(fontSize: 14 * s, fontWeight: FontWeight.w600),

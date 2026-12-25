@@ -1,7 +1,10 @@
+import 'dart:async' as async;
+
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flame/events.dart';
-import 'package:flutter/material.dart';
+import 'package:flame/game.dart' show Transform2D;
+import 'package:flutter/material.dart' hide Matrix4;
 import 'package:biz/components/card_image.dart';
 
 import '../../duel_field_game.dart';
@@ -111,8 +114,15 @@ class CardComponent extends PositionComponent
   double get cardRadius => _radius;
   bool get showStats => _showStats;
   bool get statsAreDefense => _statsAreDefense;
+  int? get level => _level;
+  int? get rank => _rank;
+  int? get linkValue => _linkValue;
   int? get attackValue => _attack;
   int? get defenseValue => _defense;
+  int? get baseAttack => _baseAttack;
+  int? get baseDefense => _baseDefense;
+  int? get lscale => _lscale;
+  int? get rscale => _rscale;
   bool get isSelected => _selected;
   bool get isSelectable => _selectable;
   Color? get borderColor => _borderColor;
@@ -141,8 +151,15 @@ class CardComponent extends PositionComponent
 
   bool _showStats = false;
   bool _statsAreDefense = false;
+  int? _level;
+  int? _rank;
+  int? _linkValue;
   int? _attack;
   int? _defense;
+  int? _baseAttack;
+  int? _baseDefense;
+  int? _lscale;
+  int? _rscale;
 
   /// 守备表示：卡体横置 90°（魔陷卡由调用方保持 false）。
   bool _rotated = false;
@@ -153,18 +170,45 @@ class CardComponent extends PositionComponent
     _cardImage.rotated = value;
   }
 
-  /// ATK/DEF 角标；[visible] 由调用方判断（表侧怪兽）。
+  /// 星级/阶级/连接值 + ATK/DEF（含基础值）角标；[visible] 由调用方判断（表侧怪兽）。
   void setStats({
     required bool visible,
     required bool defense,
+    int? level,
+    int? rank,
+    int? linkValue,
     int? attack,
     int? defenseValue,
+    int? baseAttack,
+    int? baseDefense,
   }) {
     _showStats = visible;
     _statsAreDefense = defense;
+    _level = level;
+    _rank = rank;
+    _linkValue = linkValue;
     _attack = attack;
     _defense = defenseValue;
+    _baseAttack = baseAttack;
+    _baseDefense = baseDefense;
   }
+
+  /// 灵摆刻度（左/右）；非灵摆传 null/0。
+  void setPendulumScales({int? lscale, int? rscale}) {
+    _lscale = lscale;
+    _rscale = rscale;
+  }
+
+  /// 卡上指示物（counterType -> 数量）；空 = 无指示物角标。
+  Map<int, int> _counters = const {};
+  Map<int, int> get counters => _counters;
+  set counters(Map<int, int> value) {
+    _counters = Map.unmodifiable(value);
+  }
+
+  /// 指示物总数（卡面只显示总量，明细看检视面板）。
+  int get counterTotal =>
+      _counters.values.fold<int>(0, (sum, count) => sum + count);
 
   // ───────────────────────── 角标 / 描边 ─────────────────────────
 
@@ -219,19 +263,41 @@ class CardComponent extends PositionComponent
   bool glowRenderedByParent = false;
 
   /// 在父组件的背景阶段绘制柔光，复用卡体变换与透明度。
-  void renderOuterGlow(Canvas canvas) {
+  ///
+  /// [worldTransform] 可选：父级在自身坐标系（未进入卡体局部变换）里统一
+  /// 绘制柔光时传入卡体相对父级的全局变换（位置/旋转/缩放）；不传时按
+  /// [decorator] 以组件自身局部坐标绘制（普通场卡前景层调用）。
+  void renderOuterGlow(Canvas canvas, {Transform2D? worldTransform}) {
     if (!isVisible || _opacity <= 0.001) return;
-    decorator.applyChain((canvas) {
+    void paint(Canvas c) => _cardForeground.renderOuterGlow(
+      c,
+      worldTransform: worldTransform,
+    );
+    if (worldTransform != null) {
+      // 父级调用：无需再套组件自身 decorator（那会二次应用卡体位姿）。
       if (_opacity >= 0.999) {
-        _cardForeground.renderOuterGlow(canvas);
+        paint(canvas);
         return;
       }
       canvas.saveLayer(
         null,
         Paint()..color = Colors.white.withValues(alpha: _opacity),
       );
-      _cardForeground.renderOuterGlow(canvas);
+      paint(canvas);
       canvas.restore();
+      return;
+    }
+    decorator.applyChain((c) {
+      if (_opacity >= 0.999) {
+        paint(c);
+        return;
+      }
+      c.saveLayer(
+        null,
+        Paint()..color = Colors.white.withValues(alpha: _opacity),
+      );
+      paint(c);
+      c.restore();
     }, canvas);
   }
 
@@ -247,12 +313,23 @@ class CardComponent extends PositionComponent
   /// 右键/辅助点击监听器。
   VoidCallback? onSecondaryTap;
 
+  /// 长按监听器（触屏端「按住预览」：不触发主点击）。
+  VoidCallback? onLongPress;
+
+  /// 长按判定阈值：与系统 LongPress 默认时长接近。
+  static const _longPressDelay = Duration(milliseconds: 420);
+  async.Timer? _longPressTimer;
+  bool _longPressFired = false;
+
   /// 命中区相对卡体外扩的尺寸（局部单位）；手牌用它补足触控/悬浮面积。
   double hitPaddingX = 0;
   double hitPaddingY = 0;
 
   bool get _hasAnyInput =>
-      onTap != null || onHoverChanged != null || onSecondaryTap != null;
+      onTap != null ||
+      onHoverChanged != null ||
+      onSecondaryTap != null ||
+      onLongPress != null;
 
   @override
   bool containsLocalPoint(Vector2 point) {
@@ -265,12 +342,45 @@ class CardComponent extends PositionComponent
 
   @override
   void onTapDown(TapDownEvent event) {
-    // 只有 hover/右键监听时不霸占主点击：让下层（如空槽位）继续接收。
-    if (onTap == null) event.continuePropagation = true;
+    // 只有 hover/右键/长按监听时不霸占主点击：让下层（如空槽位）继续接收。
+    if (onTap == null && onLongPress == null) {
+      event.continuePropagation = true;
+    }
+    _longPressTimer?.cancel();
+    _longPressFired = false;
+    if (onLongPress != null) {
+      _longPressTimer = async.Timer(_longPressDelay, () {
+        _longPressTimer = null;
+        _longPressFired = true;
+        onLongPress?.call();
+      });
+    }
   }
 
   @override
-  void onTapUp(TapUpEvent event) => onTap?.call();
+  void onTapUp(TapUpEvent event) {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+    if (_longPressFired) {
+      _longPressFired = false;
+      return;
+    }
+    onTap?.call();
+  }
+
+  @override
+  void onTapCancel(TapCancelEvent event) {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+    _longPressFired = false;
+  }
+
+  @override
+  void onRemove() {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+    super.onRemove();
+  }
 
   @override
   void onHoverEnter() => onHoverChanged?.call(true);

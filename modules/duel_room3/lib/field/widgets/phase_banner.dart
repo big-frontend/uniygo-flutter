@@ -3,45 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:duel_room3/field/util/hud.dart';
 import 'package:duelink/duelink.dart' show DuelPhase;
 
-/// 设计稿 F03 的「回合阶段提示」横幅（L4a 浮层）。
-///
-/// ## 动效规格（设计稿 `03 动效时间轴 / 状态事件` 第 01 行）
-///
-/// | 项 | 值 |
-/// |---|---|
-/// | 触发消息 | `MSG_NEW_PHASE (41)` |
-/// | 状态事件 | `setPhaseFromStream(phase, phaseLabel)` |
-/// | 时间轴 | **in 300 / hold 1000 / out 300 ms** |
-/// | 缓动 | `easeInOutCubic` |
-/// | 目标 | `playNewPhase` |
-///
-/// 方向是**从右往左**（设计稿横幅上方那排 `◀- - - -` 箭头）：入场自
-/// 屏幕右侧滑入，出场继续向左滑出，总时长 1600ms。位移距离按「完全
-/// 移出 1600 画幅」取——横幅静止时占 x 499..1101，左右各 1101px，
-/// 即 1101/602 = 1.83 个横幅宽度，在 300ms 内恰好是一个常规转场速度。
-///
-/// 纯位移会让 300ms 的甩动显得生硬，所以入场前 120ms、出场后 120ms
-/// 各配一段淡入淡出（`easeOut` / `easeIn`），位移本身保持设计稿的
-/// `easeInOutCubic`。
-///
-/// ## 视觉规格（F03 实测，设计画布 1600×900）
-///
-/// - 横幅 `602×90`，居中，顶边 y=385；圆角 8，描边 2px `#A4C739`
-/// - 底色 `#0A2030`（与外框之间**没有**外发光，设计稿是干净锐边）
-/// - 左侧亮条 5px `#D7FF3E`（比描边亮一档，1px 描边压在其左侧）
-/// - 当前阶段方块 `78×66`，内缩 (8, 12)，圆角 5，填充 `#122A14`
-/// - 大标题 `BATTLE PHASE` 15px / w700 / `#E9FBFF`
-/// - 阶段序列 `DP · SP · M1 · BP · M2 · EP` 10px / `#9FB4BE`
-///
-/// 设计稿是**交付规格页**，除了上面这些图形，其余绿字都是标注，一律
-/// 不实现（它们恰好都排在横幅右半边的留白里，所以横幅右边是真空白）：
-///
-/// | 标注 | 含义 |
-/// |---|---|
-/// | `L4a` | 浮层层级 |
-/// | `PHASE` / `300·1000·300` | 这条动效的 in·hold·out 时长码 |
-/// | `右→左 slide in 300ms / hold 1000ms / slide out 300ms` | 方向与时长 |
-/// | 底部 `MSG_NEW_PHASE (41)` / `easeInOutCubic` 时间轴 | 事件与缓动 |
+import '../../widgets/astral_frame.dart';
+import '../../theme/hud_theme.dart';
+
+/// 与世界视口等比缩放。阶段变化时从右侧滑入、居中停留后从左侧离开。
 class PhaseBanner extends StatefulWidget {
   const PhaseBanner({super.key, required this.phase, this.autoplay = true});
 
@@ -203,72 +168,44 @@ class _PhaseBannerState extends State<PhaseBanner>
   }
 }
 
-// ───────────────────────── 横幅本体 ─────────────────────────
-
-/// 横幅的静态版式：简化版。
-///
-/// 只保留阶段代号 + 阶段英文名两行信息，去掉设计稿 F03 的左侧能量条、
-/// 阶段方块与阶段序列轴；尺寸从固定 602x90 收敛为内容自适应。
-/// 动画与生命周期（滑入 / 停留 / 滑出）保持原实现不变。
 class _BannerBody extends StatelessWidget {
   const _BannerBody({required this.phase, required this.s});
-
   final DuelPhase phase;
   final double s;
-
-  /// 描边（设计稿实测 (164,199,57)）。
-  static const Color _border = Color(0xFFA4C739);
-
-  /// 阶段代号（沿用设计稿的亮绿强调色）。
-  static const Color _accent = Color(0xFFD7FF3E);
-
-  /// 横幅底色（(10,32,48)）。
-  static const Color _fill = Color(0xFF0A2030);
-
-  /// 标题（(233,251,255)）。
-  static const Color _title = Color(0xFFE9FBFF);
-
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      alignment: Alignment.center,
-      padding: EdgeInsets.symmetric(horizontal: 24 * s, vertical: 14 * s),
-      decoration: BoxDecoration(
-        color: _fill,
-        borderRadius: BorderRadius.circular(8 * s),
-        border: Border.all(color: _border, width: 2 * s),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            _phaseCode(phase),
-            style: TextStyle(
-              fontSize: 21 * s,
-              height: 1,
-              color: _accent,
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1 * s,
+  Widget build(BuildContext context) => AstralFrame(
+    color: HudTheme.gold,
+    highlight: true,
+    cut: 22 * s,
+    child: Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DuelCrest(color: HudTheme.gold, size: 66 * s),
+            SizedBox(width: 12 * s),
+            Text(
+              _phaseCode(phase),
+              style: HudTheme.title.copyWith(
+                fontSize: 38 * s,
+                fontStyle: FontStyle.italic,
+                color: HudTheme.gold,
+              ),
             ),
-          ),
-          SizedBox(height: 8 * s),
-          Text(
-            _phaseEnglishLabel(phase),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15 * s,
-              height: 1,
-              color: _title,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8 * s,
+            SizedBox(width: 24 * s),
+            Text(
+              _phaseEnglishLabel(phase),
+              style: HudTheme.title.copyWith(
+                fontSize: 29 * s,
+                letterSpacing: 3 * s,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// 阶段代号（横幅左侧的 DP/SP/M1…）。

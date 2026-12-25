@@ -1,7 +1,12 @@
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:duel_room3/field/util/chain_order_map.dart';
 import 'package:duelink/duelink.dart'
-    show CARD_ZONE_GRAVE, CARD_ZONE_HAND, CARD_ZONE_MZONE, CARD_ZONE_SZONE;
+    show
+        CARD_ZONE_GRAVE,
+        CARD_ZONE_HAND,
+        CARD_ZONE_MZONE,
+        CARD_ZONE_REMOVED,
+        CARD_ZONE_SZONE;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -130,5 +135,36 @@ void main() {
     final byPile = chainFailureByPileLabel(chains, myController: 0);
     expect(byPile['self_grave'], ChainFailure.disabled);
     expect(byPile.containsKey('opp_grave'), isFalse);
+  });
+
+  test('除外堆 label 与 3D 槽位一致为 *_banish（CL 与 BAN 都能落位）', () {
+    const chains = [
+      ChainLink(
+        code: 1,
+        controller: 0,
+        zone: CARD_ZONE_REMOVED,
+        sequence: 0,
+        negated: true,
+      ),
+      ChainLink(
+        code: 2,
+        controller: 1,
+        zone: CARD_ZONE_REMOVED,
+        sequence: 3,
+        disabled: true,
+      ),
+    ];
+    expect(chainOrderByPileLabel(chains, myController: 0), {
+      'self_banish': 1,
+      'opp_banish': 2,
+    });
+    expect(chainFailureByPileLabel(chains, myController: 0), {
+      'self_banish': ChainFailure.negated,
+      'opp_banish': ChainFailure.disabled,
+    });
+    expect(chainNegatedByPileLabel(chains, myController: 0), {
+      'self_banish': true,
+      'opp_banish': true,
+    });
   });
 }

@@ -49,6 +49,7 @@ class CenterTimerComponent extends PositionComponent
 
   bool _lastUrgent = false;
 
+
   static String _format(int totalSeconds) {
     final m = totalSeconds ~/ 60;
     final s = totalSeconds % 60;

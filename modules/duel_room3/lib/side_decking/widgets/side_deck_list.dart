@@ -41,7 +41,7 @@ class SideDeckRow extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          height: 36,
+          height: 48,
           decoration: BoxDecoration(
             color: selected ? CyberSideTokens.cardSelectedBg : null,
             border: Border(
@@ -68,7 +68,7 @@ class SideDeckRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     SideText(
                       subtitle,
-                      size: CyberSideTokens.fsMicro,
+                      size: 10,
                       color: CyberSideTokens.textSecondary,
                     ),
                   ],
@@ -119,7 +119,7 @@ class SideDeckList extends StatelessWidget {
     return ListView.builder(
       padding: EdgeInsets.zero,
       itemCount: cards.length,
-      itemExtent: 36,
+      itemExtent: 48,
       itemBuilder: (context, i) {
         final selected = selectedIndex == i;
         return SideDeckRow(

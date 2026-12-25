@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/duel_backdrop.dart';
 import 'models/duel_intro_timeline.dart';
 import 'models/duel_intro_audio.dart';
 import 'widgets/intro_painters.dart';
@@ -26,7 +27,6 @@ import '../theme/cyber_intro_tokens.dart';
 /// │                                             │
 /// │ 正在载入 · 场地数据                   064 % │ ← 常驻框架（同一条进度条）
 /// │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-/// │                  FPS 采样 60 · VSYNC ON ... │
 /// └─────────────────────────────────────────────┘
 /// ```
 ///
@@ -168,41 +168,45 @@ class _DuelFieldLoadingPageState extends State<DuelFieldLoadingPage>
           ? HitTestBehavior.opaque
           : HitTestBehavior.translucent,
       onTap: widget.skippable ? _skip : null,
-      child: ColoredBox(
-        color: CyberIntroTokens.bg,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // ① 常驻框架：进度条 + 读数，整页只画一份。
-            Positioned.fill(child: _fixedChrome()),
+      child: DuelRoomBackdrop(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final short = box.maxHeight < 500 || box.maxWidth < 540;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                // ① 常驻框架：进度条 + 读数，整页只画一份。
+                Positioned.fill(child: _fixedChrome(short)),
 
-            // ② 幻灯片：只换中间这块内容，其余不动。
-            Positioned.fill(child: _slide()),
+                // ② 幻灯片：只换中间这块内容，其余不动。
+                Positioned.fill(child: _slide()),
 
-            // ③ 跳过提示（仅在允许跳过时出现）。
-            if (widget.skippable)
-              Positioned(
-                right: 28,
-                bottom: 14,
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) {
-                    final t = DuelIntroTimeline.spanOf(
-                      _phase,
-                    ).progressAt(_elapsedMs);
-                    return Opacity(
-                      opacity: progressBetween(t, 0.2, 0.6) * 0.55,
-                      child: const MonoLabel(
-                        '点击任意位置跳过  ›',
-                        fontSize: 10,
-                        color: CyberIntroTokens.textDim,
-                        letterSpacing: 1.8,
-                      ),
-                    );
-                  },
-                ),
-              ),
-          ],
+                // ③ 跳过提示（仅在允许跳过时出现）。
+                if (widget.skippable)
+                  Positioned(
+                    right: 28,
+                    bottom: 14,
+                    child: AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, _) {
+                        final t = DuelIntroTimeline.spanOf(
+                          _phase,
+                        ).progressAt(_elapsedMs);
+                        return Opacity(
+                          opacity: progressBetween(t, 0.2, 0.6) * 0.55,
+                          child: const MonoLabel(
+                            '点击任意位置跳过  ›',
+                            fontSize: 10,
+                            color: CyberIntroTokens.textDim,
+                            letterSpacing: 1.8,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -223,7 +227,7 @@ class _DuelFieldLoadingPageState extends State<DuelFieldLoadingPage>
   ///
   /// 用 [AnimatedBuilder] 逐帧重绘，但 `_phase` 本身只在 [State] 里存一份
   /// ——相位切换时这些元素**不重建**，只是文案变化。
-  Widget _fixedChrome() {
+  Widget _fixedChrome(bool short) {
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -239,7 +243,10 @@ class _DuelFieldLoadingPageState extends State<DuelFieldLoadingPage>
           children: [
             // 左上图注。
             Padding(
-              padding: const EdgeInsets.only(left: 40, top: 33),
+              padding: EdgeInsets.only(
+                left: short ? 16 : 40,
+                top: short ? 12 : 33,
+              ),
               child: Align(
                 alignment: Alignment.topLeft,
                 child: IntroCaption(captionOf(phase)),
@@ -247,7 +254,10 @@ class _DuelFieldLoadingPageState extends State<DuelFieldLoadingPage>
             ),
             // 右上角标。
             Padding(
-              padding: const EdgeInsets.only(right: 40, top: 33),
+              padding: EdgeInsets.only(
+                right: short ? 16 : 40,
+                top: short ? 12 : 33,
+              ),
               child: Align(
                 alignment: Alignment.topRight,
                 child: MonoLabel(
@@ -261,9 +271,9 @@ class _DuelFieldLoadingPageState extends State<DuelFieldLoadingPage>
             // 底部：唯一一条进度条。全程青色，不随相位换色
             // （设计稿四帧一致：槽 #16263A / 填充 #37E2FF）。
             Positioned(
-              left: 40,
-              right: 40,
-              bottom: 44,
+              left: short ? 16 : 40,
+              right: short ? 16 : 40,
+              bottom: short ? 36 : 44,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
@@ -274,16 +284,6 @@ class _DuelFieldLoadingPageState extends State<DuelFieldLoadingPage>
                     percentText:
                         '${(progress * 100).round().toString().padLeft(3, '0')} %',
                     color: CyberIntroTokens.cyan,
-                  ),
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: MonoLabel(
-                      'FPS 采样 60  ·  VSYNC ON  ·  GPU 已上传 214 MB',
-                      fontSize: 9,
-                      color: CyberIntroTokens.textFaint,
-                      letterSpacing: 1.2,
-                    ),
                   ),
                 ],
               ),

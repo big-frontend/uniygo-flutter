@@ -227,10 +227,16 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text(title, style: HudTheme.caption),
+        Expanded(
+          child: Text(
+            title,
+            style: HudTheme.caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         const SizedBox(width: 6),
         Text('($count)', style: HudTheme.caption),
-        const Spacer(),
         if (activatableCount > 0)
           AnimatedBuilder(
             animation: glow,
@@ -256,13 +262,10 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-        InkWell(
-          onTap: onClose,
-          borderRadius: BorderRadius.circular(12),
-          child: const Padding(
-            padding: EdgeInsets.all(3),
-            child: Icon(Icons.close, size: 15, color: HudTheme.textSecondary),
-          ),
+        IconButton(
+          tooltip: '关闭卡堆',
+          onPressed: onClose,
+          icon: const Icon(Icons.close, size: 18, color: HudTheme.textPrimary),
         ),
       ],
     );
@@ -345,27 +348,29 @@ class _ActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final action in actions)
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: HudTheme.cyanDim,
-              foregroundColor: HudTheme.cyan,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              minimumSize: const Size(0, 28),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: const TextStyle(fontSize: 11),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: 6,
+        children: [
+          for (final action in actions)
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: HudTheme.cyanDim,
+                foregroundColor: HudTheme.cyan,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: const TextStyle(fontSize: 11),
+              ),
+              onPressed: () {
+                action.onTap();
+                onDone();
+              },
+              child: Text(action.label),
             ),
-            onPressed: () {
-              action.onTap();
-              onDone();
-            },
-            child: Text(action.label),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

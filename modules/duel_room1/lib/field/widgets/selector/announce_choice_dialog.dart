@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
-import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import 'package:duel_room1/widgets/responsive_panel.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// 宣言数值/属性/种族的通用选择弹窗：从给定选项列表中选一项。
@@ -22,25 +23,27 @@ class AnnounceChoiceDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.uiScale;
     return ResponsivePanel(
-      maxWidth: 520,
-      maxHeight: 560,
+      maxWidth: 520 * s,
+      maxHeight: 560 * s,
       header: Text(
         title,
         textAlign: TextAlign.center,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
+        style: TextStyle(
           color: Colors.white,
-          fontSize: 20,
+          fontSize: 20 * s,
           fontWeight: FontWeight.w900,
         ),
       ),
       body: SingleChildScrollView(
         child: LayoutBuilder(
           builder: (context, constraints) => Wrap(
-            spacing: 10,
-            runSpacing: 10,
+            spacing: 10 * s,
+            runSpacing: 10 * s,
             alignment: WrapAlignment.center,
             children: [
               for (var i = 0; i < options.length; i++)
@@ -51,7 +54,10 @@ class AnnounceChoiceDialog extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF111D2A),
                       foregroundColor: Colors.white,
-                      minimumSize: const Size(88, 48),
+                      minimumSize: Size(
+                        spec.selectorButtonWidth,
+                        spec.selectorButtonHeight,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: const BorderSide(color: Color(0x5500F0FF)),
@@ -60,8 +66,8 @@ class AnnounceChoiceDialog extends StatelessWidget {
                     child: Text(
                       options[i].label ?? '${options[i].code}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: TextStyle(
+                        fontSize: 15 * s,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

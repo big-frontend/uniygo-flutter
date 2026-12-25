@@ -75,7 +75,19 @@ class SelectNotifier extends _$SelectNotifier {
   SelectState build() {
     _dataService = ref.watch(dataServiceProvider);
     _duelService = ref.watch(duelServiceProvider);
-    return const SelectState();
+    // 连锁响应模式以全局设置为唯一来源：设置弹窗与对局工具栏改的同一份值。
+    ref.listen(
+      ygoSettingsProvider.select((s) => s.chainResponseMode),
+      (_, next) => _applyChainResponseMode(next),
+    );
+    return SelectState(
+      chainResponseMode: ref.read(ygoSettingsProvider).chainResponseMode,
+    );
+  }
+
+  void _applyChainResponseMode(ChainResponseMode mode) {
+    if (state.chainResponseMode == mode) return;
+    state = state.copyWith(chainResponseMode: mode);
   }
 
   void applyStart(MsgStart msg) {
@@ -737,8 +749,11 @@ class SelectNotifier extends _$SelectNotifier {
   }
 
   // 由房间持有，换局沿用，离开房间随 notifier 销毁。
+  // 工具栏/场地快捷菜单调用时写回全局设置（持久化）并立即生效；
+  // 设置弹窗改的是同一个 provider，经 build 里的 listen 同步过来。
   void setChainResponseMode(ChainResponseMode mode) {
-    state = state.copyWith(chainResponseMode: mode);
+    ref.read(ygoSettingsProvider.notifier).setChainResponseMode(mode);
+    _applyChainResponseMode(mode);
   }
 
   void applySelectChain(MsgSelectChain msg) {

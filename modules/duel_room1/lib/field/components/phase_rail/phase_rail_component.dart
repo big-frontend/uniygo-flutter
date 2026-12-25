@@ -140,10 +140,10 @@ class PhaseRailComponent extends PositionComponent
   }
 
   void _syncPosition() {
-    // 组件含末端按钮，几何中心相对胶囊区中心（centerY）下移
-    // actionButtonShift，胶囊区因此仍居中于棋盘中线。
+    // centerY 定位我方侧的胶囊区，actionButtonShift 补偿顶部/底部附件，
+    // 使整块底板的下沿对齐我方场地底边。
     final anchor = Vector2(
-      PhaseRailLayout.centerX,
+      PhaseRailLayout.centerX + game.columnExtension,
       PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift,
     );
     if (anchor.x == _lastAnchorX && anchor.y == _lastAnchorY) return;

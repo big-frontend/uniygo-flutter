@@ -21,8 +21,10 @@ dependencies:
   flutter_animate: ^4.5.0
   flame: ^1.38.0
   flame_3d: 0.3.2
-  # 0.22.0 修复多次构建共用着色器产物导致 Web 缺少 shader entry。
-  flutter_scene: 0.22.0
+  # 0.24.6：生成资产按平台目录拆分（pubspec 用 platforms 过滤），
+  # 避免把其它后端的 shaderbundle 带进 AssetManifest——否则 flame_3d
+  # 预载全部 shaderbundle 时会在不匹配后端上 unpack 失败，3D 场地退平面。
+  flutter_scene: 0.24.6
   # flutter_scene 的 image 依赖使用 decodeLazy，旧 workspace lock 的
   # archive 4.2.0 不含该接口；声明下限确保增量升级也能编译。
   archive: ^4.7.1

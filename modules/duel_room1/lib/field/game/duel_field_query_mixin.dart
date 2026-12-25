@@ -10,6 +10,8 @@ import '../util/duel_field_layout.dart';
 mixin DuelFieldQueryMixin on FlameGame {
   DuelBoardState get boardState;
 
+  double get columnStretch;
+  double get columnExtension;
   Offset worldToWidget(Vector2 point);
 
   Vector2? boardPositionForZoneKey(String zoneKey) {
@@ -50,13 +52,13 @@ mixin DuelFieldQueryMixin on FlameGame {
   }
 
   Vector2? worldPositionForZoneKey(String zoneKey) =>
-      boardPositionForZoneKey(zoneKey);
+      boardPositionForZoneKey(zoneKey)?..x *= columnStretch;
 
   Rect phaseActionButtonRect() {
     final zoom = camera.viewfinder.zoom;
     final center = worldToWidget(
       Vector2(
-        PhaseRailLayout.centerX,
+        PhaseRailLayout.centerX + columnExtension,
         PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
       ),
     );
@@ -70,7 +72,9 @@ mixin DuelFieldQueryMixin on FlameGame {
   Rect deckSlotWidgetRect(bool isSelf) {
     final zoom = camera.viewfinder.zoom;
     final boardPos = DuelFieldLayout.deckSlotPos(isSelf: isSelf);
-    final center = worldToWidget(Vector2(boardPos.dx, boardPos.dy));
+    final center = worldToWidget(
+      Vector2(boardPos.dx * columnStretch, boardPos.dy),
+    );
     return Rect.fromCenter(
       center: center,
       width: DuelFieldLayout.slotWidth * zoom,

@@ -1,8 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:biz/settings/system_ui.dart'
-    if (dart.library.js_interop) 'deck_viewport_web.dart'
-    show holdImmersiveMode;
 import 'package:biz/theme/duel_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -161,19 +158,6 @@ class DeckDesignCanvas extends StatefulWidget {
 }
 
 class _DeckDesignCanvasState extends State<DeckDesignCanvas> {
-  late final VoidCallback _release;
-
-  @override
-  void initState() {
-    super.initState();
-    _release = holdImmersiveMode();
-  }
-
-  @override
-  void dispose() {
-    _release();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => Theme(

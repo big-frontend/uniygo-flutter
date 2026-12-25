@@ -1,66 +1,74 @@
-/// 05 对战-等候 页面底纹（设计稿 324:680）。
-///
-/// 纯色 #05070F + 五组同心圆（描边 #0C1622）+ 两条横向分隔线（#08111C）。
-library;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 设计坐标（844×390）。
-const List<({double cx, double cy, double r})> _rings = [
-  (cx: 422, cy: 195, r: 260),
-  (cx: 422, cy: 195, r: 180),
-  (cx: 422, cy: 195, r: 100),
-  (cx: 860, cy: 40, r: 120),
-  (cx: 0, cy: 380, r: 160),
-];
+import '../field/models/duel_stage.dart';
+import '../field/widgets/arena_backdrop.dart';
 
-const List<double> _hLines = [60, 330];
-
+/// 背景全屏覆盖，内容在安全区按同一设计基准缩放。小窗口由各页重新排版。
 class DuelRoomBackdrop extends StatelessWidget {
   const DuelRoomBackdrop({super.key, this.child});
-
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) {
-    return CustomPaint(painter: const _BackdropPainter(), child: child);
-  }
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const ArenaBackdrop(),
+      const RepaintBoundary(child: CustomPaint(painter: ArenaCompass())),
+      DuelViewport(
+        scaleControls: true,
+        child: Material(type: MaterialType.transparency, child: child),
+      ),
+    ],
+  );
 }
 
-class _BackdropPainter extends CustomPainter {
-  const _BackdropPainter();
+/// 手机、平板、桌面和浏览器始终沿用横向构图。缩到最小工作区后整体等比缩放。
+/// 对局内的相机与控件分别定位，其余流程页用同一控件倍率。
+class DuelViewport extends StatelessWidget {
+  const DuelViewport({
+    super.key,
+    required this.child,
+    this.scaleControls = false,
+  });
+  final Widget child;
+  final bool scaleControls;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 844;
-    final sy = size.height / 390;
-
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF05070F),
-    );
-
-    canvas.save();
-    canvas.scale(sx, sy);
-
-    final ringPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..color = const Color(0xFF0C1622)
-      ..strokeWidth = 1;
-    for (final ring in _rings) {
-      canvas.drawCircle(Offset(ring.cx, ring.cy), ring.r, ringPaint);
-    }
-
-    final linePaint = Paint()
-      ..color = const Color(0xFF08111C)
-      ..strokeWidth = 1;
-    for (final y in _hLines) {
-      canvas.drawLine(Offset(0, y), Offset(844, y), linePaint);
-    }
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _BackdropPainter oldDelegate) => false;
+  Widget build(BuildContext context) => SafeArea(
+    child: LayoutBuilder(
+      builder: (context, box) {
+        if (box.biggest.isEmpty) return const SizedBox.shrink();
+        final area = Size(
+          box.maxWidth,
+          math.min(box.maxHeight, box.maxWidth * .8),
+        );
+        final limit = math.min(area.width / 480, area.height / 270);
+        final scale = math.min(
+          limit,
+          scaleControls ? DuelStage.resolve(area).controlScale : 1.0,
+        );
+        final logical = area / scale;
+        final media = MediaQuery.of(context);
+        final bottomInset = math.max(
+          0.0,
+          media.viewInsets.bottom - (box.maxHeight - area.height) / 2,
+        );
+        return FittedBox(
+          child: SizedBox.fromSize(
+            size: logical,
+            child: MediaQuery(
+              data: media.copyWith(
+                size: logical,
+                viewInsets:
+                    media.viewInsets.copyWith(bottom: bottomInset) / scale,
+              ),
+              child: child,
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }

@@ -16,14 +16,12 @@ import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/cyber_palette.dart';
-import 'components/card/card_badge.dart';
 import 'game/duel_camera_mixin.dart';
 import 'game/duel_input_mixin.dart';
 import 'game/duel_scene_mixin.dart';
 import 'game/duel_3d_state_playback.dart';
 import 'vfx/digit_atlas.dart';
 import 'models/field_layout.dart';
-import 'package:biz/components/card_image3d.dart';
 
 /// 决斗 3D 场景主 Game（纯 flame_3d 单层渲染）。
 ///
@@ -42,6 +40,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
   Duel3DGame({
     required this.myController,
     this.enableCameraDebug = false,
+    this.screenHud = false,
     this.listenShuffle = true,
     this.listenConfirm = true,
   }) : slots = Field3DLayout.buildSlots(myController),
@@ -59,6 +58,9 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
 
   @override
   final bool enableCameraDebug;
+
+  @override
+  final bool screenHud;
 
   /// 是否监听洗切状态；调试预览页自行播洗切动效，不需要监听。
   final bool listenShuffle;
@@ -223,7 +225,8 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
   }
 
   @override
-  Color backgroundColor() => CyberPalette.voidBlack;
+  Color backgroundColor() =>
+      screenHud ? const Color(0x00000000) : CyberPalette.voidBlack;
 
   @override
   void update(double dt) {
@@ -234,8 +237,10 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     if (tickChainDeparted(dt)) _syncHighlights();
     // 名牌 billboard：远端那块躺着看几乎是侧边，文字读不出来。
     // 每帧跟相机（环视/运镜时也要跟着转）。
-    selfPlate.faceCamera(camera);
-    oppPlate.faceCamera(camera);
+    if (!screenHud) {
+      selfPlate.faceCamera(camera);
+      oppPlate.faceCamera(camera);
+    }
   }
 
   /// Flutter 热重载：先失效全局烘焙缓存，再让组件树重烘焙。

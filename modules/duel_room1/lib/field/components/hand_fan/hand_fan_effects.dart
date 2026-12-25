@@ -16,14 +16,21 @@ class HandFanEffects {
   List<double> _shuffleOffsets = const [];
 
   /// 上浮/放大动效：从当前值起播，中途反向不跳变。
-  void animateState(HandFanCard entry, void Function() syncPosition) {
+  ///
+  /// [scale] 为手牌局部缩放，上浮像素量随卡体同比例换算。
+  void animateState(
+    HandFanCard entry,
+    void Function() syncPosition, {
+    double scale = 1.0,
+  }) {
     entry.liftFx?.removeFromParent();
     entry.scaleFx?.removeFromParent();
+    final s = scale.isFinite && scale > 0 ? scale : 1.0;
     final active = entry.selected || entry.hovered;
     final targetLift = active
-        ? HandFanLayout.activeLift
+        ? HandFanLayout.activeLift * s
         : entry.highlighted
-        ? HandFanLayout.highlightLift
+        ? HandFanLayout.highlightLift * s
         : 0.0;
     final targetScale = active ? HandFanLayout.activeScale : 1.0;
     final startLift = entry.lift;
@@ -43,12 +50,14 @@ class HandFanEffects {
     List<HandFanCard> cards, {
     required PositionComponent parent,
     required void Function(HandFanCard entry) syncPosition,
+    double scale = 1.0,
   }) {
     if (cards.length < 2) return;
+    final s = scale.isFinite && scale > 0 ? scale : 1.0;
     final rnd = math.Random();
     _shuffleOffsets = List.generate(
       cards.length,
-      (_) => (rnd.nextDouble() * 2 - 1) * 108.0,
+      (_) => (rnd.nextDouble() * 2 - 1) * 108.0 * s,
     );
     _shuffleFx?.removeFromParent();
     _shuffleFx = FunctionEffect<PositionComponent>((target, progress) {

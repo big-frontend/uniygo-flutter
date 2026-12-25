@@ -77,41 +77,13 @@ class SideTopBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(
         horizontal: CyberSideTokens.pagePadding,
       ),
-      // ── 布局分配策略 ──
-      //
-      // 三段固定 + 一段弹性，**不让 Row 按固有宽度自己摸**：
-      //
-      //   徽标(58) + 12 + [标题 弹性] + [比分 固定] + [右段 固定]
-      //
-      // 原来的写法（标题 Expanded(flex:3) + 比分 Expanded(flex:5) + 右段
-      // Flexible）踩过两个坑，都是真机/窄屏才暴露：
-      //
-      // 1. **右段做成柔性，「够不够用」就由 Row 事后裁定**，而内部倒计时框
-      //    有最小尺寸。分到 32px 时它缩不下去，直接溢出（线上那条 12px）。
-      // 2. **比分格被 flex 均分压垮**：390 宽下只剩 73px，`kaiba 1 — 0
-      //    muto·游戏` 放不下；768 宽时反而也不够——因为右段先按固有宽度
-      //    占位，剩下的才轮到两个 Expanded 分。
-      //
-      // 现在：比分与右段都用**明确宽度**（SizedBox 直接给定），标题吃剩下
-      // 的全部。空间不够时先压标题（它本身带 ellipsis），不压比分/计时
-      // 这些不可替代的信息。宽度数值按档给，见下方 wide 分支。写死像素
-      // 曾被 0.25px 的浮点零头反咬，所以窄屏档用**比例**而非绝对值。
+      // 顶栏优先保留比分和计时。紧凑窗口用徽标外剩余宽度分配空间。
       child: LayoutBuilder(
         builder: (context, outer) {
           final total = outer.maxWidth;
-          // 左端固定开销：徽标 58 + 间隙 12。
           const leftFixed = 58.0 + 12.0;
-          // 右段与比分的宽度：宽屏给**确定像素**（够放完整内容），
-          // 窄屏给**比例**（天然不会超出总宽）。
-          //
-          // 窄屏为什么用比例：写死像素时 390 宽下 58+12+76+84 正好把可用
-          // 宽度吃光，标题被压到 0 仍差 0.25px（浮点舍入）→ 溢出；而且不同
-          // DPI / 系统字号下这个零头还会变。
           final available = (total - leftFixed).clamp(0.0, double.infinity);
           final hasScoreBlock = gameLabel != null;
-          // 「宽屏」阈值定在 480：常见手机竖屏是 360~430，横屏/平板 ≥ 640。
-          // 定得太高（曾用 520）会让 390 的手机也走窄屏分支——明明放得下
-          // 名字和说明，却被降级，属于修复溢出时引入的功能回退。
           final wide = total >= 480;
           // 比分：宽屏 200（名字 + 比分），窄屏按比例（纯比分）。
           final scoreWidth = !hasScoreBlock

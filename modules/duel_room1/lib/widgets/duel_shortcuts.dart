@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:duel_room1/platform/platform_adaptive.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// 决斗房间页级键盘意图：ESC 用于关闭当前浮层，Enter 用于确认当前弹窗。
@@ -25,7 +24,7 @@ class _ConfirmIntent extends Intent {
 /// - Enter：确认当前模态选择窗口（yesNo/effectYn 视为确认，
 ///   card/option 等多选在有合法选项时确认）。
 ///
-/// 快捷键仅在桌面/Web 平台启用；移动端不引入 Focus/Shortcuts 开销。
+/// 键盘快捷键在所有平台统一启用（触屏无键盘时不触发，无额外副作用）。
 class DuelShortcuts extends ConsumerWidget {
   final Widget child;
 
@@ -33,12 +32,6 @@ class DuelShortcuts extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final adaptive = PlatformAdaptive.of(context);
-    if (!adaptive.supportsScrollWheel && !adaptive.isDesktop) {
-      // 移动端直接透传，不包 Focus/Shortcuts。
-      return child;
-    }
-
     return Shortcuts(
       shortcuts: <LogicalKeySet, Intent>{
         LogicalKeySet(LogicalKeyboardKey.escape): const _EscapeIntent(),

@@ -1,7 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import 'package:duel_room1/layout/duel_room_layout.dart';
-import 'package:duel_room1/platform/platform_adaptive.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import 'package:duel_room1/widgets/pointer_feedback.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 /// 停靠面板骨架：右侧停靠几何 + 面板 chrome（深色底/青色描边/圆角）
@@ -15,6 +17,9 @@ class DockedPanelShell extends StatelessWidget {
   final int count;
   final VoidCallback? onClose;
   final Widget child;
+
+  /// 少量内容按实际高度收缩，超出原停靠区域后仍受最大高度限制。
+  final bool shrinkWrap;
 
   /// 标题前的可选引导图标。
   final Widget? leading;
@@ -30,6 +35,7 @@ class DockedPanelShell extends StatelessWidget {
     required this.child,
     this.leading,
     this.titleSuffix,
+    this.shrinkWrap = false,
   });
 
   // ---- 停靠几何（页面 Stack 内右侧停靠） ----
@@ -49,6 +55,10 @@ class DockedPanelShell extends StatelessWidget {
   static const double gridSpacing = 12;
   static const double gridAspect = 0.72;
 
+  /// 网格间距随 HUD 局部缩放同步（卡名/角标放大后仍保持呼吸感）。
+  static double gridSpacingFor(DuelRoomLayoutSpec spec) =>
+      gridSpacing * spec.uiScale;
+
   static const accent = DuelTheme.accent;
   static const subtitle = DuelTheme.textSecondary;
   static const panelColor = Color(0xF2080C14);
@@ -59,89 +69,89 @@ class DockedPanelShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = DuelRoomLayout.of(context);
+    final s = spec.uiScale;
     final viewport = spec.viewport;
-    final desiredTop = panelTop;
-    final desiredBottom = panelBottom;
-    final top = desiredTop
-        .clamp(
-          spec.safeRect.top + spec.topHudHeight + spec.panelGap,
-          spec.safeRect.bottom,
-        )
-        .toDouble();
-    final desiredBottomEdge =
-        viewport.height -
-        (desiredBottom >
-                spec.safePadding.bottom + spec.handBarHeight + spec.panelGap
-            ? desiredBottom
-            : spec.safePadding.bottom + spec.handBarHeight + spec.panelGap);
-    final bottomEdge = desiredBottomEdge
-        .clamp(top, spec.safeRect.bottom)
-        .toDouble();
-    final bottom = viewport.height - bottomEdge;
-    final right = spec.safePadding.right + spec.panelGap;
+    // 右侧边缘锚点：上下让出 HUD 带（紧凑档从舞台上下沿起算），
+    // 面板不再压住顶部对手手牌/名牌与底部手牌区。
+    final anchor = spec.rightEdgeAnchor;
+    final top = anchor.top;
+    final bottom = viewport.height - anchor.bottom;
+    final right = viewport.width - anchor.right;
     final availableWidth = (spec.safeRect.width - spec.panelGap * 2)
         .clamp(0.0, double.infinity)
         .toDouble();
     final width = spec.dockedPanelWidth.clamp(0.0, availableWidth).toDouble();
     return Positioned(
       top: top,
-      bottom: bottom,
+      bottom: shrinkWrap ? null : bottom,
       right: right,
       width: width,
       // 进场动画必须在 Positioned 之内（Positioned 要求直接挂在 Stack 下）。
       // TweenAnimationBuilder 只在挂载时播放，同实例 rebuild 不重播；
       // 需要重播时由父级换 key（如确认面板按 ConfirmPanel 实例 key）。
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: enterDuration,
-        curve: Curves.easeOut,
-        builder: (context, t, child) => Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset((1 - t) * 40, 0),
-            child: child,
-          ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: math.max(0.0, anchor.height),
         ),
-        child: Stack(
-          children: [
-            Container(
-              key: const ValueKey('docked-panel'),
-              width: double.infinity,
-              height: double.infinity,
-              padding: EdgeInsets.all(padding),
-              decoration: BoxDecoration(
-                color: panelColor,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: accent, width: 1.6),
-                boxShadow: [
-                  BoxShadow(
-                    color: accent.withValues(alpha: 0.26),
-                    blurRadius: 40,
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _DockedPanelHeader(
-                    title: title,
-                    count: count,
-                    leading: leading,
-                    titleSuffix: titleSuffix,
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(child: child),
-                ],
-              ),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: enterDuration,
+          curve: Curves.easeOut,
+          builder: (context, t, child) => Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset((1 - t) * 40, 0),
+              child: child,
             ),
-            // 关闭按钮：44px 命中区叠在面板右上角 padding 环内，
-            // 20px 图标，不参与标题栏行布局。
-            Positioned(
-              top: 8,
-              right: 8,
-              child: _DockedPanelCloseButton(onClose),
-            ),
-          ],
+          ),
+          child: Stack(
+            children: [
+              Container(
+                key: const ValueKey('docked-panel'),
+                width: double.infinity,
+                height: shrinkWrap ? null : double.infinity,
+                padding: EdgeInsets.all(padding * s),
+                decoration: BoxDecoration(
+                  color: panelColor,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: accent, width: 1.6),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.26),
+                      blurRadius: 40,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: shrinkWrap
+                      ? MainAxisSize.min
+                      : MainAxisSize.max,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _DockedPanelHeader(
+                      title: title,
+                      count: count,
+                      leading: leading,
+                      titleSuffix: titleSuffix,
+                      scale: s,
+                    ),
+                    SizedBox(height: 16 * s),
+                    Flexible(
+                      fit: shrinkWrap ? FlexFit.loose : FlexFit.tight,
+                      child: child,
+                    ),
+                  ],
+                ),
+              ),
+              // 关闭按钮：44px 命中区叠在面板右上角 padding 环内，
+              // 20px 图标，不参与标题栏行布局。
+              Positioned(
+                top: 8,
+                right: 8,
+                child: _DockedPanelCloseButton(onClose),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -154,27 +164,29 @@ class _DockedPanelHeader extends StatelessWidget {
   final int count;
   final Widget? leading;
   final Widget? titleSuffix;
+  final double scale;
 
   const _DockedPanelHeader({
     required this.title,
     required this.count,
     required this.leading,
     this.titleSuffix,
+    required this.scale,
   });
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        if (leading != null) ...[leading!, const SizedBox(width: 10)],
+        if (leading != null) ...[leading!, SizedBox(width: 10 * scale)],
         Expanded(
           child: Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: DockedPanelShell.accent,
-              fontSize: 16,
+              fontSize: 16 * scale,
               fontWeight: FontWeight.w900,
               fontFamily: 'Orbitron',
             ),
@@ -182,18 +194,19 @@ class _DockedPanelHeader extends StatelessWidget {
         ),
         if (titleSuffix != null) ...[
           Flexible(child: titleSuffix!),
-          const SizedBox(width: 8),
+          SizedBox(width: 8 * scale),
         ],
         Text(
           '$count 张',
-          style: const TextStyle(
+          style: TextStyle(
             color: DockedPanelShell.subtitle,
-            fontSize: 11,
+            fontSize: math.max(11 * scale, 11),
             fontWeight: FontWeight.w700,
             fontFamily: 'Orbitron',
           ),
         ),
-        const SizedBox(width: 32),
+        // 让位给右上角 44px 命中区关闭按钮（位置固定，内边距已缩放）。
+        SizedBox(width: 52 - 20 * scale),
       ],
     );
   }
@@ -207,6 +220,7 @@ class _DockedPanelCloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final iconSize = 20 * DuelRoomLayout.of(context).uiScale;
     return ClickableCursor(
       child: Tooltip(
         message: '关闭',
@@ -218,14 +232,14 @@ class _DockedPanelCloseButton extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
-            child: const SizedBox(
+            child: SizedBox(
               width: 44,
               height: 44,
               child: Center(
                 child: Icon(
                   Icons.close,
                   color: DockedPanelShell.accent,
-                  size: 20,
+                  size: iconSize,
                 ),
               ),
             ),

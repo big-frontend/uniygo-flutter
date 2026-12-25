@@ -207,7 +207,7 @@ void main() {
     expect(find.byKey(const ValueKey('invite-dialog')), findsNothing);
   });
 
-  testWidgets('人机房间显示呼叫 AI，发送 /ai；可打开房间聊天发送消息', (tester) async {
+  testWidgets('人机房间显示添加 AI，发送 /ai；可打开房间聊天发送消息', (tester) async {
     setSize(tester, const Size(1280, 800));
     final chat = _FakeChatNotifier();
     await tester.pumpWidget(
@@ -223,6 +223,14 @@ void main() {
     );
     await tester.pump();
 
+    expect(
+      tester.getCenter(find.text('添加 AI')).dy,
+      closeTo(tester.getCenter(find.text('准备')).dy, 1),
+    );
+    expect(
+      tester.getCenter(find.byTooltip('设置')).dx,
+      greaterThan(tester.getCenter(find.text('准备')).dx),
+    );
     await tester.tap(find.byKey(const ValueKey('waiting-call-ai')));
     await tester.pump();
     expect(chat.sent, ['/ai']);
@@ -243,13 +251,52 @@ void main() {
   });
 
   group('LobbyPage 自适应布局', () {
-    testWidgets('宽屏分栏且页面宽度有上限', (tester) async {
+    testWidgets('桌面大窗比手机横屏使用更大的标题与内容密度', (tester) async {
+      setSize(tester, const Size(1600, 900));
+      await tester.pumpWidget(buildSubject());
+      await tester.pump();
+      final desktopTitle = tester
+          .widget<Text>(find.text('决斗准备'))
+          .style!
+          .fontSize!;
+      final desktopWidth = tester
+          .getSize(find.byKey(const ValueKey('lobby-layout')))
+          .width;
+
+      setSize(tester, const Size(844, 390));
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+      final phoneTitle = tester
+          .widget<Text>(find.text('决斗准备'))
+          .style!
+          .fontSize!;
+      final phoneWidth = tester
+          .getSize(find.byKey(const ValueKey('lobby-layout')))
+          .width;
+
+      expect(desktopTitle, greaterThan(phoneTitle));
+      expect(desktopWidth, greaterThan(phoneWidth));
+      // 检查最终屏幕坐标，避免把设计画布宽度当成设备宽度。
+      final panel = tester.renderObject<RenderBox>(
+        find.byKey(const ValueKey('lobby-layout')),
+      );
+      final left = panel.localToGlobal(Offset.zero).dx;
+      final right = panel.localToGlobal(Offset(panel.size.width, 0)).dx;
+      expect(left, closeTo(844 - right, .01));
+      expect(right - left, greaterThan(800));
+      expect(phoneTitle * 390 / 500, greaterThanOrEqualTo(15));
+    });
+
+    testWidgets('宽屏分栏且内容铺满安全区', (tester) async {
       setSize(tester, const Size(1600, 900));
       await tester.pumpWidget(buildSubject());
       await tester.pump();
 
       final content = find.byKey(const ValueKey('lobby-layout'));
-      expect(tester.getSize(content).width, 984);
+      expect(
+        tester.getSize(content).width,
+        closeTo(1600 - 2 * 40 * (900 / 1080), 0.01),
+      );
       expect(
         tester.getTopLeft(find.byType(RoomInfoPanel)).dx,
         greaterThan(tester.getTopRight(find.byType(PlayerSlot).last).dx),
@@ -282,7 +329,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PlayerSlot), findsNWidgets(4));
       expect(find.text('取消准备'), findsOneWidget);
-      expect(find.text('邀请码  ABCDEF'), findsOneWidget);
+      expect(find.text('邀请码  ABCDEF'), findsNothing);
+      expect(find.byTooltip('邀请好友'), findsOneWidget);
+      expect(
+        tester.getCenter(find.byTooltip('邀请好友')).dy,
+        tester.getCenter(find.byTooltip('设置')).dy,
+      );
       final button = find.byKey(const ValueKey('waiting-room-ready'));
       final before = tester.getCenter(button);
       await tester.ensureVisible(find.text('双打模式 · OCG'));
@@ -311,7 +363,50 @@ void main() {
       expect(find.text('准备'), findsNothing);
     });
 
-    testWidgets('控制条固定、内容滚动', (tester) async {
+    for (final size in const [
+      Size(667, 320),
+      Size(844, 390),
+      Size(1180, 820),
+      Size(1024, 576),
+      Size(1920, 1080),
+    ]) {
+      testWidgets('人机等待室 $size 单屏操作区互不遮挡', (tester) async {
+        setSize(tester, size);
+        await tester.pumpWidget(
+          buildSubject(
+            page: const LobbyPage(roomId: 'AI 人机对战', isAiRoom: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final ready = find.byKey(const ValueKey('waiting-room-ready'));
+        final ai = find.byKey(const ValueKey('waiting-call-ai'));
+        final invite = find.byKey(const ValueKey('waiting-invite'));
+        final settings = find.byKey(const ValueKey('waiting-settings'));
+        for (final item in [
+          ai,
+          ready,
+          invite,
+          settings,
+          find.byKey(const ValueKey('waiting-chat')),
+        ]) {
+          expect(item.hitTestable(), findsOneWidget);
+        }
+        expect(tester.getRect(ai).right, lessThan(tester.getRect(ready).left));
+        expect(
+          tester.getRect(ready).right,
+          lessThan(tester.getRect(invite).left),
+        );
+        expect(
+          tester.getCenter(settings).dy,
+          closeTo(tester.getCenter(ready).dy, 1),
+        );
+        expect(tester.getCenter(settings).dx, greaterThan(size.width * .85));
+        expect(tester.getCenter(settings).dy, greaterThan(size.height * .8));
+        expect(find.byType(SingleChildScrollView), findsNothing);
+      });
+    }
+
+    testWidgets('控制条和内容均不滚动', (tester) async {
       setSize(tester, const Size(1280, 800));
       await tester.pumpWidget(buildSubject());
       await tester.pump();
@@ -324,7 +419,7 @@ void main() {
         of: find.byKey(const ValueKey('waiting-room-content')),
         matching: find.byType(Scrollable),
       );
-      expect(contentScrollable, findsOneWidget);
+      expect(contentScrollable, findsNothing);
       expect(controlsScrollable, findsNothing);
     });
   });

@@ -12,6 +12,8 @@ mixin DuelFieldAnchorMixin on FlameGame {
 
   ValueChanged<PlaymatAnchorData>? get onAnchorsChanged;
 
+  double get columnStretch;
+  double get columnExtension;
   Offset worldToWidget(Vector2 point);
 
   /// 上一次上报的锚点签名；首次上报前为 null。
@@ -46,7 +48,7 @@ mixin DuelFieldAnchorMixin on FlameGame {
     final slotH = DuelFieldLayout.slotHeight * zoom;
 
     void addRect(String zoneKey, double boardX, double boardY) {
-      final center = worldToWidget(Vector2(boardX, boardY));
+      final center = worldToWidget(Vector2(boardX * columnStretch, boardY));
       slotRects[zoneKey] = Rect.fromCenter(
         center: center,
         width: slotW,
@@ -79,12 +81,12 @@ mixin DuelFieldAnchorMixin on FlameGame {
     }
 
     final emz1Rect = Rect.fromCenter(
-      center: worldToWidget(Vector2(-84.0, 0)),
+      center: worldToWidget(Vector2(-84.0 * columnStretch, 0)),
       width: slotW,
       height: slotH,
     );
     final emz2Rect = Rect.fromCenter(
-      center: worldToWidget(Vector2(84.0, 0)),
+      center: worldToWidget(Vector2(84.0 * columnStretch, 0)),
       width: slotW,
       height: slotH,
     );
@@ -95,7 +97,7 @@ mixin DuelFieldAnchorMixin on FlameGame {
 
     final railCenter = worldToWidget(
       Vector2(
-        PhaseRailLayout.centerX,
+        PhaseRailLayout.centerX + columnExtension,
         PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift,
       ),
     );

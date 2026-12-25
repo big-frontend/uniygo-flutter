@@ -8,13 +8,14 @@ library;
 
 import 'package:duel_room3/field/components/hand_fan/hand_fan_component.dart';
 import 'package:duel_room3/field/util/raycast_3d.dart';
+import 'package:duel_room3/field/models/field_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 
 void main() {
   /// 手牌换算，与 `duel_scene_mixin` 里的 `handWpp` 一致。
-  const wpp = 0.0084;
+  const wpp = Field3DLayout.handUnit;
 
   /// 平铺（与场景里一致）：深度错层只是几毫米的抬升、没有透视补偿，
   /// 所以位姿差可以直接按世界单位断言。
@@ -174,18 +175,18 @@ void main() {
       expect(fan.selectableSequences, {0, 2});
     });
 
-    test('悬停让位：悬停那张抬起，左右相邻各让开 0.02 世界单位，其余不动', () {
+    test('悬停让位：悬停那张抬起，左右相邻各让开 0.15 世界单位，其余不动', () {
       final fan = fanOf([1000, 1001, 1002, 1003, 1004]);
       final before = [for (var i = 0; i < 5; i++) fan.cardCenter(i)!];
 
       fan.setHover(1);
       advance(fan);
 
-      // 悬停那张抬起（选中抬升之外，再 +0.04 世界单位这个量级）。
+      // 悬停那张抬起（选中抬升之外，再 +0.48 世界单位这个量级）。
       expect(fan.cardCenter(1)!.y, greaterThan(before[1].y));
-      // 左右相邻各向外让开 0.02：左减右加。
-      expect(fan.cardCenter(0)!.x, closeTo(before[0].x - 0.02, 1e-6));
-      expect(fan.cardCenter(2)!.x, closeTo(before[2].x + 0.02, 1e-6));
+      // 左右相邻各向外让开 0.15：左减右加。
+      expect(fan.cardCenter(0)!.x, closeTo(before[0].x - 0.15, 1e-6));
+      expect(fan.cardCenter(2)!.x, closeTo(before[2].x + 0.15, 1e-6));
       // 更远的牌保持原样。
       expect(fan.cardCenter(3)!.x, closeTo(before[3].x, 1e-6));
       expect(fan.cardCenter(4)!.x, closeTo(before[4].x, 1e-6));
@@ -204,22 +205,22 @@ void main() {
 
       expect(fan.cardCenter(3)!.y, greaterThan(before[3].y));
       // 新的左右相邻：2 号现在在左边、4 号在右边。
-      expect(fan.cardCenter(2)!.x, closeTo(before[2].x - 0.02, 1e-6));
-      expect(fan.cardCenter(4)!.x, closeTo(before[4].x + 0.02, 1e-6));
+      expect(fan.cardCenter(2)!.x, closeTo(before[2].x - 0.15, 1e-6));
+      expect(fan.cardCenter(4)!.x, closeTo(before[4].x + 0.15, 1e-6));
       // 旧悬停位（1 号）与它的左邻（0 号）都回到原位。
       expect(fan.cardCenter(1)!.y, closeTo(before[1].y, 1e-6));
       expect(fan.cardCenter(0)!.x, closeTo(before[0].x, 1e-6));
     });
 
-    test('悬停放大 8%：卡沿外 4 设计 px 的射线从打空变成命中', () {
+    test('悬停放大 32%，射线命中区域与卡宽同步变化', () {
       final fan = fanOf([1000]);
-      // 单张、角度 0：卡宽 89 设计 px → 世界宽 89 × wpp，半宽约 0.374。
-      // 探针放在卡心外 0.39 处：原尺寸打空，放大 8%（半宽 0.404）后命中。
-      expect(fan.hitTest(probe(fan, 0, 0.39)), isNull, reason: '原尺寸应当打空');
-
+      final halfWidth = fan.cardSize(0).x * wpp / 2;
+      expect(fan.hitTest(probe(fan, 0, halfWidth * 1.01)), isNull);
       fan.setHover(0);
       advance(fan);
-      expect(fan.hitTest(probe(fan, 0, 0.39)), 0, reason: '放大后应当命中');
+      expect(fan.cardSize(0).x * wpp / 2, closeTo(halfWidth * 1.32, 1e-6));
+      expect(fan.hitTest(probe(fan, 0, halfWidth * 1.079)), 0);
+      expect(fan.hitTest(probe(fan, 0, halfWidth * 1.321)), isNull);
     });
   });
 }

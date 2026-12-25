@@ -103,11 +103,11 @@ class ConfirmCardsDialog extends StatelessWidget {
   Widget _buildGrid() {
     return GridView.builder(
       shrinkWrap: true,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 144,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 0.72,
+        childAspectRatio: .60,
       ),
       itemCount: codes.length,
       itemBuilder: (context, index) {
@@ -117,11 +117,14 @@ class ConfirmCardsDialog extends StatelessWidget {
           children: [
             Expanded(
               child: Center(
-                child: CardWidget(
-                  code: code,
-                  width: 96,
-                  height: 138,
-                  fit: BoxFit.contain,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: CardWidget(
+                    code: code,
+                    width: 96,
+                    height: 96 * 86 / 59,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
             ),

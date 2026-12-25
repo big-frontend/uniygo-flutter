@@ -62,7 +62,7 @@ import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/widgets/random_event_overlay.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
-import '../../duel_room_exit.dart';
+import '../duel_room_exit.dart';
 
 /// 决斗场地页：负责 store 接线与整体布局。
 ///
@@ -741,13 +741,11 @@ class _DuelFieldPageState extends ConsumerState<DuelFieldPage>
   }
 
   Widget _buildChainOverlay() {
-    final showChain1 = ref.watch(ygoSettingsProvider).showChain1Animation;
     return Positioned.fill(
       child: IgnorePointer(
         child: ChainStackOverlay(
           chains: _chain.chains,
           chainSealed: _chain.chainSealed,
-          showChain1Animation: showChain1,
           cardNameBuilder: (code) =>
               _cardInfoN.getCardInfo(code)?.name ?? 'Card #$code',
         ),

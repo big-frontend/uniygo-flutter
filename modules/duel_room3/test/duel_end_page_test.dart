@@ -4,7 +4,7 @@
 /// - 胜利/失败标题、双方玩家名、双方 LP、结束原因文案；
 /// - 观战者/平局的中性文案差异；
 /// - 换备阶段按钮变「进入换备阶段」且点击后同一结果实例不再展示；
-/// - 结算页是平级 tab 页（无遮罩），空结果时退化为空白占位。
+/// - 结算页等待结果时保留状态提示。
 library;
 
 import 'package:biz/duel/field/duel_status_provider.dart';
@@ -86,6 +86,35 @@ void main() {
     expect(find.text('再战一局'), findsOneWidget);
     expect(find.byKey(const Key('duel-end-design-canvas')), findsOneWidget);
     expect(find.byKey(const Key('lp-step-chart')), findsOneWidget);
+  });
+
+  testWidgets('结算页跨断点保留换备操作及战报', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpWith(
+      tester,
+      result: winResult(),
+      room: const DuelRoomState(
+        selfType: PlayerType.player1,
+        stage: RoomSideDecking(),
+      ),
+    );
+    for (final size in const [
+      Size(640, 360),
+      Size(480, 320),
+      Size(1280, 800),
+      Size(756, 278),
+      Size(568, 320),
+      Size(844, 390),
+      Size(1024, 768),
+      Size(1920, 1080),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(find.text('进入换备阶段').hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('lp-step-chart')), findsOneWidget);
+    }
   });
 
   testWidgets('决斗者失败：失败标题与落败文案', (tester) async {
@@ -193,7 +222,7 @@ void main() {
     expect(find.text('进入换备阶段'), findsNothing);
   });
 
-  testWidgets('无结果：渲染空白占位，不展示任何结算内容', (tester) async {
+  testWidgets('无结果：渲染等待提示，不展示任何结算内容', (tester) async {
     await pumpWith(
       tester,
       result: null,
@@ -203,12 +232,13 @@ void main() {
       ),
     );
 
+    expect(find.text('正在获取本局结果…'), findsOneWidget);
     expect(find.text('胜利'), findsNothing);
     expect(find.text('失败'), findsNothing);
     expect(find.text('返回大厅'), findsNothing);
   });
 
-  testWidgets('固定设计画布整体缩放，并只展示真实战报关键回合', (tester) async {
+  testWidgets('使用可用窗口并只展示真实战报关键回合', (tester) async {
     tester.view.physicalSize = const Size(1266, 651);
     tester.view.devicePixelRatio = 1.5;
     addTearDown(tester.view.resetPhysicalSize);

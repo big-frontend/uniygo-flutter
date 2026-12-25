@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:duel_room1/field/widgets/card/card_widget.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
-import 'package:duel_room1/layout/responsive_panel.dart';
+import 'package:duel_room1/duel_room_layout.dart';
+import 'package:duel_room1/widgets/responsive_panel.dart';
 import 'package:duelink/duelink.dart'
     show
         CARD_ZONE_DECK,
@@ -156,17 +156,21 @@ class _CardSelectorState extends State<CardSelector> {
   @override
   Widget build(BuildContext context) {
     final spec = DuelRoomLayout.of(context);
+    final s = spec.uiScale;
+    final spacing = 8.0 * s;
+    final tap = spec.selectorButtonHeight;
     return ResponsivePanel(
-      maxWidth: 640,
+      maxWidth: 640 * s,
+      maxHeight: 620 * s,
       wrapWidth: false,
       header: Text(
         _title(),
         textAlign: TextAlign.center,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
+        style: TextStyle(
           color: Colors.white,
-          fontSize: 15,
+          fontSize: 15 * s,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -175,21 +179,24 @@ class _CardSelectorState extends State<CardSelector> {
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: spec.gridColumns,
           childAspectRatio: 59 / 86,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
+          mainAxisSpacing: spacing,
+          crossAxisSpacing: spacing,
         ),
         itemCount: _options.length,
-        itemBuilder: (context, index) => _buildCardItem(index),
+        itemBuilder: (context, index) => _buildCardItem(index, s),
       ),
       actions: Wrap(
         alignment: WrapAlignment.center,
         runAlignment: WrapAlignment.center,
-        spacing: 12,
+        spacing: 12 * s,
         children: [
           if (widget.cancelable)
             TextButton(
               onPressed: widget.onCancel,
-              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+              style: TextButton.styleFrom(
+                minimumSize: Size(spec.selectorButtonWidth, tap),
+                textStyle: TextStyle(fontSize: 14 * s),
+              ),
               child: const Text('取消', style: TextStyle(color: Colors.red)),
             ),
           if (!_immediateToggle) ...[
@@ -204,7 +211,8 @@ class _CardSelectorState extends State<CardSelector> {
                     : Colors.grey.shade500,
                 disabledBackgroundColor: Colors.grey.shade800,
                 disabledForegroundColor: Colors.grey.shade500,
-                minimumSize: const Size(44, 44),
+                minimumSize: Size(spec.selectorButtonWidth, tap),
+                textStyle: TextStyle(fontSize: 14 * s),
               ),
               child: const Text('确认'),
             ),
@@ -223,7 +231,8 @@ class _CardSelectorState extends State<CardSelector> {
                     : Colors.grey.shade500,
                 disabledBackgroundColor: Colors.grey.shade800,
                 disabledForegroundColor: Colors.grey.shade500,
-                minimumSize: const Size(44, 44),
+                minimumSize: Size(spec.selectorButtonWidth, tap),
+                textStyle: TextStyle(fontSize: 14 * s),
               ),
               child: const Text('完成'),
             ),
@@ -233,7 +242,7 @@ class _CardSelectorState extends State<CardSelector> {
     );
   }
 
-  Widget _buildCardItem(int index) {
+  Widget _buildCardItem(int index, double s) {
     final option = _options[index];
     final selected = _selectedIndices.contains(index);
     final source = _sourceLabel(option);
@@ -321,9 +330,9 @@ class _CardSelectorState extends State<CardSelector> {
                     ),
                     child: Text(
                       '${index + 1}. ${option.label}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
+                        fontSize: 10 * s,
                         height: 1.25,
                       ),
                       // 效果选项文案来自 cards.cdb 的 str1~16，可能较长，

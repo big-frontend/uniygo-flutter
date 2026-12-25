@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../field/models/table_projection.dart';
+import '../../field/widgets/arena_table_painter.dart';
 import '../../theme/cyber_intro_tokens.dart';
 import '../../widgets/cyber_progress_bar.dart';
 
@@ -29,10 +31,7 @@ double progressBetween(double t, double from, double to) {
   return ((t - from) / (to - from)).clamp(0.0, 1.0);
 }
 
-/// 错位大字：品红层 / 青层 / 主层三层叠加（设计稿的色差错位效果）。
-///
-/// 层序为品红 → 青 → 主（主层最上，保证可读），与设计稿 402:289/290/291
-/// 的 z 序一致。
+/// 金属标题。冷暖边光随相位淡入。
 class ChromaText extends StatelessWidget {
   const ChromaText(
     this.text, {
@@ -72,48 +71,45 @@ class ChromaText extends StatelessWidget {
       fontFamily: family ?? CyberIntroTokens.displayFamily,
     );
 
-    final ghosts = <Widget>[
-      if (ghostOpacity > 0.01)
-        Transform.translate(
-          offset: CyberIntroTokens.magentaGhostOffset,
-          child: Text(
-            text,
-            textAlign: textAlign,
-            style: base(
-              CyberIntroTokens.magenta.withValues(alpha: ghostOpacity),
-            ),
-          ),
-        ),
-      if (ghostOpacity > 0.01)
-        Transform.translate(
-          offset: CyberIntroTokens.cyanGhostOffset,
-          child: Text(
-            text,
-            textAlign: textAlign,
-            style: base(CyberIntroTokens.cyan.withValues(alpha: ghostOpacity)),
-          ),
-        ),
-    ];
-
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        ...ghosts,
-        Text(
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ShaderMask(
+        shaderCallback: (rect) => LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white,
+            color,
+            const Color(0xffacbcda),
+            Colors.white,
+            CyberIntroTokens.acid,
+          ],
+          stops: const [0, .44, .5, .75, 1],
+        ).createShader(rect),
+        child: Text(
           text,
           textAlign: textAlign,
-          style: base(color).copyWith(
-            shadows: glow
-                ? [
-                    Shadow(
-                      color: CyberIntroTokens.cyan.withValues(alpha: 0.55),
-                      blurRadius: fontSize * 0.45,
-                    ),
-                  ]
-                : null,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: base(Colors.white).copyWith(
+            fontStyle: FontStyle.italic,
+            shadows: [
+              Shadow(
+                offset: const Offset(0, 3),
+                color: const Color(0xff253653),
+                blurRadius: 1,
+              ),
+              if (glow)
+                Shadow(
+                  color: CyberIntroTokens.cyan.withValues(
+                    alpha: ghostOpacity * .48,
+                  ),
+                  blurRadius: fontSize * .4,
+                ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -342,84 +338,39 @@ class SpeedTunnelPainter extends CustomPainter {
       old.progress != progress || old.color != color;
 }
 
-/// 透视场地线框（设计稿 402:238 / 402:464）：梯形外框 + 中线 + 两道横线 + 内切圆。
-///
-/// [reveal] 控制描边进度（0 → 1，从中心向四周生长）。
-class PerspectiveFieldPainter extends CustomPainter {
-  const PerspectiveFieldPainter({
-    required this.reveal,
-    this.color = CyberIntroTokens.cyan,
-    this.opacity = 0.85,
-    this.strokeWidth = 1.2,
-    this.showCircle = true,
-  });
-
-  final double reveal;
-  final Color color;
-  final double opacity;
-  final double strokeWidth;
-  final bool showCircle;
+/// 将实战相机投影的桌面从下方升起。动画只改变矩阵，静态画稿复用缓存。
+class IntroTable extends StatelessWidget {
+  const IntroTable({super.key, required this.reveal, required this.opacity});
+  final double reveal, opacity;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (reveal <= 0) return;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..color = color.withValues(alpha: opacity);
-
-    // 梯形：上边窄（远端），下边宽（近端）。
-    final topY = size.height * 0.30;
-    final bottomY = size.height * 0.90;
-    final topHalf = size.width * 0.115;
-    final bottomHalf = size.width * 0.315;
-    final cx = size.width / 2;
-
-    Path clipPath = Path()
-      ..moveTo(cx - topHalf, topY)
-      ..lineTo(cx + topHalf, topY)
-      ..lineTo(cx + bottomHalf, bottomY)
-      ..lineTo(cx - bottomHalf, bottomY)
-      ..close();
-
-    // 从中点向外「生长」：裁剪交给 saveLayer + 缩放。
-    canvas.save();
-    final scale = 0.25 + 0.75 * easeOutCubic(reveal);
-    canvas.translate(cx, (topY + bottomY) / 2);
-    canvas.scale(scale, scale);
-    canvas.translate(-cx, -(topY + bottomY) / 2);
-
-    canvas.drawPath(clipPath, paint);
-
-    // 中线（纵向）。
-    canvas.drawLine(
-      Offset(cx, topY),
-      Offset(cx, bottomY),
-      paint..color = color.withValues(alpha: opacity * 0.7),
-    );
-
-    // 两道横线：按梯形插值。
-    final paintFaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth * 0.8
-      ..color = color.withValues(alpha: opacity * 0.5);
-    for (final f in const [0.38, 0.68]) {
-      final y = topY + (bottomY - topY) * f;
-      final half = topHalf + (bottomHalf - topHalf) * f;
-      canvas.drawLine(Offset(cx - half, y), Offset(cx + half, y), paintFaint);
-    }
-
-    if (showCircle) {
-      // 内切圆：贴住梯形上边、与两侧相切。
-      final radius = (bottomY - topY) * 0.42;
-      canvas.drawCircle(Offset(cx, topY + radius * 0.86), radius, paintFaint);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(PerspectiveFieldPainter old) =>
-      old.reveal != reveal || old.color != color || old.opacity != opacity;
+  Widget build(BuildContext context) => ClipRect(
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final h = math.min(box.maxHeight * .73, box.maxWidth / 1.90);
+        final projection = TableProjection.plane(Size(box.maxWidth, h), 0);
+        return Opacity(
+          opacity: opacity * reveal,
+          child: Transform.translate(
+            offset: Offset(0, box.maxHeight * (.15 + (1 - reveal) * .23)),
+            child: OverflowBox(
+              minWidth: TableProjection.extent,
+              maxWidth: TableProjection.extent,
+              minHeight: TableProjection.extent,
+              maxHeight: TableProjection.extent,
+              child: Transform(
+                transform: projection,
+                alignment: Alignment.center,
+                child: const RepaintBoundary(
+                  child: CustomPaint(painter: ArenaTablePainter()),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// 坐标网格底纹（设计稿 402:179）：稀疏的十字准线。

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show Color, Offset, Size;
+import 'dart:ui' show Color, Size;
 
 import 'package:duelink/duelink.dart' show DuelPhase;
 import 'package:flame_3d/camera.dart';
@@ -32,6 +32,7 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
   int get myController;
   List<ZoneSlot3D> get slots;
   bool get enableCameraDebug;
+  bool get screenHud;
   String get cardMenuOverlayName;
   CameraRig get cameraRig;
 
@@ -112,19 +113,16 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     zoneGrid.onCardTap = (key) => onFieldCardTap?.call(key);
     boardVfx = BoardVfxComponent();
 
-    const handWpp = 0.0084;
-    const handY = 0.10;
+    const handWpp = Field3DLayout.handUnit;
     handFanSelf = HandFanComponent(
       codes: const [],
       worldPerDesignPx: handWpp,
       selfSide: true,
       layFlat: true,
-      // 展开排布：设计稿的 54.4 间距会让相邻卡盖住效果文字。
-      spread: true,
     );
     handFanSelf.onCardTap = (seq, code) => onHandCardTap?.call(seq, code);
     handFanSelf.rotation = NotifyingQuaternion.euler(0, -math.pi / 2, 0);
-    handFanSelf.position = Vector3(0, handY, Field3DLayout.fieldD / 2 + 0.45);
+    handFanSelf.position = Field3DLayout.handFanBase(self: true);
 
     handFanOpp = HandFanComponent(
       codes: const [],
@@ -134,7 +132,7 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     );
     handFanOpp.onCardTap = (seq, code) => onOpponentHandTap?.call(seq, code);
     handFanOpp.rotation = NotifyingQuaternion.euler(0, -math.pi / 2, 0);
-    handFanOpp.position = Vector3(0, handY, -Field3DLayout.fieldD / 2 - 0.45);
+    handFanOpp.position = Field3DLayout.handFanBase(self: false);
 
     statusVfx = StatusVfxComponent(
       boardVfx: boardVfx,
@@ -208,6 +206,11 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
       ),
     );
 
+    if (screenHud) {
+      selfLpComponent.setAnchor(Vector3(-2.4, .55, 1.7));
+      oppoLpComponent.setAnchor(Vector3(-2.4, .55, -1.3));
+    }
+
     await world.addAll([
       ArenaComponent(),
       zoneGrid,
@@ -216,9 +219,8 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
       selfLpComponent,
       oppoLpComponent,
       statusVfx,
-      phaseRail,
-      oppPlate,
-      selfPlate,
+      // 独立调试台仍可环视世界名牌，实战只保留一套可交互的屏幕层。
+      if (!screenHud) ...[phaseRail, oppPlate, selfPlate],
       cameraDebug = CameraDebugControl(
         camera: camera,
         showAxes: enableCameraDebug,

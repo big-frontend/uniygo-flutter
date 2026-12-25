@@ -1,3 +1,4 @@
+import 'package:duel_room3/field/components/card/astral_sleeve.dart';
 import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/material.dart';
 
@@ -152,56 +153,15 @@ class CardWidget extends StatelessWidget {
   }
 }
 
-/// 卡背：深蓝渐变 + 金色细描边 + 中心菱形，与 3D 侧 CardTextureCache 的
-/// 卡背同一观感（2D 不必烘纹理，画出来即可）。
+/// 与三维组件共用卡背画稿，永远不访问隐藏卡的卡图。
 class CardBackface extends StatelessWidget {
   const CardBackface({super.key, this.radius = 4});
-
   final double radius;
-
   @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1B2440), Color(0xFF0C1226)],
-        ),
-        border: Border.all(color: const Color(0x666B4E1E), width: 1.5),
-        borderRadius: BorderRadius.circular(radius),
-      ),
-      child: Center(
-        child: FractionallySizedBox(
-          widthFactor: 0.5,
-          heightFactor: 0.5,
-          child: CustomPaint(painter: _DiamondPainter()),
-        ),
-      ),
-    );
-  }
-}
-
-class _DiamondPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(size.width / 2, 0)
-      ..lineTo(size.width, size.height / 2)
-      ..lineTo(size.width / 2, size.height)
-      ..lineTo(0, size.height / 2)
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = const Color(0xFF8A6A2A),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _DiamondPainter oldDelegate) => false;
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(radius),
+    child: const CustomPaint(painter: AstralSleeve(), size: Size.infinite),
+  );
 }
 
 /// 卡角小角标（CL 序号 / 数量）。

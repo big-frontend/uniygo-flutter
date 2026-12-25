@@ -4,6 +4,7 @@ import 'package:flame_3d/components.dart';
 import 'package:flame_3d/game.dart';
 
 import '../../util/raycast_3d.dart';
+import '../../models/field_layout.dart';
 import 'hand_fan_entry.dart';
 import 'hand_fan_geometry.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
@@ -59,20 +60,16 @@ class HandFanComponent extends Component3D {
   void Function(int sequence, int code)? onCardTap;
 
   /// 平铺模式下整把扇形的总抬升（世界单位）：几毫米，只用于排序。
-  static const double _flatStagger = 0.012;
+  static const double _flatStagger = Field3DLayout.handStagger;
 
-  /// 悬停「让位」：悬停那张在选中抬升（[HandFanProfile.activeLift]，18 设计
-  /// px）之外再抬这么多（世界单位）。
-  ///
-  /// 手牌换算约 0.0084 世界单位/设计 px，0.04 不到 5 设计 px——足够读出
-  /// 「指着的那张浮起来了」，又不会像选中抬升那样把卡顶出画面。
-  static const double _hoverLift = 0.04;
+  /// 悬停卡片向前抬升，保证重叠手牌中的卡面可完整阅读。
+  static const double _hoverLift = 0.48;
 
-  /// 悬停那张的宽高放大系数（1.08 = 放大 8%）。
-  static const double _hoverScale = 1.08;
+  /// 悬停那张的宽高放大系数（1.32 = 放大 32%）。
+  static const double _hoverScale = 1.32;
 
   /// 悬停时左右相邻牌各自向外让开的距离（世界单位）。
-  static const double _hoverNeighborShift = 0.02;
+  static const double _hoverNeighborShift = 0.15;
 
   /// 点击按压反馈的总时长（1 → 0.94 → 1）。
   static const Duration pressDuration = Duration(milliseconds: 110);
@@ -94,9 +91,9 @@ class HandFanComponent extends Component3D {
   /// 当前手牌（只读）。
   List<int> get codes => List<int>.unmodifiable(_codes);
 
-  /// 本侧规格：对方恒用卡背版；己方按张数在 HandFanProfile.selfBase 上换
-  /// 步进/间距/下沉，弧线统一走 648:253。
-  HandFanProfile get profile => spread && selfSide
+  HandFanProfile get profile => layFlat
+      ? HandFanProfile.table(_codes.length, self: selfSide)
+      : spread && selfSide
       ? HandFanProfile.selfSpread(_codes.length)
       : HandFanProfile.forCount(_codes.length, self: selfSide);
 
@@ -114,10 +111,6 @@ class HandFanComponent extends Component3D {
 
   double _t = 1;
 
-  /// 手牌洗牌抖动的进度；1 = 结束。
-  double _shuffleT = 1;
-
-  /// 洗牌抖动时长。
   /// 洗牌交换动画：两张卡沿弧线互换位置（左右交换）。
   static const double _swapDuration = 0.52;
   static const double _swapLiftPx = 40;
@@ -212,6 +205,12 @@ class HandFanComponent extends Component3D {
     for (var i = 0; i < _entries.length; i++) {
       _entries[i].card.chainFailure = failure[i];
       _entries[i].card.chainSequence = orders[i];
+    }
+  }
+
+  void dimUnselectable(Set<int> candidates, {required bool active}) {
+    for (var i = 0; i < _entries.length; i++) {
+      _entries[i].card.dimmed = active && !candidates.contains(i);
     }
   }
 
@@ -423,7 +422,7 @@ class HandFanComponent extends Component3D {
   /// 新抽到的卡：建卡并挂进组件树。
   void _ensureMounted() {
     for (final e in _entries) {
-      if (!e.card.isMounted) add(e.card);
+      if (e.card.parent == null) add(e.card);
     }
   }
 
@@ -502,7 +501,9 @@ class HandFanComponent extends Component3D {
       // 平铺模式：卡面躺在桌面上，深度错层只是几毫米的抬升（决定绘制
       // 顺序），不做透视补偿——平铺平面上的横向位移不改变屏幕尺寸。
       if (layFlat) {
-        final dz = n > 1 ? i / (n - 1) * _flatStagger : 0.0;
+        final dz =
+            (n > 1 ? i / (n - 1) * _flatStagger : 0.0) +
+            (i == _hoveredIndex ? .16 : 0);
         e.card
           ..position = Vector3(lx, ly, dz)
           ..rotation = NotifyingQuaternion.euler(0, 0, pose.angle)

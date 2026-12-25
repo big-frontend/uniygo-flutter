@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/astral_frame.dart';
 import '../../theme/duel_style.dart';
 import '../../theme/hud_theme.dart';
 
@@ -24,33 +25,44 @@ class TurnButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(2),
-        child: Container(
-          width: width,
-          height: height,
-          decoration: BoxDecoration(
-            color: enabled ? const Color(0xFF0A1F2F) : const Color(0xFF09121C),
-            borderRadius: BorderRadius.circular(2),
-            border: Border.all(color: enabled ? duelCyan : duelLine),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: HudTheme.body.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: enabled ? duelCyan : duelSub,
-                ),
+    final color = label == '先攻' ? duelGold : duelCyan;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Opacity(
+        opacity: enabled ? 1 : .55,
+        child: AstralFrame(
+          color: color,
+          highlight: enabled,
+          cut: 12,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: enabled ? onTap : null,
+              hoverColor: color.withValues(alpha: .16),
+              splashColor: color.withValues(alpha: .3),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (height >= 80)
+                    Icon(
+                      label == '先攻' ? Icons.bolt : Icons.shield_outlined,
+                      size: 24,
+                      color: color,
+                    ),
+                  Text(
+                    label,
+                    style: HudTheme.body.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: enabled ? color : duelSub,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(caption, style: HudTheme.caption.copyWith(fontSize: 11)),
+                ],
               ),
-              const SizedBox(height: 2),
-              Text(caption, style: HudTheme.caption.copyWith(fontSize: 8)),
-            ],
+            ),
           ),
         ),
       ),

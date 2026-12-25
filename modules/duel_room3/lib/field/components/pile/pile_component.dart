@@ -1,3 +1,4 @@
+import 'package:duel_room3/field/components/card/astral_sleeve.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -8,7 +9,6 @@ import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 
 import '../../models/field_layout.dart';
-import 'package:biz/components/card_image3d.dart';
 import '../../util/raycast_3d.dart';
 import '../card/card_badge.dart';
 import '../card/card_component.dart';
@@ -42,6 +42,12 @@ class PileComponent extends Component3D {
       ),
     );
     _topCard = CardComponent(code: 0, faceDown: true)..opacity = 0;
+    _topCard.scale = Vector3.zero();
+    if (faceOpponent) {
+      _countBadge.rotation.setFrom(Quaternion.euler(math.pi, 0, 0));
+      _countBadge.position = -_countBadge.position
+        ..y = .012;
+    }
     add(_topCard);
     add(_countBadge);
   }
@@ -55,12 +61,8 @@ class PileComponent extends Component3D {
   int _count = 0;
 
   final CardBadge _countBadge = CardBadge(
-    size: Vector2(CardBadge.countW, CardBadge.countH),
-    position: Vector3(
-      Field3DLayout.cardW / 2 - CardBadge.countW / 2 - 0.02,
-      0.004,
-      Field3DLayout.cardH / 2 - CardBadge.countH / 2 - 0.02,
-    ),
+    size: Vector2(.34, .19),
+    position: Vector3(0, .012, Field3DLayout.cardH / 2 - .04),
   );
 
   final UnlitMaterial _stackMaterial = UnlitMaterial(
@@ -86,6 +88,8 @@ class PileComponent extends Component3D {
   /// 同步牌堆状态：张数与顶牌（由 ZoneGridComponent 在快照更新时调用）。
   void applyState({required int count, FieldCard? top}) {
     _count = count < 0 ? 0 : count;
+    // 部分 GPU 对透明贴图仍写入深度；空牌堆不绘制顶牌网格。
+    _topCard.scale = _count == 0 ? Vector3.zero() : Vector3.all(1);
     if (_count <= 0) {
       _topCard.opacity = 0;
       _syncStack(0);
@@ -126,7 +130,7 @@ class PileComponent extends Component3D {
   void _ensureBackTexture() {
     if (_backTextureRequested) return;
     _backTextureRequested = true;
-    CardTextureCache.instance.cardBack().then((texture) {
+    AstralSleeve.texture().then((texture) {
       _stackMaterial.albedoTexture = texture;
     });
   }

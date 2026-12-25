@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/room_dialog.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/hud_theme.dart';
@@ -23,8 +24,7 @@ void showInviteDialog(
 
   showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: HudTheme.panelBg,
+    builder: (ctx) => RoomDialog(
       title: const Text('邀请好友', style: HudTheme.title),
       content: SizedBox(
         width: 300,
@@ -67,7 +67,6 @@ void showInviteDialog(
           ],
         ),
       ),
-      actionsOverflowDirection: VerticalDirection.down,
       actions: [
         TextButton(
           onPressed: () => copy(roomId, '房间号已复制'),

@@ -9,7 +9,7 @@ import 'package:flame_3d/resources.dart';
 
 import '../../../theme/cyber_palette.dart';
 import '../../models/field_layout.dart';
-import '../../util/glow_paint.dart';
+import '../zone/zone_paint.dart';
 import '../card/texture_plane_component.dart';
 
 /// 卡位描边的世界厚度（见 `ZoneGridComponent` 的说明：亚像素观感）。
@@ -120,68 +120,24 @@ Mesh zoneFrameMesh(
   );
 }
 
-ui.Color zoneBorderColor(ZoneSlot3D slot) {
-  final self = slot.side == FieldSide.self;
-  return switch (slot.role) {
-    ZoneRole.monster =>
-      self ? CyberPalette.fieldRowSelfM : CyberPalette.fieldRowOppM,
-    ZoneRole.spellTrap =>
-      self ? CyberPalette.fieldRowSelfSt : CyberPalette.fieldRowOppSt,
-    ZoneRole.extraMonster => CyberPalette.fieldRowEmz,
-    ZoneRole.fieldSpell => CyberPalette.fieldSideField,
-    ZoneRole.grave ||
-    ZoneRole.banish ||
-    ZoneRole.extra => CyberPalette.fieldSidePanel,
-    ZoneRole.deck => CyberPalette.fieldSideDeck,
-  };
-}
+ui.Color zoneBorderColor(ZoneSlot3D slot) =>
+    ui.Color.lerp(const ui.Color(0xff172339), ArenaArt.accent(slot), .65)!;
 
-/// 卡位填充贴片（**不含描边**——描边由 [_frameMesh] 几何体负责）。
-///
-/// 填充用与地板完全相同的 fieldFloor，正常状态下与场地融为一体，只在
-/// 高亮时被 albedoColor 染色。这样既复刻了设计稿「卡位只靠描边读形状」
-/// 的观感，又保留了按槽位高亮的接口。
 Future<ui.Image> paintZoneSlot(ZoneSlot3D slot) async {
-  // 贴图比例必须与世界尺寸一致（卡位 0.62/0.90、侧区 0.84/0.90），
-  // 否则面板里的文字会被拉伸。
   final width = zoneSlotTextureWidth(slot).toInt();
-  const height = 279;
+  final height = zoneSlotTextureHeight.toInt();
   final recorder = ui.PictureRecorder();
-  final canvas = ui.Canvas(recorder);
-  final w = width.toDouble();
-  final h = height.toDouble();
-
-  canvas.drawRect(
-    ui.Rect.fromLTWH(0, 0, w, h),
-    ui.Paint()..color = CyberPalette.fieldFloor,
+  ArenaArt.socket(
+    ui.Canvas(recorder),
+    ui.Size(width.toDouble(), height.toDouble()),
+    slot,
   );
-
-  // 卡位内沿的柔光。描边本身是独立的不透明几何体，贴图这边只能往**内**
-  // 补一圈衰减光；投影回来正好是设计稿卡位框外那层 2~3px 的霓虹余晖。
-  // 模糊进来的那一半落在贴图外，被纹理边界裁掉，所以只需要画四条边线。
-  final glowColor = zoneBorderColor(slot);
-  for (final (a, b) in [
-    (ui.Offset(0, 0), ui.Offset(w, 0)),
-    (ui.Offset(0, h), ui.Offset(w, h)),
-    (ui.Offset(0, 0), ui.Offset(0, h)),
-    (ui.Offset(w, 0), ui.Offset(w, h)),
-  ]) {
-    bloomLine(
-      canvas,
-      a,
-      b,
-      color: glowColor,
-      width: 1.0,
-      sigma: 1.0,
-      alpha: 0.22,
-    );
+  final picture = recorder.endRecording();
+  try {
+    return await picture.toImage(width, height);
+  } finally {
+    picture.dispose();
   }
-
-  // 卡槽短码不画进这张底纹：它由 [SlotLabelPainter] 单独烘成透明贴片，
-  // 贴在填充上方、卡牌下方。这样高亮染色和四角暗角不会把字染花，
-  // 放卡后也会被卡图完整盖住。
-
-  return recorder.endRecording().toImage(width, height);
 }
 
 /// 卡位填充贴图的像素宽（侧区面板比卡位宽，与 0.84/0.62 的世界比例一致）。

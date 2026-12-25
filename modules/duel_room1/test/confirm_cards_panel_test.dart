@@ -122,7 +122,7 @@ void main() {
     expect(find.text('没有可查看的卡片'), findsOneWidget);
   });
 
-  testWidgets('桌面视口下停靠几何不变（上136/下126/右18/宽440）', (tester) async {
+  testWidgets('少量卡片按内容收缩，保留右侧停靠和卡片尺寸', (tester) async {
     // 桌面尺寸（≥760 高）：HUD 缩放恒 1.0，停靠几何保持设计值。
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -138,11 +138,39 @@ void main() {
           .ancestor(of: find.text('对方卡组'), matching: find.byType(Positioned))
           .first,
     );
-    expect(pos.top, 136);
-    expect(pos.bottom, 126);
+    expect(pos.top, closeTo(141.984, 1e-3));
+    expect(pos.bottom, isNull);
     expect(pos.right, 18);
-    expect(pos.width, 440);
+    expect(pos.width, 520);
     expect(pos.left, isNull);
+    final rect = tester.getRect(find.byKey(const ValueKey('docked-panel')));
+    expect(rect.height, lessThan(450), reason: '3 张卡片只需一行，不应撑满视口');
+    await tester.tapAt(Offset(rect.center.dx, rect.bottom + 20));
+    expect(s.underlyingTaps, [1], reason: '收缩后释放的空白区域可继续操作场地');
+  });
+
+  testWidgets('多张卡片限制面板高度，滚动可查看最后一张', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1920, 1080)
+      ..devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view
+        ..resetPhysicalSize()
+        ..resetDevicePixelRatio();
+    });
+    final s = buildSubject(panelCodes: List.generate(40, (i) => 1000 + i));
+    await tester.pumpWidget(s.widget);
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byKey(const ValueKey('docked-panel')));
+    expect(rect.bottom, lessThanOrEqualTo(1080 - 141.984 + 1e-3));
+    final grid = find.byKey(const ValueKey('confirm-cards-grid'));
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: grid, matching: find.byType(Scrollable)),
+    );
+    expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    await tester.drag(grid, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(find.text('C1039'), findsOneWidget);
   });
 
   testWidgets('确认网格固定使用 4 列', (tester) async {
@@ -165,7 +193,7 @@ void main() {
     );
     final delegate =
         grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-    expect(delegate.crossAxisCount, 4);
+    expect(delegate.crossAxisCount, 3);
     expect(tester.getSize(find.text('C1001')).width, greaterThan(0));
   });
 }

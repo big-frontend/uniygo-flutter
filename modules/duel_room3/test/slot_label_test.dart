@@ -44,10 +44,10 @@ void main() {
       expect(slotLabelOf(slot('emz_2')).code, 'EMZ2');
     });
 
-    test('配色：我方青、对方品红、EMZ 酸绿', () {
-      expect(slotLabelOf(slot('self_m_0')).accentArgb, 0xFF22E6FF);
-      expect(slotLabelOf(slot('opp_m_0')).accentArgb, 0xFFFF2E88);
-      expect(slotLabelOf(slot('emz_1')).accentArgb, 0xFFD7FF3E);
+    test('配色：我方青、对方绯红、EMZ 金色', () {
+      expect(slotLabelOf(slot('self_m_0')).accentArgb, 0xFF64EAFF);
+      expect(slotLabelOf(slot('opp_m_0')).accentArgb, 0xFFFF6688);
+      expect(slotLabelOf(slot('emz_1')).accentArgb, 0xFFFFD78D);
     });
   });
 }

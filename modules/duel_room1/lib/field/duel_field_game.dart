@@ -1,4 +1,7 @@
+import 'dart:async' show scheduleMicrotask;
 import 'dart:ui' as ui;
+
+import 'util/duel_field_layout.dart';
 
 import 'package:biz/card_image_loader.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
@@ -29,6 +32,7 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import 'components/player_status/player_status_layout.dart';
 import 'util/chain_order_map.dart';
 import 'util/camera_viewport_layout.dart';
 import 'game/duel_field_anchor_mixin.dart';
@@ -37,7 +41,7 @@ import 'game/duel_field_effect_mixin.dart';
 import 'game/duel_field_query_mixin.dart';
 import 'game/field_scene_mixin.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 
 export 'util/duel_field_layout.dart';
 
@@ -55,18 +59,37 @@ class DuelFieldGame extends FlameGame
         DuelFieldEffectMixin,
         DuelFieldAnchorMixin {
   static const double _boardContentHeight = 510.0;
-  static const double _horizontalReserved = 24.0;
 
   @override
-  double get boardContentWidth => PhaseRailLayout.boardContentWidth;
+  double get boardContentWidth =>
+      PhaseRailLayout.boardContentWidth + 2 * columnExtension;
+  double get columnStretch => activeLayout.columnStretch;
+  double get columnExtension => DuelFieldLayout.lastColX * (columnStretch - 1);
 
   @override
   double get boardContentHeight => _boardContentHeight;
 
   @override
-  double get horizontalReserved => _horizontalReserved;
+  double get horizontalReserved => PlayerStatusLayout.horizontalReserve(
+    safeRect,
+    boardContentWidth,
+    scale: activeLayout.statusScale,
+  );
 
   DuelRoomLayoutSpec? _layoutSpec;
+
+  /// 当前生效布局规格：页面注入的规格在窗口尺寸一致时直接复用；
+  /// 尺寸尚未同步（改窗第一帧）或独立挂载（测试/预览）时按实际视口即时推导。
+  @override
+  DuelRoomLayoutSpec get activeLayout {
+    final spec = _layoutSpec;
+    final current = Size(size.x, size.y);
+    if (spec != null && spec.viewport == current) return spec;
+    return DuelRoomLayoutSpec.resolve(
+      current,
+      spec?.safePadding ?? EdgeInsets.zero,
+    );
+  }
 
   @override
   EdgeInsets get viewPadding => _layoutSpec?.safePadding ?? EdgeInsets.zero;
@@ -95,6 +118,10 @@ class DuelFieldGame extends FlameGame
   void Function(int index, int code)? onHandCardTap;
   @override
   void Function(int index, int code)? onHandCardSecondaryTap;
+
+  /// 长按手牌回调（触屏端按住预览大图）。
+  @override
+  void Function(int index, int code)? onHandCardLongPress;
   void Function(FieldCard card, int code)? onFieldCardSecondaryTap;
   @override
   final bool contextMenuEnabled;
@@ -199,7 +226,13 @@ class DuelFieldGame extends FlameGame
       ref.listenManual(duelStatusProvider, push),
       ref.listenManual(duelLpProvider, push),
       ref.listenManual(duelChainProvider, push),
-      ref.listenManual(selectProvider, push),
+      // selectProvider 通知时，呈现模式和候选集合可能还未失效。
+      // 等本轮依赖通知结束再读取，避免首次连锁沿用上一题的高亮。
+      ref.listenManual(selectProvider, (_, _) {
+        scheduleMicrotask(() {
+          if (_providerSubsAttached && isMounted) _refreshFromProviders();
+        });
+      }),
       // 手牌选中（操作菜单 HandMenu.sequence）也驱动手牌组件：只开菜单
       // 不会改 board/select，不订阅的话 applyState(selectedIndex) 永远拿旧
       // 值——选中高亮不跟手，selectedCardRect() 还会锚到上一张卡上。

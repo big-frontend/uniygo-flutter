@@ -9,7 +9,7 @@ import 'package:biz/duel/states/duel_chain_state.dart';
 /// 连锁堆叠展示组件。
 ///
 /// 展示条件（两个缺一不可）：
-/// 1. 连锁数量满足阈值（默认 >= 2；[showChain1Animation] 开启时 >= 1）
+/// 1. 连锁数量 >= 2（连锁 1 不显示叠层动画）
 /// 2. 连锁组建阶段已结束（sealed == true，即 MSG_CHAIN_SOLVING 已触发）
 ///
 /// 满足条件后全量展示 1s，之后自动淡出消失。
@@ -19,9 +19,6 @@ class ChainStackOverlay extends StatefulWidget {
   /// 连锁组建阶段已结束（MSG_CHAIN_SOLVING 之后），此时可以展示完整连锁链条。
   final bool chainSealed;
 
-  /// 是否连锁 1 也显示（来自全局设置「连锁1 也要显示连锁动画」）。
-  final bool showChain1Animation;
-
   /// 卡名解析（由业务侧注入，避免组件反向依赖 store）。
   final String Function(int code) cardNameBuilder;
 
@@ -30,7 +27,6 @@ class ChainStackOverlay extends StatefulWidget {
     required this.chains,
     required this.chainSealed,
     required this.cardNameBuilder,
-    this.showChain1Animation = false,
   });
 
   @override
@@ -83,10 +79,7 @@ class _ChainStackOverlayState extends State<ChainStackOverlay>
   }
 
   bool _shouldShow() {
-    final enough = widget.showChain1Animation
-        ? widget.chains.isNotEmpty
-        : widget.chains.length >= 2;
-    return enough && widget.chainSealed;
+    return widget.chains.length >= 2 && widget.chainSealed;
   }
 
   void _onChanged() {

@@ -2,12 +2,14 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
+import '../duel/states/chain_response_mode.dart';
 import '../ygo_sound_service.dart';
 import 'ai_settings.dart';
 import 'duel_room_renderer.dart';
 import 'duel_server.dart';
 import 'ygo_settings_state.dart';
 
+export '../duel/states/chain_response_mode.dart';
 export 'ai_settings.dart';
 export 'duel_room_renderer.dart';
 export 'duel_server.dart';
@@ -15,14 +17,13 @@ export 'ygo_settings_state.dart';
 
 part 'ygo_settings_provider.g.dart';
 
-const _kChain1 = 'duel_settings.show_chain1_animation';
+const _kChainResponseMode = 'duel_settings.chain_response_mode';
 const _kMonster = 'duel_settings.auto_monster_position';
 const _kSpellTrap = 'duel_settings.auto_spell_trap_position';
 const _kSpectateJump = 'duel_settings.spectate_jump_to_current';
 const _kReplaySpeed = 'duel_settings.replay_speed_factor';
 const _kAutoHand = 'duel.auto_hand_enabled';
 const _kAutoTurnOrder = 'duel.auto_turn_order_enabled';
-const _kFullscreen = 'home_settings.fullscreen';
 const _kSound = 'home_settings.sound_enabled';
 const _kRecordDuels = 'duel_settings.record_duels';
 const _kAiServer233 = 'home_settings.ai_server_233';
@@ -53,7 +54,11 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
     final prefs = await SharedPreferences.getInstance();
     if (!ref.mounted) return;
     state = state.copyWith(
-      showChain1Animation: prefs.getBool(_kChain1) ?? state.showChain1Animation,
+      chainResponseMode:
+          ChainResponseMode.values.asNameMap()[prefs.getString(
+            _kChainResponseMode,
+          )] ??
+          state.chainResponseMode,
       autoMonsterPosition:
           prefs.getBool(_kMonster) ?? state.autoMonsterPosition,
       autoSpellTrapPosition:
@@ -64,7 +69,6 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
           prefs.getDouble(_kReplaySpeed) ?? state.replaySpeedFactor,
       autoHand: prefs.getBool(_kAutoHand) ?? state.autoHand,
       autoTurnOrder: prefs.getBool(_kAutoTurnOrder) ?? state.autoTurnOrder,
-      fullscreen: prefs.getBool(_kFullscreen) ?? state.fullscreen,
       soundEnabled: prefs.getBool(_kSound) ?? state.soundEnabled,
       recordDuels: prefs.getBool(_kRecordDuels) ?? state.recordDuels,
       aiServer233: prefs.getBool(_kAiServer233) ?? state.aiServer233,
@@ -82,9 +86,9 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
     );
   }
 
-  void setShowChain1Animation(bool value) {
-    state = state.copyWith(showChain1Animation: value);
-    _persistBool(_kChain1, value);
+  void setChainResponseMode(ChainResponseMode value) {
+    state = state.copyWith(chainResponseMode: value);
+    _persistString(_kChainResponseMode, value.name);
   }
 
   void setAutoMonsterPosition(bool value) {
@@ -115,11 +119,6 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
   void setAutoTurnOrder(bool value) {
     state = state.copyWith(autoTurnOrder: value);
     _persistBool(_kAutoTurnOrder, value);
-  }
-
-  void setFullscreen(bool value) {
-    state = state.copyWith(fullscreen: value);
-    _persistBool(_kFullscreen, value);
   }
 
   void setSoundEnabled(bool value) {

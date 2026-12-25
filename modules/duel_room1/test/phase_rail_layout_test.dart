@@ -10,6 +10,18 @@ import 'package:flutter/widgets.dart';
 
 void main() {
   group('PhaseRailLayout', () {
+    test('完整回合轨道位于场地右侧，底部靠近我方底边', () {
+      final dockLeft =
+          PhaseRailLayout.centerX - PhaseRailLayout.turnBadgeWidth / 2 - 4;
+      final dockCenterY =
+          PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift;
+      final dockHalfHeight =
+          (PhaseRailLayout.heightWithSurrenderBadgeAndButton + 8) / 2;
+      expect(dockLeft, greaterThan(294));
+      expect(dockCenterY - dockHalfHeight, greaterThanOrEqualTo(0));
+      expect(dockCenterY + dockHalfHeight, closeTo(258, 1e-9));
+    });
+
     test('阶段顺序为 DP→SP→M1→BP→M2→EP，idle 不在轨道上', () {
       expect(PhaseRailLayout.orderIndex(DuelPhase.dp), 0);
       expect(PhaseRailLayout.orderIndex(DuelPhase.sp), 1);

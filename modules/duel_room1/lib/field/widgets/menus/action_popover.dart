@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'action_menu.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
@@ -18,10 +18,12 @@ class ActionPopover extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
 
-    final menuWidth = menuWidthFor(DuelRoomLayout.of(context));
+    final spec = DuelRoomLayout.of(context);
+    final s = spec.actionScale;
+    final menuWidth = menuWidthFor(spec);
     if (menuWidth <= 0) return const SizedBox.shrink();
 
-    final arrowWidth = menuWidth.clamp(0.0, 26.0).toDouble();
+    final arrowWidth = menuWidth.clamp(0.0, 26.0 * s).toDouble();
     final arrowDx = this.arrowDx;
     final arrowLeft = arrowDx == null
         ? (menuWidth - arrowWidth) / 2
@@ -36,7 +38,7 @@ class ActionPopover extends StatelessWidget {
         Transform.translate(
           offset: Offset(arrowLeft.toDouble(), -1),
           child: CustomPaint(
-            size: Size(arrowWidth, 16),
+            size: Size(arrowWidth, 16 * s),
             painter: _PopoverArrowPainter(),
           ),
         ),

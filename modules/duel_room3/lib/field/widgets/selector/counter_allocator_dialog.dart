@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../card/card_widget.dart';
 import '../../../theme/hud_theme.dart';
+import 'dialog_hint.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 
 /// MSG_SELECT_COUNTER 模态弹窗：为每张候选卡分配要移除的指示物数量。
@@ -85,6 +86,7 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final short = MediaQuery.sizeOf(context).height < 350;
     final required = _counterRequired;
     final total = _allocatedTotal;
     final canConfirm = total == required;
@@ -92,24 +94,22 @@ class _CounterAllocatorDialogState extends State<CounterAllocatorDialog> {
     return Container(
       width: 460,
       constraints: const BoxConstraints(maxHeight: 420),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(short ? 8 : 16),
       decoration: HudTheme.glowPanel(radius: 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            widget.hint ?? '移除指示物',
-            textAlign: TextAlign.center,
-            style: HudTheme.title,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '为每张卡分配要移除的指示物数量',
-            textAlign: TextAlign.center,
-            style: HudTheme.caption,
-          ),
-          const SizedBox(height: 12),
+          DialogHint(widget.hint ?? '移除指示物'),
+          if (!short) ...[
+            const SizedBox(height: 4),
+            Text(
+              '为每张卡分配要移除的指示物数量',
+              textAlign: TextAlign.center,
+              style: HudTheme.caption,
+            ),
+            const SizedBox(height: 12),
+          ],
           Flexible(
             child: ListView.separated(
               shrinkWrap: true,

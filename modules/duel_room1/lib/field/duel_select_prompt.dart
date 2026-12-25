@@ -9,7 +9,7 @@ import 'package:duel_room1/field/widgets/selector/card_selector.dart';
 import 'package:duel_room1/field/widgets/selector/counter_select_dialog.dart';
 import 'package:duel_room1/field/widgets/selector/position_selector.dart';
 import 'package:duel_room1/field/widgets/selector/yes_no_dialog.dart';
-import 'package:duel_room1/layout/duel_room_layout.dart';
+import 'package:duel_room1/duel_room_layout.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
 import 'package:biz/widgets/hint_bar.dart';
@@ -99,12 +99,13 @@ class DuelSelectPrompt extends ConsumerWidget {
     return Stack(
       children: [
         Positioned(
-          top: spec.safeRect.top + spec.topHudHeight + spec.panelGap,
+          top: spec.stageRect.top + spec.panelGap,
           left: spec.safeRect.left + spec.panelGap,
           right: spec.viewport.width - spec.safeRect.right + spec.panelGap,
           child: Center(
             child: HintBar(
               key: const ValueKey('select-place-hint'),
+              scale: spec.uiScale,
               hint: placeTargetCount == 1
                   ? '请选择放置区域'
                   : '请选择放置区域（可选 $placeTargetCount 处）',
@@ -131,12 +132,13 @@ class DuelSelectPrompt extends ConsumerWidget {
         Positioned(
           left: spec.safeRect.left + spec.panelGap,
           right: spec.viewport.width - spec.safeRect.right + spec.panelGap,
-          bottom: spec.safePadding.bottom + spec.handBarHeight + spec.panelGap,
+          bottom: spec.viewport.height - spec.stageRect.bottom + spec.panelGap,
           child: Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: spec.dialogMaxSize.width),
               child: HintBar(
                 key: const ValueKey('select-inline-bar'),
+                scale: spec.uiScale,
                 hint: state.selectHint,
                 cancelLabel: select?.cancelLabel(cancelable: state.cancelable),
                 onCancel: selectN.cancelSelect,
