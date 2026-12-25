@@ -1,10 +1,8 @@
-import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resource_data/deck_info.dart';
-import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import '../deck_theme.dart';
 import '../widgets/deck_navigation.dart';
@@ -14,7 +12,7 @@ import '../widgets/deck_toolbar.dart';
 import 'my_decks_controller.dart';
 import '../editor/deck_editor_page.dart';
 
-/// 我的卡组页：本地卡组 CRUD + YDK 导入导出 + 发布到市场。
+/// 我的卡组页：本地卡组 CRUD + 云卡组（MDPro3）管理 + YDK 导入导出。
 class MyDecksPage extends ConsumerWidget {
   const MyDecksPage({super.key});
 
@@ -34,8 +32,13 @@ class MyDecksPage extends ConsumerWidget {
           style: DeckCenterTheme.textStyle(14, color: DeckCenterTheme.muted),
         ),
       ),
-      data: (decks) =>
-          MyDecksContent(decks: decks, onImport: () => importYdk(context, ref)),
+      data: (data) => MyDecksContent(
+        decks: data.decks,
+        cloudDecks: data.cloudDecks,
+        cloudError: data.cloudError,
+        loggedIn: data.loggedIn,
+        onImport: () => importYdk(context, ref),
+      ),
     );
   }
 
@@ -75,7 +78,12 @@ class MyDecksPage extends ConsumerWidget {
     await DeckNavigation.push(
       context,
       ProviderScope(
-        child: DeckEditorPage(args: {'initialDeckName': deck.deckName}),
+        child: DeckEditorPage(
+          args: {
+            'initialDeckName': deck.deckName,
+            if (deck.isCloud) 'cloudDeckId': deck.cloudDeckId,
+          },
+        ),
       ),
     );
     // 编辑器可能保存/改名了卡组，返回后刷新列表以显示最新。
@@ -87,8 +95,9 @@ class MyDecksPage extends ConsumerWidget {
     String title,
     String hint, {
     bool multiline = false,
+    String? initialValue,
   }) {
-    var value = '';
+    var value = initialValue ?? '';
     return showDialog<String>(
       useSafeArea: false,
       context: context,
@@ -96,11 +105,14 @@ class MyDecksPage extends ConsumerWidget {
         scrollable: true,
         backgroundColor: DeckCenterTheme.panel,
         title: Text(title, style: const TextStyle(color: DeckCenterTheme.text)),
-        content: TextField(
+        content: TextFormField(
           autofocus: true,
+          initialValue: initialValue,
           maxLines: multiline ? 8 : 1,
           onChanged: (text) => value = text,
-          onSubmitted: multiline ? null : (text) => Navigator.pop(ctx, text),
+          onFieldSubmitted: multiline
+              ? null
+              : (text) => Navigator.pop(ctx, text),
           style: const TextStyle(color: DeckCenterTheme.text),
           decoration: InputDecoration(
             hintText: hint,
@@ -119,6 +131,43 @@ class MyDecksPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  static Future<bool> _confirm(
+    BuildContext context, {
+    required String title,
+    required String content,
+    required String action,
+  }) async {
+    final ok = await showDialog<bool>(
+      useSafeArea: false,
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: DeckCenterTheme.panel,
+        title: Text(title, style: const TextStyle(color: DeckCenterTheme.text)),
+        content: Text(
+          content,
+          style: const TextStyle(color: DeckCenterTheme.body),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: DeckCenterTheme.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  static void _toast(BuildContext context, String message) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -161,7 +210,7 @@ class _DeckListTile extends ConsumerWidget {
         );
       },
       badge: Text(
-        builtin ? '内置' : '自建',
+        builtin ? '内置' : '本地',
         style: DeckCenterTheme.textStyle(
           11,
           weight: FontWeight.w600,
@@ -189,7 +238,7 @@ class _DeckListTile extends ConsumerWidget {
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'rename', child: _MenuText('重命名')),
                   PopupMenuItem(value: 'export', child: _MenuText('复制 YDK')),
-                  PopupMenuItem(value: 'publish', child: _MenuText('发布到卡组市场')),
+                  PopupMenuItem(value: 'upload', child: _MenuText('上传到云端')),
                   PopupMenuItem(
                     value: 'delete',
                     child: _MenuText('删除', danger: true),
@@ -214,98 +263,152 @@ class _DeckListTile extends ConsumerWidget {
       case 'export':
         final ydk = ServiceSingleton.instance.dataService.exportToYdk(deck);
         await Clipboard.setData(ClipboardData(text: ydk));
-        if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('YDK 已复制到剪贴板')));
-        }
-      case 'publish':
-        await _publish(context, ref);
-      case 'delete':
-        final confirmed = await showDialog<bool>(
-          useSafeArea: false,
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: DeckCenterTheme.panel,
-            title: const Text(
-              '删除卡组',
-              style: TextStyle(color: DeckCenterTheme.text),
-            ),
-            content: Text(
-              '确定删除「${deck.deckName}」吗？',
-              style: const TextStyle(color: DeckCenterTheme.body),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('取消'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: DeckCenterTheme.danger,
-                ),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('删除'),
-              ),
-            ],
-          ),
+        if (!context.mounted) return;
+        MyDecksPage._toast(context, 'YDK 已复制到剪贴板');
+      case 'upload':
+        final result = await decks.uploadToCloud(deck);
+        if (!context.mounted) return;
+        MyDecksPage._toast(
+          context,
+          result.error == null ? '已上传到云端' : '上传失败：${result.error}',
         );
-        if (confirmed == true) await decks.deleteDeck(deck.deckName);
-    }
-  }
-
-  /// 发布到 MDPro3 卡组市场（二期）：需 MyCard 登录态。
-  Future<void> _publish(BuildContext context, WidgetRef ref) async {
-    final account = ref.read(myCardAccountProvider);
-    if (account == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('请先在首页登录 MyCard 账号再发布')));
-      return;
-    }
-    try {
-      final api = DeckApiClient();
-      final deckId = await api.generateDeckId();
-      final coverCode = deck.mainDeck.isNotEmpty
-          ? deck.mainDeck.first.code
-          : deck.extraDeck.isNotEmpty
-          ? deck.extraDeck.first.code
-          : null;
-      await api.uploadDeck(
-        deck: MdPro3DeckInfo(
-          deckId: deckId,
-          name: deck.deckName,
-          contributor: account.username,
-          userId: account.id,
-          mainDeck: deck.mainDeck,
-          extraDeck: deck.extraDeck,
-          sideDeck: deck.sideDeck,
-          coverCode: coverCode,
-        ),
-        userId: account.id,
-        contributor: account.username,
-        token: account.token,
-      );
-      if (context.mounted) {
-        ScaffoldMessenger.of(
+      case 'delete':
+        final confirmed = await MyDecksPage._confirm(
           context,
-        ).showSnackBar(const SnackBar(content: Text('已发布到卡组市场')));
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('发布失败：$e')));
-      }
+          title: '删除卡组',
+          content: '确定删除「${deck.deckName}」吗？',
+          action: '删除',
+        );
+        if (confirmed) await decks.deleteDeck(deck.deckName);
     }
   }
 }
 
-enum _Group { all, user, builtin }
+/// 云卡组卡片（MDPro3 服务端）：编辑上传回云端、公开/私密切换、复制到本地、删除。
+class _CloudDeckListTile extends ConsumerWidget {
+  const _CloudDeckListTile({required this.deck});
+  final MdPro3DeckInfo deck;
+
+  DeckInfo get _asCloud => DeckInfo(
+    deckName: deck.name,
+    mainDeck: deck.mainDeck,
+    extraDeck: deck.extraDeck,
+    sideDeck: deck.sideDeck,
+    cloudDeckId: deck.deckId,
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final codes = [
+      ...deck.mainDeck,
+      ...deck.extraDeck,
+      ...deck.sideDeck,
+    ].map((c) => c.code).where((c) => c > 0).toSet().take(3).toList();
+    return DeckTile(
+      key: const ValueKey('cloud-deck-row'),
+      name: deck.name,
+      codes: codes,
+      onTap: () => MyDecksPage._openEditor(context, ref, _asCloud),
+      badge: Text(
+        deck.isPublic ? '云' : '云 · 私密',
+        style: DeckCenterTheme.textStyle(
+          11,
+          weight: FontWeight.w600,
+          color: DeckCenterTheme.green,
+        ),
+      ),
+      subtitle: Text(
+        '主 ${deck.mainCount}  ·  额外 ${deck.extraCount}  ·  副 ${deck.sideCount}',
+      ),
+      action: Material(
+        color: Colors.transparent,
+        child: PopupMenuButton<String>(
+          key: ValueKey('cloud-deck-menu-${deck.deckId}'),
+          tooltip: '更多操作',
+          icon: const Icon(Icons.more_horiz_rounded),
+          color: DeckCenterTheme.panelAlt,
+          constraints: const BoxConstraints(minWidth: 148),
+          onSelected: (action) => _onAction(context, ref, action),
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'edit', child: _MenuText('编辑')),
+            PopupMenuItem(
+              value: 'visibility',
+              child: _MenuText(deck.isPublic ? '设为私密' : '设为公开'),
+            ),
+            const PopupMenuItem(value: 'copy', child: _MenuText('复制到本地')),
+            const PopupMenuItem(
+              value: 'delete',
+              child: _MenuText('删除云端卡组', danger: true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onAction(
+    BuildContext context,
+    WidgetRef ref,
+    String action,
+  ) async {
+    final controller = ref.read(myDecksControllerProvider.notifier);
+    switch (action) {
+      case 'edit':
+        await MyDecksPage._openEditor(context, ref, _asCloud);
+      case 'visibility':
+        final next = !deck.isPublic;
+        final result = await controller.setCloudDeckPublic(deck, next);
+        if (!context.mounted) return;
+        MyDecksPage._toast(
+          context,
+          result.ok
+              ? (next ? '已设为公开' : '已设为私密')
+              : '操作失败：${result.error}',
+        );
+      case 'copy':
+        final name = await MyDecksPage._askText(
+          context,
+          '复制到本地',
+          '卡组名',
+          initialValue: deck.name,
+        );
+        if (name == null || name.trim().isEmpty || !context.mounted) return;
+        final ok = await controller.copyCloudToLocal(deck, rename: name.trim());
+        if (!context.mounted) return;
+        MyDecksPage._toast(context, ok ? '已复制到本地' : '复制失败');
+      case 'delete':
+        final confirmed = await MyDecksPage._confirm(
+          context,
+          title: '删除云端卡组',
+          content: '确定删除云端卡组「${deck.name}」吗？删除后不可恢复。',
+          action: '删除',
+        );
+        if (!confirmed || !context.mounted) return;
+        final result = await controller.deleteCloudDeck(deck);
+        if (!context.mounted) return;
+        MyDecksPage._toast(
+          context,
+          result.ok ? '已删除云端卡组' : '删除失败：${result.error}',
+        );
+    }
+  }
+}
+
+enum _Group { all, local, cloud, builtin }
 
 class MyDecksContent extends StatefulWidget {
-  const MyDecksContent({super.key, required this.decks, this.onImport});
+  const MyDecksContent({
+    super.key,
+    required this.decks,
+    this.cloudDecks = const [],
+    this.cloudError,
+    this.loggedIn = false,
+    this.onImport,
+  });
   final List<DeckInfo> decks;
+  final List<MdPro3DeckInfo> cloudDecks;
+  final String? cloudError;
+  final bool loggedIn;
   final VoidCallback? onImport;
 
   @override
@@ -325,22 +428,39 @@ class _MyDecksContentState extends State<MyDecksContent> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final matching = widget.decks.where(
-      (d) => d.deckName.toLowerCase().contains(query),
-    );
-    final mine = matching.where((d) => !d.isBuiltin).toList();
-    final samples = matching.where((d) => d.isBuiltin).toList();
-    final visible = [
-      if (_group != _Group.builtin) ...mine,
-      if (_group != _Group.user) ...samples,
+    bool matches(String name) => name.toLowerCase().contains(query);
+    final localAll = widget.decks.where((d) => !d.isBuiltin).toList();
+    final builtinAll = widget.decks.where((d) => d.isBuiltin).toList();
+    final local = localAll.where((d) => matches(d.deckName)).toList();
+    final builtin = builtinAll.where((d) => matches(d.deckName)).toList();
+    final cloud = widget.cloudDecks.where((d) => matches(d.name)).toList();
+    final visible = <_Entry>[
+      if (_group != _Group.cloud && _group != _Group.builtin)
+        for (final d in local) _Entry.local(d),
+      if (_group != _Group.local && _group != _Group.builtin)
+        for (final d in cloud) _Entry.cloud(d),
+      if (_group != _Group.local && _group != _Group.cloud)
+        for (final d in builtin) _Entry.local(d),
     ];
-    final empty = widget.decks.isEmpty;
+    final total = widget.decks.length + widget.cloudDecks.length;
+    final empty = total == 0;
     Widget filter(_Group group, String label, int count) => DeckFilter(
       key: Key('deck-filter-${group.name}'),
       label: '$label  $count',
       selected: _group == group,
       onPressed: () => setState(() => _group = group),
     );
+    final emptyHint = empty
+        ? '暂无卡组'
+        : _group == _Group.cloud && widget.cloudDecks.isEmpty && query.isEmpty
+        ? (widget.cloudError != null
+              ? '云卡组加载失败：${widget.cloudError}'
+              : widget.loggedIn
+              ? '暂无云卡组'
+              : '登录 MyCard 账号后同步云卡组')
+        : query.isEmpty
+        ? '该分类暂无卡组'
+        : '未找到匹配的卡组';
     return LayoutBuilder(
       builder: (context, bounds) {
         final layout = DeckLayout(bounds);
@@ -362,7 +482,7 @@ class _MyDecksContentState extends State<MyDecksContent> {
                       style: DeckCenterTheme.textStyle(14),
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        hintText: '搜索本地卡组',
+                        hintText: '搜索我的卡组',
                         prefixIcon: const Icon(Icons.search, size: 21),
                         suffixIcon: _search.text.isEmpty
                             ? null
@@ -395,9 +515,10 @@ class _MyDecksContentState extends State<MyDecksContent> {
                           ),
                     filters: Row(
                       children: [
-                        filter(_Group.all, '全部', mine.length + samples.length),
-                        filter(_Group.user, '自建', mine.length),
-                        filter(_Group.builtin, '内置', samples.length),
+                        filter(_Group.all, '全部', total),
+                        filter(_Group.local, '本地卡组', localAll.length),
+                        filter(_Group.cloud, '云卡组', widget.cloudDecks.length),
+                        filter(_Group.builtin, '内置', builtinAll.length),
                       ],
                     ),
                   ),
@@ -418,11 +539,7 @@ class _MyDecksContentState extends State<MyDecksContent> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        empty
-                            ? '暂无卡组'
-                            : query.isEmpty
-                            ? '该分类暂无卡组'
-                            : '未找到匹配的卡组',
+                        emptyHint,
                         style: DeckCenterTheme.textStyle(
                           16,
                           color: DeckCenterTheme.body,
@@ -457,7 +574,14 @@ class _MyDecksContentState extends State<MyDecksContent> {
                 sliver: SliverGrid.builder(
                   gridDelegate: layout.grid(context),
                   itemCount: visible.length,
-                  itemBuilder: (_, i) => _DeckListTile(deck: visible[i]),
+                  itemBuilder: (_, i) {
+                    final entry = visible[i];
+                    final cloud = entry.cloud;
+                    if (cloud != null) {
+                      return _CloudDeckListTile(deck: cloud);
+                    }
+                    return _DeckListTile(deck: entry.local!);
+                  },
                 ),
               ),
           ],
@@ -465,6 +589,13 @@ class _MyDecksContentState extends State<MyDecksContent> {
       },
     );
   }
+}
+
+class _Entry {
+  const _Entry.local(DeckInfo deck) : local = deck, cloud = null;
+  const _Entry.cloud(MdPro3DeckInfo deck) : local = null, cloud = deck;
+  final DeckInfo? local;
+  final MdPro3DeckInfo? cloud;
 }
 
 class _MenuText extends StatelessWidget {

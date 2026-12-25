@@ -44,7 +44,7 @@ final class SquareControllerProvider
   }
 }
 
-String _$squareControllerHash() => r'ee5d23f748cd7ec6083a0cf5976e09588d334a33';
+String _$squareControllerHash() => r'ffd4439c945b366913c7b24de74d5ce11d01aea2';
 
 /// 卡组市场控制器：MDPro3 卡组广场（分页/搜索/排序）。
 

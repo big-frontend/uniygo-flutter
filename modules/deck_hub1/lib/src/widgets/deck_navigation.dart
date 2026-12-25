@@ -2,6 +2,37 @@ import 'package:flutter/material.dart';
 
 import '../deck_theme.dart';
 
+/// 卡组中心的页签，侧栏与顶栏共用同一份顺序、标题和键值。
+class DeckHubTab {
+  const DeckHubTab({
+    required this.key,
+    required this.title,
+    required this.icon,
+  });
+
+  final Key key;
+  final String title;
+  final IconData icon;
+}
+
+const deckHubTabs = <DeckHubTab>[
+  DeckHubTab(
+    key: Key('my-decks-tab'),
+    title: '我的卡组',
+    icon: Icons.layers_outlined,
+  ),
+  DeckHubTab(
+    key: Key('deck-market-tab'),
+    title: '卡组市场',
+    icon: Icons.explore_outlined,
+  ),
+  DeckHubTab(
+    key: Key('deck-history-tab'),
+    title: '历代卡组',
+    icon: Icons.history_edu_outlined,
+  ),
+];
+
 /// 把卡组中心的导航带到子路由，独立打开的编辑器仍由原入口负责返回。
 class DeckNavigation extends InheritedWidget {
   const DeckNavigation({
@@ -66,12 +97,12 @@ class DeckRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget item(int i, String label, IconData icon) {
+    Widget item(int i, DeckHubTab tab) {
       final active = index == i;
       final color = active ? DeckCenterTheme.cyan : DeckCenterTheme.muted;
-      final symbol = Icon(icon, size: 22, color: color);
+      final symbol = Icon(tab.icon, size: 22, color: color);
       final text = Text(
-        label,
+        tab.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: DeckCenterTheme.textStyle(
@@ -87,7 +118,7 @@ class DeckRail extends StatelessWidget {
           color: active ? DeckCenterTheme.panelActive : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
-            key: Key(i == 0 ? 'my-decks-tab' : 'deck-market-tab'),
+            key: tab.key,
             borderRadius: BorderRadius.circular(10),
             onTap: () => onSelect(i),
             child: Padding(
@@ -153,9 +184,10 @@ class DeckRail extends StatelessWidget {
             ),
           ),
           const Divider(height: 34, color: DeckCenterTheme.border),
-          item(0, '我的卡组', Icons.layers_outlined),
-          const SizedBox(height: 8),
-          item(1, '卡组市场', Icons.explore_outlined),
+          for (var i = 0; i < deckHubTabs.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            item(i, deckHubTabs[i]),
+          ],
           const Spacer(),
           if (onBack != null) ...[
             const Divider(height: 24, color: DeckCenterTheme.border),

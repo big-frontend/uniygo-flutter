@@ -3,6 +3,8 @@ import 'package:applog/console.dart' as console;
 import 'package:service_loader/service_loader.dart';
 import 'src/deck_service.dart';
 
+export 'src/deck_service.dart' show parseYdk;
+
 @Service(MycardDeckService)
 class MycardDeckService extends DeckService {}
 

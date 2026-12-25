@@ -30,6 +30,7 @@
 
 - 我的卡组支持搜索、按来源筛选、新建、编辑、复制内置卡组、YDK 导入导出和发布。发布需要 MyCard 登录。
 - 卡组市场使用 MDPro3 协议，支持搜索、排序、分页、点赞和保存到本地。用 `--dart-define=DECK_SQUARE_URL=...` 覆盖服务地址。
+- 历代卡组只读展示 `resource_deck_mycard` 的 `assets/历年冠军卡组/` 与 `assets/历年408环境卡组/` 归档，支持按目录筛选、搜索、查看详情、复制 YDK 和保存到本地。
 - 编辑器支持卡池筛选、分区、同卡上限、分区容量和禁限表校验。路由参数和回传值见 `DeckEditorPage` 与 `buildDeckEditorSaveResult`。
 
 ## 组卡操作

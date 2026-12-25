@@ -24,23 +24,30 @@ class DeckDetailDialog extends ConsumerStatefulWidget {
     required this.deckId,
     this.initialDeck,
     this.api,
-  }) : _isLocal = false;
+  }) : _isLocal = false,
+       readOnlyLabel = null;
 
   /// 本地卡组直接展示卡表，不请求市场接口。
-  DeckDetailDialog.local({super.key, required DeckInfo deck})
-    : deckId = '',
-      initialDeck = MdPro3DeckInfo(
-        deckId: '',
-        name: deck.deckName,
-        mainDeck: deck.mainDeck,
-        extraDeck: deck.extraDeck,
-        sideDeck: deck.sideDeck,
-      ),
-      api = null,
-      _isLocal = true;
+  DeckDetailDialog.local({
+    super.key,
+    required DeckInfo deck,
+    this.readOnlyLabel,
+  }) : deckId = '',
+       initialDeck = MdPro3DeckInfo(
+         deckId: '',
+         name: deck.deckName,
+         mainDeck: deck.mainDeck,
+         extraDeck: deck.extraDeck,
+         sideDeck: deck.sideDeck,
+       ),
+       api = null,
+       _isLocal = true;
 
   final String deckId;
   final bool _isLocal;
+
+  /// 本地只读卡组的来源说明，默认「内置卡组 · 只读」。
+  final String? readOnlyLabel;
 
   /// 已有详情时可直接展示（也让纯 UI widget test 不依赖网络）。
   final MdPro3DeckInfo? initialDeck;
@@ -150,6 +157,9 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailDialog> {
                   children: [
                     _DetailHeader(
                       deck: deck,
+                      label: widget._isLocal
+                          ? widget.readOnlyLabel ?? '内置卡组 · 只读'
+                          : '贡献者  ${deck.contributor}',
                       liked: _liked,
                       copying: _copying,
                       onBack: () => Navigator.of(context).maybePop(),
@@ -474,6 +484,7 @@ class DeckDetailZones extends StatelessWidget {
 class _DetailHeader extends StatelessWidget {
   const _DetailHeader({
     required this.deck,
+    required this.label,
     required this.liked,
     required this.copying,
     required this.onBack,
@@ -483,6 +494,7 @@ class _DetailHeader extends StatelessWidget {
   });
 
   final MdPro3DeckInfo deck;
+  final String label;
   final bool liked;
   final bool copying;
   final VoidCallback onBack;
@@ -512,7 +524,7 @@ class _DetailHeader extends StatelessWidget {
                   style: DeckCenterTheme.textStyle(18, weight: FontWeight.w700),
                 ),
                 Text(
-                  onLike == null ? '内置卡组 · 只读' : '贡献者  ${deck.contributor}',
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: DeckCenterTheme.textStyle(

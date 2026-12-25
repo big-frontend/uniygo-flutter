@@ -44,7 +44,7 @@ final class EditorControllerProvider
   }
 }
 
-String _$editorControllerHash() => r'a4831b178205642ccb4aa8133b6a8a8d96462b4f';
+String _$editorControllerHash() => r'310fa4b211612d3a40212aa65764d72d18bfd3fa';
 
 /// 组卡编辑器控制器。
 

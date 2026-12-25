@@ -50,20 +50,25 @@ on:
         default: false
         type: boolean
       build_desktop:
-        description: '构建桌面端（平台见 desktop_target，默认全部）→ GitHub Releases / Windows、macOS 上传百度网盘'
+        description: '构建桌面端（平台在下方 desktop_windows / desktop_macos / desktop_linux 多选，默认全选）→ GitHub Releases / Windows、macOS 上传百度网盘'
         required: true
         default: false
         type: boolean
-      desktop_target:
-        description: '桌面端编译目标（all=全部，不选或留空默认 all）'
+      desktop_windows:
+        description: '桌面端：Windows x64'
         required: false
-        default: all
-        type: choice
-        options:
-          - all
-          - windows
-          - macos
-          - linux
+        default: true
+        type: boolean
+      desktop_macos:
+        description: '桌面端：macOS'
+        required: false
+        default: true
+        type: boolean
+      desktop_linux:
+        description: '桌面端：Linux x64'
+        required: false
+        default: true
+        type: boolean
       build_web:
         description: '构建 Web 并部署到 Firebase Hosting（海外，仅 overseas/both 渠道）'
         required: true
@@ -357,7 +362,7 @@ jobs:
             --release-notes "$RELEASE_NOTES" --non-interactive
 
   # ============================================================
-  # 桌面端：按 desktop_target 选择构建目标（all/留空 = 全部）
+  # 桌面端：desktop_windows / desktop_macos / desktop_linux 多选构建目标
   # ============================================================
   desktop-matrix:
     name: Resolve Desktop Targets
@@ -369,29 +374,29 @@ jobs:
       - name: Resolve matrix
         id: resolve
         env:
-          DESKTOP_TARGET: ${{ inputs.desktop_target }}
+          DESKTOP_WINDOWS: ${{ inputs.desktop_windows }}
+          DESKTOP_MACOS: ${{ inputs.desktop_macos }}
+          DESKTOP_LINUX: ${{ inputs.desktop_linux }}
         run: |
           set -euo pipefail
-          target="${DESKTOP_TARGET:-all}"
-          case "$target" in
-            all|"")
-              include='[{"os":"windows-latest","target":"windows"},{"os":"ubuntu-latest","target":"linux"},{"os":"macos-latest","target":"macos"}]'
-              ;;
-            windows)
-              include='[{"os":"windows-latest","target":"windows"}]'
-              ;;
-            linux)
-              include='[{"os":"ubuntu-latest","target":"linux"}]'
-              ;;
-            macos)
-              include='[{"os":"macos-latest","target":"macos"}]'
-              ;;
-            *)
-              echo "::error::未知的 desktop_target: ${target}（可选 all / windows / macos / linux）"
-              exit 1
-              ;;
-          esac
+          entries=()
+          # 未传值（如 API 触发）时按默认 true 处理，与 workflow_dispatch 默认值一致。
+          if [ "${DESKTOP_WINDOWS:-true}" = "true" ]; then
+            entries+=('{"os":"windows-latest","target":"windows"}')
+          fi
+          if [ "${DESKTOP_MACOS:-true}" = "true" ]; then
+            entries+=('{"os":"macos-latest","target":"macos"}')
+          fi
+          if [ "${DESKTOP_LINUX:-true}" = "true" ]; then
+            entries+=('{"os":"ubuntu-latest","target":"linux"}')
+          fi
+          if [ ${#entries[@]} -eq 0 ]; then
+            echo "::error::未选择任何桌面端平台，请至少勾选 Windows / macOS / Linux 之一"
+            exit 1
+          fi
+          include="[$(IFS=,; echo "${entries[*]}")]"
           echo "include=${include}" >> "$GITHUB_OUTPUT"
+          echo "桌面端构建矩阵: ${include}"
 
   # ============================================================
   # 桌面端：Windows / Linux / macOS → GitHub Releases（海外任意平台）
@@ -479,7 +484,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      # 仅 Windows / macOS Beta 包上传百度网盘（bypy 可写范围：网盘「我的应用数据/bypy」）。
+      # 仅 Windows / macOS Beta 压缩包上传百度网盘（bypy 可写范围：网盘「我的应用数据/bypy」）。
+      # Windows 只传 .zip，macOS 只传 .tar.gz（.dmg 不传）。
       - name: Upload Windows beta to Baidu Netdisk
         if: matrix.target == 'windows'
         env:
@@ -502,6 +508,7 @@ jobs:
             [System.Text.UTF8Encoding]::new($false)
           )
 
+          Get-ChildItem artifacts -File | Where-Object { $_.Extension -ne ".zip" } | Remove-Item -Force
           python .github/scripts/upload_to_baidu.py artifacts "$env:REMOTE_DIR"
 
       - name: Upload macOS beta to Baidu Netdisk
@@ -521,6 +528,7 @@ jobs:
           printf '%s' "$BYPY_TOKEN_JSON" > "$HOME/.bypy/bypy.json"
           chmod 600 "$HOME/.bypy/bypy.json"
 
+          find artifacts -maxdepth 1 -type f ! -name "*.tar.gz" -delete
           python3 .github/scripts/upload_to_baidu.py artifacts "$REMOTE_DIR"
 
       # 暂时停用 artifact 上传：GitHub Actions 存储配额不足。

@@ -10,6 +10,8 @@ publish_to: 'none'
 dependencies:
   applog:
     path: ../applog
+  account_mycard:
+    path: ../account_mycard
   flutter:
     sdk: flutter
   service_loader:

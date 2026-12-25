@@ -30,6 +30,10 @@ void main() {
             color: Colors.blue,
             child: Text('market-body'),
           ),
+          historicalPage: const ColoredBox(
+            color: Colors.green,
+            child: Text('history-body'),
+          ),
           onNewDeck: () => created = true,
         ),
       ),
@@ -40,6 +44,7 @@ void main() {
     expect(find.text('卡组中心'), findsOneWidget);
     expect(find.text('我的卡组'), findsOneWidget);
     expect(find.text('卡组市场'), findsOneWidget);
+    expect(find.text('历代卡组'), findsOneWidget);
     expect(find.byTooltip('新建卡组'), findsOneWidget);
     expect(find.text('新建卡组'), findsOneWidget);
     expect(
@@ -73,6 +78,35 @@ void main() {
     expect(find.text('my-body').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('可切换到历代卡组，新建按钮只在我的卡组出现', (tester) async {
+    await setLandscape(tester);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DeckHubPage(
+          myDecksPage: Center(child: Text('my-body')),
+          marketPage: Center(child: Text('market-body')),
+          historicalPage: Center(child: Text('history-body')),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('deck-history-tab')));
+    await tester.pump();
+    expect(find.text('history-body').hitTestable(), findsOneWidget);
+    expect(find.text('my-body').hitTestable(), findsNothing);
+    expect(find.byKey(const ValueKey('new-deck-button')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('deck-market-tab')));
+    await tester.pump();
+    expect(find.text('market-body').hitTestable(), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('my-decks-tab')));
+    await tester.pump();
+    expect(find.text('my-body').hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('new-deck-button')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('横屏网格支持按来源筛选及搜索', (tester) async {
     await setLandscape(tester);
     final decks = <DeckInfo>[
@@ -97,7 +131,8 @@ void main() {
       ),
     );
 
-    expect(find.text('自建  3'), findsOneWidget);
+    expect(find.text('本地卡组  3'), findsOneWidget);
+    expect(find.text('云卡组  0'), findsOneWidget);
     expect(find.text('内置  3'), findsOneWidget);
     final user = find.byKey(const ValueKey('user-deck-row'));
     final samples = find.byKey(const ValueKey('builtin-deck-card'));
@@ -121,6 +156,76 @@ void main() {
     await tester.pump();
     expect(samples, findsOneWidget);
     expect(find.text('Sample B'), findsOneWidget);
+  });
+
+  testWidgets('我的卡组区分本地、云卡组与内置卡组', (tester) async {
+    await setLandscape(tester);
+    final decks = <DeckInfo>[
+      DeckInfo(deckName: '本地英雄'),
+      DeckInfo(deckName: '内置新手', isBuiltin: true),
+    ];
+    const cloud = <MdPro3DeckInfo>[
+      MdPro3DeckInfo(
+        deckId: 'c1',
+        name: '云端白森',
+        mainDeck: [DeckCard(code: 1, count: 3)],
+      ),
+      MdPro3DeckInfo(deckId: 'c2', name: '云端俱舍', isPublic: false),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 844,
+              height: 345,
+              child: DeckDesignCanvas(
+                child: MyDecksContent(
+                  decks: decks,
+                  cloudDecks: cloud,
+                  loggedIn: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('全部  4'), findsOneWidget);
+    expect(find.text('本地卡组  1'), findsOneWidget);
+    expect(find.text('云卡组  2'), findsOneWidget);
+    expect(find.text('内置  1'), findsOneWidget);
+    final cloudRows = find.byKey(const ValueKey('cloud-deck-row'));
+    expect(cloudRows, findsNWidgets(2));
+    expect(find.byKey(const ValueKey('user-deck-row')), findsOneWidget);
+    expect(find.byKey(const ValueKey('builtin-deck-card')), findsOneWidget);
+    expect(find.text('云'), findsOneWidget);
+    expect(find.text('云 · 私密'), findsOneWidget);
+
+    await tester.tap(find.text('云卡组  2'));
+    await tester.pump();
+    expect(cloudRows, findsNWidgets(2));
+    expect(find.byKey(const ValueKey('user-deck-row')), findsNothing);
+    expect(find.byKey(const ValueKey('builtin-deck-card')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('cloud-deck-menu-c1')));
+    await tester.pumpAndSettle();
+    expect(find.text('编辑'), findsOneWidget);
+    expect(find.text('设为私密'), findsOneWidget);
+    expect(find.text('复制到本地'), findsOneWidget);
+    expect(find.text('删除云端卡组'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('local-deck-search')),
+      '俱舍',
+    );
+    await tester.pump();
+    expect(cloudRows, findsOneWidget);
+    expect(find.text('云端俱舍'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('无卡组时展示空态和导入入口', (tester) async {

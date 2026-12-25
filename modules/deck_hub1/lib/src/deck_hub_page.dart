@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'deck_square/deck_square_page.dart';
 import 'deck_theme.dart';
+import 'historical/historical_decks_page.dart';
 import 'widgets/deck_navigation.dart';
 import 'my_decks/my_decks_controller.dart';
 import 'my_decks/my_decks_page.dart';
@@ -12,11 +13,13 @@ class DeckHubPage extends StatelessWidget {
     super.key,
     this.myDecksPage,
     this.marketPage,
+    this.historicalPage,
     this.onNewDeck,
   });
 
   final Widget? myDecksPage;
   final Widget? marketPage;
+  final Widget? historicalPage;
   final VoidCallback? onNewDeck;
 
   @override
@@ -37,14 +40,14 @@ class _DeckHubView extends ConsumerStatefulWidget {
 
 class _DeckHubViewState extends ConsumerState<_DeckHubView> {
   int _tab = 0;
-  bool _openedMarket = false;
+  final _opened = <int>{0};
 
   void _selectTab(int index) {
     if (_tab == index) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _tab = index;
-      _openedMarket = true;
+      _opened.add(index);
     });
     if (index == 0 && widget.pages.myDecksPage == null) {
       ref.read(myDecksControllerProvider.notifier).refresh();
@@ -81,8 +84,15 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
                       index: _tab,
                       children: [
                         widget.pages.myDecksPage ?? const MyDecksPage(),
-                        if (_openedMarket)
-                          widget.pages.marketPage ?? const DeckSquarePage(),
+                        if (_opened.contains(1))
+                          widget.pages.marketPage ?? const DeckSquarePage()
+                        else
+                          const SizedBox.shrink(),
+                        if (_opened.contains(2))
+                          widget.pages.historicalPage ??
+                              const HistoricalDecksPage()
+                        else
+                          const SizedBox.shrink(),
                       ],
                     ),
                   ),
@@ -97,9 +107,9 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
 
   Widget _navigation(BuildContext context, DeckLayout layout) {
     final compact =
-        (layout.narrow ||
+        layout.narrow ||
         layout.bounds.maxWidth <
-            340 + MediaQuery.textScalerOf(context).scale(260));
+            380 + MediaQuery.textScalerOf(context).scale(280);
     final create = Tooltip(
       message: '新建卡组',
       child: FilledButton(
@@ -137,7 +147,7 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
           children: [
             Expanded(
               child: Text(
-                _tab == 0 ? '我的卡组' : '卡组市场',
+                deckHubTabs[_tab].title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: DeckCenterTheme.textStyle(24, weight: FontWeight.w800),
@@ -181,7 +191,8 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
         ),
       ],
     );
-    Widget tab(int i, String title, IconData icon) {
+    Widget tab(int i) {
+      final spec = deckHubTabs[i];
       final selected = i == _tab;
       final color = selected ? DeckCenterTheme.cyan : DeckCenterTheme.muted;
       return Semantics(
@@ -198,7 +209,7 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
             borderRadius: BorderRadius.circular(10),
           ),
           child: InkWell(
-            key: ValueKey(i == 0 ? 'my-decks-tab' : 'deck-market-tab'),
+            key: spec.key,
             borderRadius: BorderRadius.circular(10),
             onTap: () => _selectTab(i),
             child: Padding(
@@ -211,12 +222,12 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (!compact) ...[
-                    Icon(icon, color: color, size: 20),
+                    Icon(spec.icon, color: color, size: 20),
                     const SizedBox(width: 9),
                   ],
                   Flexible(
                     child: Text(
-                      title,
+                      spec.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: DeckCenterTheme.textStyle(
@@ -234,8 +245,7 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
       );
     }
 
-    final mine = tab(0, '我的卡组', Icons.layers_outlined);
-    final market = tab(1, '卡组市场', Icons.explore_outlined);
+    final tabs = [for (var i = 0; i < deckHubTabs.length; i++) tab(i)];
     return Material(
       key: const ValueKey('deck-hub-header'),
       color: DeckCenterTheme.panel,
@@ -247,9 +257,10 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
         child: Row(
           children: [
             if (compact) back else ...[brand, const Spacer()],
-            if (compact) Expanded(child: mine) else mine,
-            const SizedBox(width: 4),
-            if (compact) Expanded(child: market) else market,
+            for (var i = 0; i < tabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              if (compact) Expanded(child: tabs[i]) else tabs[i],
+            ],
             if (!compact) const Spacer(),
             const SizedBox(width: 6),
             if (_tab == 0) create else SizedBox(width: compact ? 42 : 118),

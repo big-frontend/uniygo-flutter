@@ -211,13 +211,13 @@ class DeckApiClient {
       if (data is List) {
         return data
             .whereType<Map<String, dynamic>>()
-            .map((e) => MdPro3DeckInfo.fromJson(_normalizeSummary(e)))
+            .map(_fromSyncRecord)
             .toList();
       }
       if (data is Map<String, dynamic> && data.containsKey('decks')) {
         return (data['decks'] as List)
             .whereType<Map<String, dynamic>>()
-            .map((e) => MdPro3DeckInfo.fromJson(_normalizeSummary(e)))
+            .map(_fromSyncRecord)
             .toList();
       }
       return [];
@@ -427,7 +427,7 @@ class DeckApiClient {
     'contributor': r['contributor'] ?? r['deckContributor'] ?? '',
     'userId': r['userId'] ?? 0,
     'likeCount': r['likeCount'] ?? r['deckLike'] ?? r['likes'] ?? 0,
-    'isPublic': r['isPublic'] ?? true,
+    'isPublic': r['isPublic'] is bool ? r['isPublic'] as bool : true,
     'rank': r['rank'] ?? r['deckRank'] ?? 0,
     'coverCode': _coverOf(r),
     'coverCodes': _coversOf(r),
@@ -481,6 +481,13 @@ class DeckApiClient {
     return null;
   }
 
+  /// 同步列表记录 → 卡组信息：带 `deckYdk` 时解析出完整卡表，
+  /// 否则按摘要字段构造（卡表为空，需要时再取详情）。
+  static MdPro3DeckInfo _fromSyncRecord(Map<String, dynamic> r) =>
+      r['deckYdk'] is String
+      ? _detailFromYdkRecord(r)
+      : MdPro3DeckInfo.fromJson(_normalizeSummary(r));
+
   /// 从 YGOMobile 详情记录构造 [MdPro3DeckInfo]，卡表解析自 deckYdk。
   static MdPro3DeckInfo _detailFromYdkRecord(Map<String, dynamic> r) {
     final (main, extra, side) = _parseYdk(r['deckYdk'] as String);
@@ -494,6 +501,7 @@ class DeckApiClient {
       extraDeck: extra,
       sideDeck: side,
       likeCount: n['likeCount'] as int,
+      isPublic: n['isPublic'] as bool,
       rank: n['rank'] as int,
       createdAt: n['createdAt'] as String?,
       updatedAt: n['updatedAt'] as String?,

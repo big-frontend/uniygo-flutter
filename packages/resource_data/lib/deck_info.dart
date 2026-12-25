@@ -34,26 +34,38 @@ class DeckInfo {
   /// 是否为内置卡组
   bool isBuiltin;
 
+  /// 云卡组 ID（来源于 MDPro3 服务端）；本地卡组为 null。
+  String? cloudDeckId;
+
   DeckInfo({
     required this.deckName,
     this.mainDeck = const [],
     this.extraDeck = const [],
     this.sideDeck = const [],
     this.isBuiltin = false,
+    this.cloudDeckId,
   });
+
+  /// 是否为云卡组（来源于服务端）。
+  bool get isCloud => cloudDeckId != null && cloudDeckId!.isNotEmpty;
 
   int get mainCount => mainDeck.fold(0, (s, c) => s + c.count);
   int get extraCount => extraDeck.fold(0, (s, c) => s + c.count);
   int get sideCount => sideDeck.fold(0, (s, c) => s + c.count);
   int get totalCount => mainCount + extraCount + sideCount;
 
-  DeckInfo copyWith({String? deckName, bool? isBuiltin}) {
+  DeckInfo copyWith({
+    String? deckName,
+    bool? isBuiltin,
+    String? cloudDeckId,
+  }) {
     return DeckInfo(
       deckName: deckName ?? this.deckName,
       mainDeck: mainDeck,
       extraDeck: extraDeck,
       sideDeck: sideDeck,
       isBuiltin: isBuiltin ?? this.isBuiltin,
+      cloudDeckId: cloudDeckId ?? this.cloudDeckId,
     );
   }
 
@@ -66,6 +78,7 @@ class DeckInfo {
     'extraCount': extraCount,
     'sideCount': sideCount,
     'isBuiltin': isBuiltin,
+    if (cloudDeckId != null) 'cloudDeckId': cloudDeckId,
   };
 
   factory DeckInfo.fromJson(Map<String, dynamic> json) {
@@ -75,6 +88,7 @@ class DeckInfo {
       extraDeck: _parseDeckCards(json['extraDeck'] ?? json['extra']),
       sideDeck: _parseDeckCards(json['sideDeck'] ?? json['side']),
       isBuiltin: (json['isBuiltin'] ?? false) as bool,
+      cloudDeckId: json['cloudDeckId'] as String?,
     );
   }
 
@@ -219,6 +233,32 @@ class MdPro3DeckInfo {
       coverCode: json['coverCode'] as int?,
     );
   }
+
+  /// 转换为本地/等待房通用的卡组模型；[cloudDeckId] 非空时标记为云卡组。
+  DeckInfo toDeckInfo({String? deckName, String? cloudDeckId}) => DeckInfo(
+    deckName: deckName ?? name,
+    mainDeck: mainDeck,
+    extraDeck: extraDeck,
+    sideDeck: sideDeck,
+    cloudDeckId: cloudDeckId,
+  );
+
+  MdPro3DeckInfo copyWith({String? name, bool? isPublic}) => MdPro3DeckInfo(
+    deckId: deckId,
+    name: name ?? this.name,
+    contributor: contributor,
+    userId: userId,
+    mainDeck: mainDeck,
+    extraDeck: extraDeck,
+    sideDeck: sideDeck,
+    likeCount: likeCount,
+    isPublic: isPublic ?? this.isPublic,
+    rank: rank,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    description: description,
+    coverCode: coverCode,
+  );
 
   @override
   String toString() => 'DeckInfo($deckId, $name)';

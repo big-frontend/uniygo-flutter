@@ -29,4 +29,6 @@ dev_dependencies:
 flutter:
   assets:
     - assets/decks/
+    - assets/历年408环境卡组/
+    - assets/历年冠军卡组/
 #    - vendor/ygopro-card-list/pack/

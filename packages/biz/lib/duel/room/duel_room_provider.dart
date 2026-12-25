@@ -5,8 +5,10 @@ import 'dart:math';
 import 'package:biz/service_providers.dart';
 import 'package:biz/card_image_loader.dart';
 import 'package:biz/ygo_data_service.dart';
+import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart';
+import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import 'package:biz/util/ygo_data_util.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
@@ -181,16 +183,21 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
 
   Future<void> loadDecks() async {
     try {
-      final decks = await _dataService.loadDeckList();
+      final all = await _dataService.loadDeckList();
+      if (_disposed) return;
+      final decks = await _composeWaitingRoomDecks(all);
       if (_disposed) return;
       console.log(
         'Loaded ${decks.length} decks: ${decks.map((d) => d.deckName).join(', ')}',
       );
+      // 所选卡组可能已被删除/改名（例如云端卡组在其它端移除），回退到第一项。
+      final previous = state.selectedDeckName;
+      final keepPrevious = decks.any((d) => d.deckName == previous);
       state = state.copyWith(
         availableDecks: decks,
-        selectedDeckName:
-            state.selectedDeckName ??
-            (decks.isEmpty ? null : decks.first.deckName),
+        selectedDeckName: keepPrevious
+            ? previous
+            : (decks.isEmpty ? null : decks.first.deckName),
       );
       // 等候室拿到当前所选卡组后即预热卡图；决斗中首次出现的卡直接命中缓存。
       DeckInfo? selected;
@@ -210,6 +217,62 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
     } catch (e) {
       if (_disposed) return;
       state = state.copyWith(errorMessage: '卡组列表加载失败: $e');
+    }
+  }
+
+  /// 等待房可选卡组 = 本地自建卡组 + 当前账号的云卡组。
+  ///
+  /// 玩家已有本地或云卡组时，等待房只能从这两类里选（不再提供内置卡组）；
+  /// 两者都为空（如游客且尚未创建卡组）才回退到完整列表（含内置卡组）。
+  Future<List<DeckInfo>> _composeWaitingRoomDecks(
+    List<DeckInfo> all,
+  ) async {
+    final decks = <DeckInfo>[
+      ...all.where((d) => !d.isBuiltin),
+    ];
+    final cloud = await _fetchCloudDecks();
+    if (cloud.isNotEmpty) {
+      final names = decks.map((d) => d.deckName).toSet();
+      for (final deck in cloud) {
+        // 与本地卡组重名时追加「（云端）」后缀，保证下拉选项 value 唯一。
+        var name = deck.deckName;
+        if (names.contains(name)) {
+          name = '${deck.deckName}（云端）';
+          var index = 2;
+          while (names.contains(name)) {
+            name = '${deck.deckName}（云端$index）';
+            index++;
+          }
+        }
+        names.add(name);
+        decks.add(deck.copyWith(deckName: name));
+      }
+    }
+    return decks.isEmpty ? all : decks;
+  }
+
+  /// 拉取当前登录账号的云卡组；未登录或请求失败时返回空列表。
+  Future<List<DeckInfo>> _fetchCloudDecks() async {
+    try {
+      await ref.read(myCardAccountProvider.notifier).ensureLoaded();
+      final account = ref.read(myCardAccountProvider);
+      if (account == null || account.token.isEmpty) return const [];
+      final api = DeckApiClient();
+      try {
+        final remote = await api.fetchUserDecks(
+          userId: account.id,
+          token: account.token,
+        );
+        return [
+          for (final deck in remote)
+            deck.toDeckInfo(cloudDeckId: deck.deckId),
+        ];
+      } finally {
+        api.dispose();
+      }
+    } catch (e) {
+      console.log('Cloud decks load failed: $e');
+      return const [];
     }
   }
 
@@ -234,10 +297,34 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
       invalidationDeckResult: null,
     );
     DeckInfo? deckInfo;
-    try {
-      deckInfo = await _dataService.loadDeck(deckName);
-    } catch (e) {
-      return (deck: null, error: '卡组加载失败: $e');
+    final listed = state.availableDecks
+        .where((d) => d.deckName == deckName)
+        .firstOrNull;
+    if (listed != null && listed.isCloud) {
+      deckInfo = listed;
+      if (deckInfo.mainDeck.isEmpty) {
+        // 同步列表可能只有摘要：按 cloudDeckId 拉取完整卡表。
+        try {
+          final api = DeckApiClient();
+          try {
+            final detail = await api.fetchDeckDetail(deckInfo.cloudDeckId!);
+            deckInfo = detail.toDeckInfo(
+              deckName: deckName,
+              cloudDeckId: detail.deckId,
+            );
+          } finally {
+            api.dispose();
+          }
+        } catch (e) {
+          return (deck: null, error: '云卡组加载失败: $e');
+        }
+      }
+    } else {
+      try {
+        deckInfo = await _dataService.loadDeck(deckName);
+      } catch (e) {
+        return (deck: null, error: '卡组加载失败: $e');
+      }
     }
     if (_disposed) return (deck: null, error: null);
     console.log('loadDeck: $deckName -> $deckInfo');

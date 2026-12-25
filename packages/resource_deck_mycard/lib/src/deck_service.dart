@@ -24,7 +24,9 @@ class DeckService implements IDeckService {
         builtinDecks.add(deck);
       }
     }
-    console.log('MycardDeckService: loaded ${builtinDecks.length} built-in decks');
+    console.log(
+      'MycardDeckService: loaded ${builtinDecks.length} built-in decks',
+    );
 
     final userDecks = <DeckInfo>[];
     try {
@@ -71,7 +73,9 @@ class DeckService implements IDeckService {
     } catch (_) {}
 
     // 2. 内置 assets — deckKey 可能是显示名，也可能是文件名 key
-    final key = _builtinDecks.containsKey(deckKey) ? deckKey : _findKeyByDisplayName(deckKey);
+    final key = _builtinDecks.containsKey(deckKey)
+        ? deckKey
+        : _findKeyByDisplayName(deckKey);
     if (key != null) {
       return _loadBuiltinDeck(key, _builtinDecks[key]!);
     }
@@ -196,49 +200,53 @@ class DeckService implements IDeckService {
   // YDK 解析
   // ---------------------------------------------------------------------------
 
-  DeckInfo _parseYdk(String content, String deckName) {
-    final lines = content.split('\n').map((l) => l.trim()).toList();
+  DeckInfo _parseYdk(String content, String deckName) =>
+      parseYdk(content, deckName);
+}
 
-    final mainMap = <int, int>{};
-    final extraMap = <int, int>{};
-    final sideMap = <int, int>{};
+/// 解析 YDK 文本为卡组信息，不读写本地存储。
+DeckInfo parseYdk(String content, String deckName) {
+  final lines = content.split('\n').map((l) => l.trim()).toList();
 
-    var currentSection = 0; // 0: main, 1: extra, 2: side
+  final mainMap = <int, int>{};
+  final extraMap = <int, int>{};
+  final sideMap = <int, int>{};
 
-    for (final line in lines) {
-      if (line.startsWith('#') || line.startsWith('!')) {
-        if (line.toLowerCase().contains('extra')) {
-          currentSection = 1;
-        } else if (line.toLowerCase().contains('side')) {
-          currentSection = 2;
-        }
-        continue;
+  var currentSection = 0; // 0: main, 1: extra, 2: side
+
+  for (final line in lines) {
+    if (line.startsWith('#') || line.startsWith('!')) {
+      if (line.toLowerCase().contains('extra')) {
+        currentSection = 1;
+      } else if (line.toLowerCase().contains('side')) {
+        currentSection = 2;
       }
-
-      final id = int.tryParse(line);
-      if (id != null && id > 0) {
-        switch (currentSection) {
-          case 0:
-            mainMap[id] = (mainMap[id] ?? 0) + 1;
-          case 1:
-            extraMap[id] = (extraMap[id] ?? 0) + 1;
-          case 2:
-            sideMap[id] = (sideMap[id] ?? 0) + 1;
-        }
-      }
+      continue;
     }
 
-    return DeckInfo(
-      deckName: deckName,
-      mainDeck: mainMap.entries
-          .map((e) => DeckCard(code: e.key, count: e.value))
-          .toList(),
-      extraDeck: extraMap.entries
-          .map((e) => DeckCard(code: e.key, count: e.value))
-          .toList(),
-      sideDeck: sideMap.entries
-          .map((e) => DeckCard(code: e.key, count: e.value))
-          .toList(),
-    );
+    final id = int.tryParse(line);
+    if (id != null && id > 0) {
+      switch (currentSection) {
+        case 0:
+          mainMap[id] = (mainMap[id] ?? 0) + 1;
+        case 1:
+          extraMap[id] = (extraMap[id] ?? 0) + 1;
+        case 2:
+          sideMap[id] = (sideMap[id] ?? 0) + 1;
+      }
+    }
   }
+
+  return DeckInfo(
+    deckName: deckName,
+    mainDeck: mainMap.entries
+        .map((e) => DeckCard(code: e.key, count: e.value))
+        .toList(),
+    extraDeck: extraMap.entries
+        .map((e) => DeckCard(code: e.key, count: e.value))
+        .toList(),
+    sideDeck: sideMap.entries
+        .map((e) => DeckCard(code: e.key, count: e.value))
+        .toList(),
+  );
 }

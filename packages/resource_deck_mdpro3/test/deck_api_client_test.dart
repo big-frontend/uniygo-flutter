@@ -229,6 +229,43 @@ void main() {
       expect(decks[0].contributor, '周顺拐');
     });
 
+    test('fetchUserDecks 保留 deckYdk 卡表并兼容摘要记录', () async {
+      final decks = await _clientWith({
+        'code': 0,
+        'message': '',
+        'data': {
+          'decks': [
+            {
+              'deckId': 'd1',
+              'deckName': '云卡组',
+              'deckContributor': '测试',
+              'userId': 7,
+              'isPublic': false,
+              'deckYdk': '#main\n123\n123\n#extra\n456\n!side\n789\n',
+            },
+            {
+              'deckId': 'd2',
+              'deckName': '摘要卡组',
+              'deckContributor': '测试',
+              'userId': 7,
+            },
+          ],
+        },
+      }).fetchUserDecks(userId: 7, token: 'x');
+      expect(decks, hasLength(2));
+      expect(decks[0].mainCount, 2);
+      expect(decks[0].mainDeck.single.code, 123);
+      expect(decks[0].extraDeck.single.code, 456);
+      expect(decks[0].sideDeck.single.code, 789);
+      expect(decks[0].isPublic, isFalse);
+      expect(decks[1].mainDeck, isEmpty);
+      final cloud = decks[0].toDeckInfo(cloudDeckId: decks[0].deckId);
+      expect(cloud.isCloud, isTrue);
+      expect(cloud.mainCount, 2);
+      // 复制到本地时不应带云卡组标记。
+      expect(decks[0].toDeckInfo(deckName: '本地副本').isCloud, isFalse);
+    });
+
     test('likeDeck 业务码非 0 时抛出服务端消息', () async {
       final api = _clientWith({
         'code': 10,

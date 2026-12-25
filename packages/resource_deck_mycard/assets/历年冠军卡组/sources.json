@@ -1,0 +1,282 @@
+[
+  {
+    "file": "2003_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "94228f57d1d371f068d809bb26661bb5ae3422809e01babdd4d0cc021c9fc6e3",
+    "year": 2003,
+    "title": "World Championship 2003 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2003-deck-1316",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2004_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "ce8d4f8bab94e26912572a406902f8bd6be74ce5be1ee06752bc6fb4b3b394e5",
+    "year": 2004,
+    "title": "World Championship 2004 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2004-deck-1324",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2005_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 3,
+      "side": 0
+    },
+    "sha256": "0eb186b07cb23bc389dcd5b85349ae9d45d02ba8357d2ebbdd7e06397e0b2092",
+    "year": 2005,
+    "title": "World Championship 2005 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2005-deck-1329",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2006_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "b518ad84933e06eeee1c5988bc0dfe7ddd04d81ed963a1ccee7fa202fc689cb9",
+    "year": 2006,
+    "title": "World Championship 2006 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2006-deck-1336",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2007_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "0e1af37fa94e9a14acd0bd5a908a370c2ac73e5d69da39b7fd9bad824bafda2d",
+    "year": 2007,
+    "title": "World Championship 2007 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2007-deck-1341",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2008_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 7,
+      "side": 15
+    },
+    "sha256": "bd2986fa2760afe4e413cc53a6a03b52315cdb6c21e6b959b06a163f91b1c08e",
+    "year": 2008,
+    "title": "World Championship 2008 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2008-deck-1346",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2009_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "1f6c4495bfaa6d45cf7eb9bc4a45b42e18ae747808946edbd2a04049c7e1a47d",
+    "year": 2009,
+    "title": "World Championship 2009 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2009-deck-1351",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2010_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "4eaf10b9ad1fc73ddb6157e47e66778d057e5b39814c080623b55f30bdc076f5",
+    "year": 2010,
+    "title": "World Championship 2010 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2010-deck-1355",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2011_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "bdb2ae34c50fda1569e420f0475d90617c3f8a75182dfa5682aefce9aa2314e6",
+    "year": 2011,
+    "title": "World Championship 2011 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2011-deck-1360",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2012_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "f6295ef4a89575ade30be388f29e92c31e892aad920b9a9388af6ebe2f943a08",
+    "year": 2012,
+    "title": "World Championship 2012 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2012-deck-1364",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2013_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "158e5ebb9e574c432122e1171da4442fc5d9c2d87e0be67ac01f100bca905fcc",
+    "year": 2013,
+    "title": "World Championship 2013 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2013-deck-1367",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2014_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "6653ea893ec7e3ab7aa24e8d30b1a65e824e73ea310dbf284fecd8f5138ab486",
+    "year": 2014,
+    "title": "World Championship 2014 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2014-deck-1373",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2015_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "181a349650c6cce6265ac6b0e9a42e504250a59652e98e2cd7d60aedd6fd2b38",
+    "year": 2015,
+    "title": "World Championship 2015 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2015-deck-1378",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2016_WCS.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "01e676a3d7a8707cb51e8c2d933c00a3cc1dc5ae610233c69f0582d0ebb7b2b9",
+    "year": 2016,
+    "title": "World Championship 2016 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2016-deck-3370",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2017_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "a81b02659c8c9a96d6925d3940472f8ff8ef0d3a174e1eb1f972daf9ce0d1478",
+    "year": 2017,
+    "title": "World Championship 2017 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2017-deck-9978",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2018_WCS.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "3dbeb1e60ac0829c12a8189b402a3a6410ab5b7c8403726ef773b61b20f58b8f",
+    "year": 2018,
+    "title": "World Championship 2018",
+    "source": "https://ygoprodeck.com/deck/world-championship-2018-deck-23678",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2019_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "56f9b37c5734a159a968774fbec3213c786cb6ef761a7347e7e5e17e9ae18106",
+    "year": 2019,
+    "title": "Salamangreat — Kouki Kosaka",
+    "source": "https://ygoprodeck.com/deck/salamangreat-world-championship-2019-1st-place-55144",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段"
+  },
+  {
+    "file": "2023_WCS.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "be20cfc46ba07a3a5aaa43ad994dcd370ed59210debd731791af32697b91f76a",
+    "year": 2023,
+    "title": "Bystial Dragon Link",
+    "source": "https://ygoprodeck.com/deck/world-championship-2023-deck-341562",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2024_WCS.ydk",
+    "counts": {
+      "main": 50,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "61712acfe4a25ce0ffce87a7a260fc3d0ee0441496c49b352ae7f1e0fa8dd093",
+    "year": 2024,
+    "title": "Fiendsmith Yubel",
+    "source": "https://ygoprodeck.com/deck/world-championship-2024-deck-527500",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2025_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "1c183d33233b8feb6984491db028f045a74f7fb33e5ba658abf631163778e52f",
+    "year": 2025,
+    "title": "K9 Vanquish Soul",
+    "source": "https://ygoprodeck.com/deck/world-championship-2025-deck-636971",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  }
+]

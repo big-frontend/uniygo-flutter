@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/service_singleton.dart';
 import 'package:biz/theme/duel_theme.dart';
 import 'package:biz/widgets/card_image.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:resource_data/card_info.dart';
 import 'package:resource_data/deck_info.dart';
+import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import 'card_filter_dialog.dart';
 import 'card_search_filter.dart';
@@ -223,6 +225,7 @@ class DeckEditorPage extends ConsumerStatefulWidget {
 
   /// 路由会话参数（通用 Map）：
   /// - `initialDeckName`：进入时载入的卡组名；
+  /// - `cloudDeckId`：云卡组会话（从 MDPro3 拉取、保存时上传回云端）；
   /// - `noCheckDeck` + `lfTableHash`：等待室校验会话；
   /// - `lockDeckSelection`：锁定卡组切换；
   /// - `lockDeckName`：锁定卡组重命名。
@@ -240,6 +243,12 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
   Map<String, Object?>? _args;
   Map<String, Object?>? _lastSaveResult;
   bool _lockDeckName = false;
+
+  /// 云卡组详情加载失败：禁止保存，避免用空卡组覆盖云端数据。
+  bool _cloudLoadFailed = false;
+
+  /// 云卡组原始名称（等待房可能为同名卡组追加展示后缀，上传时保留原名）。
+  String? _cloudOriginalName;
   CardInfo? _focusedCard;
   int _pane = 0;
   bool _expandDeck = false;
@@ -269,7 +278,38 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
     if (!mounted) return;
     final controller = ref.read(editorControllerProvider.notifier);
     final initialName = _args?['initialDeckName'];
-    if (initialName is String && initialName.isNotEmpty) {
+    final cloudDeckId = _args?['cloudDeckId'];
+    if (cloudDeckId is String && cloudDeckId.isNotEmpty) {
+      MdPro3DeckInfo? remote;
+      try {
+        final api = DeckApiClient();
+        try {
+          remote = await api.fetchDeckDetail(cloudDeckId);
+        } finally {
+          api.dispose();
+        }
+      } catch (_) {
+        remote = null;
+      }
+      if (!mounted) return;
+      if (remote != null) {
+        _cloudOriginalName = remote.name;
+        controller.loadDeck(
+          remote.toDeckInfo(
+            deckName: initialName is String && initialName.isNotEmpty
+                ? initialName
+                : remote.name,
+            cloudDeckId: cloudDeckId,
+          ),
+        );
+      } else {
+        _cloudLoadFailed = true;
+        controller.newDeck();
+        if (!_lockDeckName && initialName is String && initialName.isNotEmpty) {
+          controller.rename(initialName);
+        }
+      }
+    } else if (initialName is String && initialName.isNotEmpty) {
       DeckInfo? deck;
       try {
         deck = await ServiceSingleton.instance.dataService.loadDeck(
@@ -1179,7 +1219,18 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
   }
 
   Future<void> _save(BuildContext context, EditorController controller) async {
-    final ok = await controller.save();
+    final cloudDeckId = _args?['cloudDeckId'];
+    final isCloud = cloudDeckId is String && cloudDeckId.isNotEmpty;
+    String? failure;
+    bool ok;
+    if (isCloud) {
+      failure = _cloudLoadFailed
+          ? '云卡组加载失败，无法保存'
+          : await _saveToCloud(controller, cloudDeckId);
+      ok = failure == null;
+    } else {
+      ok = await controller.save();
+    }
     if (!context.mounted) return;
     List<String>? validationErrors;
     if (ok) {
@@ -1195,7 +1246,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
     );
     final errors = validationErrors;
     final message = !ok
-        ? '保存失败'
+        ? (failure == null ? '保存失败' : '保存失败：$failure')
         : errors == null
         ? '卡组已保存'
         : errors.isEmpty
@@ -1211,6 +1262,52 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
             : null,
       ),
     );
+  }
+
+  /// 把当前编辑内容上传回云端卡组；成功返回 null，失败返回原因。
+  Future<String?> _saveToCloud(
+    EditorController controller,
+    String cloudDeckId,
+  ) async {
+    try {
+      await ref.read(myCardAccountProvider.notifier).ensureLoaded();
+      final account = ref.read(myCardAccountProvider);
+      if (account == null || account.token.isEmpty) {
+        return '请先登录 MyCard 账号';
+      }
+      final deck = ref.read(editorControllerProvider).deck.toDeckInfo();
+      final coverCode = deck.mainDeck.isNotEmpty
+          ? deck.mainDeck.first.code
+          : deck.extraDeck.isNotEmpty
+          ? deck.extraDeck.first.code
+          : null;
+      final api = DeckApiClient();
+      try {
+        await api.uploadDeck(
+          deck: MdPro3DeckInfo(
+            deckId: cloudDeckId,
+            name: _lockDeckName
+                ? (_cloudOriginalName ?? deck.deckName)
+                : deck.deckName,
+            contributor: account.username,
+            userId: account.id,
+            mainDeck: deck.mainDeck,
+            extraDeck: deck.extraDeck,
+            sideDeck: deck.sideDeck,
+            coverCode: coverCode,
+          ),
+          userId: account.id,
+          contributor: account.username,
+          token: account.token,
+        );
+      } finally {
+        api.dispose();
+      }
+      controller.markSaved();
+      return null;
+    } catch (e) {
+      return '$e';
+    }
   }
 }
 

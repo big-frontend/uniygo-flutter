@@ -27,10 +27,15 @@ Future<void> _onEditDeck(BuildContext context, WidgetRef ref) async {
   final controller = ref.read(duelRoomProvider.notifier);
   final roomState = ref.read(duelRoomProvider);
   final opts = roomState.roomOptions;
+  final selected = roomState.availableDecks
+      .where((d) => d.deckName == roomState.selectedDeckName)
+      .firstOrNull;
+  final cloudDeckId = selected?.cloudDeckId;
   final result = await context.push<Map<String, Object?>>(
     Routes.deckEditor,
     extra: <String, Object?>{
       'initialDeckName': roomState.selectedDeckName,
+      'cloudDeckId': ?cloudDeckId,
       if (opts != null) 'noCheckDeck': opts.noCheckDeck,
       if (opts != null) 'lfTableHash': opts.lfTableHash,
       'lockDeckSelection': true,

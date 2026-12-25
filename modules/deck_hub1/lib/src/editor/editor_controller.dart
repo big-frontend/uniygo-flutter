@@ -252,6 +252,11 @@ class EditorController extends _$EditorController {
     return ok;
   }
 
+  /// 云端保存成功后清除脏标记（内容已与云端一致，不落本地）。
+  void markSaved() {
+    state = state.copyWith(dirty: false);
+  }
+
   /// 当前选中的禁限卡表（未选中或未加载时返回 null）。
   LfTable? resolveBanlist() {
     final hash = state.selectedBanlistHash;
