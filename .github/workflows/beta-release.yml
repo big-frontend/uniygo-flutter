@@ -50,10 +50,20 @@ on:
         default: false
         type: boolean
       build_desktop:
-        description: '构建桌面端（Windows/Linux/macOS）→ GitHub Releases'
+        description: '构建桌面端（平台见 desktop_target，默认全部）→ GitHub Releases / Windows、macOS 上传百度网盘'
         required: true
         default: false
         type: boolean
+      desktop_target:
+        description: '桌面端编译目标（all=全部，不选或留空默认 all）'
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - windows
+          - macos
+          - linux
       build_web:
         description: '构建 Web 并部署到 Firebase Hosting（海外，仅 overseas/both 渠道）'
         required: true
@@ -347,21 +357,53 @@ jobs:
             --release-notes "$RELEASE_NOTES" --non-interactive
 
   # ============================================================
+  # 桌面端：按 desktop_target 选择构建目标（all/留空 = 全部）
+  # ============================================================
+  desktop-matrix:
+    name: Resolve Desktop Targets
+    if: inputs.build_desktop && (inputs.channel == 'overseas' || inputs.channel == 'both')
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.resolve.outputs.include }}
+    steps:
+      - name: Resolve matrix
+        id: resolve
+        env:
+          DESKTOP_TARGET: ${{ inputs.desktop_target }}
+        run: |
+          set -euo pipefail
+          target="${DESKTOP_TARGET:-all}"
+          case "$target" in
+            all|"")
+              include='[{"os":"windows-latest","target":"windows"},{"os":"ubuntu-latest","target":"linux"},{"os":"macos-latest","target":"macos"}]'
+              ;;
+            windows)
+              include='[{"os":"windows-latest","target":"windows"}]'
+              ;;
+            linux)
+              include='[{"os":"ubuntu-latest","target":"linux"}]'
+              ;;
+            macos)
+              include='[{"os":"macos-latest","target":"macos"}]'
+              ;;
+            *)
+              echo "::error::未知的 desktop_target: ${target}（可选 all / windows / macos / linux）"
+              exit 1
+              ;;
+          esac
+          echo "include=${include}" >> "$GITHUB_OUTPUT"
+
+  # ============================================================
   # 桌面端：Windows / Linux / macOS → GitHub Releases（海外任意平台）
   # ============================================================
   desktop:
     name: Desktop (${{ matrix.target }})
-    if: inputs.build_desktop && (inputs.channel == 'overseas' || inputs.channel == 'both')
+    needs: desktop-matrix
+    if: needs.desktop-matrix.outputs.include != ''
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            target: windows
-          - os: ubuntu-latest
-            target: linux
-          - os: macos-latest
-            target: macos
+        include: ${{ fromJSON(needs.desktop-matrix.outputs.include) }}
     runs-on: ${{ matrix.os }}
     env:
       # CMake 4.x 已移除 <3.5 兼容；Firebase C++ SDK 旧版 cmake_minimum_required 需此豁免
@@ -460,8 +502,7 @@ jobs:
             [System.Text.UTF8Encoding]::new($false)
           )
 
-          python -m bypy upload artifacts "$env:REMOTE_DIR"
-          python -m bypy list "$env:REMOTE_DIR"
+          python .github/scripts/upload_to_baidu.py artifacts "$env:REMOTE_DIR"
 
       - name: Upload macOS beta to Baidu Netdisk
         if: matrix.target == 'macos'
@@ -480,8 +521,7 @@ jobs:
           printf '%s' "$BYPY_TOKEN_JSON" > "$HOME/.bypy/bypy.json"
           chmod 600 "$HOME/.bypy/bypy.json"
 
-          python3 -m bypy upload artifacts "$REMOTE_DIR"
-          python3 -m bypy list "$REMOTE_DIR"
+          python3 .github/scripts/upload_to_baidu.py artifacts "$REMOTE_DIR"
 
       # 暂时停用 artifact 上传：GitHub Actions 存储配额不足。
       # 恢复时同步取消 github-release 中对应 download-artifact 的注释。

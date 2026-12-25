@@ -25,6 +25,7 @@ part 'mycard_account_provider.g.dart';
 
 /// 宿主持久化当前登录态的 SharedPreferences 键。
 const _kAccountKey = 'mycard_account';
+const _entryKey = 'login_entry_completed';
 
 /// 认证 API 客户端 Provider（无状态，可测试替换）。
 @Riverpod(keepAlive: true)
@@ -43,6 +44,16 @@ MyCardAuthService myCardAuthService(Ref ref) {
 class MyCardAccountNotifier extends _$MyCardAccountNotifier {
   Future<void>? _loadFuture;
   bool _mutated = false;
+  bool _entryCompleted = false;
+
+  /// 仅决定启动页分流，游客仍需登录才能使用账号功能。
+  bool get skipLoginOnLaunch => _entryCompleted || isLoggedIn;
+
+  Future<void> rememberEntry() async {
+    _entryCompleted = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_entryKey, true);
+  }
 
   @override
   MyCardAccount? build() {
@@ -56,6 +67,7 @@ class MyCardAccountNotifier extends _$MyCardAccountNotifier {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     if (!ref.mounted) return;
+    _entryCompleted = _entryCompleted || prefs.getBool(_entryKey) == true;
     final raw = prefs.getString(_kAccountKey);
     if (_mutated || raw == null || raw.isEmpty) return;
     try {
@@ -67,6 +79,8 @@ class MyCardAccountNotifier extends _$MyCardAccountNotifier {
     } on TypeError {
       // 字段类型异常同样按未登录处理。
     }
+    // 兼容升级前已登录的用户。
+    if (state != null && !_entryCompleted) await rememberEntry();
   }
 
   // ── 网页流程常量（无 API，宿主用 WebView/浏览器打开） ─────────────
@@ -99,6 +113,7 @@ class MyCardAccountNotifier extends _$MyCardAccountNotifier {
     state = account;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kAccountKey, jsonEncode(account.toJson()));
+    await rememberEntry();
     return account;
   }
 

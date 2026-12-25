@@ -109,8 +109,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
   }
 
-  void _enterAsGuest() {
+  Future<void> _enterAsGuest() async {
     _tap();
+    await ref.read(myCardAccountProvider.notifier).rememberEntry();
+    if (!mounted) return;
     DuelSounds.homeEnter();
     context.go(Routes.home);
   }

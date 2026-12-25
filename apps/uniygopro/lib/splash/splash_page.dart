@@ -61,10 +61,10 @@ class _SplashPageState extends ConsumerState<SplashPage>
       await Future<void>.delayed(after);
     }
     if (!mounted) return;
-    await ref.read(myCardAccountProvider.notifier).ensureLoaded();
+    final account = ref.read(myCardAccountProvider.notifier);
+    await account.ensureLoaded();
     if (!mounted) return;
-    final loggedIn = ref.read(myCardAccountProvider) != null;
-    context.go(loggedIn ? Routes.home : Routes.login);
+    context.go(account.skipLoginOnLaunch ? Routes.home : Routes.login);
   }
 
   @override
