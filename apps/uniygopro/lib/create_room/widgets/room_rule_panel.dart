@@ -1,9 +1,11 @@
 /// 房间规则面板（好友对战 / 人机对决 / 自由房间共用）。
 ///
-/// 面板只负责渲染通用条目：下拉行由 [RuleRowSpec] 描述，勾选项由
-/// [RuleCheckSpec] 描述。具体展示哪些条目由调用方决定，便于各页签扩展。
+/// 面板只负责渲染通用条目：选项行由 [RuleRowSpec] 描述（普通行在面板内展开
+/// 列表，数值行走滚轮拨盘弹窗），勾选项由 [RuleCheckSpec] 描述。具体展示
+/// 哪些条目由调用方决定，便于各页签扩展。
 library;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:ygo_settings/theme/duel_controls.dart';
@@ -77,7 +79,8 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
     _RuleRow? openRow;
     if (!collapsed) {
       for (final row in optionRows) {
-        if (row.spec.key == _openKey &&
+        if (!row.spec.wheel &&
+            row.spec.key == _openKey &&
             row.spec.onSelected != null &&
             row.spec.options.isNotEmpty) {
           openRow = row;
@@ -166,48 +169,20 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
     );
   }
 
-  Future<void> _editNumber(RuleRowSpec spec) async {
-    final controller = TextEditingController(text: '${spec.value}');
-    final form = GlobalKey<FormState>();
-    final result = await showDialog<int>(
+  Future<void> _pickWheel(RuleRowSpec spec) async {
+    final initial = spec.selected.clamp(0, spec.options.length - 1);
+    final picked = await showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(spec.label),
-        content: Form(
-          key: form,
-          child: TextFormField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              helperText:
-                  '${spec.min}～${spec.max}${spec.key == 'time' ? ' 秒；不支持不限时' : ''}',
-              border: const OutlineInputBorder(),
-            ),
-            validator: (text) {
-              final n = int.tryParse(text ?? '');
-              return n == null || n < spec.min! || n > spec.max!
-                  ? '请输入 ${spec.min}～${spec.max} 的整数'
-                  : null;
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (form.currentState!.validate())
-                Navigator.pop(context, int.parse(controller.text));
-            },
-            child: const Text('确定'),
-          ),
-        ],
+      builder: (context) => _RuleWheelDialog(
+        wheelKey: spec.key,
+        title: spec.label,
+        options: spec.options,
+        initialIndex: initial,
       ),
     );
-    if (result != null) spec.onValueChanged!(result);
+    if (picked != null && picked != initial) {
+      spec.onSelected?.call(picked);
+    }
   }
 
   List<Widget> _textRow(_RuleRow row) {
@@ -231,23 +206,22 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
         width: 100,
         height: 22,
         child: DuelHit(
-          onTap: spec.onValueChanged != null
-              ? () => _editNumber(spec)
-              : selectable
+          onTap: selectable
               ? () {
                   DuelSounds.tabSwitch();
-                  setState(() {
-                    _openKey = _openKey == spec.key ? null : spec.key;
-                  });
+                  if (spec.wheel) {
+                    setState(() => _openKey = null);
+                    _pickWheel(spec);
+                  } else {
+                    setState(() {
+                      _openKey = _openKey == spec.key ? null : spec.key;
+                    });
+                  }
                 }
               : null,
           child: _valueBox(
-            spec.value != null
-                ? '${spec.value}'
-                : spec.options.isEmpty
-                ? '加载中…'
-                : spec.options[safeIndex],
-            arrow: selectable || spec.onValueChanged != null,
+            spec.options.isEmpty ? '加载中…' : spec.options[safeIndex],
+            arrow: selectable,
           ),
         ),
       ),
@@ -339,6 +313,7 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
         children: [
           Positioned(
             left: 6,
+            right: arrow ? 18 : 6,
             top: 5,
             child: Text(
               text,
@@ -403,6 +378,245 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
               style: DuelType.sans(7.5, color: DuelColors.textMuted),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 数值类规则的滚轮拨盘弹窗：在原生屏幕尺寸下渲染，避免在缩小的面板里输入。
+class _RuleWheelDialog extends StatefulWidget {
+  const _RuleWheelDialog({
+    required this.wheelKey,
+    required this.title,
+    required this.options,
+    required this.initialIndex,
+  });
+
+  final String wheelKey;
+  final String title;
+  final List<String> options;
+  final int initialIndex;
+
+  @override
+  State<_RuleWheelDialog> createState() => _RuleWheelDialogState();
+}
+
+class _RuleWheelDialogState extends State<_RuleWheelDialog> {
+  static const double _itemExtent = 40;
+
+  late int _index;
+  late final FixedExtentScrollController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex;
+    _controller = FixedExtentScrollController(initialItem: widget.initialIndex);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(16),
+      child: Container(
+        width: 264,
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0F1D2E), Color(0xFF080F19), Color(0xFF060C14)],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: DuelColors.borderPanel),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.55),
+              blurRadius: 28,
+              offset: const Offset(0, 12),
+            ),
+            BoxShadow(
+              color: DuelColors.accent.withValues(alpha: 0.06),
+              blurRadius: 18,
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: DuelColors.accent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DuelType.sans(
+                      14,
+                      weight: FontWeight.w600,
+                      color: DuelColors.textPrimary,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${_index + 1}/${widget.options.length}',
+                  style: DuelType.sans(11, color: DuelColors.textGhost),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: _itemExtent * 4.5,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // 中间选中槽位
+                  IgnorePointer(
+                    child: Container(
+                      height: _itemExtent,
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            DuelColors.accent.withValues(alpha: 0.05),
+                            DuelColors.accent.withValues(alpha: 0.16),
+                            DuelColors.accent.withValues(alpha: 0.05),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: DuelColors.accent.withValues(alpha: 0.5),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: DuelColors.accent.withValues(alpha: 0.12),
+                            blurRadius: 12,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  // 上下渐隐，避免截断文字生硬
+                  ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (rect) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.white,
+                        Colors.white,
+                        Colors.transparent,
+                      ],
+                      stops: [0, 0.24, 0.76, 1],
+                    ).createShader(rect),
+                    child: CupertinoPicker(
+                      key: ValueKey('rule-wheel-${widget.wheelKey}'),
+                      itemExtent: _itemExtent,
+                      scrollController: _controller,
+                      selectionOverlay: const SizedBox.shrink(),
+                      onSelectedItemChanged: (i) => setState(() => _index = i),
+                      children: [
+                        for (var i = 0; i < widget.options.length; i++)
+                          Center(
+                            child: AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 120),
+                              style: DuelType.sans(
+                                i == _index ? 19 : 15,
+                                weight: i == _index
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                                color: i == _index
+                                    ? DuelColors.accent
+                                    : DuelColors.textMuted,
+                              ),
+                              child: Text(
+                                widget.options[i],
+                                key: ValueKey(
+                                  'rule-wheel-${widget.wheelKey}-$i',
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _wheelButton(
+                    label: '取消',
+                    onTap: () => Navigator.pop(context),
+                    primary: false,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _wheelButton(
+                    label: '确定',
+                    onTap: () => Navigator.pop(context, _index),
+                    primary: true,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _wheelButton({
+    required String label,
+    required VoidCallback onTap,
+    required bool primary,
+  }) {
+    final radius = BorderRadius.circular(10);
+    return DuelHit(
+      onTap: onTap,
+      borderRadius: radius,
+      hoverColor: primary
+          ? Colors.white.withValues(alpha: 0.12)
+          : Colors.white.withValues(alpha: 0.05),
+      child: Container(
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: primary ? DuelColors.accent : const Color(0xFF0A121C),
+          borderRadius: radius,
+          border: Border.all(
+            color: primary ? DuelColors.accent : DuelColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: DuelType.sans(
+            13,
+            weight: primary ? FontWeight.w700 : FontWeight.w500,
+            color: primary ? DuelColors.inkOnAccent : DuelColors.textBody,
+          ),
         ),
       ),
     );

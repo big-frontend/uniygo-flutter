@@ -14,9 +14,7 @@ const List<String> kRuleCardRules = [
   '所有卡片',
 ];
 const List<String> kRuleMasterRules = ['MR 2020', 'MR 2019', '新大师规则'];
-const List<String> kRuleLps = ['4000', '8000', '12000'];
-const List<String> kRuleHands = ['4', '5', '6'];
-const List<String> kRuleDraws = ['1', '2', '3'];
+const List<int> kRuleLpValues = [4000, 8000, 12000, 16000];
 const List<String> kRuleTimes = [
   '60 秒',
   '120 秒',
@@ -57,52 +55,67 @@ RuleRowSpec masterRuleRow(
   onSelected: (i) => onChanged(v.copyWith(master: i)),
 );
 
+/// 数值类条目统一走滚轮拨盘：把可选值映射为等长文案列表。
+///
+/// 当前已保存的值若不在预设列表中，会临时并入列表，避免旧配置无法展示。
+RuleRowSpec _numericRow({
+  required String key,
+  required String label,
+  required List<int> values,
+  required int current,
+  required ValueChanged<int> onChanged,
+  String Function(int value)? labelOf,
+}) {
+  final list = [...values];
+  if (!list.contains(current)) {
+    list.add(current);
+    list.sort();
+  }
+  return RuleRowSpec(
+    key: key,
+    label: label,
+    options: [for (final value in list) labelOf?.call(value) ?? '$value'],
+    selected: list.indexOf(current),
+    wheel: true,
+    onSelected: (i) => onChanged(list[i]),
+  );
+}
+
 RuleRowSpec lpRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
-    RuleRowSpec(
+    _numericRow(
       key: 'lp',
       label: '初始 LP',
-      options: const [],
-      selected: 0,
-      value: v.lp,
-      min: 1,
-      max: 99999,
-      onValueChanged: (n) => onChanged(v.copyWith(lp: n)),
+      values: kRuleLpValues,
+      current: v.lp,
+      onChanged: (n) => onChanged(v.copyWith(lp: n)),
     );
 
 RuleRowSpec handRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
-    RuleRowSpec(
+    _numericRow(
       key: 'hand',
       label: '初始手牌',
-      options: const [],
-      selected: 0,
-      value: v.hand,
-      min: 1,
-      max: 40,
-      onValueChanged: (n) => onChanged(v.copyWith(hand: n)),
+      values: [for (var i = 1; i <= 40; i++) i],
+      current: v.hand,
+      onChanged: (n) => onChanged(v.copyWith(hand: n)),
     );
 
 RuleRowSpec drawRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
-    RuleRowSpec(
+    _numericRow(
       key: 'draw',
       label: '每回合抽卡',
-      options: const [],
-      selected: 0,
-      value: v.draw,
-      min: 0,
-      max: 35,
-      onValueChanged: (n) => onChanged(v.copyWith(draw: n)),
+      values: [for (var i = 0; i <= 35; i++) i],
+      current: v.draw,
+      onChanged: (n) => onChanged(v.copyWith(draw: n)),
     );
 
 RuleRowSpec timeRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
-    RuleRowSpec(
+    _numericRow(
       key: 'time',
       label: '每回合时限（秒）',
-      options: const [],
-      selected: 0,
-      value: v.time,
-      min: 60,
-      max: 999,
-      onValueChanged: (n) => onChanged(v.copyWith(time: n)),
+      values: [for (final t in kRuleTimes) ruleTimeSeconds(t)],
+      current: v.time,
+      onChanged: (n) => onChanged(v.copyWith(time: n)),
+      labelOf: (seconds) => '$seconds 秒',
     );
 
 RuleRowSpec banlistRow(

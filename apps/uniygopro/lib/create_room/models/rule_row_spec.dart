@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 
-/// 规则面板的一行下拉条目。
+/// 规则面板的一行选择条目。
 ///
 /// 面板本身不认识具体业务字段，只按 [label]/[options]/[selected] 渲染；
 /// 调用方按需组合条目（赛制、环境、禁限卡表……），便于外部扩展。
+/// 数值类条目标记 [wheel] 后改为滚轮拨盘选择，避免弹窗输入。
 @immutable
 class RuleRowSpec {
   const RuleRowSpec({
@@ -12,10 +13,7 @@ class RuleRowSpec {
     required this.options,
     required this.selected,
     this.onSelected,
-    this.value,
-    this.min,
-    this.max,
-    this.onValueChanged,
+    this.wheel = false,
   });
 
   final String key;
@@ -23,8 +21,9 @@ class RuleRowSpec {
   final List<String> options;
   final int selected;
   final ValueChanged<int>? onSelected;
-  final int? value, min, max;
-  final ValueChanged<int>? onValueChanged;
+
+  /// 是否用滚轮拨盘选择（数值类条目）；否则点击后在面板内展开选项列表。
+  final bool wheel;
 }
 
 /// 规则面板的一行勾选项。

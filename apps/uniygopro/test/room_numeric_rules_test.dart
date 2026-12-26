@@ -40,33 +40,60 @@ void main() {
     expect(tag.copyWith(mode: 0).lp, 8000);
     expect(RoomRuleConfig.fromJson({'time': 0}).time, 60);
   });
-  testWidgets('数值输入校验零时限并接受自定义秒数', (tester) async {
+  testWidgets('数值规则使用滚轮拨盘选择而非文本输入', (tester) async {
     RoomRuleConfig value = const RoomRuleConfig();
+    late StateSetter rebuild;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Stack(
-            children: [
-              RoomRulePanel(
-                left: 0,
-                top: 0,
-                title: '规则',
-                rows: [timeRow(value, (v) => value = v)],
-              ),
-            ],
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              return Stack(
+                children: [
+                  RoomRulePanel(
+                    left: 0,
+                    top: 0,
+                    title: '规则',
+                    rows: [
+                      timeRow(value, (v) => rebuild(() => value = v)),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
-    await tester.tap(find.text('180'));
+    expect(find.text('180 秒'), findsOneWidget);
+    await tester.tap(find.text('180 秒'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), '0');
+
+    // 弹出滚轮拨盘，不再出现文本输入框。
+    expect(find.byKey(const ValueKey('rule-wheel-time')), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+
+    // 拨到末尾后确定：时限来自预设列表（999 秒），不会接受 0。
+    await tester.drag(
+      find.byKey(const ValueKey('rule-wheel-time')),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
-    expect(find.text('请输入 60～999 的整数'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), '317');
-    await tester.tap(find.text('确定'));
-    await tester.pumpAndSettle();
-    expect(value.time, 317);
+    expect(value.time, 999);
+    expect(find.text('999 秒'), findsOneWidget);
+  });
+
+  test('旧自定义数值会并入滚轮选项，避免回显丢失', () {
+    final row = lpRow(
+      const RoomRuleConfig(lp: 5000),
+      (_) {},
+    );
+    expect(row.wheel, isTrue);
+    expect(row.options, contains('5000'));
+    expect(row.options[row.selected], '5000');
+    expect(row.options, containsAll(['4000', '8000', '12000', '16000']));
   });
 }
