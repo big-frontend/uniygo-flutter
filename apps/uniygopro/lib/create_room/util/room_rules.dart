@@ -18,30 +18,15 @@ int communityLfTableIndex(DuelEnvironment environment, int banlist) {
   return BanlistUtil.mercury233IndexAt(banlist);
 }
 
-/// 统一生成 Koishi / 233 共用的 SRVPro 房间密码或 AI 主机密码。
+/// 统一生成 Koishi / 233 共用的 SRVPro 房间密码。
 String communityRoomPassword(
   DuelEnvironment environment,
   RoomRuleConfig config, {
   required String roomName,
   int? lfTableIndex,
-  bool ai = false,
 }) {
   final lfIndex =
       lfTableIndex ?? communityLfTableIndex(environment, config.banlist);
-  if (ai) {
-    return Room233Password.encodeAiHostPassword(
-      lfTableIndex: lfIndex,
-      mode: config.mode,
-      duelRule: config.duelRuleValue,
-      rule: config.rule,
-      timeLimit: config.timeLimitValue,
-      startLp: config.startLpValue,
-      startHand: config.startHandValue,
-      drawCount: config.drawCountValue,
-      noCheckDeck: config.noCheck,
-      noShuffleDeck: config.noShuffle,
-    );
-  }
   return Room233Password.encodeRoomPassword(
     roomName: roomName,
     lfTableIndex: lfIndex,

@@ -5,8 +5,9 @@
 /// * 房间密码（建房凭证，也是加入凭证）：明文房间串
 ///   「MR5,LP4000,NC#房间名」。服务器按串解析房间规则，同一串即同一间房，
 ///   好友复制粘贴即可加入。
-/// * AI 主机密码：AI 前缀 + token 列表，如「AI,MR5,LP4000」。
-///   AI 必须在首位，且不能带「#房间名」。
+/// * 历史 AI 主机密码（仅保留解码兼容）：AI 前缀 + token 列表，如
+///   「AI,MR5,LP4000」；现在建房统一走普通房间串，进入房间后通过 `/ai`
+///   或 `/ai <卡组>` 召唤 AI。
 ///
 /// token 与「房名代码」同源（见 https://ygo233.com/usage），
 /// 不区分大小写、顺序随意。
@@ -14,9 +15,8 @@
 /// 本 codec 与协议层 RoomOptions 解耦：入参是直接的游戏规则字段
 /// （均按 ygopro 协议取值），输出 token 串；解码返回 [Room233Rules]。
 ///
-/// 本地 AI（duelink_ai）用 [tryParseAiHostPassword] 解析 CTOS_JOIN_GAME
-/// 的密码，从「AI,token」恢复房间规则——与 233 服共用同一套 token 定义，
-/// 避免两处手拼漂移。
+/// 本地 AI（duelink_ai）的房间规则经 connect URI 的查询参数传入，不再从
+/// CTOS_JOIN_GAME 密码解析 AI 参数。
 library;
 
 /// 233 token 解码出的房间规则（均为 ygopro 协议取值）。
@@ -105,44 +105,11 @@ class Room233Password {
     return '$prefix${_clip(name, available)}';
   }
 
-  /// 编码 AI 主机密码「AI,token,...」（不含房间名）。
-  ///
-  /// 参数语义同 [encodeRoomPassword]；超过 20 字符上限时返回空串。
-  static String encodeAiHostPassword({
-    int lfTableIndex = -1,
-    int mode = 1,
-    int duelRule = 5,
-    int rule = 0,
-    int timeLimit = 180,
-    int startLp = 8000,
-    int startHand = 5,
-    int drawCount = 1,
-    bool noCheckDeck = false,
-    bool noShuffleDeck = false,
-    bool autoDeath = false,
-  }) {
-    _validateTimeLimit(timeLimit);
-    final tokens = _buildTokens((
-      mode: mode,
-      duelRule: duelRule,
-      rule: rule,
-      timeLimit: timeLimit,
-      startLp: startLp,
-      startHand: startHand,
-      drawCount: drawCount,
-      noCheckDeck: noCheckDeck,
-      noShuffleDeck: noShuffleDeck,
-      lfTableIndex: lfTableIndex,
-    ));
-    final value = tokens.isEmpty ? _aiPrefix : '$_aiPrefix,${tokens.join(',')}';
-    return value.length <= _maxRoomStringLength ? value : '';
-  }
-
   // ── 解码 ──────────────────────────────────────────────────────────
 
-  /// 解析 AI 主机密码为 [Room233Rules]；非 AI 密码返回 null。
+  /// 解析历史 AI 主机密码为 [Room233Rules]；非 AI 密码返回 null。
   ///
-  /// 仅识别 game-rule token；S（单局）等本地 AI 不关心的 token 会被忽略。
+  /// 仅识别 game-rule token；S（单局）等不关心的 token 会被忽略。
   static Room233Rules? tryParseAiHostPassword(String passwd) {
     final trimmed = passwd.trim();
     if (trimmed != _aiPrefix && !trimmed.startsWith('$_aiPrefix,')) {

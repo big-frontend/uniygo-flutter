@@ -178,10 +178,6 @@ void _enter(
   );
 }
 
-
-/// 人机对决：按规则面板生成 AI 对局参数并直接开局。
-
-
 /// 本地 AI 引擎的连接查询参数（规则经 URI 传给本地引擎）。
 Map<String, String> aiQueryOf(RoomRuleConfig config, {int agent = 0}) => {
   'lp': config.startLpValue.toString(),
@@ -195,6 +191,25 @@ Map<String, String> aiQueryOf(RoomRuleConfig config, {int agent = 0}) => {
   'tl': config.timeLimitValue.toString(),
   'agent': agent.toString(),
 };
+
+/// 233 AI 主机密码超过 15 字符时的普通房间名（短随机串，避免撞房）。
+String _shortAiRoomName() {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  final rnd = math.Random();
+  return List.generate(3, (_) => chars[rnd.nextInt(chars.length)]).join();
+}
+
+/// 社区服 AI 房间密码：普通房间串（空串表示房间密码生成失败）。
+///
+/// 不再使用建房时的 `AI,...` 主机密码（避免不同入口 AI 强度不一致及
+/// 15 字符长度限制）；统一创建普通房间，进入等待室后自动发送 `/ai`
+/// 召唤随机 AI，也可在等待室选择具体 WindBot 卡组替换。
+String buildRemoteAiLaunch({
+  required DuelEnvironment env,
+  required RoomRuleConfig config,
+}) {
+  return communityRoomPassword(env, config, roomName: _shortAiRoomName());
+}
 
 /// 人机对决：按设置页的 AI 偏好开局（本地引擎 / 所选社区服 AI）。
 Future<void> startAiDuel(BuildContext context, RoomRuleConfig config) async {
@@ -214,9 +229,18 @@ Future<void> startAiDuel(BuildContext context, RoomRuleConfig config) async {
   final username = account?.username.isNotEmpty == true
       ? account?.username
       : "Guest";
-  final String password;
+  String password = '';
   try {
-    password = communityRoomPassword(env, config, roomName: '', ai: true);
+    if (useRemote) {
+      password = buildRemoteAiLaunch(env: env, config: config);
+    } else {
+      // 本地 AI 同样不传 AI 主机密码；规则经 aiQueryOf 连接参数传给本地引擎。
+      password = communityRoomPassword(
+        env,
+        config,
+        roomName: _shortAiRoomName(),
+      );
+    }
   } on ArgumentError catch (error) {
     if (context.mounted) showSnackBar(context, '${error.message}');
     return;
@@ -231,7 +255,7 @@ Future<void> startAiDuel(BuildContext context, RoomRuleConfig config) async {
       'uri': base?.replace(queryParameters: aiQueryOf(config, agent: agent)),
       'serverPassword': password,
       'username': username,
-      // 人机房间：等待室底栏据此提供「呼叫 AI」（发 /ai 让 AI 入座）。
+      // 人机房间：等待室据此提供「添加 AI」（选择/查看卡组后发 /ai 让 AI 入座）。
       'aiRoom': true,
       'roomName': 'AI 人机对战',
       'roomId': 'AI 人机对战',

@@ -205,23 +205,8 @@ class AiConnection implements DuelConnection {
         _name = msg.playerInfo?.name ?? _name;
         break;
       case CTOS_JOIN_GAME:
-        final parsed = Room233Password.tryParseAiHostPassword(msg.joinGame?.passwd ?? '');
-        console.log('AiConnection: parsed room tokens: $parsed');
-        if (parsed != null) {
-          // 本地 AI 的规则经 AI,<tokens> 密码下发（与 233 服同源）；
-          // agent/agentServer 等模型装配参数仍沿用 connect() 的 URI 解析值。
-          _roomOptions = _roomOptions.copyWith(
-            rule: parsed.rule,
-            mode: RoomMode.of(parsed.mode),
-            duelRule: DuelRule.of(parsed.duelRule),
-            noCheckDeck: parsed.noCheckDeck,
-            noShuffleDeck: parsed.noShuffleDeck,
-            startLp: parsed.startLp,
-            startHand: parsed.startHand,
-            drawCount: parsed.drawCount,
-            timeLimit: parsed.timeLimit,
-          );
-        }
+        // 房间规则（LP/手牌/抽卡/时限/规则版本/agent 等）统一由 connect()
+        // 的 URI 查询参数传入，不再从 AI 主机密码解析。
         _onJoinGame();
         break;
       case CTOS_UPDATE_DECK:

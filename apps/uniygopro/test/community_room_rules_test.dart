@@ -97,33 +97,30 @@ void main() {
     expect(current.banlist, 1);
   });
 
-  test('远端 AI 使用同一服务器映射，时间换算与房间串一致', () {
+  test('远端 AI 同样走普通房间串，时间换算与房间串一致', () {
     expect(
       communityRoomPassword(
         DuelEnvironment.koishi,
         const RoomRuleConfig(mode: 1, time: 60),
-        roomName: '',
-        ai: true,
+        roomName: 'a',
       ),
-      'AI,M,TM1',
+      'M,TM1#a',
     );
     expect(
       communityRoomPassword(
         DuelEnvironment.mercury233,
         const RoomRuleConfig(mode: 1),
-        roomName: '',
-        ai: true,
+        roomName: 'a',
       ),
-      'AI,M,TM3',
+      'M,TM3#a',
     );
     expect(
       communityRoomPassword(
         DuelEnvironment.mercury233,
         const RoomRuleConfig(mode: 1, time: 60),
-        roomName: '',
-        ai: true,
+        roomName: 'a',
       ),
-      'AI,M,TM1',
+      'M,TM1#a',
     );
   });
 }

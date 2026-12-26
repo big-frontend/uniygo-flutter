@@ -8,45 +8,9 @@ import 'package:duelink/duelink.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('Room233Password.encodeAiHostPassword', () {
-    test('单局 + MR2020 + OCG（默认规则）只保留 MR5', () {
-      expect(Room233Password.encodeAiHostPassword(mode: 0), 'AI,MR5');
-    });
-
-    test('非默认规则编码（与 233 房名代码一致）', () {
-      expect(
-        Room233Password.encodeAiHostPassword(
-          mode: 1,
-          duelRule: 4,
-          rule: 2, // OT 混
-          noCheckDeck: true,
-        ),
-        'AI,M,MR4,OT,NC',
-      );
-      expect(
-        Room233Password.encodeAiHostPassword(
-          mode: 1,
-          duelRule: 4,
-          startLp: 4000,
-        ),
-        'AI,M,MR4,LP4000',
-      );
-    });
-
-    test('默认参数（match）恒带 M + MR5', () {
-      expect(Room233Password.encodeAiHostPassword(), 'AI,M,MR5');
-    });
-  });
-
   group('Room233Password.tryParseAiHostPassword', () {
-    test('编码 → 解析往返', () {
-      final encoded = Room233Password.encodeAiHostPassword(
-        mode: 2, // 双打
-        duelRule: 3,
-        timeLimit: 240,
-        startLp: 4000,
-      );
-      expect(encoded, 'AI,T,MR3,TM4,LP4000');
+    test('历史 AI 主机密码解析', () {
+      const encoded = 'AI,T,MR3,TM4,LP4000';
       final parsed = Room233Password.tryParseAiHostPassword(encoded);
       expect(parsed, isNotNull);
       expect(parsed!.mode, 2);
@@ -162,14 +126,11 @@ void main() {
       expect(Room233Password.encodeRoomPassword(roomName: '房'), 'M,MR5#房');
     });
 
-    test('与 AI 主机密码的区别：房间串带 #房间名，AI 密码带 AI 前缀', () {
+    test('房间串始终带 #房间名', () {
       const roomName = 'room';
       final roomString = Room233Password.encodeRoomPassword(roomName: roomName);
-      final aiPassword = Room233Password.encodeAiHostPassword();
       expect(roomString, contains('#'));
       expect(roomString, startsWith('M,MR5'));
-      expect(aiPassword, startsWith('AI,'));
-      expect(aiPassword, isNot(contains('#')));
     });
 
     test('房间名为空时只保留 token 部分', () {
@@ -187,10 +148,6 @@ void main() {
         ),
         'MR5,LF2#房',
       );
-      expect(
-        Room233Password.encodeAiHostPassword(mode: 0, lfTableIndex: 2),
-        'AI,MR5,LF2',
-      );
     });
 
     test('lfTableIndex == 0 → NF（不使用禁限卡表）', () {
@@ -202,10 +159,6 @@ void main() {
         ),
         'MR5,NF#房',
       );
-      expect(
-        Room233Password.encodeAiHostPassword(mode: 0, lfTableIndex: 0),
-        'AI,MR5,NF',
-      );
     });
 
     test('lfTableIndex == -1（默认）→ 不写禁限 token', () {
@@ -213,7 +166,6 @@ void main() {
         Room233Password.encodeRoomPassword(mode: 0, roomName: '房'),
         'MR5#房',
       );
-      expect(Room233Password.encodeAiHostPassword(mode: 0), 'AI,MR5');
     });
   });
 
@@ -388,47 +340,6 @@ void main() {
           autoDeath: true,
         ),
         'MR5,DIY,DH40#abc',
-      );
-    });
-
-    test('AI 主机密码复用同一时间与规则映射，并受 20 字符上限约束', () {
-      expect(
-        Room233Password.encodeAiHostPassword(
-          mode: 1,
-          timeLimit: 60,
-        ),
-        'AI,M,MR5,TM1',
-      );
-      expect(
-        Room233Password.encodeAiHostPassword(mode: 1, timeLimit: 60),
-        'AI,M,MR5,TM1',
-      );
-      expect(
-        Room233Password.encodeAiHostPassword(
-          mode: 1,
-          timeLimit: 180,
-        ),
-        'AI,M,MR5,TM3',
-      );
-      expect(Room233Password.encodeAiHostPassword(mode: 1), 'AI,M,MR5');
-      expect(
-        Room233Password.encodeAiHostPassword(mode: 1, rule: 3),
-        'AI,M,MR5,DIY',
-      );
-      expect(
-        Room233Password.encodeAiHostPassword(mode: 1, rule: 5),
-        'AI,M,MR5,OT',
-      );
-      expect(Room233Password.encodeAiHostPassword(mode: 2), 'AI,T,MR5,LP8000');
-      expect(
-        Room233Password.encodeAiHostPassword(
-          mode: 1,
-          duelRule: 4,
-          rule: 2,
-          startLp: 4000,
-          noCheckDeck: true,
-        ),
-        isEmpty,
       );
     });
 

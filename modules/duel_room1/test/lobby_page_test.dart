@@ -1,3 +1,4 @@
+import 'package:biz/duel/ai/ai_bots.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/states/duel_chat_state.dart';
@@ -63,9 +64,10 @@ YgoDataService get _fakeDataService => YgoDataService(
 );
 
 class _FakeDuelRoomNotifier extends DuelRoomNotifier {
-  _FakeDuelRoomNotifier(this._state);
+  _FakeDuelRoomNotifier(this._state, {this.kicked});
 
   final DuelRoomState _state;
+  final List<int>? kicked;
 
   @override
   DuelRoomState build() => _state;
@@ -86,6 +88,9 @@ class _FakeDuelRoomNotifier extends DuelRoomNotifier {
 
   @override
   LfTable? getLfTable(int hash) => null;
+
+  @override
+  void kickPlayer(int pos) => kicked?.add(pos);
 }
 
 class _FakeChatNotifier extends DuelChatNotifier {
@@ -98,6 +103,22 @@ class _FakeChatNotifier extends DuelChatNotifier {
   void sendChat(String text) => sent.add(text);
 }
 
+Future<List<AiBotInfo>> _fakeBots() async => const [
+  AiBotInfo(
+    name: '测试角色',
+    deck: 'Blue-Eyes',
+    label: '青眼',
+    main: [89631139, 89631139, 46986414],
+    extra: [38517737],
+  ),
+  AiBotInfo(
+    name: '另一角色',
+    deck: 'Exosister',
+    label: '驱魔姐妹',
+    main: [16889317],
+  ),
+];
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -108,6 +129,7 @@ void main() {
     DuelRoomState? snapshot,
     LobbyPage? page,
     DuelChatNotifier? chatNotifier,
+    List<int>? kicked,
   }) {
     YgoSoundService.enabled = false;
     addTearDown(() => YgoSoundService.enabled = true);
@@ -132,9 +154,12 @@ void main() {
 
     return ProviderScope(
       overrides: [
-        duelRoomProvider.overrideWith(() => _FakeDuelRoomNotifier(state)),
-        if (chatNotifier != null)
-          duelChatProvider.overrideWith(() => chatNotifier),
+        duelRoomProvider.overrideWith(
+          () => _FakeDuelRoomNotifier(state, kicked: kicked),
+        ),
+        duelChatProvider.overrideWith(
+          () => chatNotifier ?? _FakeChatNotifier(),
+        ),
         dataServiceProvider.overrideWith((ref) => _fakeDataService),
         ygoSoundServiceProvider.overrideWith((ref) => YgoSoundService()),
       ],
@@ -207,22 +232,25 @@ void main() {
     expect(find.byKey(const ValueKey('invite-dialog')), findsNothing);
   });
 
-  testWidgets('人机房间显示添加 AI，发送 /ai；可打开房间聊天发送消息', (tester) async {
+  testWidgets('人机房间显示添加 AI，选择随机 AI 发送 /ai；可打开房间聊天发送消息', (tester) async {
     setSize(tester, const Size(1280, 800));
     final chat = _FakeChatNotifier();
     await tester.pumpWidget(
       buildSubject(
-        page: const LobbyPage(
+        page: LobbyPage(
           roomId: 'AI 人机对战',
           isAiRoom: true,
           serverHost: 's1.ygo233.com',
           serverPort: 233,
+          aiBotsLoader: _fakeBots,
         ),
         chatNotifier: chat,
       ),
     );
     await tester.pump();
 
+    // 进入 AI 房自动发送随机 /ai。
+    expect(chat.sent, ['/ai']);
     expect(
       tester.getCenter(find.text('添加 AI')).dy,
       closeTo(tester.getCenter(find.text('准备')).dy, 1),
@@ -232,8 +260,11 @@ void main() {
       greaterThan(tester.getCenter(find.text('准备')).dx),
     );
     await tester.tap(find.byKey(const ValueKey('waiting-call-ai')));
-    await tester.pump();
-    expect(chat.sent, ['/ai']);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ai-deck-picker')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ai-picker-random')));
+    await tester.pumpAndSettle();
+    expect(chat.sent, ['/ai', '/ai']);
 
     await tester.tap(find.byKey(const ValueKey('waiting-chat')));
     await tester.pumpAndSettle();
@@ -244,10 +275,86 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('lobby-chat-send')));
     await tester.pump();
-    expect(chat.sent, ['/ai', '你好']);
+    expect(chat.sent, ['/ai', '/ai', '你好']);
     await tester.tap(find.byKey(const ValueKey('lobby-chat-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('lobby-chat-dialog')), findsNothing);
+  });
+
+  testWidgets('选择指定 AI 卡组时先移除当前 AI，再发送 /ai <卡组>', (tester) async {
+    setSize(tester, const Size(1280, 800));
+    final chat = _FakeChatNotifier();
+    final kicked = <int>[];
+    const state = DuelRoomState(
+      stage: RoomInLobby(
+        selfType: PlayerType.player1,
+        isHost: true,
+        options: RoomOptions(),
+      ),
+      selfType: PlayerType.player1,
+      isHost: true,
+      players: [
+        PlayerInfo(name: 'Player1', pos: 0, ready: false, host: true),
+        PlayerInfo(name: '梦前菜菜', pos: 1, ready: true),
+      ],
+    );
+    await tester.pumpWidget(
+      buildSubject(
+        snapshot: state,
+        kicked: kicked,
+        page: LobbyPage(
+          roomId: 'AI 人机对战',
+          isAiRoom: true,
+          aiBotsLoader: _fakeBots,
+        ),
+        chatNotifier: chat,
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('waiting-call-ai')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-picker-search')),
+      'Blue-Eyes',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ai-bot-call-Blue-Eyes')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(kicked, [1]);
+    expect(chat.sent, ['/ai', '/ai Blue-Eyes']);
+  });
+
+  testWidgets('可查看 AI 卡组详情并直接呼叫该 AI', (tester) async {
+    setSize(tester, const Size(1280, 800));
+    final chat = _FakeChatNotifier();
+    await tester.pumpWidget(
+      buildSubject(
+        page: LobbyPage(
+          roomId: 'AI 人机对战',
+          isAiRoom: true,
+          aiBotsLoader: _fakeBots,
+        ),
+        chatNotifier: chat,
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('waiting-call-ai')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-picker-search')),
+      'Blue-Eyes',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ai-bot-view-Blue-Eyes')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ai-deck-preview')), findsOneWidget);
+    expect(find.textContaining('主卡'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ai-preview-call')));
+    await tester.pumpAndSettle();
+    expect(chat.sent, ['/ai', '/ai Blue-Eyes']);
   });
 
   group('LobbyPage 自适应布局', () {

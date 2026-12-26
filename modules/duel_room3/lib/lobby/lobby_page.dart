@@ -1,6 +1,9 @@
+import 'package:biz/duel/ai/ai_bots.dart';
+import 'package:biz/duel/ai/ai_deck_picker.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/service_providers.dart';
 import 'package:biz/route.dart';
 import 'package:biz/widgets/banlist_detail_dialog.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
@@ -57,6 +60,7 @@ class LobbyPage3D extends ConsumerStatefulWidget {
     this.serverHost,
     this.serverPort,
     this.isAiRoom = false,
+    this.aiBotsLoader,
   });
 
   /// 建房/进房链路携带的房间邀码与房间名（路由参数注入，避免房间状态被阶段刷新重置）。
@@ -67,8 +71,11 @@ class LobbyPage3D extends ConsumerStatefulWidget {
   final String? serverHost;
   final int? serverPort;
 
-  /// 人机对战房间：底栏额外提供「呼叫 AI」（往聊天室发 /ai 让 AI 入座）。
+  /// 人机对战房间：底栏额外提供「添加 AI」（选择/查看卡组后往聊天室发 /ai 入座）。
   final bool isAiRoom;
+
+  /// 测试注入：覆盖从包资源加载 WindBot 目录。
+  final Future<List<AiBotInfo>> Function()? aiBotsLoader;
 
   @override
   ConsumerState<LobbyPage3D> createState() => _LobbyPage3DState();
@@ -76,6 +83,9 @@ class LobbyPage3D extends ConsumerStatefulWidget {
 
 class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
   bool _pending = false;
+
+  /// 进房自动发送随机 `/ai` 只触发一次。
+  bool _autoCallAiSent = false;
 
   Future<void> _toggleReady() async {
     if (_pending) return;
@@ -113,6 +123,51 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
     setState(() => _lfTable = table);
   }
 
+  /// 打开 AI 卡组选择器；选中后先移除当前 AI，再发送随机或指定卡组指令。
+  Future<void> _openAiPicker() async {
+    final List<AiBotInfo> bots;
+    try {
+      bots = await (widget.aiBotsLoader ?? loadAiBots)();
+    } catch (_) {
+      if (mounted) _report('加载 AI 卡组列表失败');
+      return;
+    }
+    if (!mounted) return;
+    AiCardLoader? cardLoader;
+    try {
+      cardLoader = ref.read(dataServiceProvider).getCard;
+    } catch (_) {
+      cardLoader = null;
+    }
+    final selection = await showAiDeckPicker(
+      context,
+      bots: bots,
+      cardLoader: cardLoader,
+    );
+    if (selection == null || !mounted) return;
+    await _replaceAi(selection.deck);
+  }
+
+  /// 移除房间内当前 AI 后，发送 `/ai` 或 `/ai <卡组>` 召唤新 AI。
+  Future<void> _replaceAi(String? deck) async {
+    final room = ref.read(duelRoomProvider);
+    final controller = ref.read(duelRoomProvider.notifier);
+    final selfSlot = room.selfType.slot;
+    final opponents = room.players
+        .where((p) => p.pos >= 0 && p.pos <= 3 && p.pos != selfSlot)
+        .toList();
+    if (opponents.isNotEmpty) {
+      for (final player in opponents) {
+        controller.kickPlayer(player.pos);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+    }
+    ref
+        .read(duelChatProvider.notifier)
+        .sendChat(deck == null ? '/ai' : '/ai $deck');
+  }
+
   /// 观战列表弹窗（点右侧叠放头像入口打开）。
   Future<void> _openSpectators(DuelRoomState room) {
     return showDialog<void>(
@@ -144,6 +199,15 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
   Widget build(BuildContext context) {
     final room = ref.watch(duelRoomProvider);
     final stage = room.stage;
+    // 进入 AI 房默认自动发送随机 `/ai`，想指定卡组可在等待室点「添加 AI」更换。
+    if (widget.isAiRoom && !_autoCallAiSent && stage is RoomInLobby) {
+      _autoCallAiSent = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (ref.read(duelRoomProvider).stage is! RoomInLobby) return;
+        ref.read(duelChatProvider.notifier).sendChat('/ai');
+      });
+    }
     // 房间信息卡直接展示：卡表 hash 就绪后异步补加载。
     final lfHash = room.roomOptions?.lfTableHash ?? 0;
     if (lfHash != 0 && lfHash != _lfTableHash) {
@@ -271,8 +335,7 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
                       pending: _pending,
                       isAiRoom: widget.isAiRoom,
                       onOpenChat: () => showRoomChat(context),
-                      onCallAi: () =>
-                          ref.read(duelChatProvider.notifier).sendChat('/ai'),
+                      onCallAi: _openAiPicker,
                       onBecomeObserver: notifier.becomeObserver,
                       onToggleReady: _toggleReady,
                       onBecomeDuelist: notifier.becomeDuelist,

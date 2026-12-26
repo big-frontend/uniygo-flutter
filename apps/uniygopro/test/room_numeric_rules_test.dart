@@ -15,10 +15,6 @@ void main() {
       ),
       'TM3#a',
     );
-    expect(
-      Room233Password.encodeAiHostPassword(mode: 0, autoDeath: true),
-      'AI,TM3',
-    );
   });
   test('默认规则省略，双打保留自定义LP，时间仍显式发送', () {
     expect(Room233Password.encodeRoomPassword(mode: 0, roomName: 'a'), 'TM3#a');

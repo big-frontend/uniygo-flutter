@@ -28,13 +28,13 @@ class RoomActions extends StatelessWidget {
   final DuelRoomState room;
   final RoomStage stage;
 
-  /// 人机房间：多一个「呼叫 AI」按钮，往聊天室发 /ai 让 AI 入座。
+  /// 人机房间：多一个「添加 AI」按钮，打开卡组选择器后呼叫 AI 入座。
   final bool isAiRoom, pending;
 
   /// 打开聊天弹层（showRoomChat）。
   final VoidCallback onOpenChat;
 
-  /// 呼叫 AI：往聊天室发 /ai（duelChatProvider.sendChat）。
+  /// 添加 AI：打开卡组选择器，随后往聊天室发 /ai 或 /ai <卡组>。
   final VoidCallback onCallAi;
 
   /// 转为观战（duelRoomProvider.becomeObserver）。
@@ -95,7 +95,7 @@ class RoomActions extends StatelessWidget {
               icon: const Icon(Icons.chat_bubble_outline, color: duelCyan),
             ),
             if (!compact) const Spacer(),
-            if (inLobby && isAiRoom) button('call-ai', '呼叫 AI', onCallAi),
+            if (inLobby && isAiRoom) button('call-ai', '添加 AI', onCallAi),
             if (inLobby && duelist) ...[
               button(
                 'become-observer',

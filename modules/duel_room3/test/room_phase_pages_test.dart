@@ -4,6 +4,7 @@
 /// 拆成 `lobby/` + `hand/` + `turn/` 三页，本文件同时覆盖三页，故改名。
 library;
 
+import 'package:biz/duel/ai/ai_bots.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
@@ -67,6 +68,15 @@ class _FakeRoomNotifier extends DuelRoomNotifier {
   LfTable? getLfTable(int hash) => null;
 }
 
+Future<List<AiBotInfo>> _fakeBots() async => const [
+  AiBotInfo(
+    name: '测试角色',
+    deck: 'Blue-Eyes',
+    label: '青眼',
+    main: [89631139],
+  ),
+];
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
@@ -115,6 +125,7 @@ void main() {
     PlayerType selfType = PlayerType.player1,
     RoomMode mode = RoomMode.match,
     bool isAiRoom = false,
+    Future<List<AiBotInfo>> Function()? aiBotsLoader,
     List<String>? sentChat,
   }) {
     YgoSoundService.enabled = false;
@@ -134,13 +145,18 @@ void main() {
         ? const HandPage3D()
         : state.stage is RoomSelectingTurn
         ? const TurnPage3D()
-        : LobbyPage3D(roomId: roomId, isAiRoom: isAiRoom);
+        : LobbyPage3D(
+            roomId: roomId,
+            isAiRoom: isAiRoom,
+            aiBotsLoader: aiBotsLoader,
+          );
     return ProviderScope(
       overrides: [
         duelRoomProvider.overrideWith(() => _FakeRoomNotifier(state)),
         ygoSoundServiceProvider.overrideWith((ref) => YgoSoundService()),
-        if (sentChat != null)
-          duelChatProvider.overrideWith(() => _FakeChatNotifier(sentChat)),
+        duelChatProvider.overrideWith(
+          () => _FakeChatNotifier(sentChat ?? <String>[]),
+        ),
       ],
       child: MaterialApp.router(
         routerConfig: GoRouter(
@@ -856,18 +872,22 @@ void main() {
     expect(find.text('预计 10 秒内匹配'), findsOneWidget);
   });
 
-  testWidgets('人机房间：底栏「呼叫 AI」发送 /ai', (tester) async {
+  testWidgets('人机房间：底栏「添加 AI」打开选择器，随机 AI 发送 /ai', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     final sent = <String>[];
-    await tester.pumpWidget(subject(isAiRoom: true, sentChat: sent));
+    await tester.pumpWidget(
+      subject(isAiRoom: true, aiBotsLoader: _fakeBots, sentChat: sent),
+    );
     await tester.pump();
 
+    // 进入 AI 房自动发送随机 /ai。
+    expect(sent, ['/ai']);
     final callAi = find.byKey(const ValueKey('waiting-call-ai'));
     expect(callAi, findsOneWidget);
-    // 呼叫 AI 在「转为观战」左边。
+    // 添加 AI 在「转为观战」左边。
     expect(
       tester.getCenter(callAi).dx,
       lessThan(
@@ -878,12 +898,15 @@ void main() {
     );
 
     await tester.tap(callAi);
-    await tester.pump();
-    expect(sent, ['/ai']);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ai-deck-picker')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ai-picker-random')));
+    await tester.pumpAndSettle();
+    expect(sent, ['/ai', '/ai']);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('非人机房间：不显示「呼叫 AI」', (tester) async {
+  testWidgets('非人机房间：不显示「添加 AI」', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
