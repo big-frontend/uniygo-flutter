@@ -7,6 +7,8 @@ name: Beta Release Uniygopro(内测渠道)
 #   海外  Android/iOS → Firebase App Distribution
 #   海外  Web         → Firebase Hosting（勾选 build_web）
 #   海外  桌面端      → GitHub Releases + website 介绍页
+#   海外  GitHub Release 附件：各构建 job 直接上传程序包（Android apk / iOS ipa / macOS dmg /
+#         Linux deb / Windows exe 安装包），不上传 zip / tar.gz 压缩包，也不经 Actions artifact 中转。
 #
 # 所需 Secrets：
 #   蒲公英：
@@ -49,25 +51,20 @@ on:
         required: true
         default: false
         type: boolean
-      build_desktop:
-        description: '构建桌面端（平台在下方 desktop_windows / desktop_macos / desktop_linux 多选，默认全选）→ GitHub Releases / Windows、macOS 上传百度网盘'
-        required: true
+      desktop_windows:
+        description: '桌面端：Windows x64（可多选，勾选即打包）→ GitHub Releases / 百度网盘'
+        required: false
         default: false
         type: boolean
-      desktop_windows:
-        description: '桌面端：Windows x64'
-        required: false
-        default: true
-        type: boolean
       desktop_macos:
-        description: '桌面端：macOS'
+        description: '桌面端：macOS（可多选，勾选即打包）→ GitHub Releases / 百度网盘'
         required: false
-        default: true
+        default: false
         type: boolean
       desktop_linux:
-        description: '桌面端：Linux x64'
+        description: '桌面端：Linux x64（可多选，勾选即打包）→ GitHub Releases'
         required: false
-        default: true
+        default: false
         type: boolean
       build_web:
         description: '构建 Web 并部署到 Firebase Hosting（海外，仅 overseas/both 渠道）'
@@ -159,14 +156,23 @@ jobs:
         run: flutter build apk --release
         working-directory: ${{ env.APP_DIR }}
 
-      # 暂时停用 artifact 上传：GitHub Actions 存储配额不足。
-      # 恢复时同步取消 github-release 中对应 download-artifact 的注释。
-      # - name: Upload APK artifact
-      #   uses: actions/upload-artifact@v4
-      #   with:
-      #     name: android-apk
-      #     path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
-      #     retention-days: 30
+      # 直接上传安装包到 GitHub Release（不经 Actions artifact，避免占用存储配额）
+      - name: Upload APK to GitHub Release (海外)
+        if: ${{ inputs.channel == 'overseas' || inputs.channel == 'both' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-android.apk"
+          cp "$APP_DIR/build/app/outputs/flutter-apk/app-release.apk" "$ASSET"
+          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes "详见提交记录。" \
+              || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
+          fi
+          gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
+          echo "已上传 GitHub Release 附件: $ASSET"
 
       # ---------- 国内：蒲公英 ----------
       - name: Upload to Pgyer (国内)
@@ -306,14 +312,23 @@ jobs:
             -exportOptionsPlist /tmp/ExportOptions.plist -exportPath build/ios/ipa
         working-directory: ${{ env.APP_DIR }}
 
-      # 暂时停用 artifact 上传：GitHub Actions 存储配额不足。
-      # 恢复时同步取消 github-release 中对应 download-artifact 的注释。
-      # - name: Upload IPA artifact
-      #   uses: actions/upload-artifact@v4
-      #   with:
-      #     name: ios-ipa
-      #     path: ${{ env.APP_DIR }}/build/ios/ipa/*.ipa
-      #     retention-days: 30
+      - name: Upload IPA to GitHub Release (海外)
+        if: ${{ inputs.channel == 'overseas' || inputs.channel == 'both' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          IPA=$(ls "$APP_DIR"/build/ios/ipa/*.ipa | head -1)
+          ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-ios.ipa"
+          cp "$IPA" "$ASSET"
+          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes "详见提交记录。" \
+              || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
+          fi
+          gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
+          echo "已上传 GitHub Release 附件: $ASSET"
 
       # ---------- 国内：蒲公英 ----------
       - name: Upload to Pgyer (国内)
@@ -368,7 +383,7 @@ jobs:
   # ============================================================
   desktop-matrix:
     name: Resolve Desktop Targets
-    if: inputs.build_desktop && (inputs.channel == 'overseas' || inputs.channel == 'both')
+    if: (inputs.desktop_windows || inputs.desktop_macos || inputs.desktop_linux) && (inputs.channel == 'overseas' || inputs.channel == 'both')
     runs-on: ubuntu-latest
     outputs:
       include: ${{ steps.resolve.outputs.include }}
@@ -382,14 +397,14 @@ jobs:
         run: |
           set -euo pipefail
           entries=()
-          # 未传值（如 API 触发）时按默认 true 处理，与 workflow_dispatch 默认值一致。
-          if [ "${DESKTOP_WINDOWS:-true}" = "true" ]; then
+          # 三个平台各自勾选即打包；未传值按默认 false 处理。
+          if [ "${DESKTOP_WINDOWS:-false}" = "true" ]; then
             entries+=('{"os":"windows-latest","target":"windows"}')
           fi
-          if [ "${DESKTOP_MACOS:-true}" = "true" ]; then
+          if [ "${DESKTOP_MACOS:-false}" = "true" ]; then
             entries+=('{"os":"macos-latest","target":"macos"}')
           fi
-          if [ "${DESKTOP_LINUX:-true}" = "true" ]; then
+          if [ "${DESKTOP_LINUX:-false}" = "true" ]; then
             entries+=('{"os":"ubuntu-latest","target":"linux"}')
           fi
           if [ ${#entries[@]} -eq 0 ]; then
@@ -462,12 +477,101 @@ jobs:
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           Compress-Archive -Path "$BUILD_DIR\*" -DestinationPath "artifacts/${env:APP_NAME}-${{ matrix.target }}-x86_64.zip" -Force
 
+      # GitHub Release 附件用程序安装包 .exe（Inno Setup）；zip 仅用于百度网盘。
+      - name: Package Windows installer (Inno Setup)
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          $findIscc = {
+            Get-ChildItem "C:\Program Files (x86)\Inno Setup*", "C:\Program Files\Inno Setup*" `
+              -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not (Test-Path $iscc)) {
+            $found = & $findIscc
+            if ($found) { $iscc = $found }
+          }
+          if (-not (Test-Path $iscc)) {
+            Write-Host "Inno Setup 未预装，尝试通过 choco 安装..."
+            choco install innosetup -y --no-progress
+            $found = & $findIscc
+            if ($found) { $iscc = $found }
+          }
+          if (-not (Test-Path $iscc)) {
+            Write-Host "choco 安装未成功，尝试通过 winget 安装..."
+            winget install --id JRSoftware.InnoSetup -e --silent --accept-package-agreements --accept-source-agreements
+            $found = & $findIscc
+            if ($found) { $iscc = $found }
+          }
+          if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup ISCC.exe，无法打包 Windows 安装包" }
+
+          $BUILD_DIR = (Resolve-Path "$env:APP_DIR\build\windows\x64\runner\Release").Path
+          $OUT_DIR = (Resolve-Path "artifacts").Path
+          $ISS = Join-Path $env:RUNNER_TEMP "uniygopro.iss"
+          @"
+          [Setup]
+          AppName=${env:APP_NAME}
+          AppVersion=${env:RELEASE_TAG}
+          DefaultDirName={autopf}\${env:APP_NAME}
+          DefaultGroupName=${env:APP_NAME}
+          DisableProgramGroupPage=yes
+          PrivilegesRequired=lowest
+          OutputDir=$OUT_DIR
+          OutputBaseFilename=${env:APP_NAME}-${env:RELEASE_TAG}-windows-x86_64-setup
+          Compression=lzma2
+          SolidCompression=yes
+          UninstallDisplayIcon={app}\${env:APP_NAME}.exe
+
+          [Files]
+          Source: "$BUILD_DIR\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+          [Icons]
+          Name: "{group}\${env:APP_NAME}"; Filename: "{app}\${env:APP_NAME}.exe"
+          Name: "{autodesktop}\${env:APP_NAME}"; Filename: "{app}\${env:APP_NAME}.exe"; Tasks: desktopicon
+
+          [Tasks]
+          Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
+          "@ | Set-Content -Path $ISS -Encoding UTF8
+          & $iscc $ISS
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 打包失败" }
+
       - name: Package Linux
         if: matrix.target == 'linux'
         run: |
           mkdir -p artifacts
           BUILD_DIR="$APP_DIR/build/linux/x64/release/bundle"
           tar -czf "artifacts/${APP_NAME}-${{ matrix.target }}-x86_64.tar.gz" -C "$BUILD_DIR" .
+
+      # GitHub Release 附件用 .deb 程序包；tar.gz 仅用于百度网盘。
+      - name: Package Linux (.deb)
+        if: matrix.target == 'linux'
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          BUILD_DIR="$APP_DIR/build/linux/x64/release/bundle"
+          PKGROOT="$RUNNER_TEMP/debroot"
+          rm -rf "$PKGROOT"
+          mkdir -p "$PKGROOT/DEBIAN" "$PKGROOT/opt/$APP_NAME" "$PKGROOT/usr/bin"
+          cp -a "$BUILD_DIR/." "$PKGROOT/opt/$APP_NAME/"
+          ln -s "/opt/$APP_NAME/$APP_NAME" "$PKGROOT/usr/bin/$APP_NAME"
+          # Debian 版本号必须以数字开头，且不允许原始 tag 中的 '-' 直接做上游版本。
+          VERSION=$(printf '%s' "${RELEASE_TAG#v}" | sed 's/[^A-Za-z0-9.+~]/~/g')
+          if ! printf '%s' "$VERSION" | grep -qE '^[0-9]'; then
+            VERSION="0.0.0+$VERSION"
+          fi
+          cat > "$PKGROOT/DEBIAN/control" <<EOF
+          Package: $APP_NAME
+          Version: $VERSION
+          Section: games
+          Priority: optional
+          Architecture: amd64
+          Maintainer: uniygopro <uniygopro@users.noreply.github.com>
+          Description: uniygopro
+          EOF
+          dpkg-deb --build --root-owner-group "$PKGROOT" \
+            "artifacts/${APP_NAME}-${RELEASE_TAG}-linux-x86_64.deb"
 
       - name: Package macOS
         if: matrix.target == 'macos'
@@ -476,9 +580,70 @@ jobs:
           APP_NAME_CAP=$(echo "${APP_NAME}" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')
           BUILD_DIR="$APP_DIR/build/macos/Build/Products/Release"
           cd "$BUILD_DIR"
+          # GitHub Release 附件用 .dmg；tar.gz 仅用于百度网盘。
           hdiutil create -volname "${APP_NAME}" -srcfolder "${APP_NAME_CAP}.app" -ov -format UDZO \
-            "${{ github.workspace }}/artifacts/${APP_NAME}-${{ matrix.target }}.dmg"
+            "${{ github.workspace }}/artifacts/${APP_NAME}-${RELEASE_TAG}-macos.dmg"
           tar -czf "${{ github.workspace }}/artifacts/${APP_NAME}-${{ matrix.target }}.tar.gz" "${APP_NAME_CAP}.app"
+
+      - name: Upload Windows installer to GitHub Release
+        if: matrix.target == 'windows'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ASSET = "artifacts/${env:APP_NAME}-${env:RELEASE_TAG}-windows-x86_64-setup.exe"
+          if (-not (Test-Path $ASSET)) { throw "未找到 Windows 安装包: $ASSET" }
+          gh release view "${env:RELEASE_TAG}" -R "${env:GITHUB_REPOSITORY}" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "${env:RELEASE_TAG}" -R "${env:GITHUB_REPOSITORY}" `
+              --target "${env:GITHUB_SHA}" --title "Beta ${env:RELEASE_TAG}" --prerelease --notes "详见提交记录。"
+            if ($LASTEXITCODE -ne 0) {
+              gh release view "${env:RELEASE_TAG}" -R "${env:GITHUB_REPOSITORY}" 2>$null
+              if ($LASTEXITCODE -ne 0) { throw "创建 GitHub Release 失败: ${env:RELEASE_TAG}" }
+            }
+          }
+          gh release upload "${env:RELEASE_TAG}" $ASSET -R "${env:GITHUB_REPOSITORY}" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "上传 Windows 安装包失败" }
+          Write-Host "已上传 GitHub Release 附件: $ASSET"
+
+      - name: Upload Linux package to GitHub Release
+        if: matrix.target == 'linux'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-linux-x86_64.deb"
+          if [ ! -f "$ASSET" ]; then
+            echo "::error::未找到 Linux 程序包: $ASSET"
+            exit 1
+          fi
+          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes "详见提交记录。" \
+              || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
+          fi
+          gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
+          echo "已上传 GitHub Release 附件: $ASSET"
+
+      - name: Upload macOS package to GitHub Release
+        if: matrix.target == 'macos'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-macos.dmg"
+          if [ ! -f "$ASSET" ]; then
+            echo "::error::未找到 macOS 程序包: $ASSET"
+            exit 1
+          fi
+          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes "详见提交记录。" \
+              || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
+          fi
+          gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
+          echo "已上传 GitHub Release 附件: $ASSET"
 
       - name: Setup Python (Windows / macOS Baidu upload)
         if: matrix.target == 'windows' || matrix.target == 'macos'
@@ -532,15 +697,6 @@ jobs:
 
           find artifacts -maxdepth 1 -type f ! -name "*.tar.gz" -delete
           python3 .github/scripts/upload_to_baidu.py artifacts "$REMOTE_DIR"
-
-      # 暂时停用 artifact 上传：GitHub Actions 存储配额不足。
-      # 恢复时同步取消 github-release 中对应 download-artifact 的注释。
-      # - name: Upload artifact
-      #   uses: actions/upload-artifact@v4
-      #   with:
-      #     name: desktop-${{ matrix.target }}
-      #     path: artifacts/*
-      #     retention-days: 30
 
   # ============================================================
   # Web：Flutter Web → Firebase Hosting（海外，仅 overseas/both）
@@ -604,41 +760,18 @@ jobs:
           echo "::notice::Firebase Hosting 部署完成: https://${FIREBASE_PROJECT_ID}.web.app/"
 
   # ============================================================
-  # Release：收集 Android / iOS / 桌面端产物 → 创建 GitHub Release
+  # Release：等待 Android / iOS / 桌面端 / Web 完成 → 补齐 Release Notes 与 Release 元信息
+  # 程序包附件（apk / ipa / dmg / deb / exe 安装包）已由各构建 job 直接上传到 GitHub Release，
+  # 不再经 Actions artifact 中转；Web 由 web job 直接部署到 Firebase Hosting，无附件。
   # ============================================================
   github-release:
     name: GitHub Release (海外全平台)
-    needs: [android, ios, desktop]
-    if: always() && (inputs.build_android || inputs.build_ios || inputs.build_desktop) && (inputs.channel == 'overseas' || inputs.channel == 'both')
+    needs: [android, ios, desktop, web]
+    if: always() && (inputs.build_android || inputs.build_ios || inputs.desktop_windows || inputs.desktop_macos || inputs.desktop_linux || inputs.build_web) && (inputs.channel == 'overseas' || inputs.channel == 'both')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      # 各构建 job 的 artifact 上传已因存储配额停用；恢复上传后一并取消注释。
-      # - name: Download Android artifact
-      #   if: always() && inputs.build_android
-      #   uses: actions/download-artifact@v4
-      #   with:
-      #     name: android-apk
-      #     path: artifacts
-      #     merge-multiple: true
-      #
-      # - name: Download iOS artifact
-      #   if: always() && inputs.build_ios
-      #   uses: actions/download-artifact@v4
-      #   with:
-      #     name: ios-ipa
-      #     path: artifacts
-      #     merge-multiple: true
-      #
-      # - name: Download desktop artifacts
-      #   if: always() && inputs.build_desktop
-      #   uses: actions/download-artifact@v4
-      #   with:
-      #     pattern: desktop-*
-      #     path: artifacts
-      #     merge-multiple: true
 
       - name: Resolve release tag
         env:
@@ -654,9 +787,6 @@ jobs:
               exit 1
               ;;
           esac
-
-      - name: List artifacts
-        run: ls -la artifacts/ || true
 
       - name: Generate release notes from milestone
         id: milestone_notes
@@ -719,9 +849,7 @@ jobs:
           name: Beta ${{ inputs.tag_name || github.event.inputs.tag_name || github.sha }}
           body_path: ${{ runner.temp }}/release_notes.md
           prerelease: true
-          # artifact 上传已停用，暂不挂载 Release 附件；恢复后取消注释。
-          # files: |
-          #   artifacts/*
+          # 附件由各构建 job 直接 gh release upload（程序包：apk/ipa/dmg/deb/exe），此处不传 files。
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -731,7 +859,7 @@ jobs:
   trigger-mkdocs:
     name: Trigger MkDocs Beta Site Deploy
     needs: [github-release]
-    if: (inputs.build_android || inputs.build_ios || inputs.build_desktop) && (inputs.channel == 'overseas' || inputs.channel == 'both')
+    if: (inputs.build_android || inputs.build_ios || inputs.desktop_windows || inputs.desktop_macos || inputs.desktop_linux || inputs.build_web) && (inputs.channel == 'overseas' || inputs.channel == 'both')
     runs-on: ubuntu-latest
     steps:
       - name: Trigger deploy-mkdocs via repository_dispatch

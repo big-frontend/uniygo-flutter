@@ -26,13 +26,12 @@
 | Android | `*.apk` | 通用 APK，国内商店需各自专用包 |
 | Android (AAB) | `*.aab` | Google Play 上传用 |
 | iOS / iPadOS | `*.ipa` | 正式版已签名可直装；内测版未签名需自签 |
-| Windows | `*-windows-x86_64.zip` | Windows 10/11 x64 |
+| Windows | `*-windows-x86_64-setup.exe` | Windows 10/11 x64 安装包（内测版；zip 压缩包仅上传百度网盘） |
 | Windows (MSIX) | `*.msix` | Microsoft Store 安装包（需签名） |
-| Linux | `*-linux-x86_64.tar.gz` | x64 通用包 |
-| Linux (deb) | `*.deb` | Debian / Ubuntu 系 |
+| Linux (deb) | `*.deb` | Debian / Ubuntu 系（内测版；tar.gz 压缩包仅上传百度网盘） |
 | Linux (rpm) | `*.rpm` | Fedora / RHEL 系 |
 | Linux (snap) | `*.snap` | Snap Store 安装包 |
-| macOS | `*.dmg` / `*.tar.gz` | 正式版已公证；内测版未公证 |
+| macOS | `*.dmg` | 正式版已公证；内测版未公证（内测版 tar.gz 仅上传百度网盘） |
 
 ## 渠道说明
 
