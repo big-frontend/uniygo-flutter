@@ -793,13 +793,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MILESTONE: ${{ inputs.milestone || vars.RELEASE_MILESTONE }}
-          FALLBACK_NOTES: ${{ inputs.release_notes || github.event.head_commit.message }}
+          INPUT_NOTES: ${{ inputs.release_notes }}
         run: |
           set -euo pipefail
           NOTES_FILE="$RUNNER_TEMP/release_notes.md"
           : > "$NOTES_FILE"
 
-          # 手动填写的更新说明始终保留在最前面；未填写则取 commit message。
+          # 手动填写的更新说明优先；workflow_dispatch 事件没有 head_commit，
+          # 未填写时取当前提交的 commit message，避免只落到兜底文案。
+          FALLBACK_NOTES="$INPUT_NOTES"
+          if [ -z "$FALLBACK_NOTES" ]; then
+            FALLBACK_NOTES=$(git log -1 --pretty=%B "$GITHUB_SHA" 2>/dev/null || git log -1 --pretty=%B || true)
+          fi
           if [ -n "$FALLBACK_NOTES" ]; then
             printf '%s\n\n' "$FALLBACK_NOTES" >> "$NOTES_FILE"
           fi
