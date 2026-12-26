@@ -99,6 +99,8 @@ env:
   FLUTTER_VERSION: '3.47.0'
   APP_NAME: 'uniygopro'
   APP_DIR: 'apps/uniygopro'
+  # 发布 tag：优先用 tag_name 输入（同时兜底读取原始事件载荷，避免 inputs 上下文缺失时退化为 beta-<sha>），留空自动用 beta-<提交SHA>
+  RELEASE_TAG: ${{ inputs.tag_name || github.event.inputs.tag_name || format('beta-{0}', github.sha) }}
 
 permissions:
   contents: write
@@ -490,7 +492,7 @@ jobs:
         if: matrix.target == 'windows'
         env:
           BYPY_TOKEN_JSON: ${{ secrets.BYPY_TOKEN_JSON }}
-          REMOTE_DIR: /uniygopro/beta/${{ inputs.tag_name || format('beta-{0}', github.sha) }}
+          REMOTE_DIR: /uniygopro/beta/${{ env.RELEASE_TAG }}
         shell: pwsh
         run: |
           if (-not $env:BYPY_TOKEN_JSON) {
@@ -515,7 +517,7 @@ jobs:
         if: matrix.target == 'macos'
         env:
           BYPY_TOKEN_JSON: ${{ secrets.BYPY_TOKEN_JSON }}
-          REMOTE_DIR: /uniygopro/beta/${{ inputs.tag_name || format('beta-{0}', github.sha) }}
+          REMOTE_DIR: /uniygopro/beta/${{ env.RELEASE_TAG }}
         run: |
           set -euo pipefail
           if [ -z "${BYPY_TOKEN_JSON:-}" ]; then
@@ -638,6 +640,21 @@ jobs:
       #     path: artifacts
       #     merge-multiple: true
 
+      - name: Resolve release tag
+        env:
+          TAG_NAME_INPUT: ${{ inputs.tag_name }}
+        run: |
+          set -euo pipefail
+          echo "inputs.tag_name=${TAG_NAME_INPUT:-<empty>}"
+          echo "github.event.inputs.tag_name=${{ github.event.inputs.tag_name }}"
+          echo "RELEASE_TAG=${RELEASE_TAG}"
+          case "$RELEASE_TAG" in
+            *[[:space:]]*)
+              echo "::error::RELEASE_TAG 不能包含空白字符: '${RELEASE_TAG}'"
+              exit 1
+              ;;
+          esac
+
       - name: List artifacts
         run: ls -la artifacts/ || true
 
@@ -697,9 +714,9 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag_name || format('beta-{0}', github.sha) }}
+          tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
-          name: Beta ${{ inputs.tag_name || github.sha }}
+          name: Beta ${{ inputs.tag_name || github.event.inputs.tag_name || github.sha }}
           body_path: ${{ runner.temp }}/release_notes.md
           prerelease: true
           # artifact 上传已停用，暂不挂载 Release 附件；恢复后取消注释。
@@ -726,5 +743,5 @@ jobs:
           gh api -X POST \
             "/repos/${{ github.repository }}/dispatches" \
             -f event_type=beta-released \
-            -f client_payload[tag]="${{ inputs.tag_name || format('beta-{0}', github.sha) }}"
+            -f client_payload[tag]="${{ env.RELEASE_TAG }}"
           echo "已触发 MkDocs 版本列表页重新部署。"
