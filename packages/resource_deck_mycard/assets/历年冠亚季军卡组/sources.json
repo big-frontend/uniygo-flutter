@@ -1,0 +1,761 @@
+[
+  {
+    "file": "2003_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "94228f57d1d371f068d809bb26661bb5ae3422809e01babdd4d0cc021c9fc6e3",
+    "year": 2003,
+    "title": "World Championship 2003 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2003-deck-1316",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2004_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "ce8d4f8bab94e26912572a406902f8bd6be74ce5be1ee06752bc6fb4b3b394e5",
+    "year": 2004,
+    "title": "World Championship 2004 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2004-deck-1324",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2005_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 3,
+      "side": 0
+    },
+    "sha256": "0eb186b07cb23bc389dcd5b85349ae9d45d02ba8357d2ebbdd7e06397e0b2092",
+    "year": 2005,
+    "title": "World Championship 2005 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2005-deck-1329",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2006_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "b518ad84933e06eeee1c5988bc0dfe7ddd04d81ed963a1ccee7fa202fc689cb9",
+    "year": 2006,
+    "title": "World Championship 2006 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2006-deck-1336",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2007_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "0e1af37fa94e9a14acd0bd5a908a370c2ac73e5d69da39b7fd9bad824bafda2d",
+    "year": 2007,
+    "title": "World Championship 2007 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2007-deck-1341",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2007_WCS_2nd_Mattia_Sarpa.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "da642afeb5f3ea0cd1f34e97e06165fff2eb34255ac9e4db1f8e6686e894841d",
+    "year": 2007,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2007 Runner-Up",
+    "player": "Mattia Sarpa",
+    "title": "Machine — Mattia Sarpa",
+    "source": "https://yugiohtopdecks.com/deck/2740",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表：来源未提供额外卡组"
+  },
+  {
+    "file": "2007_WCS_3rd_Adam_Corn.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 10,
+      "side": 15
+    },
+    "sha256": "a1d44e69a18a9ce5142b86c44b1406e4f5dd497c962a33e98bbf3894c6273e6a",
+    "year": 2007,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2007 Top 4",
+    "player": "Adam Corn",
+    "title": "Lockdown Burn — Adam Corn",
+    "source": "https://yugiohtopdecks.com/deck/2741",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表：来源额外卡组仅10张"
+  },
+  {
+    "file": "2007_WCS_3rd_Dexter_Dalit.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "61c5603c9dba616b13f92149fee00909bc688c1abb266643fc26564e34728ad8",
+    "year": 2007,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2007 Top 4",
+    "player": "Dexter Dalit",
+    "title": "Monarch — Dexter Dalit",
+    "source": "https://yugiohtopdecks.com/deck/2742",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2008_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 7,
+      "side": 15
+    },
+    "sha256": "bd2986fa2760afe4e413cc53a6a03b52315cdb6c21e6b959b06a163f91b1c08e",
+    "year": 2008,
+    "title": "World Championship 2008 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2008-deck-1346",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2008_WCS_2nd_Robert_Ackerman.ydk",
+    "counts": {
+      "main": 37,
+      "extra": 7,
+      "side": 15
+    },
+    "sha256": "0a7dfbb7638cefee8e05b69de2e1e996559f89f86d3e2be4091a5a018d59723a",
+    "year": 2008,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2008 Runner-Up",
+    "player": "Robert Ackerman",
+    "title": "Gladiator Beasts — Robert Ackerman",
+    "source": "https://yugiohtopdecks.com/deck/2519",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表：主卡组不足40、来源额外卡组仅7张"
+  },
+  {
+    "file": "2009_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "1f6c4495bfaa6d45cf7eb9bc4a45b42e18ae747808946edbd2a04049c7e1a47d",
+    "year": 2009,
+    "title": "World Championship 2009 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2009-deck-1351",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2010_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "4eaf10b9ad1fc73ddb6157e47e66778d057e5b39814c080623b55f30bdc076f5",
+    "year": 2010,
+    "title": "World Championship 2010 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2010-deck-1355",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2011_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "bdb2ae34c50fda1569e420f0475d90617c3f8a75182dfa5682aefce9aa2314e6",
+    "year": 2011,
+    "title": "World Championship 2011 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2011-deck-1360",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2012_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "f6295ef4a89575ade30be388f29e92c31e892aad920b9a9388af6ebe2f943a08",
+    "year": 2012,
+    "title": "World Championship 2012 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2012-deck-1364",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2013_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "158e5ebb9e574c432122e1171da4442fc5d9c2d87e0be67ac01f100bca905fcc",
+    "year": 2013,
+    "title": "World Championship 2013 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2013-deck-1367",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2014_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "6653ea893ec7e3ab7aa24e8d30b1a65e824e73ea310dbf284fecd8f5138ab486",
+    "year": 2014,
+    "title": "World Championship 2014 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2014-deck-1373",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2014_WCS_2nd_Shunsuke_Hiyama.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 2
+    },
+    "sha256": "7910f8abf0a3686a3d53a71bc2f37751e1c3f6f4d644c0bd4b914f2e524b85a1",
+    "year": 2014,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2014 Runner-Up",
+    "player": "Shunsuke Hiyama",
+    "title": "Traptrix Artifacts — Shunsuke Hiyama",
+    "source": "https://yugiohtopdecks.com/deck/708",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表：来源副卡组仅2张"
+  },
+  {
+    "file": "2014_WCS_3rd_Oliver_Tomajko.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "e080eaf181019ce5d29a9156d5c3e583ae063bd2fae6a807cdbad6770c92573f",
+    "year": 2014,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2014 Top 4",
+    "player": "Oliver Tomajko",
+    "title": "Infernities — Oliver Tomajko",
+    "source": "https://yugiohtopdecks.com/deck/709",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2015_WCS.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "181a349650c6cce6265ac6b0e9a42e504250a59652e98e2cd7d60aedd6fd2b38",
+    "year": 2015,
+    "title": "World Championship 2015 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2015-deck-1378",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2015_WCS_2nd_Galileo_Mauricio_De_Obaldia_Soza.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "ea77e0415a400bc92d072c5ae1ff3c46a11e0fea0fd96acc16fe932e65d3870c",
+    "year": 2015,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2015 Runner-Up",
+    "player": "Galileo Mauricio De Obaldia Soza",
+    "title": "Nekroz — Galileo Mauricio De Obaldia Soza",
+    "source": "https://yugiohtopdecks.com/deck/4530",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表：来源未提供额外卡组"
+  },
+  {
+    "file": "2015_WCS_3rd_Chase_Cunningham.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "1f7abe54d7ef21818f732a196bbde938fa605afe69b46493a763ffefa5e5dd5b",
+    "year": 2015,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2015 Top 4",
+    "player": "Chase Cunningham",
+    "title": "Artifact Tellarknights — Chase Cunningham",
+    "source": "https://yugiohtopdecks.com/deck/4531",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2015_WCS_3rd_Hasegawa_Akira.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "cfa499f08dd190b4f2e430924c61249e62b6e8d1ff43a1bbc87238edb8806b20",
+    "year": 2015,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2015 Top 4",
+    "player": "Hasegawa Akira",
+    "title": "Nekroz — Hasegawa Akira",
+    "source": "https://yugiohtopdecks.com/deck/4532",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表：来源未提供额外卡组"
+  },
+  {
+    "file": "2016_WCS.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "01e676a3d7a8707cb51e8c2d933c00a3cc1dc5ae610233c69f0582d0ebb7b2b9",
+    "year": 2016,
+    "title": "World Championship 2016 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2016-deck-3370",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2016_WCS_2nd_Erik_Godwin_Christensen.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "54c176fb88cf2110501cca697c43ac10af625a3465f10b965133903a7514f196",
+    "year": 2016,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2016 Runner-Up",
+    "player": "Erik Godwin Christensen",
+    "title": "Blue-Eyes — Erik Godwin Christensen",
+    "source": "https://ygoprodeck.com/article/2016-yu-gi-oh-world-championship-deck-analysis-shunsuke-hiyama-vs-erik-christensen-4159",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表：来源未提供副卡组"
+  },
+  {
+    "file": "2017_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "a81b02659c8c9a96d6925d3940472f8ff8ef0d3a174e1eb1f972daf9ce0d1478",
+    "year": 2017,
+    "title": "World Championship 2017 Deck",
+    "source": "https://ygoprodeck.com/deck/world-championship-2017-deck-9978",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2017_WCS_2nd_Shen-Fei_Milton_Chua.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "f2d2c14bc704511e588f41c6cef240924fb35335ff6fd4b6f3e657f79f1a6905",
+    "year": 2017,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2017 Runner-Up",
+    "player": "Shen-Fei Milton Chua",
+    "title": "True King Yang Zing Dinosaur — Shen-Fei Milton Chua",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?cgid=18317774637bbf4c8717c1d6900f7f42&dno=2",
+    "kind": "世界赛主赛事亚军卡表，官方卡片数据库归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2017_WCS_3rd_Marcello_Barberi.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "9fbe6d1337c1ec656c19c3a148cffc45b685f59f8c72783d6703281ac48513c9",
+    "year": 2017,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2017 Third Place",
+    "player": "Marcello Barberi",
+    "title": "True Draco Demise — Marcello Barberi",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?cgid=27244c54d47676a67372532abf6a6b0f&dno=9",
+    "kind": "世界赛主赛事季军卡表，官方卡片数据库归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2018_WCS.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "3dbeb1e60ac0829c12a8189b402a3a6410ab5b7c8403726ef773b61b20f58b8f",
+    "year": 2018,
+    "title": "World Championship 2018",
+    "source": "https://ygoprodeck.com/deck/world-championship-2018-deck-23678",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2018_WCS_2nd_Bohdan_Temnyk.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "643a3788865185172a18e7bf764da7e475a491b2fb7d3a08fd0549403c7ad38e",
+    "year": 2018,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2018 Runner-Up",
+    "player": "Bohdan Temnyk",
+    "title": "Altergeist — Bohdan Temnyk",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?cgid=64acea1fa350e904d5f77a7a3a8090d7&dno=9",
+    "kind": "世界赛主赛事亚军卡表，官方卡片数据库归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2018_WCS_3rd_Francesco_Simoncelli.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "97cf9665314a40b3da04a227a3d61d76a079ea93118b764d8cdbe5f41938007f",
+    "year": 2018,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2018 Third Place",
+    "player": "Francesco Simoncelli",
+    "title": "Gouki — Francesco Simoncelli",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?cgid=64acea1fa350e904d5f77a7a3a8090d7&dno=10",
+    "kind": "世界赛主赛事季军卡表，官方卡片数据库归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2019_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "56f9b37c5734a159a968774fbec3213c786cb6ef761a7347e7e5e17e9ae18106",
+    "year": 2019,
+    "title": "Salamangreat — Kouki Kosaka",
+    "source": "https://ygoprodeck.com/deck/salamangreat-world-championship-2019-1st-place-55144",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段",
+    "rank": "1st"
+  },
+  {
+    "file": "2019_WCS_2nd_Wang_Chia_Ching.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "ee9fa658888febd66a0abdc83de64859b641decde6d1a70d2a0b1d1b68bf79f1",
+    "year": 2019,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2019 Runner-Up",
+    "player": "Wang Chia Ching",
+    "title": "Salamangreat — Wang Chia Ching",
+    "source": "https://yugiohtopdecks.com/deck/8024",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2019_WCS_3rd_Angel_Fernando_Ovalle.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "ee9cb71139820336bd403d6d48015bcb09a09171c4590ca92970cc4f653a0241",
+    "year": 2019,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2019 Third Place",
+    "player": "Angel Fernando Ovalle",
+    "title": "Salamangreat — Angel Fernando Ovalle",
+    "source": "https://yugiohtopdecks.com/deck/8026",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2023_WCS.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "be20cfc46ba07a3a5aaa43ad994dcd370ed59210debd731791af32697b91f76a",
+    "year": 2023,
+    "title": "Bystial Dragon Link",
+    "source": "https://ygoprodeck.com/deck/world-championship-2023-deck-341562",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2023_WCS_2nd_Juan_Mateo_Augusto_Renteria_Pastor.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "551b51d43bd02152f00ae1510cc00364a71983ec1a0a4a5d841ca1b716156750",
+    "year": 2023,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2023 2nd Place",
+    "player": "Juan Mateo Augusto Renteria Pastor",
+    "title": "Tenyi Swordsoul — Juan Mateo Augusto Renteria Pastor",
+    "source": "https://ygoprodeck.com/deck/tenyi-swordsoul-342001",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2023_WCS_3rd_Jeremy_Mitchell.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "6e58b8906db39a9cc561407a772cb6e276c782ece4cec1d0ab5a40839889b2df",
+    "year": 2023,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2023 Top 4",
+    "player": "Jeremy Mitchell",
+    "title": "Vanquish Soul — Jeremy Mitchell",
+    "source": "https://ygoprodeck.com/deck/vanquish-soul-341777",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源标注 Top 4，未区分季军/殿军，按并列季军收录"
+  },
+  {
+    "file": "2024_WCS.ydk",
+    "counts": {
+      "main": 50,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "61712acfe4a25ce0ffce87a7a260fc3d0ee0441496c49b352ae7f1e0fa8dd093",
+    "year": 2024,
+    "title": "Fiendsmith Yubel",
+    "source": "https://ygoprodeck.com/deck/world-championship-2024-deck-527500",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2024_WCS_2nd_Mark_Solis.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "47232707b5014250479698d083aed8048536444b3e850c95ffab47bd6cc54ba6",
+    "year": 2024,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2024 2nd Place",
+    "player": "Mark Solis",
+    "title": "Fiendsmith Snake-Eye — Mark Solis",
+    "source": "https://ygoprodeck.com/deck/fiendsmith-snake-eye-527828",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2024_WCS_3rd_Jose_Santiago_Torres.ydk",
+    "counts": {
+      "main": 43,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "e76267524269436c513a9d64379476b85e97ed0daf88ef4d7e28d24e35fa1d8a",
+    "year": 2024,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2024 Top 4",
+    "player": "Jose Santiago Torres",
+    "title": "Fiendsmith Snake-Eye — Jose Santiago Torres",
+    "source": "https://ygoprodeck.com/deck/fiendsmith-snake-eye-527850",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源标注 Top 4，未区分季军/殿军，按并列季军收录"
+  },
+  {
+    "file": "2024_WCS_3rd_Yuto_Kondo.ydk",
+    "counts": {
+      "main": 44,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "2bee9fcdd14f90ea484394d9663fe3fd01bb4c0b372e970814f87d55457bc964",
+    "year": 2024,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2024 Top 4",
+    "player": "Yuto Kondo",
+    "title": "Fiendsmith Snake-Eye Fire King — Yuto Kondo",
+    "source": "https://ygoprodeck.com/deck/fiendsmith-snake-eye-fire-king-527328",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源标注 Top 4，未区分季军/殿军，按并列季军收录"
+  },
+  {
+    "file": "2025_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "1c183d33233b8feb6984491db028f045a74f7fb33e5ba658abf631163778e52f",
+    "year": 2025,
+    "title": "K9 Vanquish Soul",
+    "source": "https://ygoprodeck.com/deck/world-championship-2025-deck-636971",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表",
+    "rank": "1st"
+  },
+  {
+    "file": "2025_WCS_2nd_Tom_Kleinegräber.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "927ff7ade6a1fe632d8a7ca2a1a92a73d217f55c942b7bd80d7c06c41f160dd5",
+    "year": 2025,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2025 2nd Place",
+    "player": "Tom Kleinegräber",
+    "title": "Lunalight — Tom Kleinegräber",
+    "source": "https://ygoprodeck.com/deck/lunalight-637034",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "仅保留来源公开区段，不补全缺失卡表"
+  },
+  {
+    "file": "2025_WCS_3rd_Roselle_Thorkildsen.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "3d1ddc9dea7a599093999235c650088b3222a241a2ae2c090e7d6ba4e7c3bf30",
+    "year": 2025,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2025 Top 4",
+    "player": "Roselle Thorkildsen",
+    "title": "Sky Striker — Roselle Thorkildsen",
+    "source": "https://ygoprodeck.com/deck/sky-striker-637223",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源标注 Top 4，未区分季军/殿军，按并列季军收录"
+  },
+  {
+    "file": "2026_WCS.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "f2ff33817b0ff615bbfd2cd2d17756bb86e1ad4d3078b786e977549f57e88b85",
+    "year": 2026,
+    "rank": "1st",
+    "placement": "Yu-Gi-Oh! World Championship 2026 Winner",
+    "player": "Mario Angelo De Micco",
+    "title": "Kewl Tune — Mario Angelo De Micco",
+    "source": "https://ygoprodeck.com/deck/kewl-tune-729960",
+    "kind": "世界赛主赛事冠军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2026_WCS_2nd_Josh_Kelly.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "2580c0795332eb3c341111c629ed28f4c65d882dc899e763d9ecd9ffd88906c7",
+    "year": 2026,
+    "rank": "2nd",
+    "placement": "Yu-Gi-Oh! World Championship 2026 Runner-Up",
+    "player": "Josh Kelly",
+    "title": "Branded Light and Darkness Ritual — Josh Kelly",
+    "source": "https://ygoprodeck.com/deck/branded-light-and-darkness-ritual-729845",
+    "kind": "世界赛主赛事亚军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2026_WCS_3rd_Logan_Johnson.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "f2ff33817b0ff615bbfd2cd2d17756bb86e1ad4d3078b786e977549f57e88b85",
+    "year": 2026,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2026 Top 4",
+    "player": "Logan Johnson",
+    "title": "Kewl Tune — Logan Johnson",
+    "source": "https://ygoprodeck.com/deck/kewl-tune-729966",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  },
+  {
+    "file": "2026_WCS_3rd_Tsang_Hin_Fung.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "261cce9fa5f674fd68f7fe0fb70e19f780b55f99ccef5467d58ced3253033055",
+    "year": 2026,
+    "rank": "3rd",
+    "placement": "Yu-Gi-Oh! World Championship 2026 Top 4",
+    "player": "Tsang Hin Fung",
+    "title": "Sky Striker — Tsang Hin Fung",
+    "source": "https://ygoprodeck.com/deck/sky-striker-729970",
+    "kind": "世界赛主赛事季军卡表，第三方归档",
+    "missing": "来源公开区段为准，不补全缺失卡表"
+  }
+]

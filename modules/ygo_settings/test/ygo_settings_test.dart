@@ -134,12 +134,31 @@ void main() {
       expect(find.text('决斗场地'), findsOneWidget);
       expect(find.text('渲染模式'), findsOneWidget);
       expect(find.text('连锁响应模式'), findsOneWidget);
+      expect(find.text('连锁按顺序多选'), findsOneWidget);
       expect(find.text('每次询问'), findsOneWidget);
       expect(find.text('智能响应'), findsOneWidget);
       expect(find.text('不响应'), findsOneWidget);
       expect(find.text('连锁1 也要显示连锁动画'), findsNothing);
       expect(find.text('自动选择怪兽卡片位置'), findsOneWidget);
       expect(find.text('自动选择魔陷卡片位置'), findsOneWidget);
+    });
+
+    testWidgets('连锁多选默认关闭，开启后落 SharedPreferences', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(buildDialog(onClose: () {}));
+      await tester.pump();
+
+      await tester.tap(find.text('对局'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('连锁按顺序多选'));
+      final prefsBefore = await SharedPreferences.getInstance();
+      expect(prefsBefore.getBool('duel_settings.chain_multi_select'), isNull);
+      await tester.tap(find.text('连锁按顺序多选'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('settings-save')));
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('duel_settings.chain_multi_select'), isTrue);
     });
 
     testWidgets('保存等候厅开关落 SharedPreferences', (tester) async {
@@ -149,6 +168,7 @@ void main() {
 
       await tester.tap(find.text('对局'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('自动猜拳'));
       await tester.tap(find.text('自动猜拳'));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('settings-save')));
@@ -285,6 +305,7 @@ void main() {
 
       await tester.tap(find.text('对局'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('自动猜拳'));
       await tester.tap(find.text('自动猜拳'));
       await tester.pumpAndSettle();
 

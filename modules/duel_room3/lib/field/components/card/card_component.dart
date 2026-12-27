@@ -12,23 +12,15 @@ import '../../models/field_layout.dart';
 
 import '../../util/raycast_3d.dart';
 import '../../util/tween_3d.dart' show easeOutBack;
-import 'texture_plane_component.dart';
 import 'card_back.dart';
 import 'card_badge.dart';
 import 'card_foreground.dart';
 
 /// 单张场上卡的**纯 UI**：只回答「这张卡画成什么样」。
 ///
-/// 六件事，全由外部状态驱动（卡片不做任何游戏逻辑判断）：
-/// 1. 卡图渲染（表侧取卡号图片，未知/里侧取卡背）；
-/// 2. [selected]/[selectable] 为真时由 CardForeground 绘制卡面发光/整卡描边高亮；
-/// 3. 里侧时展示卡背；
-/// 4. [chainSequence] 非空时左上角显示 CL1 / CL2 …；
-/// 5. [alert] 为真时右上角显示红色圆圈提醒；
-/// 6. [count] 非空时右下角显示数量。
-///
-/// 三个角标都收敛为 [TexturePlaneComponent]：卡体只决定显隐和贴图来源，
-/// 角标组件自己管 mesh/材质/异步加载/透明度/热重载。
+/// 卡图、卡背和描边随表示形式旋转。角标共享独立的正向坐标系，
+/// 连锁、红点、素材数和指示物始终锚定在原来的角落。
+/// 表侧怪兽显示右上角星级、阶级或连接值及底部攻守；里侧隐藏这些信息和刻度。
 ///
 /// **几何拾取在卡片内部**：卡知道自己的世界矩阵（位置/朝向/父级扇形
 /// 变换）与尺寸，所以「射线有没有打在我身上」由 [rayDistance] 回答。
@@ -51,11 +43,11 @@ class CardComponent extends Component3D {
       size: Vector2(CardBadge.chainW, CardBadge.chainH),
       position: Vector3(
         -Field3DLayout.cardW / 2 + CardBadge.chainW / 2 + 0.02,
-        0.004,
+        CardBadge.statusY,
         -Field3DLayout.cardH / 2 + CardBadge.chainH / 2 + 0.02,
       ),
     );
-    // 前景图：整卡大小压在卡面与角标上方，当前用于连锁失败 BAN 覆盖层。
+    // 连锁失败遮罩位于常驻数值之上，连锁序号和提醒之下。
     _foreground = CardForeground(
       size: Vector2(Field3DLayout.cardW, Field3DLayout.cardH),
       position: Vector3(0, 0.006, 0),
@@ -63,24 +55,36 @@ class CardComponent extends Component3D {
     _alertBadge = CardBadge(
       size: Vector2.all(CardBadge.alertSize),
       position: Vector3(
-        Field3DLayout.cardW / 2 - CardBadge.alertSize / 2 - 0.02,
-        0.0045,
-        -Field3DLayout.cardH / 2 + CardBadge.alertSize / 2 + 0.02,
+        Field3DLayout.cardW / 2 - CardBadge.alertSize / 2,
+        CardBadge.alertY,
+        -Field3DLayout.cardH / 2 + CardBadge.alertSize / 2,
+      ),
+    );
+    _kindBadge = CardBadge(
+      size: Vector2(0.26, 0.12),
+      position: Vector3(0.15, CardBadge.infoY, -Field3DLayout.cardH / 2 + 0.08),
+    );
+    _scaleBadge = CardBadge(
+      size: Vector2(0.18, 0.11),
+      position: Vector3(
+        -0.19,
+        CardBadge.infoY,
+        -Field3DLayout.cardH / 2 + 0.245,
       ),
     );
     _statsBadge = CardBadge(
       size: Vector2(CardBadge.statsW, CardBadge.statsH),
       position: Vector3(
-        Field3DLayout.cardW / 2 - CardBadge.statsW / 2 - 0.02,
-        0.004,
-        -Field3DLayout.cardH / 2 + CardBadge.statsH / 2 + 0.02,
+        0,
+        CardBadge.infoY,
+        Field3DLayout.cardH / 2 + CardBadge.statsH / 2 + 0.02,
       ),
     );
     _countBadge = CardBadge(
       size: Vector2(CardBadge.countW, CardBadge.countH),
       position: Vector3(
         Field3DLayout.cardW / 2 - CardBadge.countW / 2 - 0.02,
-        0.004,
+        CardBadge.statusY,
         Field3DLayout.cardH / 2 - CardBadge.countH / 2 - 0.02,
       ),
     );
@@ -88,7 +92,7 @@ class CardComponent extends Component3D {
       size: Vector2(CardBadge.counterW, CardBadge.counterH),
       position: Vector3(
         -Field3DLayout.cardW / 2 + CardBadge.counterW / 2 + 0.02,
-        0.004,
+        CardBadge.statusY,
         Field3DLayout.cardH / 2 - CardBadge.counterH / 2 - 0.02,
       ),
     );
@@ -109,6 +113,7 @@ class CardComponent extends Component3D {
     // 尚未上屏的卡（单测、预热）也必须算得对。
     if (_upright) {
       _body.rotation.setFrom(Quaternion.euler(0, math.pi / 2, 0));
+      _badges.rotation.setFrom(_body.rotation);
     }
   }
 
@@ -123,8 +128,14 @@ class CardComponent extends Component3D {
   double _width = Field3DLayout.cardW;
   double _height = Field3DLayout.cardH;
 
-  /// 所有网格挂在这层上，好统一做竖立旋转。
+  /// 手牌竖立、卡体缩放由这一层统一处理。
   final _BodyGroup _body = _BodyGroup();
+  final _BodyGroup _badges = _BodyGroup();
+
+  /// 仅抵消场地上的水平旋转，保留出入场缩放和手牌扇形的姿态。
+  void alignBadgesToTable(double yaw) {
+    _badges.rotation.setFrom(Quaternion.euler(-yaw, 0, 0));
+  }
 
   int _code;
   bool _faceDown;
@@ -152,9 +163,19 @@ class CardComponent extends Component3D {
 
   /// 连锁失败类型（发动被无效 / 效果被无效）；null = 正常。
   ChainFailure? _chainFailure;
+
+  /// 本次离场是否由破坏导致；true 时前景改用裂纹破坏样式（无需先有失败）。
+  bool _chainDestroyed = false;
   bool _alert = false;
 
   ChainFailure? get chainFailure => _chainFailure;
+  bool get chainDestroyed => _chainDestroyed;
+
+  set chainDestroyed(bool value) {
+    if (value == _chainDestroyed) return;
+    _chainDestroyed = value;
+    _syncForeground();
+  }
 
   /// 卡面图片组件（表侧卡图 / 里侧卡背的纹理加载与材质）。
   late final CardImage3D _faceImage;
@@ -168,12 +189,14 @@ class CardComponent extends Component3D {
   /// 边不符）。无光照之后这两个问题一起消失，还省一批 uniform 上传。
   final UnlitMaterial _frameMaterial = UnlitMaterial(albedoColor: _frameIdle);
 
-  /// 四枚角标各自是独立的 [CardBadge] Component3D。
+  /// 各角标各自是独立的 [CardBadge] Component3D。
   late final CardBadge _chainBadge;
   late final CardBadge _alertBadge;
   late final CardBadge _countBadge;
   late final CardBadge _counterBadge;
   late final CardBadge _statsBadge;
+  late final CardBadge _scaleBadge;
+  late final CardBadge _kindBadge;
 
   /// 整卡前景图（位于角标之上）。
   late final CardForeground _foreground;
@@ -183,10 +206,13 @@ class CardComponent extends Component3D {
 
   /// 右下角数量（超量素材数）；null = 不显示。牌堆张数由 PileComponent 自己画。
   int? _count;
+  String? _kind;
+  String? _scales;
+  String? _statsLabel;
   int? _level;
   int? _attack;
   int? _defense;
-  bool _statsVisibleBase = false;
+
   bool _statsAreDefense = false;
 
   /// 当前卡上的指示物（counterType -> count）；空 = 不显示徽章。
@@ -225,7 +251,7 @@ class CardComponent extends Component3D {
   /// 设置卡面的**世界尺寸**（默认 [Field3DLayout.cardW] × [Field3DLayout.cardH]）。
   ///
   /// 手牌扇形每张卡的宽高随排版变化，用这里改而不是改组件 scale——卡体的
-  /// 边框/角标/素材都挂在 [_body] 下，跟着一起按比例缩放，语义更直观。
+  /// 卡体和角标同步缩放，翻面压缩只影响卡体。
   void setSize(double width, double height) {
     if (width <= 0 || height <= 0) return;
     if ((width - _width).abs() < 1e-4 && (height - _height).abs() < 1e-4) {
@@ -246,6 +272,11 @@ class CardComponent extends Component3D {
       1,
       _height / Field3DLayout.cardH,
     );
+    _badges.scale.setFrom(_body.scale);
+  }
+
+  void setFlipScale(double squeeze) {
+    _body.scale.z = _height / Field3DLayout.cardH * squeeze;
   }
 
   /// 整体不透明度（手牌淡入用；同时作用于卡图/边框/角标/素材）。
@@ -268,7 +299,7 @@ class CardComponent extends Component3D {
   void _applyOpacity() {
     _faceImage.opacity = _opacity;
     _faceImage.material.albedoColor =
-        (_dimmed ? const ui.Color(0xFF454B59) : const ui.Color(0xFFFFFFFF))
+        (_dimmed ? const ui.Color(0xFF939BAB) : const ui.Color(0xFFFFFFFF))
             .withValues(alpha: _opacity);
     _cardBack.opacity = _opacity;
     _applyFrameColor();
@@ -278,6 +309,8 @@ class CardComponent extends Component3D {
     _countBadge.opacity = _opacity;
     _counterBadge.opacity = _opacity;
     _statsBadge.opacity = _opacity;
+    _scaleBadge.opacity = _opacity;
+    _kindBadge.opacity = _opacity;
     for (final material in _overlayMaterials) {
       material.albedoColor = const ui.Color(
         0xFFB7C6DA,
@@ -305,31 +338,51 @@ class CardComponent extends Component3D {
     _applyStats();
   }
 
-  /// ATK/DEF 角标：仅表侧怪兽显示；守备显示 DEF，攻击表示显示 ATK。
+  /// 攻守仅用于怪兽区，灵摆刻度也可出现在魔陷区。
   void setStats({
     required bool visible,
     required bool defense,
     int? level,
+    int? rank,
+    int? link,
     int? attack,
     int? defenseValue,
+    int? baseAttack,
+    int? baseDefense,
+    int? lscale,
+    int? rscale,
   }) {
-    if (_statsVisibleBase == visible &&
-        _statsAreDefense == defense &&
-        _level == level &&
-        _attack == attack &&
-        _defense == defenseValue) {
-      return;
-    }
-    _statsVisibleBase = visible;
+    final before = (_kind, _scales, _statsLabel, _statsAreDefense);
+    _kind = visible
+        ? CardBadge.kindLabel(level: level, rank: rank, link: link)
+        : null;
+    _scales = CardBadge.scaleLabel(lscale, rscale);
+    _statsLabel = visible
+        ? CardBadge.statsLabel(
+            attack: attack,
+            defense: defenseValue,
+            baseAttack: baseAttack,
+            baseDefense: baseDefense,
+          )
+        : null;
+
     _statsAreDefense = defense;
     _level = level;
     _attack = attack;
     _defense = defenseValue;
-    _applyStats();
+    if (before != (_kind, _scales, _statsLabel, _statsAreDefense)) {
+      _applyStats();
+    }
   }
 
   /// 当前是否展示 ATK/DEF 角标（测试 / 调试用）。
-  bool get statsVisible => _statsVisibleBase && !_faceDown;
+  bool get dimmed => _dimmed;
+  ({int? level, int? attack, int? defense}) get displayedStats =>
+      (level: _level, attack: _attack, defense: _defense);
+  String? get visibleStatsLabel => _faceDown || _code <= 0 ? null : _statsLabel;
+  String? get visibleKind => _faceDown || _code <= 0 ? null : _kind;
+  String? get visibleScales => _faceDown || _code <= 0 ? null : _scales;
+  bool get statsVisible => visibleStatsLabel != null;
 
   /// 连锁徽标弹入时长（设计稿 F05：240ms 弹入，徽标随卡）。
   static const double chainPopSeconds = 0.24;
@@ -342,18 +395,24 @@ class CardComponent extends Component3D {
   bool get chainBadgeVisible => _chainBadge.visible;
 
   void _applyStats() {
-    if (!statsVisible) {
-      _statsBadge.hide();
-      return;
+    final kind = visibleKind;
+    if (kind == null) {
+      _kindBadge.hide();
+    } else {
+      _kindBadge.show(() => CardBadge.kind(kind));
     }
-    _statsBadge.show(
-      () => CardBadge.stats(
-        level: _level,
-        attack: _attack,
-        defense: _defense,
-        defensePosition: _statsAreDefense,
-      ),
-    );
+    final scales = visibleScales;
+    if (scales == null) {
+      _scaleBadge.hide();
+    } else {
+      _scaleBadge.show(() => CardBadge.scales(scales));
+    }
+    final label = visibleStatsLabel;
+    if (label == null) {
+      _statsBadge.hide();
+    } else {
+      _statsBadge.show(() => CardBadge.statsTexture(label, _statsAreDefense));
+    }
   }
 
   /// 从卡背翻到卡面：起步先显卡背，中途（t=0.5）换面，再展开。
@@ -370,7 +429,7 @@ class CardComponent extends Component3D {
       _faceDown = true;
       _applyFaceMode();
     }
-    _body.scale.setFrom(Vector3(1, 1, 1));
+    setFlipScale(1);
   }
 
   /// 整卡边框高亮（选择窗口里「这张可点」）。
@@ -402,11 +461,15 @@ class CardComponent extends Component3D {
 
   /// 卡面发光/整卡描边高亮颜色；空闲时为 null。
   ui.Color? get _highlightColor {
+    if (_chainDestroyed) return const ui.Color(0xFFFF7A57);
     final failure = _chainFailure;
-    if (failure == ChainFailure.negated) return const ui.Color(0xFFFF3B5C);
-    if (failure == ChainFailure.disabled) return const ui.Color(0xFFFFB84D);
+    if (failure != null) {
+      return failure == ChainFailure.negated
+          ? const ui.Color(0xFFFF3B5C)
+          : const ui.Color(0xFFFFB84D);
+    }
     if (_selected) return _selectionCyan;
-    if (_selectable) return _selectionCyan.withValues(alpha: 0.55);
+    if (_selectable) return _selectionCyan;
     if (hovered) return _frameHover;
     return null;
   }
@@ -435,6 +498,8 @@ class CardComponent extends Component3D {
   int? get count => _count;
 
   /// 左上角连锁序列（null 隐藏）；negated 时画红框 + 斜杠。
+  int? get chainSequence => _chainSequence;
+
   set chainSequence(int? value) {
     if (value == _chainSequence) return;
     _chainSequence = value;
@@ -445,6 +510,7 @@ class CardComponent extends Component3D {
   set chainFailure(ChainFailure? value) {
     if (value == _chainFailure) return;
     _chainFailure = value;
+    if (value == null) _chainDestroyed = false;
     _applyChainBadge();
     _syncForeground();
   }
@@ -489,10 +555,12 @@ class CardComponent extends Component3D {
 
   void _syncForeground() {
     final highlight = _highlightColor;
-    _foreground.setChainFailure(_chainFailure);
+    _foreground.setChainFailure(_chainFailure, destroyed: _chainDestroyed);
     _foreground.setHighlight(highlight);
     // 与 r1 对齐：可选中只描边；已选中才带亮青外发光，显式 glowColor 可覆盖。
-    _foreground.setGlow(_glowColor ?? (_selected ? highlight : null));
+    _foreground.setGlow(
+      _glowColor ?? ((_selected || _selectable) ? highlight : null),
+    );
   }
 
   /// 指示物总数（counterType 明细由检视面板展示；卡面只显示总量）。
@@ -560,14 +628,19 @@ class CardComponent extends Component3D {
       // 卡背 / 卡面互斥显示，表侧由 CardImage3D 异步加载卡面。
       _cardBack,
       _faceImage,
-      _chainBadge,
       _foreground,
+    ]);
+    // 与 CardBadge 的层高一致，透明贴图从底到顶绘制。
+    await _badges.addAll([
       _statsBadge,
-      _alertBadge,
+      _scaleBadge,
+      _kindBadge,
       _countBadge,
       _counterBadge,
+      _chainBadge,
+      _alertBadge,
     ]);
-    await add(_body);
+    await addAll([_body, _badges]);
     if (_counters.isEmpty) _counterBadge.hide();
     _applySize();
     _syncOverlays();
@@ -654,7 +727,7 @@ class CardComponent extends Component3D {
     final t = (_flipElapsed / total).clamp(0.0, 1.0);
     // 余弦压扁：t=0 展开 → t=0.5 贴边 → t=1 展开；留 0.02 避免零缩放。
     final squeeze = math.cos(t * math.pi).abs().clamp(0.02, 1.0);
-    _body.scale.setFrom(Vector3(1, 1, squeeze));
+    setFlipScale(squeeze);
     if (!_flipSwapped && t >= 0.5) {
       _flipSwapped = true;
       // 贴边瞬间换面：前半段是卡背，后半段是卡面。
@@ -663,7 +736,7 @@ class CardComponent extends Component3D {
     }
     if (t >= 1) {
       _flipActive = false;
-      _body.scale.setFrom(Vector3(1, 1, 1));
+      setFlipScale(1);
     }
   }
 
@@ -671,7 +744,7 @@ class CardComponent extends Component3D {
   void update(double dt) {
     if (_dimmed) {
       _faceImage.material.albedoColor = const ui.Color(
-        0xFF454B59,
+        0xFF939BAB,
       ).withValues(alpha: _opacity);
     }
     super.update(dt);
@@ -696,6 +769,8 @@ class CardComponent extends Component3D {
     _countBadge.reload();
     _counterBadge.reload();
     _statsBadge.reload();
+    _scaleBadge.reload();
+    _kindBadge.reload();
   }
 }
 

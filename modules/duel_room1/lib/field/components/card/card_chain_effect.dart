@@ -19,6 +19,13 @@ class CardChainEffect {
     }
   }
 
+  /// 离场时不把旧角标的淡出动画留给下一张卡。
+  void clearImmediately() {
+    _sequence = null;
+    _clearAt = null;
+    _time = 0;
+  }
+
   void update(double dt) {
     if (_sequence != null) _time += dt;
   }

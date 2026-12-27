@@ -30,6 +30,9 @@ class FieldRelationOverlay extends PositionComponent
   final List<_SlotPulse> _slotPulses = [];
   double _time = 0;
 
+  /// 当前活跃槽位脉冲数（测试 / 调试用）。
+  int get slotPulseCount => _slotPulses.length;
+
   /// 供其它回放逻辑触发一次性槽位闪光（盖放换位等）。
   void flashSlots(
     Iterable<String> keys, {

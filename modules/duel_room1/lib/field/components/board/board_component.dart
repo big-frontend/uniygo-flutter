@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/celestial_art.dart';
 import '../../../theme/duel_theme.dart';
 import '../../duel_field_game.dart';
+import 'board_crest.dart';
 import 'board_effects.dart';
 
 /// World-space art only. Card placement and hit testing stay with the zone grid.
@@ -14,32 +15,18 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
   ui.Picture? _art;
   ui.Picture? _sky;
   Size? _skySize;
-  double? _skyScale;
+  final _leftCrest = BoardCrest(right: false);
+  final _rightCrest = BoardCrest(right: true);
 
   // 星空和双龙跟随视口，棋盘跟随世界相机。只在窗口尺寸变化时重录背景。
   void _paintSky(Canvas canvas) {
     final size = Size(game.size.x, game.size.y);
     if (size.isEmpty) return;
     final layout = game.activeLayout;
-    if (_skySize != size || _skyScale != layout.scale) {
+    if (_skySize != size) {
       final recorder = ui.PictureRecorder();
       final c = Canvas(recorder);
       CelestialArt.sky(c, size);
-      for (final sign in [-1, 1]) {
-        c.save();
-        final center = layout.crestCenter(right: sign > 0);
-        c.translate(center.dx, center.dy);
-        c.scale(layout.scale * 1.62);
-        final tone = sign < 0 ? DuelTheme.aqua : DuelTheme.rose;
-        CelestialArt.dial(c, Offset.zero, 129, tone.withAlpha(50));
-        c.translate(-100, -100);
-        DragonCrest(
-          Color.lerp(DuelTheme.background, tone, .4)!,
-          flip: sign > 0,
-        ).paint(c, const Size.square(200));
-        c.restore();
-      }
-      _skyScale = layout.scale;
       _sky?.dispose();
       _sky = recorder.endRecording();
       _skySize = size;
@@ -49,6 +36,9 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
     canvas.translate(visible.left, visible.top);
     canvas.scale(visible.width / size.width, visible.height / size.height);
     canvas.drawPicture(_sky!);
+    _leftCrest.paint(canvas, layout, _effects.dialAngle);
+    _rightCrest.paint(canvas, layout, _effects.dialAngle);
+    _effects.paintStars(canvas, size);
     canvas.restore();
   }
 
@@ -57,8 +47,7 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
     ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7)
     ..strokeWidth = 6;
 
-  /// Record the hundreds of fixed stars, dial ticks and facets once. The
-  /// visible world can move or zoom without regenerating the playmat.
+  /// 棋盘底板与中线刻度只录制一次，随世界相机平移、缩放。
   ui.Picture _record() {
     final recorder = ui.PictureRecorder();
     final c = Canvas(recorder);
@@ -118,6 +107,8 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
     _sky?.dispose();
     _sky = null;
     _skySize = null;
+    _leftCrest.dispose();
+    _rightCrest.dispose();
     _art?.dispose();
     _art = null;
     super.onRemove();
@@ -126,7 +117,10 @@ class BoardComponent extends Component with HasGameReference<DuelFieldGame> {
   @override
   void update(double dt) {
     super.update(dt);
-    _effects.update(dt);
+    final dispatcher = WidgetsBinding.instance.platformDispatcher;
+    if (!dispatcher.accessibilityFeatures.disableAnimations) {
+      _effects.update(dt);
+    }
   }
 
   @override

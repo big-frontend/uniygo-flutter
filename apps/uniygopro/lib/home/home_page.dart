@@ -20,6 +20,7 @@ import '../config/servers.dart';
 import 'package:ygo_settings/theme/duel_canvas.dart';
 import 'package:ygo_settings/theme/duel_controls.dart';
 import 'package:ygo_settings/theme/duel_sound.dart';
+import 'package:ygo_settings/theme/duel_tab_bar.dart';
 import 'package:ygo_settings/theme/duel_theme.dart';
 import '../util/start_util.dart';
 import '../util/snack_bar_util.dart';
@@ -29,7 +30,7 @@ import 'home_models.dart';
 import 'watch_sheet.dart';
 
 /// 主页底栏页签：选中态决定文字颜色与下方短横线。
-enum _HomeTab { watch, decks, record, shop, events, gallery }
+enum _HomeTab { watch, decks, pool, pack, record, shop, events, gallery }
 
 /// 最近一次选中的主页页签：从卡组中心/鉴赏等页面返回时保持选中态。
 _HomeTab _lastHomeTab = _HomeTab.watch;
@@ -133,6 +134,16 @@ class _HomePageState extends ConsumerState<HomePage> {
     context.push(Routes.deckHub);
   }
 
+  void _openCardPool() {
+    DuelSounds.pageTransition();
+    context.push(Routes.cardPool);
+  }
+
+  void _openCardPack() {
+    DuelSounds.pageTransition();
+    context.push(Routes.cardPack);
+  }
+
   void _openCardLive() {
     DuelSounds.pageTransition();
     context.push(Routes.cardLive);
@@ -160,7 +171,6 @@ class _HomePageState extends ConsumerState<HomePage> {
               _featurePanel(),
               _matchBar(),
               _tabs(),
-              _latency(),
               if (_watchOpen)
                 WatchSheet(
                   onClose: _closeWatch,
@@ -631,159 +641,67 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  // ── 底部页签：比赛观看 + 卡组/战绩/商店/活动/鉴赏 ───────────────
-  Widget _tabs() {
-    const separators = [616.0, 656.0, 696.0, 736.0, 776.0];
-    final tabs =
-        <
-          ({
-            _HomeTab id,
-            String label,
-            double left,
-            double indicatorWidth,
-            VoidCallback onTap,
-          })
-        >[
-          (
-            id: _HomeTab.watch,
-            label: '比赛观看 ▾',
-            left: 546,
-            indicatorWidth: 60,
-            onTap: _openWatch,
-          ),
-          (
-            id: _HomeTab.decks,
-            label: '卡组',
-            left: 626,
-            indicatorWidth: 24,
-            onTap: () {
-              _tap();
-              _openDeckHub();
-            },
-          ),
-          (
-            id: _HomeTab.record,
-            label: '战绩',
-            left: 666,
-            indicatorWidth: 24,
-            onTap: () {
-              _tap();
-              showSnackBar(context, '战绩即将开放');
-            },
-          ),
-          (
-            id: _HomeTab.shop,
-            label: '商店',
-            left: 706,
-            indicatorWidth: 24,
-            onTap: () {
-              _tap();
-              showSnackBar(context, '商店即将开放');
-            },
-          ),
-          (
-            id: _HomeTab.events,
-            label: '活动',
-            left: 746,
-            indicatorWidth: 24,
-            onTap: () {
-              _tap();
-              showSnackBar(context, '活动页即将开放');
-            },
-          ),
-          (
-            id: _HomeTab.gallery,
-            label: '鉴赏',
-            left: 786,
-            indicatorWidth: 24,
-            onTap: () {
-              _tap();
-              _openCardLive();
-            },
-          ),
-        ];
+  // ── 底部页签：由 DuelTabBar（Material TabBar 封装）承载 ──────────
+  static const _homeTabLabels = <_HomeTab, String>{
+    _HomeTab.watch: '比赛观看',
+    _HomeTab.decks: '卡组',
+    _HomeTab.pool: '卡池',
+    _HomeTab.pack: '卡包',
+    _HomeTab.record: '战绩',
+    _HomeTab.shop: '商店',
+    _HomeTab.events: '活动',
+    _HomeTab.gallery: '鉴赏',
+  };
 
-    return Stack(
-      children: [
-        Positioned(
-          left: 536,
-          top: 352,
-          child: Container(
-            width: 1,
-            height: 16,
-            color: const Color(0xFF2A4763),
-          ),
-        ),
-        for (final x in separators)
-          Positioned(
-            left: x,
-            top: 356,
-            child: Container(
-              width: 1,
-              height: 12,
-              color: const Color(0xFF243B52),
+  void _selectTab(_HomeTab tab) {
+    if (_selectedTab != tab) {
+      setState(() => _selectedTab = tab);
+    }
+    _lastHomeTab = tab;
+    switch (tab) {
+      case _HomeTab.watch:
+        _openWatch();
+      case _HomeTab.decks:
+        _tap();
+        _openDeckHub();
+      case _HomeTab.pool:
+        _tap();
+        _openCardPool();
+      case _HomeTab.pack:
+        _tap();
+        _openCardPack();
+      case _HomeTab.record:
+        _tap();
+        showSnackBar(context, '战绩即将开放');
+      case _HomeTab.shop:
+        _tap();
+        showSnackBar(context, '商店即将开放');
+      case _HomeTab.events:
+        _tap();
+        showSnackBar(context, '活动页即将开放');
+      case _HomeTab.gallery:
+        _tap();
+        _openCardLive();
+    }
+  }
+
+  Widget _tabs() => Positioned(
+    left: 444,
+    top: 346,
+    width: 380,
+    child: DuelTabBar<_HomeTab>(
+      items: [
+        for (final tab in _HomeTab.values)
+          DuelTabItem(
+            value: tab,
+            label: _homeTabLabels[tab]!,
+            key: ValueKey(
+              tab == _HomeTab.watch ? 'home-watch' : 'home-tab-${tab.name}',
             ),
           ),
-        for (final tab in tabs) ...[
-          Positioned(
-            left: tab.left,
-            top: 348,
-            child: DuelHit(
-              key: ValueKey(
-                tab.id == _HomeTab.watch
-                    ? 'home-watch'
-                    : 'home-tab-${tab.id.name}',
-              ),
-              onTap: () {
-                if (_selectedTab != tab.id) {
-                  setState(() => _selectedTab = tab.id);
-                }
-                _lastHomeTab = tab.id;
-                tab.onTap();
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(
-                  tab.label,
-                  style: DuelType.sans(
-                    12,
-                    color: _selectedTab == tab.id
-                        ? DuelColors.accent
-                        : DuelColors.textMuted,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (_selectedTab == tab.id)
-            Positioned(
-              left: tab.left,
-              top: 372,
-              child: Container(
-                key: ValueKey('home-tab-indicator-${tab.id.name}'),
-                width: tab.indicatorWidth,
-                height: 2,
-                color: DuelColors.accent,
-              ),
-            ),
-        ],
       ],
-    );
-  }
-
-  Widget _latency() {
-    final host = gameServers
-        .firstWhere((s) => s.type == ServerType.matchAthletic)
-        .host;
-    return Positioned(
-      right: 24,
-      top: 371,
-      width: 272,
-      child: Text(
-        '38 ms · $host',
-        textAlign: TextAlign.right,
-        style: DuelType.latin(8.5, color: DuelColors.textGhost),
-      ),
-    );
-  }
+      selected: _selectedTab,
+      onSelected: _selectTab,
+    ),
+  );
 }

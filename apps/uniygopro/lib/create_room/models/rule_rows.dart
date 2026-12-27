@@ -13,7 +13,22 @@ const List<String> kRuleCardRules = [
   '专有卡禁止',
   '所有卡片',
 ];
-const List<String> kRuleMasterRules = ['MR 2020', 'MR 2019', '新大师规则'];
+const List<String> kRuleMasterRules = [
+  '大师规则1',
+  '大师规则2',
+  '大师规则3',
+  '新大师规则',
+  '大师规则2020',
+];
+
+/// 大师规则版本的官方说明（点击「大师规则」旁 ? 查看）。
+const String kMasterRuleTooltip =
+    '大师规则版本说明（MR1～MR5）\n'
+    '• 大师规则1（MR1）：2008年同步召唤时期的基础大师规则。\n'
+    '• 大师规则2（MR2）：2011年引入超量召唤，取消起动效果优先权。\n'
+    '• 大师规则3（MR3）：2014年引入灵摆召唤与灵摆区域，先攻第一回合不抽卡。\n'
+    '• 新大师规则（MR4）：2017年引入连接召唤与额外怪兽区；额外卡组的融合·同调·超量·灵摆怪兽须特殊召唤到额外怪兽区或连接怪兽所指向的区域，灵摆区域并入魔法陷阱区。\n'
+    '• 大师规则2020（MR5）：融合·同调·超量怪兽从额外卡组特殊召唤可放到主要怪兽区；灵摆·连接怪兽仍受额外怪兽区或连接箭头限制。';
 const List<int> kRuleLpValues = [4000, 8000, 12000, 16000];
 const List<String> kRuleTimes = [
   '60 秒',
@@ -51,8 +66,9 @@ RuleRowSpec masterRuleRow(
   key: 'master',
   label: '大师规则',
   options: kRuleMasterRules,
-  selected: v.master.clamp(0, kRuleMasterRules.length - 1),
-  onSelected: (i) => onChanged(v.copyWith(master: i)),
+  selected: (v.master.clamp(1, 5)) - 1,
+  tooltip: kMasterRuleTooltip,
+  onSelected: (i) => onChanged(v.copyWith(master: i + 1)),
 );
 
 /// 数值类条目统一走滚轮拨盘：把可选值映射为等长文案列表。
@@ -111,7 +127,7 @@ RuleRowSpec drawRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
 RuleRowSpec timeRow(RoomRuleConfig v, ValueChanged<RoomRuleConfig> onChanged) =>
     _numericRow(
       key: 'time',
-      label: '每回合时限（秒）',
+      label: '每回合时限',
       values: [for (final t in kRuleTimes) ruleTimeSeconds(t)],
       current: v.time,
       onChanged: (n) => onChanged(v.copyWith(time: n)),

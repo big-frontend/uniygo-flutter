@@ -9,6 +9,12 @@ class FieldCard {
   final int sequence;
   final int position;
   final int overlayCount;
+  // 按叠放序号保存公开卡码，未知为 0。重连时可能仅有数量。
+  final List<int> overlayCodes;
+  List<int> get materials => List.generate(
+    overlayCount,
+    (i) => i < overlayCodes.length ? overlayCodes[i] : 0,
+  );
   final bool disabled;
   final int? level;
   final int? attack;
@@ -43,6 +49,7 @@ class FieldCard {
     required this.sequence,
     this.position = 0,
     this.overlayCount = 0,
+    this.overlayCodes = const [],
     this.disabled = false,
     this.level,
     this.attack,
@@ -79,6 +86,7 @@ class FieldCard {
     int? sequence,
     int? position,
     int? overlayCount,
+    List<int>? overlayCodes,
     bool? disabled,
     Object? level = _undefined,
     int? attack,
@@ -99,6 +107,7 @@ class FieldCard {
       sequence: sequence ?? this.sequence,
       position: position ?? this.position,
       overlayCount: overlayCount ?? this.overlayCount,
+      overlayCodes: overlayCodes ?? this.overlayCodes,
       disabled: disabled ?? this.disabled,
       level: identical(level, _undefined) ? this.level : level as int?,
       attack: attack ?? this.attack,

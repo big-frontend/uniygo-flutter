@@ -253,6 +253,78 @@ void main() {
     );
   });
 
+  testWidgets('连锁多选默认关闭：多选项点一个立即回包，无确认按钮', (tester) async {
+    final selected = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CardSelector(
+            select: const ChainPrompt(
+              min: 0,
+              options: [
+                SelectOption(code: 0, controller: 0, zone: CARD_ZONE_GRAVE),
+                SelectOption(
+                  code: 0,
+                  controller: 0,
+                  zone: CARD_ZONE_GRAVE,
+                  sequence: 1,
+                ),
+              ],
+            ),
+            cancelable: true,
+            myController: 0,
+            onSelect: selected.addAll,
+            onCancel: () {},
+            onInspectCard: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('选择要发动的连锁'), findsOneWidget);
+    expect(find.text('确认'), findsNothing);
+    expect(find.text('不连锁'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('card-selector-option-1')));
+    expect(selected, [1]);
+  });
+
+  testWidgets('开启连锁多选：按发动顺序勾选后确认', (tester) async {
+    final selected = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CardSelector(
+            select: const ChainPrompt(
+              min: 0,
+              options: [
+                SelectOption(code: 0, controller: 0, zone: CARD_ZONE_GRAVE),
+                SelectOption(
+                  code: 0,
+                  controller: 0,
+                  zone: CARD_ZONE_GRAVE,
+                  sequence: 1,
+                ),
+              ],
+            ),
+            cancelable: true,
+            chainMultiSelect: true,
+            myController: 0,
+            onSelect: selected.addAll,
+            onCancel: () {},
+            onInspectCard: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('按发动顺序选择连锁'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('card-selector-option-1')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('card-selector-option-0')));
+    await tester.pump();
+    expect(selected, isEmpty);
+    await tester.tap(find.text('确认'));
+    expect(selected, [1, 0]);
+  });
+
   testWidgets('卡片选项提供来源选择语义且键盘可激活', (tester) async {
     final selected = <int>[];
     await tester.pumpWidget(

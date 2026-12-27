@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 只使用 SafeArea 内可用空间。短窗口即使很宽，也优先给牌桌和操作留高度。
+/// 使用完整窗口。短窗口即使很宽，也优先给牌桌和操作留高度。
 enum RoomLayout {
   compact,
   regular,

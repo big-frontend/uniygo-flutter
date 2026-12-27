@@ -171,7 +171,7 @@ class DuelEngine {
   /// 等细粒度消息，模型永远看不到这些决策，历史动作序列会偏离训练分布。
   ///
   /// [mode] 对战模式：0=single、1=match、2=tag（tag 会置 DUEL_TAG_MODE）。
-  /// [duelRule] 大师规则：3=MR3、4=MR4、5=MR2020（写入 options 高 16 位）。
+  /// [duelRule] 大师规则：1=MR1、2=MR2、3=MR3、4=MR4、5=MR2020（写入 options 高 16 位）。
   /// [noShuffleDeck] 是否不洗切卡组：false 时装载前打乱牌库顺序（缺省
   /// true，保持与旧行为一致——洗牌与否由上层服务按房间选项决定）。
   /// [rule] 卡片允许（0=OCG…5=所有）与 [noCheckDeck]（跳过卡组合法性检查）

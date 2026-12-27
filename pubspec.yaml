@@ -14,6 +14,8 @@ workspace:
   - packages/resource_card_mycard
   - packages/resource_card_baige
   - packages/resource_card_ygoprodeck
+  - packages/resource_pack_mycard
+  - packages/resource_pack_ygoprodeck
   - packages/resource_card_yugipedia
   - packages/resource_banlist_mycard
   - packages/account_mycard

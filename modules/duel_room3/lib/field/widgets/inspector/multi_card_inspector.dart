@@ -123,7 +123,7 @@ class _MultiCardInspectorState extends State<MultiCardInspector>
           children: [
             _Header(
               title: title,
-              count: entries.length,
+              count: entries.length + hidden,
               activatableCount: activatable.length,
               glow: _glow,
               onClose: widget.onClose,
@@ -160,6 +160,12 @@ class _MultiCardInspectorState extends State<MultiCardInspector>
                       },
                     ),
             ),
+            if (entries.isNotEmpty && hidden > 0)
+              Text(
+                '另有 $hidden 张未公开卡片',
+                textAlign: TextAlign.center,
+                style: HudTheme.caption,
+              ),
             if (actions.isNotEmpty) ...[
               const Divider(color: HudTheme.panelBorder, height: 12),
               _ActionRow(actions: actions, onDone: widget.onClose),

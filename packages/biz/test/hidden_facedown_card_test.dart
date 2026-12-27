@@ -190,4 +190,30 @@ void main() {
     // resolveSelectPromptMode 是 resolveInlineSelectActive 的薄封装
     // （inline 条件不满足才回退 modal），此处不再重复构造 SelectState。
   });
+
+  test('单选连锁默认走就地选择；开启连锁多选后多候选走弹窗', () {
+    final myController = read().myController;
+    final prompt = ChainPrompt(
+      min: 0,
+      options: [
+        SelectOption(
+          code: 1142880,
+          controller: myController,
+          zone: CARD_ZONE_HAND,
+          sequence: 0,
+        ),
+        SelectOption(
+          code: 23434538,
+          controller: myController,
+          zone: CARD_ZONE_HAND,
+          sequence: 1,
+        ),
+      ],
+    );
+    expect(resolveInlineSelectActive(prompt, read()), isTrue);
+    expect(
+      resolveInlineSelectActive(prompt, read(), chainMultiSelect: true),
+      isFalse,
+    );
+  });
 }

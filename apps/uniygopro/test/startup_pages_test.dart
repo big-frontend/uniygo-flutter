@@ -109,6 +109,28 @@ void main() {
           ),
         ),
         GoRoute(
+          path: Routes.cardPool,
+          builder: (context, _) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('返回卡池入口'),
+              ),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: Routes.cardPack,
+          builder: (context, _) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('返回卡包入口'),
+              ),
+            ),
+          ),
+        ),
+        GoRoute(
           path: Routes.settings,
           pageBuilder: (context, state) => CustomTransitionPage<void>(
             key: state.pageKey,
@@ -135,42 +157,42 @@ void main() {
     expect(find.text('青眼白龙'), findsOneWidget);
     expect(find.text('竞技匹配 ▾'), findsOneWidget);
     expect(find.text('开始匹配'), findsOneWidget);
-    // 新版底栏：比赛观看 + 卡组/战绩/商店/活动/鉴赏
-    expect(find.text('比赛观看 ▾'), findsOneWidget);
+    // 新版底栏：比赛观看 + 卡组/卡池/卡包/战绩/商店/活动/鉴赏
+    expect(find.text('比赛观看'), findsOneWidget);
     expect(find.text('卡组'), findsOneWidget);
+    expect(find.text('卡池'), findsOneWidget);
+    expect(find.text('卡包'), findsOneWidget);
     expect(find.text('战绩'), findsOneWidget);
     expect(find.text('商店'), findsOneWidget);
     expect(find.text('活动'), findsOneWidget);
     expect(find.text('鉴赏'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // 底栏选中态：默认比赛观看选中（青色 + 下划线），其余页签为灰色。
-    Color? tabColor(String label) =>
-        tester.widget<Text>(find.text(label)).style?.color;
-    expect(tabColor('比赛观看 ▾'), DuelColors.accent);
-    expect(tabColor('卡组'), DuelColors.textMuted);
-    expect(
-      find.byKey(const ValueKey('home-tab-indicator-watch')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('home-tab-indicator-record')),
-      findsNothing,
-    );
+    // 八项页签排布在 844 设计画布内：最后一项不越出屏幕右缘（窗口 1280 宽）。
+    for (final label in ['比赛观看', '卡组', '卡池', '卡包', '战绩', '商店', '活动', '鉴赏']) {
+      expect(
+        tester.getTopRight(find.text(label)).dx,
+        lessThanOrEqualTo(1280),
+        reason: '$label 越出画布右缘',
+      );
+    }
 
-    // 点击未实现页签：选中态随点击切换，原选中项恢复灰色且横线消失。
+    // 底栏复用 Material TabBar：选中态由 TabController 与 TabBar 配色控制。
+    Color? tabColor(String label) =>
+        DefaultTextStyle.of(tester.element(find.text(label))).style.color;
+    int activeTab() =>
+        tester.widget<TabBar>(find.byType(TabBar)).controller!.index;
+    expect(find.byType(TabBar), findsOneWidget);
+    expect(tabColor('比赛观看'), DuelColors.accent);
+    expect(tabColor('卡组'), DuelColors.textMuted);
+    expect(activeTab(), 0);
+
+    // 点击未实现页签：选中态随点击切换，原选中项恢复灰色。
     await tester.tap(find.text('战绩'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(tabColor('战绩'), DuelColors.accent);
-    expect(tabColor('比赛观看 ▾'), DuelColors.textMuted);
-    expect(
-      find.byKey(const ValueKey('home-tab-indicator-record')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('home-tab-indicator-watch')),
-      findsNothing,
-    );
+    expect(tabColor('比赛观看'), DuelColors.textMuted);
+    expect(activeTab(), 4);
     // 让「即将开放」SnackBar 计时结束，避免遗留计时器。
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
@@ -182,15 +204,26 @@ void main() {
     await tester.tap(find.text('返回主页'));
     await tester.pumpAndSettle();
     expect(tabColor('卡组'), DuelColors.accent);
-    expect(tabColor('比赛观看 ▾'), DuelColors.textMuted);
-    expect(
-      find.byKey(const ValueKey('home-tab-indicator-decks')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('home-tab-indicator-watch')),
-      findsNothing,
-    );
+    expect(tabColor('比赛观看'), DuelColors.textMuted);
+    expect(activeTab(), 1);
+
+    // 卡池入口：主页底栏直接进卡池页，返回后仍选中「卡池」。
+    await tester.tap(find.text('卡池'));
+    await tester.pumpAndSettle();
+    expect(find.text('返回卡池入口'), findsOneWidget);
+    await tester.tap(find.text('返回卡池入口'));
+    await tester.pumpAndSettle();
+    expect(tabColor('卡池'), DuelColors.accent);
+    expect(activeTab(), 2);
+
+    // 卡包入口：主页底栏直接进卡包页，返回后仍选中「卡包」。
+    await tester.tap(find.text('卡包'));
+    await tester.pumpAndSettle();
+    expect(find.text('返回卡包入口'), findsOneWidget);
+    await tester.tap(find.text('返回卡包入口'));
+    await tester.pumpAndSettle();
+    expect(tabColor('卡包'), DuelColors.accent);
+    expect(activeTab(), 3);
 
     // 设置弹窗：默认画面页签，且不再包含账号页签
     await tester.tap(find.byKey(const ValueKey('home-settings')));

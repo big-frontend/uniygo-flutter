@@ -3,6 +3,7 @@ library;
 
 import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:flutter/material.dart';
+import 'open_registration.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 弹出登录表单；成功返回账号（已通过统一接口写入登录态），取消返回 null。
@@ -44,6 +45,7 @@ class _MyCardLoginDialogState extends ConsumerState<_MyCardLoginDialog> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     final username = _usernameCtrl.text.trim();
     final password = _passwordCtrl.text;
     if (username.isEmpty || password.isEmpty) {
@@ -78,9 +80,41 @@ class _MyCardLoginDialogState extends ConsumerState<_MyCardLoginDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('登录 MyCard 账号'),
+      backgroundColor: const Color(0xFF101C29),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: Color(0xFF2D495A)),
+      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+      title: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.account_circle_outlined,
+            size: 36,
+            color: Color(0xFF65DCE5),
+          ),
+          SizedBox(height: 12),
+          Text(
+            '欢迎回来',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 25,
+            ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            '登录 MyCard，继续你的决斗',
+            style: TextStyle(color: Color(0xFFA7BAC9), fontSize: 13),
+          ),
+        ],
+      ),
+      scrollable: true,
       content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
+        constraints: const BoxConstraints(maxWidth: 380, minWidth: 260),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -93,6 +127,7 @@ class _MyCardLoginDialogState extends ConsumerState<_MyCardLoginDialog> {
               const SizedBox(height: 12),
             ],
             TextField(
+              style: const TextStyle(color: Colors.white),
               key: const ValueKey('mycard-login-username'),
               controller: _usernameCtrl,
               enabled: !_submitting,
@@ -102,11 +137,18 @@ class _MyCardLoginDialogState extends ConsumerState<_MyCardLoginDialog> {
               decoration: const InputDecoration(
                 labelText: '用户名',
                 prefixIcon: Icon(Icons.person_outline),
+                filled: true,
+                fillColor: const Color(0xFF192B3B),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                ),
+                labelStyle: TextStyle(color: Color(0xFFA7BAC9)),
                 isDense: true,
               ),
             ),
             const SizedBox(height: 12),
             TextField(
+              style: const TextStyle(color: Colors.white),
               key: const ValueKey('mycard-login-password'),
               controller: _passwordCtrl,
               focusNode: _passwordFocus,
@@ -117,6 +159,12 @@ class _MyCardLoginDialogState extends ConsumerState<_MyCardLoginDialog> {
               decoration: InputDecoration(
                 labelText: '密码',
                 prefixIcon: const Icon(Icons.lock_outline),
+                filled: true,
+                fillColor: const Color(0xFF192B3B),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                ),
+                labelStyle: TextStyle(color: Color(0xFFA7BAC9)),
                 isDense: true,
                 suffixIcon: IconButton(
                   icon: Icon(
@@ -138,12 +186,24 @@ class _MyCardLoginDialogState extends ConsumerState<_MyCardLoginDialog> {
           ],
         ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
       actions: [
+        TextButton.icon(
+          key: const ValueKey('mycard-register'),
+          onPressed: _submitting ? null : () => openMyCardRegistration(context),
+          icon: const Icon(Icons.open_in_new, size: 16),
+          label: const Text('注册账号'),
+        ),
         TextButton(
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
           child: const Text('取消'),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF65DCE5),
+            foregroundColor: const Color(0xFF10212B),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          ),
           key: const ValueKey('mycard-login-submit'),
           onPressed: _submitting ? null : _submit,
           child: _submitting

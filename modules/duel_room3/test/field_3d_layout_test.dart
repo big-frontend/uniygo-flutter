@@ -83,30 +83,33 @@ void main() {
       }
     });
 
-    test('设计稿 F14：7 列 × 5 行世界等宽，场地 7×5', () {
+    test('7 列 × 5 行，格心按列距和行深映射回行列号', () {
       expect(Field3DLayout.cols, 7);
       expect(Field3DLayout.rows, 5);
-      expect(Field3DLayout.fieldW, closeTo(7, 1e-9));
-      expect(Field3DLayout.fieldD, closeTo(5, 1e-9));
+      expect(Field3DLayout.fieldW, closeTo(6.3, 1e-9));
+      expect(Field3DLayout.fieldD, closeTo(5.9, 1e-9));
 
       final slots = Field3DLayout.buildSlots(0);
       expect(slots.map((s) => s.column).toSet(), {0, 1, 2, 3, 4, 5, 6});
       expect(slots.map((s) => s.row).toSet(), {0, 1, 2, 3, 4});
       for (final s in slots) {
-        expect(s.center.x.abs() <= 3 + 1e-9, isTrue);
-        expect(s.center.z.abs() <= 2 + 1e-9, isTrue);
+        expect(s.center.x, closeTo((s.column - 3) * .90, 1e-6));
+        expect(s.center.z, closeTo((s.row - 2) * 1.18, 1e-6));
       }
     });
 
-    test('卡位格内 62%×90%，侧区 84%×90%（F00 实测侧区更宽）', () {
+    test('主区宽 0.62，侧区宽 0.75，深度均为行深的 90%', () {
       final slots = Field3DLayout.buildSlots(0);
       final monster = slots.firstWhere((s) => s.label == 'self_m_0');
       final deck = slots.firstWhere((s) => s.label == 'self_deck');
       // Vector2 内部是 float32，0.62 会存成 0.6200000047，容差按 1e-6 给。
       expect(Field3DLayout.slotFootprint(monster).x, closeTo(0.62, 1e-6));
-      expect(Field3DLayout.slotFootprint(monster).y, closeTo(0.90, 1e-6));
-      expect(Field3DLayout.slotFootprint(deck).x, closeTo(0.84, 1e-6));
-      expect(Field3DLayout.slotFootprint(deck).y, closeTo(0.90, 1e-6));
+      expect(
+        Field3DLayout.slotFootprint(monster).y,
+        closeTo(0.90 * 1.18, 1e-6),
+      );
+      expect(Field3DLayout.slotFootprint(deck).x, closeTo(0.75, 1e-6));
+      expect(Field3DLayout.slotFootprint(deck).y, closeTo(0.90 * 1.18, 1e-6));
       expect(monster.isSideZone, isFalse);
       expect(deck.isSideZone, isTrue);
     });
@@ -246,38 +249,37 @@ void main() {
       -Field3DLayout.fieldD / 2,
     );
 
-    test('16:9 画幅下前缘宽 1180/1600、竖直占 588/900（F14 硬约束）', () {
+    test('16:9 默认机位完整显示场地，竖向占比与布局参数一致', () {
       const aspect = 16 / 9;
       final fov = Field3DLayout.fovYForAspect(aspect);
-      expect(fov, closeTo(Field3DLayout.defaultFovY, 0.02));
-
       final front = _project(frontRight, aspect, fov);
       final back = _project(backRight, aspect, fov);
-      // 前缘半宽 = 590/800 = 0.7375（F14 实测 1180/1600）
-      expect(front.x, closeTo(1180 / 1600, 2e-3));
-      // 竖直占比 = 588.1/900 = 0.6534
-      expect((back.y - front.y) / 2, closeTo(588.1 / 900, 2e-3));
-      // 梯形透视比：后缘/前缘 = 794/1180
-      expect(back.x / front.x, closeTo(794 / 1180, 2e-3));
+      expect(front.x, closeTo(.6944, 2e-3));
+      expect(
+        (back.y - front.y) / 2,
+        closeTo(Field3DLayout.fieldHeightFraction(aspect), 2e-3),
+      );
+      expect(back.x / front.x, closeTo(.6232, 2e-3));
     });
 
-    test('20:9 手机画幅：竖直占比与上下位置不变，只是两侧多露背景', () {
-      const aspect = 20 / 9; // 2400×1080
-      final fov = Field3DLayout.fovYForAspect(aspect);
-      // 竖向取景锁定在设计画幅上，fovY 不随 aspect 变
-      expect(fov, closeTo(Field3DLayout.defaultFovY, 1e-9));
-
-      final front = _project(frontRight, aspect, fov);
-      final back = _project(backRight, aspect, fov);
-      // 竖直占比仍是 588.1/900 —— 与 16:9 完全一致（场地不随画幅放大）
-      expect((back.y - front.y) / 2, closeTo(588.1 / 900, 2e-3));
-      // 前缘水平占比按画幅比缩小：0.7375 × (16/9) / (20/9) = 0.59
-      expect(front.x, closeTo(0.7375 * (16 / 9) / (20 / 9), 2e-3));
-      // 梯形透视比与画幅无关
-      expect(back.x / front.x, closeTo(794 / 1180, 2e-3));
+    test('20:9 相对 16:9 保持竖向取景，水平按宽高比缩放', () {
+      for (final corner in [frontRight, backRight]) {
+        final base = _project(
+          corner,
+          16 / 9,
+          Field3DLayout.fovYForAspect(16 / 9),
+        );
+        final wide = _project(
+          corner,
+          20 / 9,
+          Field3DLayout.fovYForAspect(20 / 9),
+        );
+        expect(wide.y, closeTo(base.y, 1e-6));
+        expect(wide.x, closeTo(base.x * 16 / 20, 1e-6));
+      }
     });
 
-    test('任何画幅都保持设计稿的竖向取景与 65.3% 占地', () {
+    test('任何画幅都保持默认机位的竖向取景', () {
       for (final aspect in [1.4, 16 / 9, 1.9, 2.22, 2.6, 3.06, 4.0]) {
         expect(
           Field3DLayout.fovYForAspect(aspect),

@@ -33,7 +33,7 @@ void main() {
 
     // 主页基础信息（新版底栏）
     expect(find.text('公告'), findsOneWidget);
-    expect(find.text('比赛观看 ▾'), findsOneWidget);
+    expect(find.text('比赛观看'), findsOneWidget);
     expect(find.text('竞技匹配 ▾'), findsOneWidget);
 
     // ── 建房：自由房间 → 进入房间面板 ──
@@ -68,7 +68,7 @@ void main() {
     // ── 返回主页 → 卡组页签 ──
     await tester.tap(find.text('← 返回大厅'));
     await tester.pumpAndSettle();
-    expect(find.text('比赛观看 ▾'), findsOneWidget);
+    expect(find.text('比赛观看'), findsOneWidget);
 
     await tester.tap(find.text('卡组'));
     await tester.pumpAndSettle();

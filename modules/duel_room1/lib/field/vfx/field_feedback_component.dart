@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:duelink/duelink.dart' show CardDestroyKind;
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
 import '../duel_field_game.dart';
+import 'card_destroy_feedback.dart';
 
 /// 全屏/画面中心瞬时反馈层（viewport 屏幕空间）。
 ///
@@ -57,6 +59,21 @@ class FieldFeedbackComponent extends PositionComponent
       burst: false,
     );
   }
+
+  /// MSG_MOVE（破坏）：按破坏类型给出不同颜色与强度的全屏闪光；
+  /// 由回放层在卡片实际离场（播放移动）的同一刻触发一次。
+  void playCardDestroyed(CardDestroyKind kind) {
+    final feedback = cardDestroyFeedbackOf(kind);
+    flash(
+      color: feedback.color,
+      duration: feedback.flashDuration,
+      maxAlpha: feedback.flashAlpha,
+      burst: feedback.burst,
+    );
+  }
+
+  /// 当前活跃脉冲数（测试 / 调试用）。
+  int get pulseCount => _pulses.length;
 
   @override
   void update(double dt) {

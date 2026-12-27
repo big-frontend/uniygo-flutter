@@ -65,7 +65,11 @@ class CardMotion {
   );
 
   void _compose() {
-    card.rotation.setFrom(Quaternion.euler(_yawAngle, 0, 0));
+    final yaw =
+        _yawAngle -
+        (faceOpponent && !Field3DLayout.symmetricOpponent ? math.pi : 0);
+    card.rotation.setFrom(Quaternion.euler(yaw, 0, 0));
+    card.alignBadgesToTable(yaw);
   }
 
   void place() {
@@ -104,7 +108,7 @@ class CardMotion {
             to: 0.02,
             duration: 0.18,
             ease: easeInOutCubic,
-            apply: (v) => card.scale.setFrom(Vector3(1, 1, v)),
+            apply: card.setFlipScale,
             onComplete: () {
               card.setFace(code: card.code, faceDown: false);
               engine.addScalar(
@@ -113,7 +117,7 @@ class CardMotion {
                   to: 1,
                   duration: 0.18,
                   ease: easeInOutCubic,
-                  apply: (v) => card.scale.setFrom(Vector3(1, 1, v)),
+                  apply: card.setFlipScale,
                 ),
               );
             },

@@ -50,7 +50,7 @@ class MyCardRoomPassword {
   /// 编码建房密码（createPublic / createPrivate）。
   ///
   /// [mode] 0=单局 / 1=三局两胜 / 2=双打
-  /// [duelRule] 3=MR3 / 4=MR4 / 5=MR2020
+  /// [duelRule] 1=MR1 / 2=MR2 / 3=MR3 / 4=MR4 / 5=MR2020
   /// [rule] 0=OCG / 1=TCG / 2=OT 混 / 4=专有卡禁止
   /// [roomId] 房间 ID 字符串（私密房传 [derivePrivateRoomId] 的结果）
   /// [secret] 加密密钥：优先使用 u16Secret（时间轮换密钥，**每次操作前需

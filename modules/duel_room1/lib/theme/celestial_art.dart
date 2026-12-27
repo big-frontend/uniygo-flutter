@@ -8,6 +8,10 @@ abstract final class CelestialArt {
   static const _tau = math.pi * 2;
 
   static void star(Canvas canvas, Offset center, double r, Paint paint) {
+    canvas.drawPath(starPath(center, r), paint);
+  }
+
+  static Path starPath(Offset center, double r) {
     final path = Path();
     for (int i = 0; i < 8; i++) {
       final p =
@@ -18,7 +22,7 @@ abstract final class CelestialArt {
         path.lineTo(p.dx, p.dy);
       }
     }
-    canvas.drawPath(path..close(), paint);
+    return path..close();
   }
 
   static void dial(Canvas canvas, Offset center, double r, Color color) {
@@ -110,9 +114,7 @@ abstract final class CelestialArt {
     for (final sign in [-1, 1]) {
       canvas.save();
       canvas.rotate(sign * .43);
-      orbit.color = (sign > 0 ? DuelTheme.aqua : DuelTheme.gold).withAlpha(
-        58,
-      );
+      orbit.color = (sign > 0 ? DuelTheme.aqua : DuelTheme.gold).withAlpha(58);
       for (final extra in [0.0, 11.0]) {
         canvas.drawOval(
           Rect.fromCenter(

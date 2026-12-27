@@ -40,10 +40,8 @@ class _FreeTabState extends ConsumerState<FreeTab> {
     super.initState();
     final current = ModeSelection.instance.current;
     final index = _tab.entries.indexWhere((e) => identical(e, current));
-    _selected = index == 1
-        ? 1
-        : 2;
-    _config = RoomRuleConfig(env: _selected, mode: 0);
+    _selected = index >= 0 && index < _entries.length ? index : 0;
+    _config = ModeSelection.instance.configFor(_entry).copyWith(env: _selected);
   }
 
   /// rail 序号（0=mycard）→ 决斗环境。
@@ -69,6 +67,9 @@ class _FreeTabState extends ConsumerState<FreeTab> {
     if (_busy) return;
     _busy = true;
     try {
+      ModeSelection.instance.rememberRoom(_entry, _config);
+      await ModeSelection.instance.saved;
+      if (!mounted) return;
       await createRoom(context, env: _env, config: _config);
     } finally {
       _busy = false;

@@ -24,12 +24,16 @@ class RoomInfoPanel extends StatelessWidget {
 
   /// 禁限表加载是否失败（如禁限表服务未就绪）。
   final bool lfTableFailed;
+  final String? downloadStatus;
+  final VoidCallback? onDownload;
   final Future<CardInfo?> Function(int code) cardLoader;
 
   const RoomInfoPanel({
     super.key,
     required this.opts,
     this.lfTable,
+    this.downloadStatus,
+    this.onDownload,
     this.lfTableLoading = false,
     this.lfTableFailed = false,
     required this.cardLoader,
@@ -53,11 +57,7 @@ class RoomInfoPanel extends StatelessWidget {
       _ruleAllCards => '所有卡片',
       _ => '未知',
     };
-    final duelRuleStr = switch (opts.duelRule) {
-      DuelRule.mr3 => '大师规则 3',
-      DuelRule.mr4 => '新大师规则',
-      DuelRule.mr2020 => '大师规则 2020',
-    };
+    final duelRuleStr = opts.duelRule.label;
 
     return ArenaPanel(
       padding: EdgeInsets.all(spec.stagePanelPadding),
@@ -77,10 +77,7 @@ class RoomInfoPanel extends StatelessWidget {
           SizedBox(height: 5 * s),
           Text(
             duelRuleStr,
-            style: TextStyle(
-              color: DuelTheme.textSecondary,
-              fontSize: 14 * s,
-            ),
+            style: TextStyle(color: DuelTheme.textSecondary, fontSize: 14 * s),
           ),
           SizedBox(height: 18 * s),
           Row(
@@ -101,7 +98,7 @@ class RoomInfoPanel extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
             child: InkWell(
               onTap: lfTable == null
-                  ? null
+                  ? onDownload
                   : () => BanlistDetailDialog.show(
                       context,
                       lfTable: lfTable!,
@@ -128,6 +125,15 @@ class RoomInfoPanel extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (onDownload != null)
+                      Tooltip(
+                        message: '下载禁限表',
+                        child: Icon(
+                          Icons.download_rounded,
+                          color: DuelTheme.accent,
+                          size: 20 * s,
+                        ),
+                      ),
                     if (lfTable != null)
                       Icon(
                         Icons.chevron_right,
@@ -175,10 +181,7 @@ class RoomInfoPanel extends StatelessWidget {
         Expanded(
           child: Text(
             name,
-            style: TextStyle(
-              color: DuelTheme.textSecondary,
-              fontSize: 14 * s,
-            ),
+            style: TextStyle(color: DuelTheme.textSecondary, fontSize: 14 * s),
           ),
         ),
         Text(
@@ -196,6 +199,7 @@ class RoomInfoPanel extends StatelessWidget {
   /// 禁限表行文案：加载中/失败不再伪装成「不限制」。
   String _banlistText() {
     if (lfTable != null) return lfTable!.name;
+    if (downloadStatus != null) return downloadStatus!;
     if (lfTableFailed) return '未知（加载失败）';
     if (lfTableLoading) return '加载中…';
     return '不限制';

@@ -88,8 +88,7 @@ sealed class SelectPrompt {
   ///
   /// [cancelable] 来自服务端（作答槽位元数据），文案随题面语义变化：
   /// 连锁窗口是「不连锁」，其余是「取消」。
-  String? cancelLabel({required bool cancelable}) =>
-      cancelable ? '取消' : null;
+  String? cancelLabel({required bool cancelable}) => cancelable ? '取消' : null;
 
   /// 这道题的候选项；不携带候选项的变体为空表。
   ///
@@ -108,6 +107,7 @@ class SelectOption {
   final int controller;
   final int zone;
   final int sequence;
+  final int? overlaySequence;
 
   /// SUM 选项：合计参数 1（引擎 sum_param 的 o1）。
   /// COUNTER 选项：该卡当前可用的指示物数。
@@ -124,6 +124,7 @@ class SelectOption {
     this.controller = 0,
     this.zone = 0,
     this.sequence = 0,
+    this.overlaySequence,
     this.level,
     this.level2,
     this.position,
@@ -143,10 +144,7 @@ class SelectOption {
 ///
 /// 题面归属由入口保证：非本机玩家的题面在 apply* 阶段就丢弃，
 /// 能落到 state.currentSelect 的题面一定是本机玩家的，故此处不再校验玩家。
-bool isForcedSingleSelect(
-  SelectPrompt prompt, {
-  required bool cancelable,
-}) {
+bool isForcedSingleSelect(SelectPrompt prompt, {required bool cancelable}) {
   // 只有 card / tribute 两类「选卡」题面会代为应答：其余变体没有候选段
   // （或涉及真实取舍），一律不自动代答。
   final (options, min) = switch (prompt) {

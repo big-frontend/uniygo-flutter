@@ -12,6 +12,7 @@ import 'package:duel_room1/field/widgets/selector/yes_no_dialog.dart';
 import 'package:duel_room1/duel_room_layout.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
 import 'package:biz/duel/states/select_state.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:biz/widgets/hint_bar.dart';
 
 /// 选择提示弹层：订阅 select 子状态、决定呈现方式（放置提示横幅 /
@@ -60,6 +61,9 @@ class DuelSelectPrompt extends ConsumerWidget {
       return const IgnorePointer(child: SizedBox.expand());
     }
     final selectN = ref.read(selectProvider.notifier);
+    final chainMultiSelect = ref.watch(
+      ygoSettingsProvider.select((s) => s.chainMultiSelect),
+    );
     // 自机 controller：CardSelector 的来源徽标需要它（窗口本身不存 player）。
     final myController = ref.read(duelBoardProvider).myController;
     switch (mode) {
@@ -87,6 +91,7 @@ class DuelSelectPrompt extends ConsumerWidget {
             myController,
             generation: state.generation,
             cancelable: state.cancelable,
+            chainMultiSelect: chainMultiSelect,
           ),
         );
     }
@@ -168,6 +173,7 @@ class DuelSelectPrompt extends ConsumerWidget {
     int myController, {
     required int generation,
     required bool cancelable,
+    required bool chainMultiSelect,
   }) {
     // 直接对窗口变体做模式匹配：只有对应变体才携带所需字段（如 effectYn /
     // yesNo 的卡图来源、announce* 的候选表），sealed 体系下编译器可穷尽校验。
@@ -207,10 +213,10 @@ class DuelSelectPrompt extends ConsumerWidget {
           myController: myController,
           generation: generation,
           cancelable: cancelable,
-          onSelect: (sequences) => selectN.respondSelectChain(
-            sequences.isNotEmpty ? sequences.first : -1,
-            generation: generation,
-          ),
+          chainMultiSelect: chainMultiSelect,
+          onSelect: (sequences) => sequences.isEmpty
+              ? selectN.respondSelectChain(-1, generation: generation)
+              : selectN.respondChainOrder(sequences, generation: generation),
           onCancel: () =>
               selectN.respondSelectChain(-1, generation: generation),
           onInspectCard: onInspectCard,

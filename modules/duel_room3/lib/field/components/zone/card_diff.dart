@@ -21,6 +21,13 @@ bool sameCardContent(FieldCard a, FieldCard b) =>
     a.code == b.code &&
     a.position == b.position &&
     a.overlayCount == b.overlayCount &&
+    a.level == b.level &&
+    a.rank == b.rank &&
+    a.link == b.link &&
+    a.lscale == b.lscale &&
+    a.rscale == b.rscale &&
+    a.baseAttack == b.baseAttack &&
+    a.baseDefense == b.baseDefense &&
     a.attack == b.attack &&
     a.defense == b.defense &&
     _sameCounters(a.counters, b.counters);

@@ -1,3 +1,4 @@
+import 'package:duelink/duelink.dart';
 import 'package:flutter/foundation.dart';
 
 import 'duel_notice.dart';
@@ -93,4 +94,83 @@ class DuelLogState {
   @override
   String toString() =>
       'DuelLogState(logs: ${logs.length}, notice: ${notice?.text})';
+}
+
+String? _destinationPhrase(int toLocation, int toPosition) {
+  if (toLocation == CARD_ZONE_GRAVE) return '送入墓地';
+  if (toLocation == CARD_ZONE_REMOVED) {
+    return (toPosition & POS_FACEUP) != 0 ? '除外' : '里侧除外';
+  }
+  if (toLocation == CARD_ZONE_HAND) return '加入手牌';
+  if (toLocation == CARD_ZONE_DECK) return '返回卡组';
+  if (toLocation == CARD_ZONE_EXTRA) return '加入额外卡组';
+  return null;
+}
+
+String? _returnPhrase(int toLocation) {
+  if (toLocation == CARD_ZONE_HAND) return '手牌';
+  if (toLocation == CARD_ZONE_DECK) return '卡组';
+  if (toLocation == CARD_ZONE_EXTRA) return '额外卡组';
+  return null;
+}
+
+String _composeMoveLabel(String name, String action, String? destination) {
+  final suffix = destination == null || destination.isEmpty
+      ? ''
+      : '，$destination';
+  return '$name $action$suffix';
+}
+
+/// 把 `MSG_MOVE` 的 reason / 去向翻译成战报文案。
+///
+/// 例：
+/// - 效果破坏送墓：`电子暗黑世界 被效果破坏，送入墓地`
+/// - 战斗破坏除外：`青眼白龙 被战斗破坏，除外`
+/// - 解放：`电子龙 被解放`
+/// - 返回手牌：`黑魔导女孩 返回手牌`
+///
+/// 返回 null 表示这条移动不适合写入战报。
+String? describeDuelCardMove({
+  required String name,
+  required int reason,
+  required int toLocation,
+  required int toPosition,
+}) {
+  final displayName = name.trim().isEmpty ? '卡片' : name;
+  final destination = _destinationPhrase(toLocation, toPosition);
+
+  final destroyKind = reason.destroyKind;
+  if (destroyKind != null) {
+    final action = switch (destroyKind) {
+      CardDestroyKind.effect => '被效果破坏',
+      CardDestroyKind.battle => '被战斗破坏',
+      CardDestroyKind.cost => '作为代价被破坏',
+      CardDestroyKind.other => '被破坏',
+    };
+    return _composeMoveLabel(displayName, action, destination);
+  }
+
+  if (reason.hasReleaseReason) {
+    return _composeMoveLabel(displayName, '被解放', null);
+  }
+  if (reason.hasDiscardReason) {
+    return _composeMoveLabel(displayName, '被丢弃', destination);
+  }
+  if (reason.hasMaterialReason) {
+    return _composeMoveLabel(displayName, '作为素材', destination);
+  }
+  if (reason.hasReturnedReason) {
+    final target = _returnPhrase(toLocation);
+    if (target != null) return '$displayName 返回$target';
+    return destination == null
+        ? '$displayName 被返回'
+        : '$displayName 被返回，$destination';
+  }
+  if (reason.hasCostReason && !reason.hasDestroyReason) {
+    return _composeMoveLabel(displayName, '作为代价', destination);
+  }
+
+  if (destination == null) return null;
+  // 默认文案保持旧口径：“送入墓地 / 除外”等。
+  return _composeMoveLabel(displayName, destination, null);
 }

@@ -23,8 +23,10 @@ class RoomActions extends StatelessWidget {
     required this.onBecomeDuelist,
     this.isAiRoom = false,
     this.pending = false,
+    this.utilities,
   });
 
+  final Widget? utilities;
   final DuelRoomState room;
   final RoomStage stage;
 
@@ -83,7 +85,7 @@ class RoomActions extends StatelessWidget {
               child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
             ),
           );
-          return compact ? Expanded(child: widget) : widget;
+          return compact && duelist ? Expanded(child: widget) : widget;
         }
 
         return Row(
@@ -94,7 +96,11 @@ class RoomActions extends StatelessWidget {
               onPressed: onOpenChat,
               icon: const Icon(Icons.chat_bubble_outline, color: duelCyan),
             ),
-            if (!compact) const Spacer(),
+            if (utilities != null)
+              Flexible(
+                child: FittedBox(fit: BoxFit.scaleDown, child: utilities!),
+              ),
+            if (!compact || !duelist) const Spacer(),
             if (inLobby && isAiRoom) button('call-ai', '添加 AI', onCallAi),
             if (inLobby && duelist) ...[
               button(
@@ -113,12 +119,6 @@ class RoomActions extends StatelessWidget {
                 primary: true,
               ),
             ] else if (inLobby) ...[
-              const Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('无需准备', style: TextStyle(color: duelMuted)),
-                ),
-              ),
               button('become-duelist', '转为决斗者', onBecomeDuelist, primary: true),
             ],
           ],

@@ -4,43 +4,50 @@ import 'package:flame_3d/resources.dart';
 import 'package:biz/components/card_image3d.dart';
 
 import 'texture_plane_component.dart';
+import 'marker_painter.dart';
 
 /// 卡面角标组件（3D 贴图平面 + 纯 Canvas 烘焙）。
 ///
-/// 每个 [CardBadge] 实例对应一枚卡面角标（连锁/提醒/数量/指示物）；
-/// 整卡范围的前景图（如连锁失败 BAN）由 `CardForeground` 负责。
-/// 继承 [TexturePlaneComponent] 复用 mesh、材质、贴图加载、显隐、透明度
-/// 与热重载生命周期；贴图通过 CardTextureCache 按 key 跨卡共享，
-/// reload 时重新取用（热重载清烘焙缓存后按新代码重烘）。
+/// 一枚角标对应一张共享贴图，由 CardComponent 根据当前状态控制显隐。
+/// 卡面横置或翻面时，角标保持牌桌正向，锚点不随表示形式移动。
 ///
-/// - 左上角：连锁序列 CL1 / CL2 …
-/// - 右上角：红色圆圈提醒
-/// - 右下角：数量 / 素材数
+/// - 左上角显示连锁序号，下方显示表侧卡的灵摆刻度。
+/// - 右上角显示表侧怪兽的星级、超量阶级或连接值，警示红点在同一角上层叠加。
+/// - 底部居中显示攻守与升降箭头，左下角为指示物总数，右下角为素材数。
+/// - 牌堆剩余张数由 PileComponent 绘制。主阶段指令可点亮有可用动作的
+///   墓地、除外区和额外卡组，R3 还会标记可发动效果的场上卡。
+///
+/// 连锁失败遮罩与描边由 CardForeground 绘制。
 class CardBadge extends TexturePlaneComponent {
   CardBadge({required super.size, required super.position})
     : super.custom(
         material: UnlitMaterial(albedoColor: const ui.Color(0x00000000)),
       );
 
+  /// 局部 +Y 朝向观察者。先绘制常驻数值，再绘制状态，最后叠加提醒。
+  static const double infoY = .004;
+  static const double statusY = .008;
+  static const double alertY = .010;
+
   /// 连锁角标的世界尺寸（设计上必须明显窄于一张卡）。
-  static const double chainW = 0.26;
-  static const double chainH = 0.12;
+  static const double chainW = 0.155;
+  static const double chainH = chainW;
 
   /// 提醒圆点的世界直径。
-  static const double alertSize = 0.11;
+  static const double alertSize = 0.125;
 
   /// 表侧怪兽 ATK/DEF 角标的世界尺寸。
   static const double statsW = 0.82;
   static const double statsH = 0.20;
 
-  /// CL 角标贴图。
+  /// 纯数字连锁序号。
   static Future<ImageTexture> chain(int sequence, {bool negated = false}) {
-    return CardTextureCache.instance.bakedTexture((
-      'badge',
-      'chain',
-      sequence,
-      negated,
-    ), () => _imageTexture(_paintChain('CL$sequence', negated: negated)));
+    return CardTextureCache.instance.bakedTexture(
+      ('badge', 'chain', sequence, negated),
+      () => _imageTexture(
+        _paintMarker(MarkerPainter.chain(sequence, negated: negated)),
+      ),
+    );
   }
 
   /// 红色圆圈提醒贴图。
@@ -48,43 +55,96 @@ class CardBadge extends TexturePlaneComponent {
     return CardTextureCache.instance.bakedTexture((
       'badge',
       'alert',
-    ), () => _imageTexture(_paintAlert()));
+    ), () => _imageTexture(_paintMarker(const MarkerPainter.alert())));
   }
 
-  /// 表侧怪兽 ATK/DEF 角标贴图；守备显示 DEF，攻击显示 ATK。
+  static String? scaleLabel(int? left, int? right) =>
+      (left ?? 0) > 0 && (right ?? 0) > 0 ? '$left/$right' : null;
+
+  static String? kindLabel({int? level, int? rank, int? link}) {
+    if ((rank ?? 0) > 0) return '阶$rank';
+    if ((link ?? 0) > 0) return 'LINK$link';
+    if ((level ?? 0) > 0) return '★$level';
+    return null;
+  }
+
+  static Future<ImageTexture> kind(String text) =>
+      CardTextureCache.instance.bakedTexture(
+        ('badge', 'kind', text),
+        () => _imageTexture(
+          _paintLabel(
+            text,
+            text.startsWith('阶')
+                ? const ui.Color(0xFFC3B0FF)
+                : text.startsWith('LINK')
+                ? const ui.Color(0xFF37E2FF)
+                : const ui.Color(0xFFFFD56A),
+            w: 248,
+          ),
+        ),
+      );
+
+  static String statsLabel({
+    int? attack,
+    int? defense,
+    int? baseAttack,
+    int? baseDefense,
+  }) {
+    String value(int? current, int? base) {
+      if (current == null) return '?';
+      if (base == null || current == base) return '$current';
+      return current > base ? '$current↑' : '$current↓';
+    }
+
+    return '${value(attack, baseAttack)}/${value(defense, baseDefense)}';
+  }
+
   static Future<ImageTexture> stats({
-    int? level,
+    int? baseAttack,
+    int? baseDefense,
     required int? attack,
     required int? defense,
     required bool defensePosition,
   }) {
+    final text = statsLabel(
+      attack: attack,
+      defense: defense,
+      baseAttack: baseAttack,
+      baseDefense: baseDefense,
+    );
+    return statsTexture(text, defensePosition);
+  }
+
+  static Future<ImageTexture> statsTexture(String text, bool defensePosition) {
     return CardTextureCache.instance.bakedTexture(
-      ('badge', 'stats', level, attack, defense, defensePosition),
+      ('badge', 'stats', text, defensePosition),
       () => _imageTexture(
-        _paintStats(
-          'ATK / DEF',
-          null,
-          defensePosition,
-          both:
-              '${level == null ? "" : "★$level  "}${attack ?? "?"} / ${defense ?? "?"}',
+        _paintLabel(
+          text,
+          defensePosition
+              ? const ui.Color(0xFF00F0FF)
+              : const ui.Color(0xFFFF6193),
         ),
       ),
     );
   }
 
-  static Future<ui.Image> _paintStats(
-    String label,
-    int? value,
-    bool defensePosition, {
-    String? both,
+  static Future<ImageTexture> scales(String text) =>
+      CardTextureCache.instance.bakedTexture(
+        ('badge', 'scales', text),
+        () => _imageTexture(
+          _paintLabel(text, const ui.Color(0xFF73FFE3), w: 200),
+        ),
+      );
+
+  static Future<ui.Image> _paintLabel(
+    String text,
+    ui.Color accent, {
+    double w = 448,
   }) async {
-    const w = 320.0;
     const h = 112.0;
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
-    final accent = defensePosition
-        ? const ui.Color(0xFF00F0FF)
-        : const ui.Color(0xFFFF6193);
     final rrect = ui.RRect.fromRectAndRadius(
       ui.Rect.fromLTWH(0, 0, w, h),
       const ui.Radius.circular(18),
@@ -97,13 +157,11 @@ class CardBadge extends TexturePlaneComponent {
         ..strokeWidth = 5
         ..color = accent.withValues(alpha: 0.8),
     );
-    final text = both ?? (value == null ? label : '$label $value');
-    final fontSize = text.length <= 7 ? 52.0 : 44.0;
     final builder =
         ui.ParagraphBuilder(
             ui.ParagraphStyle(
               textAlign: ui.TextAlign.center,
-              fontSize: fontSize,
+              fontSize: 68,
               fontWeight: ui.FontWeight.w900,
               fontFamily: 'monospace',
               maxLines: 1,
@@ -112,8 +170,15 @@ class CardBadge extends TexturePlaneComponent {
           ..pushStyle(ui.TextStyle(color: accent))
           ..addText(text);
     final paragraph = builder.build()
-      ..layout(const ui.ParagraphConstraints(width: w));
-    canvas.drawParagraph(paragraph, ui.Offset(0, (h - paragraph.height) / 2));
+      ..layout(const ui.ParagraphConstraints(width: 2048));
+    // 长数值与升降箭头保持在同一行，按实际字宽缩放，避免截断 DEF。
+    final scale = ((w - 24) / paragraph.longestLine).clamp(0.0, 1.0);
+    canvas.translate(w / 2, h / 2);
+    canvas.scale(scale, 1);
+    canvas.drawParagraph(
+      paragraph,
+      ui.Offset(-paragraph.width / 2, -paragraph.height / 2),
+    );
     return recorder.endRecording().toImage(w.toInt(), h.toInt());
   }
 
@@ -243,93 +308,9 @@ class CardBadge extends TexturePlaneComponent {
     return recorder.endRecording().toImage(px * 2, 112);
   }
 
-  static Future<ui.Image> _paintChain(
-    String text, {
-    bool negated = false,
-  }) async {
-    const px = 128;
+  static Future<ui.Image> _paintMarker(MarkerPainter painter) {
     final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder);
-    const w = px * 2.0;
-    const h = px * 1.0;
-    final accent = negated
-        ? const ui.Color(0xFFFF3B5C)
-        : const ui.Color(0xFF22E6FF);
-
-    final rrect = ui.RRect.fromRectAndRadius(
-      const ui.Rect.fromLTWH(0, 0, w, h),
-      const ui.Radius.circular(18),
-    );
-    canvas.drawRRect(rrect, ui.Paint()..color = const ui.Color(0xE60A1626));
-    canvas.drawRRect(
-      rrect.deflate(3),
-      ui.Paint()
-        ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..color = accent,
-    );
-
-    final builder =
-        ui.ParagraphBuilder(
-            ui.ParagraphStyle(
-              textAlign: ui.TextAlign.center,
-              fontSize: 74,
-              fontWeight: ui.FontWeight.w700,
-              fontFamily: 'monospace',
-              maxLines: 1,
-            ),
-          )
-          ..pushStyle(
-            ui.TextStyle(
-              color: negated
-                  ? const ui.Color(0xFFFFC7CF)
-                  : const ui.Color(0xFFBFF9E6),
-              shadows: [ui.Shadow(color: accent, blurRadius: 12)],
-            ),
-          )
-          ..addText(text);
-    final paragraph = builder.build()
-      ..layout(const ui.ParagraphConstraints(width: w));
-    canvas.drawParagraph(paragraph, ui.Offset(0, (h - paragraph.height) / 2));
-    if (negated) {
-      canvas.drawLine(
-        ui.Offset(w * 0.12, h * 0.5),
-        ui.Offset(w * 0.88, h * 0.5),
-        ui.Paint()
-          ..color = accent
-          ..strokeWidth = 6,
-      );
-    }
-
-    return recorder.endRecording().toImage(px * 2, px);
-  }
-
-  static Future<ui.Image> _paintAlert() async {
-    const size = 96;
-    const s = 96.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder);
-    final center = ui.Offset(s / 2, s / 2);
-
-    // 外圈柔光 + 实心红点 + 高光
-    canvas.drawCircle(
-      center,
-      s * 0.42,
-      ui.Paint()
-        ..color = const ui.Color(0xFFFF2E88).withValues(alpha: 0.45)
-        ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 8),
-    );
-    canvas.drawCircle(
-      center,
-      s * 0.30,
-      ui.Paint()..color = const ui.Color(0xFFFF2E88),
-    );
-    canvas.drawCircle(
-      center.translate(-s * 0.08, -s * 0.08),
-      s * 0.10,
-      ui.Paint()..color = const ui.Color(0xFFFFD7E4).withValues(alpha: 0.9),
-    );
-
-    return recorder.endRecording().toImage(size, size);
+    painter.paint(ui.Canvas(recorder), const ui.Size.square(128));
+    return recorder.endRecording().toImage(128, 128);
   }
 }

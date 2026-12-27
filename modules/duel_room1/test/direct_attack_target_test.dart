@@ -1,3 +1,4 @@
+import 'package:biz/duel/states/duel_attack_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:duel_room1/field/duel_field_game.dart';
 import 'package:duel_room1/field/vfx/battle_presentation_component.dart';
@@ -36,8 +37,8 @@ void main() {
             ? 1 - myController
             : myController;
         for (final sequence in [0, 4, 5]) {
-          game.boardState = DuelBoardState(
-            myController: myController,
+          game.boardState = DuelBoardState(myController: myController);
+          game.attackState = DuelAttackState(
             battlePresentation: BattlePresentation(
               attackerZoneKey: '${attackerController}_4_$sequence',
               defenderZoneKey: null,
@@ -65,7 +66,8 @@ void main() {
     final game = DuelFieldGame(listenProviders: false);
     final anchors = _BattleAnchors();
     game.battlePresentationComponent = anchors;
-    game.boardState = const DuelBoardState(
+    game.onGameResize(Vector2(1200, 800));
+    game.attackState = const DuelAttackState(
       battlePresentation: BattlePresentation(
         attackerZoneKey: '0_4_0',
         defenderZoneKey: '1_4_4',

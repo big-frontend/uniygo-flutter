@@ -84,6 +84,14 @@ class DuelChainNotifier extends _$DuelChainNotifier {
     state = state.copyWith(chainSealed: sealed);
   }
 
+  /// 标记该环效果不处理（如永续魔法在结算前离场），区别于无效。
+  void markNotResolved(int index) {
+    if (index < 0 || index >= state.chains.length) return;
+    final chains = [...state.chains];
+    chains[index] = chains[index].copyWith(notResolved: true);
+    state = state.copyWith(chains: chains);
+  }
+
   /// 标记连锁被无效 / 效果被无效；保留链环，CL 序号不错位。
   ///
   /// [index] 是 [state.chains] 的 0 起下标；协议里的 chaincount 从 1 起，

@@ -100,6 +100,14 @@ final router = GoRouter(
             : null,
       ),
     ),
+    GoRoute(
+      path: Routes.cardPool,
+      builder: (_, _) => createCardPoolPage(),
+    ),
+    GoRoute(
+      path: Routes.cardPack,
+      builder: (_, _) => createCardPackPage(),
+    ),
     GoRoute(path: Routes.replays, builder: (_, _) => const ReplayListPage()),
     GoRoute(
       path: Routes.replay,

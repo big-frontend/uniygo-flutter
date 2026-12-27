@@ -29,25 +29,9 @@ import 'package:biz/duel/states/duel_chain_state.dart';
 class PileComponent extends Component3D {
   PileComponent({required this.slot, required this.myController})
     : super(position: Field3DLayout.cardCenter(slot)) {
-    final faceOpponent = !slot.slotKeys.first.startsWith('${myController}_');
-    rotation.setFrom(
-      Quaternion.euler(
-        Field3DLayout.orientedCardYaw(
-          0,
-          isMonsterZone: false,
-          faceOpponent: faceOpponent,
-        ),
-        0,
-        0,
-      ),
-    );
     _topCard = CardComponent(code: 0, faceDown: true)..opacity = 0;
     _topCard.scale = Vector3.zero();
-    if (faceOpponent) {
-      _countBadge.rotation.setFrom(Quaternion.euler(math.pi, 0, 0));
-      _countBadge.position = -_countBadge.position
-        ..y = .012;
-    }
+    refreshOrientation();
     add(_topCard);
     add(_countBadge);
   }
@@ -72,6 +56,21 @@ class PileComponent extends Component3D {
   bool _backTextureRequested = false;
 
   late final PileEffects _effects = PileEffects();
+
+  void refreshOrientation() {
+    final opponent = !slot.slotKeys.first.startsWith('${myController}_');
+    final mirrored = opponent && Field3DLayout.symmetricOpponent;
+    final yaw = mirrored ? math.pi : 0.0;
+    rotation.setFrom(Quaternion.euler(yaw, 0, 0));
+    _topCard.alignBadgesToTable(yaw);
+    _countBadge.rotation.setFrom(Quaternion.euler(-yaw, 0, 0));
+    final sign = mirrored ? -1.0 : 1.0;
+    _countBadge.position.setValues(
+      .13 * sign,
+      .012,
+      (Field3DLayout.cardH / 2 - .04) * sign,
+    );
+  }
 
   /// 当前牌堆顶牌；空堆或尚未同步时返回 null。
   CardComponent? get topCard => _count > 0 ? _topCard : null;

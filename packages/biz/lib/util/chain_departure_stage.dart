@@ -30,12 +30,14 @@ typedef ChainFailureMaps = ({
 /// 这里只负责**表现**：权威 boardState 仍即时更新（选择/判定不受影响），
 /// 展示用的 [displayBoard] 把「连锁组建期离场」的卡暂时留在原位：
 /// - 是连锁环本人：等该环 [ChainLink.solved] 或 [ChainLink.failure] 出现，
-///   再留一小段停留（失败停留更久，让 BAN 看得清）后放行；
+///   正常结算完成留一小段停顿后放行；已确定失败的环下一帧立即放行，
+///   由调用方把失败类型带进飞行/离场动画，途中继续显示 BAN 覆盖层，
+///   到目的地才隐藏（不再原地干等 0.9s）；
 /// - 非环的代价卡（解放/丢弃的素材等）：进入结算（chainSealed）后放行；
-/// - 连锁结束（chains 清空）：没有失败标记的快速放行；有失败标记的按
-///   失败停留时长放行。
+/// - 连锁结束（chains 清空）：没有失败标记的快速放行；有失败标记的立即放行。
 ///
-/// 放行前清理离场卡的失败标记，再把 [CardMoveEvent] 交还调用方补播飞牌。
+/// 放行前清理离场卡的失败标记，再把 [CardMoveEvent] 交还调用方补播飞牌，
+/// 并通过 [takeReleasedMark] / [releasedFieldMarkFor] 提供沿途 BAN 与连锁序号。
 /// 留在原位的卡仍保留 sticky（[failureHoldSeconds]），不会随 CHAIN_END 秒消。
 class ChainDepartureStage {
   /// 展示用棋盘（只暂存了卡位/手牌/牌堆计数，其余同权威状态）。
@@ -45,6 +47,12 @@ class ChainDepartureStage {
   DuelChainState _chain = const DuelChainState();
   final List<_HeldDeparture> _held = [];
   final List<CardMoveEvent> _releasedMoves = [];
+
+  /// 放行移动携带的连锁标记（BAN + 连锁序号）：移动途中继续显示，落地隐藏。
+  final Map<int, ChainMoveMark> _releasedMarks = {};
+
+  /// 场上离场移动的连锁标记：按源槽位 key 给 room3 的离场补间读取。
+  final Map<String, ChainMoveMark> _releasedFieldMarks = {};
 
   /// 被暂存、由放行时补播的移动事件 id。
   final Set<int> _deferredMoveIds = {};
@@ -58,15 +66,49 @@ class ChainDepartureStage {
   final Map<String, _StickyFailure> _fieldFailures = {};
   final Map<(int, int), _StickyFailure> _handFailures = {};
   // 同轮连锁的后续快照仍含旧失败环，不能把已离场的场上/手牌卡标记重新
-  // 挂回源槽位（卡堆按整堆标记，不参与这套屏蔽）。
+  // 挂回源槽位。
   final Set<(int, int, int)> _departedFailureLocations = {};
+
+  /// 链结束后的短时缓存：成功结算的连锁卡若在 CHAIN_END 之后才移出，
+  /// 仍能在离场途中带回它的连锁序号。
+  final Map<(int, int, int), _RecentSolvedLink> _recentSolvedLinks = {};
+  static (int, int, int) _location(int c, int zone, int seq) =>
+      zone & CARD_ZONE_FZONE != 0 ? (c, CARD_ZONE_SZONE, 5) : (c, zone, seq);
+
+  bool _departed(ChainLink link) => _departedFailureLocations.contains(
+    _location(link.controller, link.zone, link.sequence),
+  );
+
+  /// 只隐藏离场环的显示目标，保留数组下标，其他环的序号不变。
+  List<ChainLink?> get displayChains {
+    if (_chain.chains.isEmpty) {
+      final visible = <ChainLink?>[];
+      for (final held in _held) {
+        final index = held.linkIndex;
+        if (index == null || held.failedLink == null) continue;
+        while (visible.length <= index) {
+          visible.add(null);
+        }
+        visible[index] = held.failedLink;
+      }
+      return visible;
+    }
+    return [for (final link in _chain.chains) _departed(link) ? null : link];
+  }
+
+  static String _pileKey(int controller, int zone, int my) {
+    final side = controller == my ? 'self' : 'opp';
+    final suffix = switch (zone) {
+      CARD_ZONE_GRAVE => 'grave',
+      CARD_ZONE_REMOVED => 'removed',
+      CARD_ZONE_EXTRA => 'extra',
+      CARD_ZONE_DECK => 'deck',
+      _ => throw ArgumentError.value(zone),
+    };
+    return '${side}_$suffix';
+  }
+
   double _now = 0;
-
-  /// 失败后停留多久再放行（让 BAN 覆盖层在卡上停留）。
-  static const double failureLinger = 0.9;
-
-  /// 正常结算完成后到放行的停顿。
-  static const double solvedLinger = 0.35;
 
   /// 连锁结束且无失败时的快速放行。
   static const double endLinger = 0.12;
@@ -84,6 +126,9 @@ class ChainDepartureStage {
   void reset() {
     _held.clear();
     _releasedMoves.clear();
+    _releasedMarks.clear();
+    _releasedFieldMarks.clear();
+    _recentSolvedLinks.clear();
     _deferredMoveIds.clear();
     _chainAppearedKeys.clear();
     _fieldFailures.clear();
@@ -98,6 +143,14 @@ class ChainDepartureStage {
   /// 该移动事件已并入暂存（会在放行时补播）时返回 true 并消费。
   bool takeDeferredMoveEvent(CardMoveEvent event) =>
       _deferredMoveIds.remove(event.id);
+
+  /// 取走某次放行移动携带的连锁标记（null = 非连锁卡离场）。
+  ChainMoveMark? takeReleasedMark(int eventId) =>
+      _releasedMarks.remove(eventId);
+
+  /// 某源槽位本次放行携带的连锁标记（供场内离场补间读取）。
+  ChainMoveMark? releasedFieldMarkFor(String zoneKey) =>
+      _releasedFieldMarks[zoneKey];
 
   /// 当前 sticky 失败映射（卡面 BAN 覆盖层用；不随 CHAIN_END 立刻清空）。
   ChainFailureMaps failureMaps(int myController) {
@@ -125,6 +178,7 @@ class ChainDepartureStage {
   }) {
     final prevBoard = _authBoard;
     var failureChanged = false;
+    _releasedFieldMarks.clear();
 
     // 新对局 / controller 变化 / tick 回退：整体重置。
     if (_authBoard != const DuelBoardState() &&
@@ -156,17 +210,33 @@ class ChainDepartureStage {
     // 新的一轮连锁开始：上一轮的失败标记不再粘在新卡上。
     if (_chain.chains.isEmpty && chain.chains.isNotEmpty) {
       _departedFailureLocations.clear();
+      _recentSolvedLinks.clear();
       if (_fieldFailures.isNotEmpty || _handFailures.isNotEmpty) {
         _fieldFailures.clear();
         _handFailures.clear();
         failureChanged = true;
       }
+    } else if (_chain.chains.isNotEmpty && chain.chains.isEmpty) {
+      // 链刚结束：短时记住各环的序号，兼容成功卡在 CHAIN_END 后才移出的时序。
+      for (var i = 0; i < _chain.chains.length; i++) {
+        final link = _chain.chains[i];
+        _recentSolvedLinks[_location(
+          link.controller,
+          link.zone,
+          link.sequence,
+        )] = _RecentSolvedLink(
+          code: link.code,
+          chainNumber: i + 1,
+          expireAt: _now + 1.5,
+        );
+      }
     }
 
     // 1) 吸收链环失败 → sticky（失败存在时每轮刷新停留时间）。
-    for (final link in chain.chains) {
+    for (var i = 0; i < chain.chains.length; i++) {
+      final link = chain.chains[i];
       final failure = link.failure;
-      if (failure != null && _recordFailure(link, failure, board)) {
+      if (failure != null && _recordFailure(link, failure, board, i + 1)) {
         failureChanged = true;
       }
     }
@@ -174,6 +244,31 @@ class ChainDepartureStage {
     // 2) 记录本轮连锁中新出现的场上卡（用于结算期「刚登场就被无效送墓」
     //    的暂存）；随后处理离场暂存。
     var displayChanged = false;
+    final move =
+        board.cardMoveTick != prevBoard.cardMoveTick &&
+            board.cardMoveEvent?.fromOverlay != true
+        ? board.cardMoveEvent
+        : null;
+    // 手牌和额外卡组正常入场不属于离场代价。保留已确认无效的停留。
+    final entering =
+        move != null &&
+        _isFieldZone(move.toLocation) &&
+        ((move.fromLocation == CARD_ZONE_EXTRA &&
+                _fieldFailures[_pileKey(
+                          move.fromController,
+                          CARD_ZONE_EXTRA,
+                          board.myController,
+                        )]
+                        ?.sequence !=
+                    move.fromSequence) ||
+            (move.fromLocation == CARD_ZONE_HAND &&
+                !_handFailures.containsKey((
+                  move.fromController,
+                  move.fromSequence,
+                ))));
+    if (move != null && !entering) {
+      displayChanged |= _captureLinkedMove(prevBoard, chain, move);
+    }
     if (!identical(prevBoard, board) && chain.chains.isNotEmpty) {
       for (final entry in board.fieldCards.entries) {
         final old = prevBoard.fieldCards[entry.key];
@@ -181,25 +276,23 @@ class ChainDepartureStage {
           _chainAppearedKeys.add(entry.key);
         }
       }
-      final moveEvent = board.cardMoveTick != prevBoard.cardMoveTick
-          ? board.cardMoveEvent
-          : null;
-      if (!chain.chainSealed) {
+
+      if (!entering && !displayChanged && !chain.chainSealed) {
         // 连锁组建期：任何场上/手牌离场（发动代价）都先压住。
         displayChanged |= _captureDepartures(
           prevBoard,
           board,
           chain,
-          moveEvent,
+          move,
           chainWasEmpty: _chain.chains.isEmpty,
         );
-      } else {
+      } else if (!entering && !displayChanged) {
         // 结算期：只压住本轮连锁里刚出现又马上离场的卡（例如召唤被无效）。
         displayChanged |= _captureResolutionDepartures(
           prevBoard,
           board,
           chain,
-          moveEvent,
+          move,
         );
       }
     }
@@ -207,9 +300,6 @@ class ChainDepartureStage {
     _authBoard = board;
     _chain = chain;
 
-    final move = board.cardMoveTick != prevBoard.cardMoveTick
-        ? board.cardMoveEvent
-        : null;
     if (move != null && !_held.any((held) => held.moveEvent?.id == move.id)) {
       failureChanged |= _clearDepartureFailure(
         move.fromController,
@@ -233,6 +323,7 @@ class ChainDepartureStage {
     ChainLink link,
     ChainFailure failure,
     DuelBoardState board,
+    int chainNumber,
   ) {
     var changed = false;
     var zone = link.zone;
@@ -241,8 +332,7 @@ class ChainDepartureStage {
       zone = CARD_ZONE_SZONE;
       sequence = 5;
     }
-    if (!_isPileZone(zone) &&
-        _departedFailureLocations.contains((link.controller, zone, sequence))) {
+    if (_departed(link)) {
       return false;
     }
     final expireAt = _now + failureHoldSeconds;
@@ -250,30 +340,37 @@ class ChainDepartureStage {
       final key = (link.controller, link.sequence);
       final prev = _handFailures[key];
       if (prev == null || prev.failure != failure) changed = true;
-      _handFailures[key] = _StickyFailure(failure, expireAt);
+      _handFailures[key] = _StickyFailure(
+        failure,
+        expireAt,
+        sequence,
+        chainNumber,
+      );
       return changed;
     }
     if ((zone & (CARD_ZONE_MZONE | CARD_ZONE_SZONE)) != 0) {
       final key = zoneKeyOf(link.controller, zone, sequence);
       final prev = _fieldFailures[key];
       if (prev == null || prev.failure != failure) changed = true;
-      _fieldFailures[key] = _StickyFailure(failure, expireAt);
+      _fieldFailures[key] = _StickyFailure(
+        failure,
+        expireAt,
+        sequence,
+        chainNumber,
+      );
       return changed;
     }
     // 墓地/除外/额外/卡组：堆标签 key（BAN 仍能画在堆顶代表卡上）。
-    final my = board.myController;
-    final side = link.controller == my ? 'self' : 'opp';
-    final String? label = switch (link.zone) {
-      CARD_ZONE_DECK => '${side}_deck',
-      CARD_ZONE_GRAVE => '${side}_grave',
-      CARD_ZONE_REMOVED => '${side}_removed',
-      CARD_ZONE_EXTRA => '${side}_extra',
-      _ => null,
-    };
-    if (label != null) {
+    if (_isPileZone(zone)) {
+      final label = _pileKey(link.controller, zone, board.myController);
       final prev = _fieldFailures[label];
       if (prev == null || prev.failure != failure) changed = true;
-      _fieldFailures[label] = _StickyFailure(failure, expireAt);
+      _fieldFailures[label] = _StickyFailure(
+        failure,
+        expireAt,
+        sequence,
+        chainNumber,
+      );
     }
     return changed;
   }
@@ -283,11 +380,12 @@ class ChainDepartureStage {
       zone = CARD_ZONE_SZONE;
       sequence = 5;
     }
-    // 卡堆是整堆共用的显示目标：单张卡离场（如「无效并除外」先把卡
-    // 移出墓地再通知效果无效）不应该清掉堆上的 sticky，否则 BAN 在
-    // 生效的同一轮就被抹掉；堆标记交给 sticky 过期或新一轮连锁清理。
-    if (_isPileZone(zone)) return false;
     _departedFailureLocations.add((controller, zone, sequence));
+    if (_isPileZone(zone)) {
+      final key = _pileKey(controller, zone, _authBoard.myController);
+      if (_fieldFailures[key]?.sequence != sequence) return false;
+      return _fieldFailures.remove(key) != null;
+    }
     if (zone == CARD_ZONE_HAND) {
       return _handFailures.remove((controller, sequence)) != null;
     }
@@ -297,6 +395,99 @@ class ChainDepartureStage {
       _ => null,
     };
     return key != null && _fieldFailures.remove(key) != null;
+  }
+
+  /// 处理结算期离场和牌堆离场。MOVE 也可能先于无效通知到达。
+  bool _captureLinkedMove(
+    DuelBoardState prev,
+    DuelChainState chain,
+    CardMoveEvent move,
+  ) {
+    final loc = _location(
+      move.fromController,
+      move.fromLocation,
+      move.fromSequence,
+    );
+    final (c, z, i) = loc;
+    if (_departedFailureLocations.contains(loc) ||
+        _held.any(
+          (h) => _location(h.controller, h.originZone, h.sequence) == loc,
+        )) {
+      return false;
+    }
+    final index = chain.chains.lastIndexWhere(
+      (link) =>
+          _location(link.controller, link.zone, link.sequence) == loc &&
+          (link.code <= 0 || move.code <= 0 || link.code == move.code),
+    );
+    final key = _isPileZone(z)
+        ? _pileKey(c, z, prev.myController)
+        : zoneKeyOf(c, z, i);
+    final sticky = z == CARD_ZONE_HAND
+        ? _handFailures[(c, i)]
+        : _fieldFailures[key];
+    final stickyValid =
+        sticky != null && sticky.expireAt > _now && sticky.sequence == i;
+    final recentChainNumber = index < 0 && !stickyValid
+        ? _takeRecentChainNumber(loc, move.code)
+        : null;
+    if (index < 0 && !stickyValid && recentChainNumber == null) {
+      return false;
+    }
+    final _HeldDeparture held;
+    if (z == CARD_ZONE_HAND) {
+      final hand = c == prev.myController ? prev.selfHand : prev.opponentHand;
+      if (i < 0 || i >= hand.length) return false;
+      held = _HeldDeparture.hand(controller: c, sequence: i, code: hand[i]);
+    } else if (_isFieldZone(z)) {
+      final card = prev.fieldCards[key];
+      if (card == null) return false;
+      held = _HeldDeparture.field(key: key, card: card);
+    } else if (_isPileZone(z)) {
+      final codes = prev.zoneCodeListFor(c, z);
+      held = _HeldDeparture.pile(
+        controller: c,
+        originZone: z,
+        sequence: i,
+        fieldKey: key,
+        code: codes != null && i >= 0 && i < codes.length ? codes[i] : 0,
+      );
+    } else {
+      return false;
+    }
+    _attachMove(held, move);
+    if (held.moveEvent == null) return false;
+    held.destination = (controller: move.toController, zone: move.toLocation);
+    if (index >= 0) {
+      held.linkIndex = index;
+      held.chainNumber = index + 1;
+      if (chain.chains[index].failure != null) {
+        held.failedLink = chain.chains[index];
+      }
+    } else if (stickyValid) {
+      held.chainNumber = sticky.chainNumber;
+    } else if (recentChainNumber != null) {
+      held.chainNumber = recentChainNumber;
+    }
+    if (stickyValid ||
+        recentChainNumber != null ||
+        (index >= 0 &&
+            (chain.chains[index].failure != null ||
+                chain.chains[index].solved))) {
+      // 成败已确定：下一帧立刻带着 BAN / 连锁序号起飞，不再原地停留。
+      held.releasing = true;
+      held.releaseIn = 0;
+    }
+    _held.add(held);
+    return true;
+  }
+
+  int? _takeRecentChainNumber((int, int, int) loc, int code) {
+    final recent = _recentSolvedLinks[loc];
+    if (recent == null || recent.expireAt <= _now) return null;
+    if (recent.code > 0 && code > 0 && recent.code != code) return null;
+    _recentSolvedLinks.remove(loc);
+    return recent.chainNumber;
   }
 
   bool _captureDepartures(
@@ -324,6 +515,7 @@ class ChainDepartureStage {
         code: card.code,
         chainWasEmpty: chainWasEmpty,
       );
+      if (held.linkIndex != null) held.chainNumber = held.linkIndex! + 1;
       held.destination = _detectDestination(
         prev,
         board,
@@ -499,6 +691,7 @@ class ChainDepartureStage {
             code: before[i],
             chainWasEmpty: chainWasEmpty,
           );
+      if (held.linkIndex != null) held.chainNumber = held.linkIndex! + 1;
       _attachMove(held, moveEvent);
       onCaptured(held);
     }
@@ -619,32 +812,32 @@ class ChainDepartureStage {
         // 本轮连锁内「刚登场又马上离场」的卡：等整条连锁结束再走。
         if (chainEnded) {
           held.releasing = true;
-          held.releaseIn = _stickyFailureFor(held) != null
-              ? failureLinger
-              : endLinger;
+          held.releaseIn = _failureOfHeld(held) != null ? 0 : endLinger;
         }
         continue;
       }
       final linkIndex = held.linkIndex;
+      if (linkIndex != null) held.chainNumber ??= linkIndex + 1;
       if (!chainEnded &&
           linkIndex != null &&
           linkIndex < _chain.chains.length) {
         final link = _chain.chains[linkIndex];
         final failure = link.failure;
         if (failure != null) {
+          held.failedLink = link;
           held.releasing = true;
-          held.releaseIn = failureLinger;
+          held.releaseIn = 0;
         } else if (link.solved) {
           held.releasing = true;
-          held.releaseIn = solvedLinger;
+          held.releaseIn = 0;
         }
         continue;
       }
       if (linkIndex != null) {
         // 链已清空/下标越界：按 sticky 失败或直接放行。
-        final failure = _stickyFailureFor(held);
+        final failure = _failureOfHeld(held);
         held.releasing = true;
-        held.releaseIn = failure != null ? failureLinger : endLinger;
+        held.releaseIn = failure != null ? 0 : endLinger;
         continue;
       }
       // 非环代价卡：等进入结算（或连锁结束）再放行。
@@ -662,11 +855,15 @@ class ChainDepartureStage {
     return _fieldFailures[held.fieldKey!]?.failure;
   }
 
+  ChainFailure? _failureOfHeld(_HeldDeparture held) =>
+      held.failedLink?.failure ?? _stickyFailureFor(held);
+
   /// 推进计时；返回补播事件与展示/失败标记是否变化。
   ChainStageTick tick(double dt) {
     if (dt <= 0) return const ChainStageTick();
     var failureChanged = false;
     _now += dt;
+    _releasedFieldMarks.clear();
 
     final expiredField = _fieldFailures.entries
         .where((e) => e.value.expireAt <= _now)
@@ -684,6 +881,7 @@ class ChainDepartureStage {
       _handFailures.remove(key);
       failureChanged = true;
     }
+    _recentSolvedLinks.removeWhere((_, value) => value.expireAt <= _now);
 
     var released = false;
     for (var i = _held.length - 1; i >= 0; i--) {
@@ -697,13 +895,34 @@ class ChainDepartureStage {
       if (held.releasing && releaseIn != null) {
         held.releaseIn = releaseIn - dt;
         if (held.releaseIn! <= 0) {
+          final failure = _failureOfHeld(held);
+          final sequence = held.chainNumber ?? (held.linkIndex != null
+              ? held.linkIndex! + 1
+              : null);
           failureChanged |= _clearDepartureFailure(
             held.controller,
             held.originZone,
             held.sequence,
           );
           final event = held.moveEvent;
-          if (event != null) _releasedMoves.add(event);
+          if (event != null) {
+            _releasedMoves.add(event);
+            final mark = ChainMoveMark(
+              failure: failure,
+              sequence: sequence,
+              destroyed:
+                  failure != null &&
+                  event.isDestroyed &&
+                  !event.isBattleDestroyed,
+            );
+            if (!mark.isEmpty) {
+              _releasedMarks[event.id] = mark;
+              final fieldKey = held.fieldKey;
+              if (fieldKey != null && _isFieldZone(held.originZone)) {
+                _releasedFieldMarks[fieldKey] = mark;
+              }
+            }
+          }
           _held.removeAt(i);
           released = true;
         }
@@ -748,10 +967,48 @@ class ChainDepartureStage {
     var selfRemoved = auth.selfRemoved;
     var oppRemoved = auth.oppRemoved;
 
+    final selfHandCodes = List<int>.of(auth.selfHand);
+    final oppHandCodes = List<int>.of(auth.opponentHand);
     final selfInserts = <(int, int)>[];
     final oppInserts = <(int, int)>[];
     for (final held in _held) {
-      if (!held.isHand) {
+      if (_isPileZone(held.originZone)) {
+        final self = held.controller == my;
+        void restore(List<int> codes) =>
+            codes.insert(held.sequence.clamp(0, codes.length), held.code);
+        switch (held.originZone) {
+          case CARD_ZONE_GRAVE:
+            if (self) {
+              selfGrave++;
+              restore(selfGraveCodes);
+            } else {
+              oppGrave++;
+              restore(oppGraveCodes);
+            }
+          case CARD_ZONE_REMOVED:
+            if (self) {
+              selfRemoved++;
+              restore(selfRemovedCodes);
+            } else {
+              oppRemoved++;
+              restore(oppRemovedCodes);
+            }
+          case CARD_ZONE_EXTRA:
+            if (self) {
+              selfExtra++;
+              restore(selfExtraCodes);
+            } else {
+              oppExtra++;
+              restore(oppExtraCodes);
+            }
+          case CARD_ZONE_DECK:
+            if (self) {
+              selfDeck++;
+            } else {
+              oppDeck++;
+            }
+        }
+      } else if (!held.isHand) {
         final key = held.fieldKey!;
         if (!fields.containsKey(key)) fields[key] = held.fieldCard!;
       } else if (held.controller == my) {
@@ -762,7 +1019,23 @@ class ChainDepartureStage {
       final dest = held.destination;
       if (dest != null) {
         final isSelf = dest.controller == my;
+        final move = held.moveEvent;
+        if (move != null && _isFieldZone(dest.zone)) {
+          final (c, z, i) = _location(
+            dest.controller,
+            dest.zone,
+            move.toSequence,
+          );
+          final key = zoneKeyOf(c, z, i);
+          if (fields[key]?.code == move.code || move.code == 0) {
+            fields.remove(key);
+          }
+        }
         switch (dest.zone) {
+          case CARD_ZONE_HAND:
+            final hand = isSelf ? selfHandCodes : oppHandCodes;
+            final i = move?.toSequence;
+            if (i != null && i >= 0 && i < hand.length) hand.removeAt(i);
           case CARD_ZONE_GRAVE:
             if (isSelf) {
               if (selfGrave > 0) selfGrave--;
@@ -800,8 +1073,8 @@ class ChainDepartureStage {
         }
       }
     }
-    final selfHand = _mergedHand(auth.selfHand, selfInserts);
-    final oppHand = _mergedHand(auth.opponentHand, oppInserts);
+    final selfHand = _mergedHand(selfHandCodes, selfInserts);
+    final oppHand = _mergedHand(oppHandCodes, oppInserts);
     final next = auth.copyWith(
       fieldCards: fields,
       selfHand: selfHand,
@@ -922,10 +1195,42 @@ class ChainDepartureStage {
       zone == CARD_ZONE_EXTRA;
 }
 
+/// 一次放行离场移动携带的连锁标记：失败 BAN + 连锁序号。
+///
+/// 表现层在移动/离场途中保留，落地销毁展示组件即隐藏。
+class ChainMoveMark {
+  const ChainMoveMark({
+    this.failure,
+    this.sequence,
+    this.destroyed = false,
+  });
+  final ChainFailure? failure;
+  final int? sequence;
+
+  /// 被无效的卡本次离场是否由破坏导致；表现层据此改用破坏覆盖样式。
+  final bool destroyed;
+  bool get isEmpty => failure == null && sequence == null;
+}
+
+class _RecentSolvedLink {
+  _RecentSolvedLink({
+    required this.code,
+    required this.chainNumber,
+    required this.expireAt,
+  });
+  final int code;
+  final int chainNumber;
+  final double expireAt;
+}
+
 class _StickyFailure {
-  _StickyFailure(this.failure, this.expireAt);
+  _StickyFailure(this.failure, this.expireAt, this.sequence, this.chainNumber);
+  final int sequence;
   final ChainFailure failure;
   final double expireAt;
+
+  /// 记下失败时所在的连锁序号（1-based），链清空后仍能带进离场动画。
+  final int? chainNumber;
 }
 
 class _HeldDeparture {
@@ -950,6 +1255,16 @@ class _HeldDeparture {
        sequence = sequence,
        handSeq = sequence;
 
+  _HeldDeparture.pile({
+    required this.controller,
+    required this.originZone,
+    required this.sequence,
+    required this.fieldKey,
+    required this.code,
+  }) : isHand = false,
+       fieldCard = null,
+       handSeq = null;
+
   final bool isHand;
   final String? fieldKey;
   final FieldCard? fieldCard;
@@ -960,6 +1275,8 @@ class _HeldDeparture {
   final int sequence;
 
   int? linkIndex;
+  int? chainNumber;
+  ChainLink? failedLink;
   bool holdForChain = false;
   CardMoveEvent? moveEvent;
   ({int controller, int zone})? destination;

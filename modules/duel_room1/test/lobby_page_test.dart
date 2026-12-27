@@ -1,10 +1,10 @@
-import 'package:biz/duel/ai/ai_bots.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/route.dart';
 import 'package:biz/service_providers.dart';
+import 'package:biz/widgets/ai/ai_bots.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:biz/widgets/qr_code_view.dart';

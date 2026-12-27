@@ -6,6 +6,7 @@ export 'src/model/room_options.dart';
 export 'src/model/room_233.dart';
 export 'src/model/room_mycard.dart';
 export 'src/model/room_stage.dart';
+export 'src/model/move_reason.dart';
 export 'src/constants.dart';
 export 'src/protocol/packet.dart';
 export 'src/protocol/adapter.dart';

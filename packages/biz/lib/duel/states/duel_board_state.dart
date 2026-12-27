@@ -84,10 +84,12 @@ class CardMoveEvent {
     required this.code,
     required this.fromController,
     required this.fromLocation,
+    this.fromOverlay = false,
     required this.fromSequence,
     required this.toController,
     required this.toLocation,
     required this.toSequence,
+    this.reason = 0,
   });
 
   /// 单调递增事件序号（与 state.cardMoveTick 同步）。
@@ -98,10 +100,29 @@ class CardMoveEvent {
 
   final int fromController;
   final int fromLocation;
+  final bool fromOverlay;
   final int fromSequence;
   final int toController;
   final int toLocation;
   final int toSequence;
+
+  /// `MSG_MOVE.reason` 原始位掩码（破坏/解放/素材/丢弃/返回等）。
+  final int reason;
+
+  bool get fromField => !fromOverlay && isFieldCardLocation(fromLocation);
+
+  /// 卡被破坏时的分类（不区分场上/手牌等来源区域）；未破坏返回 null。
+  CardDestroyKind? get destroyKind =>
+      fromOverlay ? null : reason.destroyKind;
+
+  bool get isDestroyed => destroyKind != null;
+
+  bool get isBattleDestroyed => destroyKind == CardDestroyKind.battle;
+
+  bool get isEffectDestroyed => destroyKind == CardDestroyKind.effect;
+
+  /// 是否带有值得写入战报/提示的离场原因。
+  bool get hasNotableMoveReason => reason.hasNotableMoveReason;
 }
 
 /// 场地事实状态：场上卡、各区域内容与计数、卡片移动事件。
@@ -146,11 +167,7 @@ class DuelBoardState {
     this.sibylNameTick = 0,
     this.sibylSelfName = '',
     this.sibylOppName = '',
-    this.battlePresentation,
     this.lastSummonKey,
-    this.lastAttackFrom,
-    this.lastAttackTo,
-    this.attackEventId = 0,
     this.effectTargetKeys = const {},
     this.cardLinks = const {},
     this.relationEvent,
@@ -198,11 +215,7 @@ class DuelBoardState {
   final int sibylNameTick;
   final String sibylSelfName;
   final String sibylOppName;
-  final BattlePresentation? battlePresentation;
   final String? lastSummonKey;
-  final String? lastAttackFrom;
-  final String? lastAttackTo;
-  final int attackEventId;
 
   /// 被效果取为对象（MSG_BECOME_TARGET）的槽位 key 集合。
   final Set<String> effectTargetKeys;
@@ -414,11 +427,7 @@ class DuelBoardState {
         other.sibylNameTick == sibylNameTick &&
         other.sibylSelfName == sibylSelfName &&
         other.sibylOppName == sibylOppName &&
-        other.battlePresentation == battlePresentation &&
         other.lastSummonKey == lastSummonKey &&
-        other.lastAttackFrom == lastAttackFrom &&
-        other.lastAttackTo == lastAttackTo &&
-        other.attackEventId == attackEventId &&
         setEquals(other.effectTargetKeys, effectTargetKeys) &&
         setEquals(other.cardLinks, cardLinks) &&
         other.relationEvent == relationEvent &&
@@ -463,11 +472,7 @@ class DuelBoardState {
     sibylNameTick,
     sibylSelfName,
     sibylOppName,
-    battlePresentation,
     lastSummonKey,
-    lastAttackFrom,
-    lastAttackTo,
-    attackEventId,
     effectTargetKeys,
     cardLinks,
     relationEvent,
@@ -515,11 +520,7 @@ extension DuelBoardStateCopy on DuelBoardState {
     int? sibylNameTick,
     String? sibylSelfName,
     String? sibylOppName,
-    Object? battlePresentation = _undefined,
     Object? lastSummonKey = _undefined,
-    Object? lastAttackFrom = _undefined,
-    Object? lastAttackTo = _undefined,
-    int? attackEventId,
     Set<String>? effectTargetKeys,
     Set<DuelCardLink>? cardLinks,
     Object? relationEvent = _undefined,
@@ -569,19 +570,9 @@ extension DuelBoardStateCopy on DuelBoardState {
     sibylNameTick: sibylNameTick ?? this.sibylNameTick,
     sibylSelfName: sibylSelfName ?? this.sibylSelfName,
     sibylOppName: sibylOppName ?? this.sibylOppName,
-    battlePresentation: identical(battlePresentation, _undefined)
-        ? this.battlePresentation
-        : battlePresentation as BattlePresentation?,
     lastSummonKey: identical(lastSummonKey, _undefined)
         ? this.lastSummonKey
         : lastSummonKey as String?,
-    lastAttackFrom: identical(lastAttackFrom, _undefined)
-        ? this.lastAttackFrom
-        : lastAttackFrom as String?,
-    lastAttackTo: identical(lastAttackTo, _undefined)
-        ? this.lastAttackTo
-        : lastAttackTo as String?,
-    attackEventId: attackEventId ?? this.attackEventId,
     effectTargetKeys: effectTargetKeys ?? this.effectTargetKeys,
     cardLinks: cardLinks ?? this.cardLinks,
     relationEvent: identical(relationEvent, _undefined)

@@ -27,8 +27,13 @@ const deckHubTabs = <DeckHubTab>[
     icon: Icons.explore_outlined,
   ),
   DeckHubTab(
-    key: Key('deck-history-tab'),
-    title: '历代卡组',
+    key: Key('deck-champion-tab'),
+    title: '历年冠亚季军卡组',
+    icon: Icons.emoji_events_outlined,
+  ),
+  DeckHubTab(
+    key: Key('deck-env408-tab'),
+    title: '408 环境卡组',
     icon: Icons.history_edu_outlined,
   ),
 ];

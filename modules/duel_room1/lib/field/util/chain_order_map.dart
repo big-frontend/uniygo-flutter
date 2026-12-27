@@ -31,13 +31,14 @@ typedef ChainOrderMaps = ({
 ///
 /// FZONE（场地魔法）归一化为魔陷区 5 号位，与 biz 的 _normalizeFieldZone
 /// 语义一致；同一槽位多环连锁（如同区域连发）保留最大序号。
-ChainOrderMaps buildChainOrderMaps(List<ChainLink> chains, int myController) {
+ChainOrderMaps buildChainOrderMaps(List<ChainLink?> chains, int myController) {
   final field = <String, int>{};
   final selfHand = <int, int>{};
   final oppHand = <int, int>{};
 
   for (var i = 0; i < chains.length; i++) {
     final link = chains[i];
+    if (link == null) continue;
     final order = i + 1;
     final isSelf = link.controller == myController;
     var zone = link.zone;

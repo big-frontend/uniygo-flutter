@@ -5,6 +5,7 @@ import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 
 import 'ground_panel_component.dart';
+import '../models/field_layout.dart';
 import 'zone/zone_paint.dart';
 
 /// 悬浮场地的金属框与实体底座，镜头推近时仍有可见的侧壁和发光夹层。
@@ -24,6 +25,8 @@ class ArenaComponent extends GroundPanelComponent {
 
   @override
   Future<void> onLoad() async {
+    scale.x = Field3DLayout.cellW;
+    scale.z = Field3DLayout.cellD;
     await super.onLoad();
     for (final (y, h, w, d, color) in [
       (-.09, .13, 7.18, 5.2, const ui.Color(0xff152341)),

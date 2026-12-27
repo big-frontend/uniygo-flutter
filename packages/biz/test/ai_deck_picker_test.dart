@@ -1,5 +1,5 @@
-import 'package:biz/duel/ai/ai_bots.dart';
-import 'package:biz/duel/ai/ai_deck_picker.dart';
+import 'package:biz/widgets/ai/ai_bots.dart';
+import 'package:biz/widgets/ai/ai_deck_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/card_info.dart';

@@ -14,6 +14,7 @@ import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/duel/states/playmat_resolved_action.dart';
 import 'package:biz/duel/states/random_event_state.dart';
 import 'package:biz/duel/states/select_state.dart';
+import 'package:biz/service_providers.dart';
 import 'package:biz/util/field_zone_key.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/foundation.dart';
@@ -24,7 +25,7 @@ import 'models/field_layout.dart';
 
 enum FieldPanel { automatic, closed, log, chat }
 
-/// 3D 拾取和备用平面场地共用的输入边界。这里只持有房间内的视图偏好，
+/// 3D 场地和手牌共用的输入边界。这里只持有房间内的视图偏好，
 /// 所有候选、选中、取消权限和回包均交给 biz；从不从动画推断对局状态。
 class FieldInteraction extends ChangeNotifier {
   FieldInteraction(this.ref);
@@ -110,6 +111,7 @@ class FieldInteraction extends ChangeNotifier {
     final info = ref.read(duelCardInfoProvider.notifier);
     unawaited(info.ensureCardInfo(code));
     if (sequence == null) {
+      unawaited(ref.read(ygoSoundServiceProvider).playDialogOpen());
       _inspect.applyInspect(code, info.getCardInfo(code));
     } else {
       _inspect.applyMultiCardCardInspect(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:biz/duel/states/field_card.dart';
+import 'package:biz/util/chain_departure_stage.dart' show ChainMoveMark;
 import 'package:biz/util/field_zone_key.dart' show parseZoneKey;
 import 'package:duelink/duelink.dart'
     show CARD_ZONE_DECK, CARD_ZONE_EXTRA, CARD_ZONE_GRAVE, CARD_ZONE_REMOVED;
@@ -58,6 +59,15 @@ class ZoneGridComponent extends Component3D {
         _pilesByKey[key] = pile;
       }
       add(pile);
+    }
+  }
+
+  void refreshOpponentOrientation() {
+    for (final motion in _byKey.values) {
+      motion.place();
+    }
+    for (final pile in _pilesByLabel.values) {
+      pile.refreshOrientation();
     }
   }
 
@@ -355,8 +365,13 @@ class ZoneGridComponent extends Component3D {
       pile.setChainSequence(sequence, failure: failure);
       return;
     }
-    final card = _byKey[zoneKey]?.card;
-    if (card == null) return;
+    final motion = _byKey[zoneKey];
+    final card = motion?.card;
+    if (motion == null || card == null) return;
+    if (motion.exiting || motion.dying) {
+      // 离场途中冻结 BAN 与连锁序号，落地摘卡时自然隐藏。
+      return;
+    }
     card.chainFailure = failure;
     card.chainSequence = sequence;
   }
@@ -377,6 +392,7 @@ class ZoneGridComponent extends Component3D {
     }
     for (final motion in _byKey.values) {
       if (motion.slot.label != label) continue;
+      if (motion.exiting || motion.dying) return;
       motion.card.chainFailure = failure;
       motion.card.chainSequence = sequence;
       return;
@@ -385,6 +401,8 @@ class ZoneGridComponent extends Component3D {
 
   /// 按 label（self_deck / opp_extra …）直接取牌堆组件操作其自身表现。
   PileComponent? pileOf(String label) => _pilesByLabel[label];
+  Iterable<PileComponent> get piles => _pilesByLabel.values;
+  bool isPileKey(String key) => _pilesByKey.containsKey(key);
 
   /// 右上角红点提醒。
   void setAlert(String zoneKey, bool value) {
@@ -402,6 +420,7 @@ class ZoneGridComponent extends Component3D {
     Map<String, FieldCard> next, {
     bool animateAdded = true,
     Map<String, CardExit> exits = const {},
+    Map<String, ChainMoveMark> exitMarks = const {},
     Map<String, int> stackCounts = const {},
     Set<String> skipEntranceFor = const {},
   }) {
@@ -442,7 +461,7 @@ class ZoneGridComponent extends Component3D {
       final motion = _byKey[key];
       if (motion == null) continue;
       try {
-        _removeMotion(key, motion, exits[key]);
+        _removeMotion(key, motion, exits[key], exitMarks[key]);
       } catch (error) {
         // 单张卡的离场演出出错不能拖累同帧的其它素材（同帧多张同时离场
         // 是 Link 召唤的常态）：直接摘掉这张，保证场上不再有残影。
@@ -472,11 +491,6 @@ class ZoneGridComponent extends Component3D {
       );
       _applyStats(motion.card, motion.slot, entry.value);
       motion.card.overlayCount = entry.value.overlayCount;
-      motion.card.counters = entry.value.counters;
-      // 额外怪兽区的角标是**素材数**：素材变化要立刻反映到右下角。
-      if (motion.slot.role == ZoneRole.extraMonster) {
-        motion.card.count = entry.value.overlayCount;
-      }
       motion.updatePose(entry.value.position);
     }
   }
@@ -485,7 +499,17 @@ class ZoneGridComponent extends Component3D {
   ///
   /// 演出期间卡仍留在 [_byKey] 里（[at] 查得到、位置在动），补间收尾时
   /// 再真正摘除；[CardMotion.exitAge] 另有超时兜底。
-  void _removeMotion(String key, CardMotion motion, CardExit? exit) {
+  void _removeMotion(
+    String key,
+    CardMotion motion,
+    CardExit? exit, [
+    ChainMoveMark? mark,
+  ]) {
+    // 保留/补上失效覆盖层与连锁序号：离场（move 到墓地/卡组/额外）途中继续显示，
+    // 落地摘卡才隐藏；因破坏离场时覆盖层改用裂纹破坏样式（无需先有失败）。
+    if (mark?.destroyed == true) motion.card.chainDestroyed = true;
+    if (mark?.failure != null) motion.card.chainFailure = mark!.failure;
+    if (mark?.sequence != null) motion.card.chainSequence = mark!.sequence;
     // 已经在演出的卡：收起即可，别叠第二条离场补间。
     if (motion.dying) {
       motion.card.removeFromParent();
@@ -586,11 +610,6 @@ class ZoneGridComponent extends Component3D {
       overlayCount: card.overlayCount,
     );
     _applyStats(component, slot, card);
-    component.counters = card.counters;
-    if (slot.role == ZoneRole.extraMonster) {
-      component.count = card.overlayCount;
-    }
-
     component.hovered = key == _hoveredKey;
     final motion = CardMotion(
       slot: slot,
@@ -611,10 +630,18 @@ class ZoneGridComponent extends Component3D {
 
   /// 表侧怪兽 ATK/DEF 角标：由卡槽角色与 [FieldCard] 的表示形式/数值驱动。
   void _applyStats(CardComponent component, ZoneSlot3D slot, FieldCard card) {
+    component.counters = card.counters;
+    component.count = card.overlayCount > 0 ? card.overlayCount : null;
     component.setStats(
       visible: Field3DLayout.isMonsterRole(slot.role),
       defense: Field3DLayout.isDefensePosition(card.position),
       level: card.level,
+      rank: card.rank,
+      link: card.link,
+      baseAttack: card.baseAttack,
+      baseDefense: card.baseDefense,
+      lscale: card.lscale,
+      rscale: card.rscale,
       attack: card.attack,
       defenseValue: card.defense,
     );

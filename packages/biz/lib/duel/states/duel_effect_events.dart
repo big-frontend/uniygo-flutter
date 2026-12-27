@@ -302,3 +302,49 @@ class BattlePresentation {
     defenderPosition,
   );
 }
+
+/// 一次攻击演出结束的原因。
+enum AttackPresentationEndReason {
+  /// 正常战斗结束（伤害步骤结束/参战怪兽仍留在场上）。
+  battleFinished,
+
+  /// 攻击被效果无效。
+  attackDisabled,
+
+  /// 攻击方或守方离开场上怪兽区（送墓/除外/回手/回卡组等）。
+  combatantLeftField,
+
+  /// 攻击被效果中断或战斗回卷，服务端重新进入选择窗口。
+  interrupted,
+
+  /// 决斗结束。
+  duelEnded,
+}
+
+/// 攻击演出结束事件：携带所属攻击会话的 [attackEventId] 与结束原因。
+///
+/// 每次 `MSG_ATTACK` 开启新会话（id 单调递增）；结束后 [battlePresentation]
+/// 立即置空，表现层据此播放淡出/收尾，不再依赖散落的清理定时器。
+@immutable
+class AttackPresentationEnd {
+  const AttackPresentationEnd({
+    required this.attackEventId,
+    required this.reason,
+  });
+
+  final int attackEventId;
+  final AttackPresentationEndReason reason;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AttackPresentationEnd &&
+      other.attackEventId == attackEventId &&
+      other.reason == reason;
+
+  @override
+  int get hashCode => Object.hash(attackEventId, reason);
+
+  @override
+  String toString() =>
+      'AttackPresentationEnd(id=$attackEventId, reason=$reason)';
+}

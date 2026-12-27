@@ -24,7 +24,7 @@ mixin DuelFieldAnchorMixin on FlameGame {
 
   static final Size _phaseRailSize = Size(
     PhaseRailLayout.turnBadgeWidth + 20,
-    PhaseRailLayout.heightWithSurrenderBadgeAndButton + 20,
+    PhaseRailLayout.totalHeight + 20,
   );
 
   void emitAnchors() {
@@ -98,7 +98,7 @@ mixin DuelFieldAnchorMixin on FlameGame {
     final railCenter = worldToWidget(
       Vector2(
         PhaseRailLayout.centerX + columnExtension,
-        PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift,
+        PhaseRailLayout.centerY + PhaseRailLayout.centerShift,
       ),
     );
     final phaseLampRect = Rect.fromCenter(

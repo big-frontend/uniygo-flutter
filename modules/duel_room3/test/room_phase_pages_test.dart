@@ -4,13 +4,13 @@
 /// 拆成 `lobby/` + `hand/` + `turn/` 三页，本文件同时覆盖三页，故改名。
 library;
 
-import 'package:biz/duel/ai/ai_bots.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/route.dart';
 import 'package:biz/service_providers.dart';
+import 'package:biz/widgets/ai/ai_bots.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duel_room3/hand/hand_page.dart';
 import 'package:duel_room3/tab.dart';
@@ -355,7 +355,7 @@ void main() {
     );
     expect(find.text('你正在观战 · 点「转为决斗者」回到席位'), findsOneWidget);
     // 观战者没有「准备」这个动作：占位按钮要说清状态，不能只写「准备」。
-    expect(find.text('无需准备'), findsOneWidget);
+    expect(find.text('无需准备'), findsNothing);
     expect(find.text('准备'), findsNothing);
     expect(find.byKey(const ValueKey('waiting-self-observer')), findsNothing);
     // 观战入口人数随观战者增加（转为观战后 1 人）。

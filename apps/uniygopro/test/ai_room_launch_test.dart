@@ -1,4 +1,4 @@
-import 'package:biz/duel/ai/ai_bots.dart';
+import 'package:biz/widgets/ai/ai_bots.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uniygopro/config/servers.dart';
 import 'package:uniygopro/create_room/models/room_rule_config.dart';

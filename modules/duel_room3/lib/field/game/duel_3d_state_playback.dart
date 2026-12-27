@@ -1,12 +1,16 @@
+import 'dart:ui' show Offset;
+import '../util/raycast_3d.dart' show worldToScreen;
+import 'hand_deal.dart';
 import 'dart:async';
 import 'package:biz/duel/states/card_confirm_state.dart';
+import 'package:biz/duel/states/duel_attack_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/states/duel_shuffle_state.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:flame_3d/camera.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, ValueNotifier;
 import 'package:flame_3d/game.dart';
 
 import '../components/camera_rig.dart';
@@ -24,7 +28,7 @@ import 'package:biz/util/field_zone_key.dart' show zoneKeyOf;
 import 'package:biz/util/idle_activation.dart';
 
 import '../util/card_exit_map.dart';
-import '../util/direct_attack_anchor.dart';
+import '../vfx/battle_vfx_component.dart';
 import '../util/chain_order_map.dart';
 import 'package:biz/util/chain_departure_stage.dart';
 
@@ -89,6 +93,7 @@ class SceneReadyGate<T> {
 /// 因此「等值新快照」不会被当成一次变化。
 typedef FieldSnapshot = ({
   DuelBoardState board,
+  DuelAttackState attack,
   DuelStatusState hud,
   DuelLpState lp,
   DuelShuffleState shuffle,
@@ -111,6 +116,7 @@ typedef FieldSnapshot = ({
 mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   ZoneGridComponent get zoneGrid;
   BoardVfxComponent get boardVfx;
+  BattleVfxComponent get battleVfx;
   LpComponent get selfLpComponent;
   LpComponent get oppoLpComponent;
   StatusVfxComponent get statusVfx;
@@ -131,9 +137,34 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   /// vfx 组件）不可触碰。
   final _gate = SceneReadyGate<FieldSnapshot>();
 
-  /// 场景就绪前到达的抽牌事件（开场 5 张），ready 后补播一次。
-  DrawAnimationEvent? _pendingDraw;
-  int? _pendingDrawController;
+  final _pendingDraws = <DrawAnimationEvent>[];
+  final selfDeal = HandDeal();
+  final opponentDeal = HandDeal();
+
+  void advanceDeals(double dt) {
+    if (!screenHud ||
+        !_gate.isReady ||
+        (!selfDeal.active && !opponentDeal.active)) {
+      return;
+    }
+    for (final deal in [selfDeal, opponentDeal]) {
+      if (!deal.active) continue;
+      final start = _slotGroundCenter(
+        deal == selfDeal ? 'self_deck' : 'opp_deck',
+      );
+      if (start == null || size.y <= 0 || size.x <= 0) continue;
+      final pixel = worldToScreen(
+        worldPoint: start,
+        viewportSize: size,
+        viewMatrix: camera.viewMatrix,
+        projectionMatrix: camera.projectionMatrix,
+      );
+      if (pixel == null) continue;
+      deal.deck = Offset(pixel.x, pixel.y);
+      deal.advance(dt);
+    }
+    handRevision.value++;
+  }
 
   /// 连锁离场暂存（与 room1 共用）：发动代价/被无效的卡先留在原位，
   /// 等该环成败落定并停留展示失败 BAN 后再放行到目的地。
@@ -143,6 +174,8 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   FieldSnapshot? _lastSnapshot;
 
   /// 当前展示棋盘（连锁暂存后；选择/判定仍用原始快照）。
+  final handRevision = ValueNotifier<int>(0);
+  ChainDepartureStage get handStage => _departureStage;
   DuelBoardState get displayBoardState => _departureStage.displayBoard;
 
   /// 场景就绪时由 Game 调用：回放就绪前缓存的最新快照，并补一次高亮。
@@ -152,6 +185,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   void onSceneReady({
     required FieldSnapshot field,
     required SelectState select,
+    required Set<String> activatableZones,
     required Set<String> placeTargetFieldKeys,
     required Set<String> selectableFieldKeys,
     required Set<String> selectedFieldKeys,
@@ -165,6 +199,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     final baseline = pending ?? field;
     _departureStage.update(board: baseline.board, chain: baseline.chain);
     // 重连或观战时手牌可能已在初始快照中。首帧也要排扇面，不能等下一次抽牌。
+    if (screenHud) handRevision.value++;
     if (screenHud) _syncHud(baseline, _departureStage.displayBoard);
     // 就绪前的快照若 board 里没有牌，**不要**拿它回放：演示页（debug）的
     // 场地是 zoneGrid 直接喂的静态卡，按空 board 回放会把它们全清掉；
@@ -184,6 +219,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     syncHighlights(
       field: field,
       select: select,
+      activatableZones: activatableZones,
       placeTargetFieldKeys: placeTargetFieldKeys,
       selectableFieldKeys: selectableFieldKeys,
       selectedFieldKeys: selectedFieldKeys,
@@ -191,19 +227,34 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       selectedHandSequences: selectedHandSequences,
       confirm: confirm,
     );
-    // 就绪前丢弃的抽牌补播（见 onFieldChanged 的闸注释）。
-    final pendingDraw = _pendingDraw;
-    final pendingController = _pendingDrawController;
-    _pendingDraw = null;
-    _pendingDrawController = null;
-    if (pendingDraw != null && pendingController != null) {
-      _playDraw(pendingDraw, pendingController);
+    if (screenHud) {
+      final board = baseline.board;
+      for (final self in [true, false]) {
+        final total = self ? board.selfHand.length : board.opponentHand.length;
+        final pending = _pendingDraws
+            .where((e) => (e.player == board.myController) == self)
+            .fold<int>(0, (n, e) => n + e.codes.length);
+        final opening =
+            baseline.hud.turnCount <= 1 &&
+            board.fieldCards.isEmpty &&
+            total >= 5;
+        (self ? selfDeal : opponentDeal).enqueue(
+          total,
+          opening ? total : pending,
+        );
+      }
+    } else {
+      for (final draw in _pendingDraws) {
+        _playDraw(draw, baseline.board.myController);
+      }
     }
+    _pendingDraws.clear();
   }
 
   void resetPlayback() {
-    _pendingDraw = null;
-    _pendingDrawController = null;
+    selfDeal.reset();
+    opponentDeal.reset();
+    _pendingDraws.clear();
     _departureStage.reset();
     _lastSnapshot = null;
     _gate.reset();
@@ -265,21 +316,43 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // tick 事件特效直接丢弃。
     //
     // 例外是抽牌：开场发 5 张是进房后的第一批消息，常常比 onLoad 还早，
-    // 一律丢弃的话整局看不到发牌（08 行整条动效白做）。这里把最新一次
+    // 一律丢弃的话整局看不到发牌（08 行整条动效白做）。这里把双方的
     // 抽牌事件单独留到 ready 后补播。
     if (!_gate.isReady &&
         prev != null &&
         next.board.drawAnimationTick != prev.board.drawAnimationTick) {
-      _pendingDraw = next.board.drawAnimationEvent;
-      _pendingDrawController = next.board.myController;
+      final draw = next.board.drawAnimationEvent;
+      if (draw != null) _pendingDraws.add(draw);
     }
     _lastSnapshot = next;
     if (!_gate.offerSnapshot(next)) return;
     // 连锁离场暂存：先按权威 board/chain 推进暂存器，再用展示棋盘渲染。
     // 权威状态本身不变（选择/应答照常用 next.board），只有视觉层被压住。
     final beforeDisplay = _departureStage.displayBoard;
-    _departureStage.update(board: next.board, chain: next.chain);
+    final stageUpdate = _departureStage.update(
+      board: next.board,
+      chain: next.chain,
+    );
+    if (screenHud &&
+        (stageUpdate.displayChanged ||
+            stageUpdate.failureChanged ||
+            prev?.chain != next.chain)) {
+      handRevision.value++;
+    }
     final displayBoard = _departureStage.displayBoard;
+    if (screenHud && prev != null) {
+      if (next.board.drawAnimationTick < prev.board.drawAnimationTick) {
+        selfDeal.reset();
+        opponentDeal.reset();
+      }
+      if (displayBoard.selfHand.length < beforeDisplay.selfHand.length) {
+        selfDeal.reset();
+      }
+      if (displayBoard.opponentHand.length <
+          beforeDisplay.opponentHand.length) {
+        opponentDeal.reset();
+      }
+    }
     // 本帧是否有召唤/盖放事件：有的话，这张卡的入场动画交给
     // [_playSummon]（summon/set/flip 三种不同演出），这里不能再让它走
     // 默认的 appear——两条补间同时写 card.scale 会互相覆盖，实机表现为
@@ -302,11 +375,30 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
         : _renderCards(beforeDisplay);
     final nextCards = _renderCards(displayBoard);
     _tracePiles(displayBoard, nextCards);
+    // 普通场上破坏离场：给离场补间带上破坏标记，让卡在落地前显示裂纹破坏样式。
+    final normalExitMarks = <String, ChainMoveMark>{};
+    final moveEvent = next.board.cardMoveEvent;
+    if (prev != null &&
+        next.board.cardMoveTick != prev.board.cardMoveTick &&
+        moveEvent != null &&
+        moveEvent.isDestroyed &&
+        !moveEvent.isBattleDestroyed &&
+        _usesFieldExit(moveEvent)) {
+      var moveZone = moveEvent.fromLocation;
+      var moveSeq = moveEvent.fromSequence;
+      if ((moveZone & CARD_ZONE_FZONE) != 0) {
+        moveZone = CARD_ZONE_SZONE;
+        moveSeq = 5;
+      }
+      normalExitMarks['${moveEvent.fromController}_${moveZone}_$moveSeq'] =
+          const ChainMoveMark(destroyed: true);
+    }
     if (prevCards.isNotEmpty || nextCards.isNotEmpty) {
       zoneGrid.applySnapshot(
         nextCards,
         animateAdded: animateAdded,
         exits: _exitDestinations(prev, next),
+        exitMarks: normalExitMarks,
         // 牌堆区张数（显式给 PileComponent，覆盖到对应 label）。
         stackCounts: _pileCounts(displayBoard),
         // 正在召唤的那张卡跳过默认入场动画（由 _playSummon 播专属演出）。
@@ -354,14 +446,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       cameraRig.shake(intensity: 0.12, duration: 0.3);
     }
 
-    // 攻击宣言：按 attackEventId（单调递增）diff——字符串 key diff
-    // 会吞掉「同攻击方+同目标」的连续攻击（biz 900ms 清理窗口期内
-    // 第二次 MSG_ATTACK 无 diff）。
-    if (prev != null &&
-        next.board.attackEventId != prev.board.attackEventId &&
-        next.board.lastAttackFrom != null) {
-      _playAttack(next);
-    }
+    battleVfx.sync(prev?.attack, next.attack, next.board);
 
     // 洗牌（主卡组 / 额外卡组 / 手牌）：各自播在自己的槽位上
     // （主卡组 → self_deck，额外 → self_extra，手牌 → 扇形抖动）。
@@ -482,27 +567,54 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     if (next.board.cardMoveTick == prev.board.cardMoveTick) return;
     // 被连锁暂存压住的移动：此时不播，放行时由 tickChainDeparted 补播。
     if (_departureStage.takeDeferredMoveEvent(event)) return;
-    // 场上卡送墓 / 回卡组 / 回额外由 applySnapshot 的离场轨迹负责；
-    // 手牌等非场上来源同样走飞牌，不能因为目的地是墓地就吞掉动画。
-    final fromField =
-        (event.fromLocation &
-            (CARD_ZONE_MZONE | CARD_ZONE_SZONE | CARD_ZONE_FZONE)) !=
-        0;
-    if (fromField &&
-        (event.toLocation == CARD_ZONE_GRAVE ||
-            event.toLocation == CARD_ZONE_DECK ||
-            event.toLocation == CARD_ZONE_EXTRA)) {
-      return;
+    // 破坏爆发：字段落轨迹与否都要播，起点用移动前棋盘（prev.board）算。
+    _playDestroy(event, source: prev.board);
+    if (!_usesFieldExit(event)) {
+      _playFlight(
+        event,
+        next.board,
+        source: prev.board,
+        // 战斗破坏已有攻击/战斗动效，不再叠加裂纹破坏样式。
+        destroyed: event.isDestroyed && !event.isBattleDestroyed,
+      );
     }
-    _playFlight(event, next.board);
   }
 
-  void _playFlight(CardMoveEvent event, DuelBoardState board) {
+  /// 被破坏的场上卡在离场起点播破坏爆发；普通移动/送墓/回手等不触发。
+  void _playDestroy(CardMoveEvent event, {required DuelBoardState source}) {
+    if (!event.isDestroyed) return;
+    final at = _moveAnchor(
+      event.fromController,
+      event.fromLocation,
+      event.fromSequence,
+      source,
+    );
+    if (at == null) return;
+    boardVfx.playDestroyVfx(at, battle: event.isBattleDestroyed);
+  }
+
+  bool _usesFieldExit(CardMoveEvent event) =>
+      !event.fromOverlay &&
+      (event.fromLocation &
+              (CARD_ZONE_MZONE | CARD_ZONE_SZONE | CARD_ZONE_FZONE)) !=
+          0 &&
+      (event.toLocation == CARD_ZONE_GRAVE ||
+          event.toLocation == CARD_ZONE_DECK ||
+          event.toLocation == CARD_ZONE_EXTRA);
+
+  void _playFlight(
+    CardMoveEvent event,
+    DuelBoardState board, {
+    required DuelBoardState source,
+    ChainFailure? chainFailure,
+    int? chainSequence,
+    bool destroyed = false,
+  }) {
     final from = _moveAnchor(
       event.fromController,
       event.fromLocation,
       event.fromSequence,
-      board,
+      source,
     );
     final to = _moveAnchor(
       event.toController,
@@ -518,6 +630,9 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       // 0 = 不可知（对方手牌/卡组），按卡背飞。
       faceDown: event.code <= 0,
       duration: 0.32,
+      chainFailure: chainFailure,
+      chainSequence: chainSequence,
+      destroyed: destroyed,
     );
   }
 
@@ -703,6 +818,17 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   /// 落在扇形中心。
   void _playDraw(DrawAnimationEvent event, int myController) {
     final isSelf = event.player == myController;
+    if (screenHud) {
+      final hand = isSelf
+          ? displayBoardState.selfHand
+          : displayBoardState.opponentHand;
+      (isSelf ? selfDeal : opponentDeal).enqueue(
+        hand.length,
+        event.codes.length,
+      );
+      handRevision.value++;
+      return;
+    }
     final deckCenter = _slotGroundCenter(isSelf ? 'self_deck' : 'opp_deck');
     if (deckCenter == null) return;
     final count = event.codes.length;
@@ -767,59 +893,6 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     }
   }
 
-  void _playAttack(FieldSnapshot state) {
-    final fromKey = state.board.lastAttackFrom!;
-    final toKey = state.board.lastAttackTo;
-    if (zoneGrid.at(fromKey) == null) return;
-    // 冲刺起点要在 lunge 之前定格：lunge 会持续改卡的位置，
-    // 命中回调里读到的已经是扑到一半的位置，算不出被打方的滑退方向。
-    final attackerOrigin = zoneGrid.slotCardCenter(fromKey);
-    final targetPos = toKey != null ? zoneGrid.slotCardCenter(toKey) : null;
-    // 直接攻击时冲向**被打的那一侧**牌手锚点：对方怪兽打我方要朝 +Z 冲，
-    // 不能沿用固定的 -Z（那会让它朝自己半场冲，看起来像打空）。
-    final impactPos =
-        targetPos ??
-        directAttackImpactFor(
-          myController: state.board.myController,
-          attackerZoneKey: fromKey,
-        );
-    // 卡牌平铺后卡心离地只有 0.03：命中特效/光束要抬到卡面上方，
-    // 否则半张闪光片和整根光束都会被地砖切掉一半。
-    final impactVfxPos = impactPos + Vector3(0, 0.10, 0);
-    // 战斗信息牌：攻守双方的名字 + ATK/DEF（直接攻击只弹攻方一块）。
-    // 锚点用卡位中心，牌面自己再抬高 0.7；缺锚点时跳过，不影响其它演出。
-    final battle = state.board.battlePresentation;
-    final attackAnchor = zoneGrid.slotCardCenter(fromKey);
-    if (battle != null && attackAnchor != null) {
-      boardVfx.showBattlePanel(
-        battle,
-        attackerAnchor: attackAnchor,
-        defenderAnchor: toKey == null ? null : zoneGrid.slotCardCenter(toKey),
-      );
-    }
-    zoneGrid.lunge(
-      fromKey,
-      impactPos,
-      onImpact: () {
-        // 被打方沿「攻击者 → 目标」方向滑退 220ms（设计稿第 07 行
-        // 「冲刺 180 + 命中 220」）。目标为空 = 直接攻击，没有立牌可推。
-        if (toKey != null && attackerOrigin != null) {
-          zoneGrid.shove(toKey, impactPos - attackerOrigin);
-        }
-        boardVfx.playImpactVfx(impactVfxPos);
-        cameraRig.shake(intensity: 0.22, duration: 0.4);
-      },
-    );
-    // 高攻怪追加光束
-    final atkValue = state.board.fieldCards[fromKey]?.attack ?? 0;
-    if (atkValue >= 2000) {
-      final from = zoneGrid.slotCardCenter(fromKey);
-      if (from != null) {
-        boardVfx.playBeamVfx(from + Vector3(0, 0.10, 0), impactVfxPos);
-      }
-    }
-  }
-
   /// 墓地 ↔ 卡组（MSG_SWAP_GRAVE_DECK）：一张卡背从墓地飞回卡组。
   void _playGraveDeckSwap(int player, int myController) {
     final self = player == myController;
@@ -848,7 +921,11 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   /// 返回 true 表示需要重刷高亮（sticky 失败标记变化或展示卡表变化）。
   bool tickChainDeparted(double dt) {
     if (dt <= 0) return false;
+    final source = _departureStage.displayBoard;
     final result = _departureStage.tick(dt);
+    if (screenHud && (result.displayChanged || result.failureChanged)) {
+      handRevision.value++;
+    }
     final released = _departureStage.takeReleasedMoves();
     if (!result.displayChanged && !result.failureChanged && released.isEmpty) {
       return false;
@@ -860,6 +937,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       // applySnapshot 据此播送墓/回卡组/回额外轨迹）。
       final exits = <String, CardExit>{};
       for (final event in released) {
+        if (!_usesFieldExit(event)) continue;
         final exit = switch (event.toLocation) {
           CARD_ZONE_GRAVE => CardExit.grave,
           CARD_ZONE_DECK => CardExit.deck,
@@ -875,22 +953,36 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
         }
         exits['${event.fromController}_${zone}_$sequence'] = exit;
       }
+      final exitMarks = <String, ChainMoveMark>{};
+      for (final key in exits.keys) {
+        final mark = _departureStage.releasedFieldMarkFor(key);
+        if (mark != null) exitMarks[key] = mark;
+      }
       zoneGrid.applySnapshot(
         cards,
         animateAdded: false,
         exits: exits,
+        exitMarks: exitMarks,
         stackCounts: _pileCounts(board),
       );
       final snapshot = _lastSnapshot;
       if (snapshot != null) _syncHud(snapshot, board);
       for (final event in released) {
-        // 送墓/回卡组/回额外由上面的 exits 负责；其余去向补一条飞牌。
-        if (event.toLocation == CARD_ZONE_GRAVE ||
-            event.toLocation == CARD_ZONE_DECK ||
-            event.toLocation == CARD_ZONE_EXTRA) {
-          continue;
+        final mark = _departureStage.takeReleasedMark(event.id);
+        // 连锁暂存放行的破坏事件在这里补播一次破坏爆发（_playCardMove 已跳过）；
+        // 已被无效的连锁卡已有 BAN + 连锁序号提醒，不再叠加破坏爆发。
+        if (mark?.failure == null) _playDestroy(event, source: source);
+        // 手牌与牌堆没有场上离场轨迹，按放行前的位置补播飞牌（保留 BAN+序号）。
+        if (!_usesFieldExit(event)) {
+          _playFlight(
+            event,
+            board,
+            source: source,
+            chainFailure: mark?.failure,
+            chainSequence: mark?.sequence,
+            destroyed: mark?.destroyed ?? false,
+          );
         }
-        _playFlight(event, board);
       }
     }
     return result.displayChanged ||
@@ -901,6 +993,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
   void syncHighlights({
     required FieldSnapshot field,
     required SelectState select,
+    required Set<String> activatableZones,
     required Set<String> placeTargetFieldKeys,
     required Set<String> selectableFieldKeys,
     required Set<String> selectedFieldKeys,
@@ -949,19 +1042,20 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     // 连锁序号：场上卡槽 / 手牌下标 / 区域堆 label 三套映射各取所需。
     // 手牌与牌堆的角标此前缺失——玩家在墓地发动的卡看不到 CL，
     // 手上发动时卡片也没有角标（room1 的 hand.dart 一直有）。
-    final chainByZone = chainOrderByZoneKey(field.chain.chains);
+    final chains = _departureStage.displayChains;
+    final chainByZone = chainOrderByZoneKey(chains);
     final chainSelfHand = chainOrderByHandSequence(
-      field.chain.chains,
+      chains,
       controller: field.board.myController,
       myController: field.board.myController,
     );
     final chainOppHand = chainOrderByHandSequence(
-      field.chain.chains,
+      chains,
       controller: 1 - field.board.myController,
       myController: field.board.myController,
     );
     final chainByPile = chainOrderByPileLabel(
-      field.chain.chains,
+      chains,
       myController: field.board.myController,
     );
     // 失败标记走暂存器的 sticky 映射（与 room1 同源）：CHAIN_END
@@ -973,23 +1067,6 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     final failureOppHand = failures.oppHand;
     handFanSelf.setChainOrders(chainSelfHand, failure: failureSelfHand);
     handFanOpp.setChainOrders(chainOppHand, failure: failureOppHand);
-    // 区域堆：先全清再按映射写（否则上一次连锁的角标会留在墓地上）。
-    for (final label in const [
-      'self_grave',
-      'opp_grave',
-      'self_banish',
-      'opp_banish',
-      'self_extra',
-      'opp_extra',
-      'self_deck',
-      'opp_deck',
-    ]) {
-      zoneGrid.setChainSequenceByLabel(
-        label,
-        chainByPile[label],
-        failure: failureByPile[label],
-      );
-    }
     // 公开的卡组顶（MSG_DECK_TOP + REVERSE_DECK 语义）：只有 isReversed 才画。
     // 这份披露状态归确认层（cardConfirmProvider），不再由 board 持有。
     final myController = field.board.myController;
@@ -999,9 +1076,16 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     zoneGrid
         .pileOf('opp_deck')
         ?.setDeckTop(field.confirm.deckTops[1 - myController]);
-    // 红点只给**场上**可发动的卡。手牌不再点红点：常驻操作提示条已经写明
-    // 「发动 N」，手卡再挂一排红点反而吵（用户反馈多余）。
-    final activatable = activatableFieldKeys(select);
+    // 牌堆按整个区域归并。业务侧的 removed 在 3D 场地中叫 banish。
+    final activatable = select.hasIdleCommand
+        ? activatableFieldKeys(select)
+        : <String>{};
+    for (final pile in zoneGrid.piles) {
+      final label = pile.slot.label;
+      final zone = label.replaceFirst('_banish', '_removed');
+      pile.setChainSequence(chainByPile[label], failure: failureByPile[zone]);
+      pile.setAlert(activatableZones.contains(zone));
+    }
     // 按「场地上实际存在的卡」遍历，而不是 board 的卡表：演示页（debug）
     // 的卡不在 board 里，按 board 遍历会让 CL 角标 / 描边 / 红点静默不生效。
     for (final key in zoneGrid.occupiedKeys) {
@@ -1011,9 +1095,13 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       zoneGrid.at(key)?.dimmed = choosing && !isSelectable && !isSelected;
       zoneGrid
         ..setSelectable(key, isSelectable)
-        ..setSelected(key, isSelected)
-        ..setChainSequence(key, chainByZone[key], failure: failureByZone[key])
-        ..setAlert(key, activatable.contains(key));
+        ..setSelected(key, isSelected);
+      // 不用顶卡的 sequence 覆盖整堆的连锁序号和提醒。
+      if (!zoneGrid.isPileKey(key)) {
+        zoneGrid
+          ..setChainSequence(key, chainByZone[key], failure: failureByZone[key])
+          ..setAlert(key, activatable.contains(key));
+      }
     }
   }
 }

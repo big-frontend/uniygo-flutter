@@ -9,7 +9,7 @@ import '../player_status/player_status_layout.dart';
 /// 轨道为 6 个阶段胶囊（DP/SP/M1/BP/M2/EP）纵向排列，停靠在场地
 /// 右侧、底部对齐我方场地底边。组件本体只读这里的
 /// 常量做绘制，页面/相机的锚点上报也用同一份几何，保证点击区、
-/// 菜单锚点与画面三者一致。
+/// 轨道锚点与画面三者一致。
 class PhaseRailLayout {
   PhaseRailLayout._();
 
@@ -32,7 +32,7 @@ class PhaseRailLayout {
   // ── 几何（世界坐标）──
   /// 单个阶段胶囊尺寸。
   static const pillWidth = 44.0;
-  static const pillHeight = 20.0;
+  static const pillHeight = 25.0;
 
   /// 相邻胶囊的纵向间距。
   static const pillSpacing = 6.0;
@@ -43,9 +43,7 @@ class PhaseRailLayout {
 
   /// 整块底板的下沿与我方场地底边齐平，使轨道尽量靠近我方。
   static double get centerY =>
-      DuelFieldLayout.boardHalfHeight -
-      (heightWithSurrenderBadgeAndButton + 8) / 2 -
-      actionButtonShift;
+      DuelFieldLayout.boardHalfHeight - (totalHeight + 8) / 2 - centerShift;
 
   /// 轨道按钮的最小屏幕命中边长（44px 标准触控目标）。
   static const minHitExtent = 44.0;
@@ -65,7 +63,7 @@ class PhaseRailLayout {
 
   /// 轨道总高（含首尾胶囊）。
   static double get height =>
-      phases.length * pillHeight + (phases.length - 1) * pillSpacing; // 150
+      phases.length * pillHeight + (phases.length - 1) * pillSpacing; // 180
 
   /// 第 [index] 个胶囊中心的 y 坐标（整体以 centerY 居中）。
   static double pillCenterY(int index) =>
@@ -90,8 +88,6 @@ class PhaseRailLayout {
   static double get turnBadgeTop => turnBadgeCenterY - turnBadgeHeight / 2;
 
   // ── 投降按钮（回合徽章上方，轨道最顶端）──
-  // 位置语义：轨道上唯一的点击区是底部的 ≡ 菜单按钮；投降是危险操作，
-  // 放在离 ≡ 最远的轨道顶端，避免误触。
   /// 按钮尺寸：与胶囊同宽，容纳「投降」二字。
   static const surrenderButtonWidth = pillWidth;
   static const surrenderButtonHeight = 22.0;
@@ -108,40 +104,10 @@ class PhaseRailLayout {
   static double get surrenderButtonTop =>
       surrenderButtonCenterY - surrenderButtonHeight / 2;
 
-  /// 含投降按钮、回合徽章与末端按钮的轨道总高（组件尺寸用）。
-  static double get heightWithSurrenderBadgeAndButton =>
-      surrenderButtonHeight + surrenderButtonGap + heightWithBadgeAndButton;
-
-  // ── 阶段操作菜单按钮（EP 胶囊下方）──
-  /// 按钮尺寸：与胶囊同宽，略高以容纳图标与呼吸辉光。
-  static const actionButtonWidth = pillWidth;
-  static const actionButtonHeight = 22.0;
-
-  /// 按钮与末位胶囊（EP）的纵向间距。
-  static const actionButtonGap = 8.0;
-
-  /// 按钮中心 y（胶囊区以 centerY 居中，按钮挂在其下方）。
-  static double get actionButtonCenterY =>
-      height / 2 + actionButtonGap + actionButtonHeight / 2; // 75+8+11 = 94
-
-  /// 含按钮的轨道总高（菜单锚点用）。
-  static double get heightWithButton =>
-      height + actionButtonGap + actionButtonHeight; // 180
-
-  /// 含顶部回合徽章与末端按钮的轨道总高（组件尺寸用）。
-  static double get heightWithBadgeAndButton =>
-      turnBadgeHeight + turnBadgeGap + heightWithButton; // 22+8+180 = 210
-
-  /// 顶部附件（徽章块 + 投降块）与底部附件（按钮块）引入的组件中心
-  /// 净下移量：胶囊区保持以 centerY 居中。
-  /// 上方 30+30=60，下方 30，净上移 15（负值）。
-  static double get actionButtonShift =>
-      ((actionButtonGap + actionButtonHeight) -
-          (turnBadgeGap +
-              turnBadgeHeight +
-              surrenderButtonGap +
-              surrenderButtonHeight)) /
-      2; // -15
+  static double get heightWithBadge => turnBadgeHeight + turnBadgeGap + height;
+  static double get totalHeight =>
+      surrenderButtonHeight + surrenderButtonGap + heightWithBadge;
+  static double get centerShift => (height - totalHeight) / 2;
 
   /// 轨道与两侧玩家状态卡外沿取大者（几何见 player_status_layout.dart）。
   static double get contentHalfExtent {

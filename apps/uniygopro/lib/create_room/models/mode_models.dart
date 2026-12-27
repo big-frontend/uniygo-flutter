@@ -5,8 +5,12 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'dart:convert';
+import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../config/servers.dart';
+import 'room_rule_config.dart';
 
 /// 一个模式要执行的动作。
 enum DuelModeAction {
@@ -291,7 +295,7 @@ abstract final class DuelModes {
       id: 'friend',
       label: '好友对战',
       entries: friendEntries,
-      defaultIndex: 1,
+      defaultIndex: 0,
     ),
     DuelModeTab(id: 'practice', label: '练习', entries: practiceEntries),
     DuelModeTab(id: 'free', label: '自由房间', entries: freeEntries),
@@ -302,15 +306,101 @@ abstract final class DuelModes {
 class ModeSelection extends ChangeNotifier {
   ModeSelection._();
 
+  /// 独立实例用于验证冷启动恢复。
+  @visibleForTesting
+  ModeSelection.forTesting();
+
   static final ModeSelection instance = ModeSelection._();
 
   DuelModeEntry _current = DuelModes.matchEntries.first;
 
   DuelModeEntry get current => _current;
 
+  final Map<String, RoomRuleConfig> _roomConfigs = {};
+  static const storageKey = 'duel_room_mode_rules_v1';
+  SharedPreferences? _prefs;
+  Future<void> _pendingWrite = Future.value();
+  Future<void> get saved => _pendingWrite;
+
+  Future<void> restore({SharedPreferences? preferences}) async {
+    _prefs = preferences ?? await SharedPreferences.getInstance();
+    final raw = _prefs!.getString(storageKey);
+    if (raw == null) return;
+    try {
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final entries = [for (final tab in DuelModes.tabs) ...tab.entries];
+      final configs = data['configs'];
+      if (configs is Map) {
+        for (final entry in entries) {
+          final value = configs[entry.id];
+          if (value is Map) {
+            try {
+              _roomConfigs[entry.id] = RoomRuleConfig.fromJson(
+                Map<String, dynamic>.from(value),
+              );
+            } catch (_) {
+              /* 单条旧数据损坏不影响其他模式。 */
+            }
+          }
+        }
+      }
+      for (final entry in entries) {
+        if (entry.id == data['selected']) {
+          _current = entry;
+          break;
+        }
+      }
+      notifyListeners();
+    } catch (_) {
+      /* 损坏记录使用默认值，不阻断启动。 */
+    }
+  }
+
+  void _save() {
+    if (_prefs == null) return;
+    final snapshot = jsonEncode({
+      'selected': _current.id,
+      'configs': {
+        for (final entry in _roomConfigs.entries)
+          entry.key: entry.value.toJson(),
+      },
+    });
+    _pendingWrite = _pendingWrite
+        .catchError((Object e) {
+          debugPrint('保存房间规则失败: $e');
+        })
+        .then((_) async {
+          final ok = await _prefs!.setString(storageKey, snapshot);
+          if (!ok) throw StateError('保存房间规则失败');
+        });
+    unawaited(
+      _pendingWrite.catchError((Object e) {
+        debugPrint('$e');
+      }),
+    );
+  }
+
+  RoomRuleConfig configFor(DuelModeEntry entry) =>
+      _roomConfigs[entry.id] ??
+      RoomRuleConfig(
+        mode: entry.id == 'friend-tag'
+            ? 2
+            : entry.id == 'friend-match'
+            ? 1
+            : 0,
+      );
+
+  void rememberRoom(DuelModeEntry entry, RoomRuleConfig config) {
+    _roomConfigs[entry.id] = config;
+    _current = entry;
+    _save();
+    notifyListeners();
+  }
+
   void select(DuelModeEntry mode) {
     if (identical(_current, mode)) return;
     _current = mode;
+    _save();
     notifyListeners();
   }
 }

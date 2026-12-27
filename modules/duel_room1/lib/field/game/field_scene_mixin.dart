@@ -33,8 +33,8 @@ mixin FieldSceneMixin on FlameGame {
   void Function(int index, int code)? get onHandCardSecondaryTap;
   void Function(int index, int code)? get onHandCardLongPress;
   bool get contextMenuEnabled;
-  VoidCallback? get onPhaseLampTap;
-  bool Function()? get isPhaseLampEnabled;
+  void Function(int)? get onPhaseTap;
+  bool Function(int)? get isPhaseEnabled;
   VoidCallback? get onSurrenderTap;
   bool Function()? get isSurrenderEnabled;
 
@@ -129,11 +129,8 @@ mixin FieldSceneMixin on FlameGame {
     world.add(fieldRelationOverlay);
     world.add(summonDriver);
     phaseRailComponent = PhaseRailComponent();
-    phaseRailComponent.onTap = () {
-      onPhaseLampTap?.call();
-    };
-    phaseRailComponent.enabledGetter = () =>
-        isPhaseLampEnabled?.call() ?? false;
+    phaseRailComponent.onPhaseTap = (i) => onPhaseTap?.call(i);
+    phaseRailComponent.enabledGetter = (i) => isPhaseEnabled?.call(i) ?? false;
     phaseRailComponent.onSurrenderTap = () {
       onSurrenderTap?.call();
     };
@@ -173,7 +170,8 @@ mixin FieldSceneMixin on FlameGame {
       final self = status.isSelf;
       final slot = DuelFieldLayout.extraSlotPos(isSelf: self);
       final edge = Vector2(
-        slot.dx * spec.columnStretch + (self ? -.5 : .5) * DuelFieldLayout.slotWidth,
+        slot.dx * spec.columnStretch +
+            (self ? -.5 : .5) * DuelFieldLayout.slotWidth,
         self ? DuelFieldLayout.boardRect.bottom : DuelFieldLayout.boardRect.top,
       );
       final rect = PlayerStatusLayout.screenRect(
@@ -230,10 +228,7 @@ mixin FieldSceneMixin on FlameGame {
       scale: handScale,
     );
     final halfScaledCard =
-        HandFanLayout.cardHeight *
-        handScale *
-        HandFanLayout.activeScale /
-        2;
+        HandFanLayout.cardHeight * handScale * HandFanLayout.activeScale / 2;
     // 我方手牌向上抬起（凸弧 + activeLift + 放大）；取中心张最高沿。
     final selfTop =
         selfBaseY -

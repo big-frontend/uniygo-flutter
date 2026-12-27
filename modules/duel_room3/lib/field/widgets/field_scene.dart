@@ -13,10 +13,12 @@ class FieldScene extends StatefulWidget {
   const FieldScene({
     super.key,
     required this.game,
+    required this.hoverEnabled,
     required this.input,
     required this.onError,
   });
   final Duel3DGame game;
+  final bool hoverEnabled;
   final FieldInteraction input;
   final ValueChanged<Object> onError;
 
@@ -86,7 +88,9 @@ class _FieldSceneState extends State<FieldScene> {
               cursor: interactive
                   ? SystemMouseCursors.click
                   : SystemMouseCursors.basic,
-              onHover: (event) => game.handleHover(event.localPosition, size),
+              onHover: widget.hoverEnabled
+                  ? (event) => game.handleHover(event.localPosition, size)
+                  : null,
               onExit: (_) => game.clearHover(),
               child: child,
             ),

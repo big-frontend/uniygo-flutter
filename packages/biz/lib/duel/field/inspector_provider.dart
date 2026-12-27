@@ -195,9 +195,7 @@ final multiCardActionsProvider =
         select,
         board,
       );
-      final labels = [
-        for (final action in actions) resolvedActionLabel(action, cardInfo),
-      ];
+      final labels = resolvedActionLabels(actions, cardInfo);
       return [
         for (var i = 0; i < actions.length; i++)
           ActionMenuEntry(

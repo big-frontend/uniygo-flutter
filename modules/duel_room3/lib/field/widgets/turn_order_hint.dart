@@ -15,6 +15,7 @@ class TurnOrderHint extends StatefulWidget {
     super.key,
     required this.isFirst,
     this.isDuelist = true,
+    this.onShown,
     this.onDismiss,
     this.scale = 1.0,
   });
@@ -25,6 +26,7 @@ class TurnOrderHint extends StatefulWidget {
   /// 座位对齐的副产品），文案改用「先攻方 / 后攻方」。
   final bool isDuelist;
 
+  final VoidCallback? onShown;
   final VoidCallback? onDismiss;
 
   /// 设计 px → 逻辑 px 的缩放系数（`s = 屏高 / 900`）。
@@ -51,7 +53,9 @@ class _TurnOrderHintState extends State<TurnOrderHint> {
     super.initState();
     // 首帧后再置 1，让 AnimatedOpacity 真正从 0 过渡到 1（否则首帧即满）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _opacity = 1.0);
+      if (!mounted) return;
+      widget.onShown?.call();
+      setState(() => _opacity = 1.0);
     });
     _holdTimer = Timer(_holdDuration, () {
       if (!mounted) return;

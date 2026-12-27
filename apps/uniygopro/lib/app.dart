@@ -1,3 +1,4 @@
+import 'create_room/models/mode_models.dart';
 import 'dart:async';
 
 import 'package:biz/card_image_loader.dart';
@@ -56,6 +57,7 @@ class _AppState extends State<App> {
 
       // 从 provider 恢复全部全局设置，并应用全屏/音效等启动副作用。
       await restore();
+      await ModeSelection.instance.restore();
 
       // 注入统一图片加载器的 URL 解析器
       CardImageLoader.I.urlResolver = (int code) =>
@@ -264,8 +266,8 @@ class _AppViewportState extends State<AppViewport> {
       return path == Routes.deckHub ||
           path == Routes.deckEditor ||
           path == Routes.duelRoomPreview ||
-          path == Routes.replay ||
           path == Routes.duelRoom3Preview ||
+          path == Routes.replay ||
           path == Routes.duelRoom;
     }
     return false;

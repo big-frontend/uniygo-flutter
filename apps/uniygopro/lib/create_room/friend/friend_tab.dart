@@ -18,7 +18,7 @@ import '../widgets/room_rule_panel.dart';
 
 /// 408 环境规则由服务端锁定：面板只展示、不提供修改。
 const List<(String, String)> _rules408 = [
-  ('大师规则', 'MR 2020'),
+  ('大师规则', '大师规则2020'),
   ('额外怪兽区', '不适用'),
   ('初始 LP', '8000'),
   ('初始手牌', '5 张'),
@@ -26,6 +26,13 @@ const List<(String, String)> _rules408 = [
   ('禁限卡表', '2006.3'),
   ('效果文本', '改订前'),
 ];
+
+/// 408 环境说明（面板标题旁 ? 查看）。
+const String _env408Tooltip =
+    '408 环境说明\n'
+    '• 采用 2006 年 3 月禁限卡表、第 1～4 期卡池与改订前效果文本的复古决斗环境。\n'
+    '• 使用大师规则2020（MR5），不设额外怪兽区。\n'
+    '• 规则由服务端固定，不可修改。';
 
 class FriendTab extends ConsumerStatefulWidget {
   const FriendTab({super.key});
@@ -49,13 +56,15 @@ class _FriendTabState extends ConsumerState<FriendTab> {
     final current = ModeSelection.instance.current;
     final index = _tab.entries.indexWhere((e) => identical(e, current));
     if (index >= 0) _selected = index;
-    _config = _config.copyWith(
-      mode: _entry.id == 'friend-tag'
-          ? 2
-          : _entry.id == 'friend-match'
-          ? 1
-          : 0,
-    );
+    _config = ModeSelection.instance
+        .configFor(_entry)
+        .copyWith(
+          mode: _entry.id == 'friend-tag'
+              ? 2
+              : _entry.id == 'friend-match'
+              ? 1
+              : 0,
+        );
   }
 
   void _selectEntry(int index) {
@@ -63,13 +72,15 @@ class _FriendTabState extends ConsumerState<FriendTab> {
     DuelSounds.tabSwitch();
     setState(() {
       _selected = index;
-      _config = const RoomRuleConfig().copyWith(
-        mode: _entry.id == 'friend-tag'
-            ? 2
-            : _entry.id == 'friend-match'
-            ? 1
-            : 0,
-      );
+      _config = ModeSelection.instance
+          .configFor(_entry)
+          .copyWith(
+            mode: _entry.id == 'friend-tag'
+                ? 2
+                : _entry.id == 'friend-match'
+                ? 1
+                : 0,
+          );
     });
     ModeSelection.instance.select(_entry);
   }
@@ -88,6 +99,9 @@ class _FriendTabState extends ConsumerState<FriendTab> {
         'friend-match' => 1, // 三局两胜
         _ => 0, // 单局
       };
+      ModeSelection.instance.rememberRoom(_entry, _config.copyWith(mode: mode));
+      await ModeSelection.instance.saved;
+      if (!mounted) return;
       await createRoom(
         context,
         env: env,
@@ -131,6 +145,7 @@ class _FriendTabState extends ConsumerState<FriendTab> {
           // 408 规则由服务端锁定：只读行（options 只有一个值、无回调）。
           RoomRulePanel(
             title: '408 固定规则',
+            titleTooltip: _env408Tooltip,
             rows: [
               for (final rule in _rules408)
                 RuleRowSpec(

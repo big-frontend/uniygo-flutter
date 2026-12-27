@@ -27,12 +27,16 @@ class RoomRulePanel extends StatefulWidget {
     this.height = 276,
     this.onToggleCollapsed,
     this.note,
+    this.titleTooltip,
     this.left = 644,
     this.top = 52,
     this.width = 184,
   });
 
   final String title;
+
+  /// 标题旁 ? 的点击说明（如 408 环境说明）；为空时不显示。
+  final String? titleTooltip;
   final List<RuleRowSpec> rows;
   final List<RuleCheckSpec> checks;
   final bool collapsed;
@@ -148,7 +152,22 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
         Positioned(
           left: 12,
           top: 10,
-          child: Text(widget.title, style: DuelType.sans(11, height: 1.2)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(widget.title, style: DuelType.sans(11, height: 1.2)),
+              if (widget.titleTooltip != null) ...[
+                const SizedBox(width: 3),
+                _tooltip(
+                  key: const ValueKey('rule-title-tip'),
+                  message: widget.titleTooltip!,
+                  boxSize: 18,
+                  iconSize: 11,
+                  fontSize: 8,
+                ),
+              ],
+            ],
+          ),
         ),
         if (collapsible)
           Positioned(
@@ -195,9 +214,18 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
       Positioned(
         left: 12,
         top: row.top + 6,
-        child: Text(
-          spec.label,
-          style: DuelType.sans(8, color: DuelColors.textFaint),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              spec.label,
+              style: DuelType.sans(8, color: DuelColors.textFaint),
+            ),
+            if (spec.tooltip != null) ...[
+              const SizedBox(width: 3),
+              _tooltipTip(spec),
+            ],
+          ],
         ),
       ),
       Positioned(
@@ -226,6 +254,69 @@ class _RoomRulePanelState extends State<RoomRulePanel> {
         ),
       ),
     ];
+  }
+
+  /// 标签旁的 `?`：点击后弹出规则注释说明。
+  Widget _tooltipTip(RuleRowSpec spec) => _tooltip(
+    key: ValueKey('rule-tip-${spec.key}'),
+    message: spec.tooltip!,
+    boxSize: 16,
+    iconSize: 10,
+    fontSize: 7,
+  );
+
+  Widget _tooltip({
+    required Key key,
+    required String message,
+    required double boxSize,
+    required double iconSize,
+    required double fontSize,
+  }) {
+    return Tooltip(
+      key: key,
+      message: message,
+      triggerMode: TooltipTriggerMode.tap,
+      showDuration: const Duration(seconds: 8),
+      preferBelow: false,
+      margin: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      textStyle: DuelType.sans(12, color: DuelColors.textPrimary, height: 1.6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B1723),
+        border: Border.all(color: DuelColors.accent.withValues(alpha: 0.6)),
+        borderRadius: BorderRadius.circular(6),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.5),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: SizedBox(
+        width: boxSize,
+        height: boxSize,
+        child: Center(
+          child: Container(
+            width: iconSize,
+            height: iconSize,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: DuelColors.textGhost),
+            ),
+            child: Text(
+              '?',
+              style: DuelType.sans(
+                fontSize,
+                color: DuelColors.textGhost,
+                height: 1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _optionsOverlay(_RuleRow row) {

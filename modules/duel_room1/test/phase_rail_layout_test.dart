@@ -13,10 +13,8 @@ void main() {
     test('完整回合轨道位于场地右侧，底部靠近我方底边', () {
       final dockLeft =
           PhaseRailLayout.centerX - PhaseRailLayout.turnBadgeWidth / 2 - 4;
-      final dockCenterY =
-          PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift;
-      final dockHalfHeight =
-          (PhaseRailLayout.heightWithSurrenderBadgeAndButton + 8) / 2;
+      final dockCenterY = PhaseRailLayout.centerY + PhaseRailLayout.centerShift;
+      final dockHalfHeight = (PhaseRailLayout.totalHeight + 8) / 2;
       expect(dockLeft, greaterThan(294));
       expect(dockCenterY - dockHalfHeight, greaterThanOrEqualTo(0));
       expect(dockCenterY + dockHalfHeight, closeTo(258, 1e-9));
@@ -83,7 +81,7 @@ void main() {
       expect(PhaseRailLayout.minHitExtent, 44);
       expect(
         PhaseRailLayout.minHitExtent,
-        greaterThan(PhaseRailLayout.actionButtonHeight),
+        greaterThan(PhaseRailLayout.pillHeight),
       );
     });
 
@@ -92,8 +90,8 @@ void main() {
         for (final visualRect in [
           Rect.fromCenter(
             center: Offset.zero,
-            width: PhaseRailLayout.actionButtonWidth,
-            height: PhaseRailLayout.actionButtonHeight,
+            width: PhaseRailLayout.pillWidth,
+            height: PhaseRailLayout.pillHeight,
           ),
           Rect.fromCenter(
             center: Offset.zero,
@@ -109,7 +107,7 @@ void main() {
           expect(hitRect.height * scale, greaterThanOrEqualTo(44));
           expect(hitRect.left, visualRect.left);
           expect(hitRect.center.dy, visualRect.center.dy);
-          expect(visualRect.size, const Size(44, 22));
+          expect(visualRect.width, 44);
         }
       }
     });
@@ -118,8 +116,8 @@ void main() {
       const zoom = 0.4;
       final visualRect = Rect.fromCenter(
         center: const Offset(PhaseRailLayout.centerX, 0),
-        width: PhaseRailLayout.actionButtonWidth,
-        height: PhaseRailLayout.actionButtonHeight,
+        width: PhaseRailLayout.pillWidth,
+        height: PhaseRailLayout.pillHeight,
       );
       final hitRect = PhaseRailLayout.hitRectForVisual(
         visualRect,
@@ -133,48 +131,6 @@ void main() {
       expect(hitRect.width * zoom, 44);
     });
 
-    test('阶段菜单按钮挂在 EP 胶囊下方且不越界', () {
-      // 按钮在末位胶囊之下、互不重叠。
-      final lastPillBottom =
-          PhaseRailLayout.pillCenterY(PhaseRailLayout.phases.length - 1) +
-          PhaseRailLayout.pillHeight / 2;
-      final buttonTop =
-          PhaseRailLayout.actionButtonCenterY -
-          PhaseRailLayout.actionButtonHeight / 2;
-      expect(buttonTop, greaterThan(lastPillBottom));
-      // 含按钮总高 = 胶囊区 + 间距 + 按钮。
-      expect(
-        PhaseRailLayout.heightWithButton,
-        closeTo(
-          PhaseRailLayout.height +
-              PhaseRailLayout.actionButtonGap +
-              PhaseRailLayout.actionButtonHeight,
-          1e-9,
-        ),
-      );
-      // 组件中心净偏移 =（底部按钮块 − 顶部徽章块 − 顶部投降块）/ 2：
-      // 上方 60、下方 30 → 净上移 15，胶囊区保持居中棋盘中线。
-      expect(
-        PhaseRailLayout.actionButtonShift,
-        closeTo(
-          ((PhaseRailLayout.actionButtonGap +
-                      PhaseRailLayout.actionButtonHeight) -
-                  (PhaseRailLayout.turnBadgeGap +
-                      PhaseRailLayout.turnBadgeHeight +
-                      PhaseRailLayout.surrenderButtonGap +
-                      PhaseRailLayout.surrenderButtonHeight)) /
-              2,
-          1e-9,
-        ),
-      );
-      // 按钮不超出相机内容高度（510 的一半）。
-      expect(
-        PhaseRailLayout.actionButtonCenterY +
-            PhaseRailLayout.actionButtonHeight / 2,
-        lessThan(255),
-      );
-    });
-
     test('回合徽章挂在 DP 胶囊上方且不越界', () {
       // 徽章在首位胶囊之上、互不重叠。
       final firstPillTop =
@@ -185,11 +141,11 @@ void main() {
       expect(badgeBottom, lessThan(firstPillTop));
       // 含徽章总高 = 徽章 + 间距 + 胶囊区与按钮。
       expect(
-        PhaseRailLayout.heightWithBadgeAndButton,
+        PhaseRailLayout.heightWithBadge,
         closeTo(
           PhaseRailLayout.turnBadgeHeight +
               PhaseRailLayout.turnBadgeGap +
-              PhaseRailLayout.heightWithButton,
+              PhaseRailLayout.height,
           1e-9,
         ),
       );
@@ -205,11 +161,11 @@ void main() {
       expect(surrenderBottom, lessThan(PhaseRailLayout.turnBadgeTop));
       // 含投降按钮总高 = 投降块 + 徽章块 + 胶囊区与按钮。
       expect(
-        PhaseRailLayout.heightWithSurrenderBadgeAndButton,
+        PhaseRailLayout.totalHeight,
         closeTo(
           PhaseRailLayout.surrenderButtonHeight +
               PhaseRailLayout.surrenderButtonGap +
-              PhaseRailLayout.heightWithBadgeAndButton,
+              PhaseRailLayout.heightWithBadge,
           1e-9,
         ),
       );
@@ -218,8 +174,7 @@ void main() {
       expect(
         PhaseRailLayout.surrenderButtonTop,
         closeTo(
-          -PhaseRailLayout.heightWithSurrenderBadgeAndButton / 2 +
-              PhaseRailLayout.actionButtonShift,
+          -PhaseRailLayout.totalHeight / 2 + PhaseRailLayout.centerShift,
           1e-9,
         ),
       );

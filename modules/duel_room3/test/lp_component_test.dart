@@ -1,3 +1,5 @@
+import 'dart:ui';
+import 'package:duel_room3/field/widgets/screen_hands.dart';
 import 'package:biz/duel/states/duel_lp_state.dart';
 import 'package:duel_room3/field/components/lp/lp_component.dart';
 import 'package:duel_room3/field/vfx/vfx_runtime.dart';
@@ -8,6 +10,24 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('LP 提示沿手牌中线分布，双方间距一致', () {
+    for (final size in const [
+      Size(844, 390),
+      Size(1800, 1040),
+      Size(1024, 768),
+    ]) {
+      final self = ScreenHands.lpToastRect(size, self: true);
+      final opp = ScreenHands.lpToastRect(size, self: false);
+      final hand = ScreenHands.cardRect(size, 3, 1, raised: false);
+      expect(self.center.dx, hand.center.dx);
+      expect(opp.center.dx, hand.center.dx);
+      expect(hand.top - self.bottom, greaterThan(0));
+      expect(
+        opp.top - ScreenHands.opponentCardRect(size, 3, 1).bottom,
+        closeTo(hand.top - self.bottom, .001),
+      );
+    }
+  });
 
   test('self/opp 两个 LpComponent 各自绑定锚点，show 可显式覆盖 anchor', () async {
     VfxRuntime.instance.configure(CameraComponent3D());

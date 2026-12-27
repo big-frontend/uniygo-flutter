@@ -19,7 +19,7 @@ import 'package:biz/duel/states/duel_chain_state.dart';
 /// 状态一律由外部判断后传入；卡片自己不做任何游戏逻辑判断：
 /// 1. 卡面渲染（表侧取卡图，里侧/未知取卡背，卡组顶卡取卡组背）；
 /// 2. 守备表示时整张卡横置 90°（沿用场地卡槽既有的 0.74 缩放）；
-/// 3. 表侧怪兽右上角 ATK/DEF 角标；
+/// 3. 表侧怪兽右上角显示星级、阶级或连接值，底部居中显示 ATK/DEF；
 /// 4. 左上角连锁序列徽标（序号消失后停留 1s 再淡出 0.3s）；
 /// 5. 右上角提示红点、右下角数量角标由 [CardBadge] 绘制；外发光、描边/
 ///    置灰状态层与前景图由 [CardForeground] 负责；
@@ -215,21 +215,23 @@ class CardComponent extends PositionComponent
   final CardChainEffect _chainEffect = CardChainEffect();
 
   /// 左上角连锁序号（null 隐藏）。
-  set chainSequence(int? value) => _chainEffect.sequence = value;
+  set chainSequence(int? value) {
+    if (value == null && chainFailure != null) {
+      _chainEffect.clearImmediately();
+    } else {
+      _chainEffect.sequence = value;
+    }
+  }
 
   int? get chainSequence => _chainEffect.sequence;
 
-  /// 连锁失败类型（发动被无效 / 效果被无效）；null = 正常。
-  ///
-  ChainFailure? _chainFailure;
+  /// 非空时由 [CardForeground] 绘制发动无效或效果无效的覆盖层。
+  ChainFailure? chainFailure;
 
-  /// 非空时由 [CardForeground] 绘制对应的 BAN 前景图。
-  ChainFailure? get chainFailure => _chainFailure;
-  set chainFailure(ChainFailure? value) {
-    _chainFailure = value;
-  }
+  /// 本次离场是否由破坏导致；true 时覆盖层改用裂纹破坏样式（无需先有失败）。
+  bool chainDestroyed = false;
 
-  /// 右上角红色圆圈提醒。
+  /// 右上角红点。实战中由场地层标记有可用动作的牌堆。
   bool alert = false;
 
   /// 右下角数量（牌堆剩余张数 / 超量素材数）；null = 隐藏。
@@ -269,10 +271,8 @@ class CardComponent extends PositionComponent
   /// [decorator] 以组件自身局部坐标绘制（普通场卡前景层调用）。
   void renderOuterGlow(Canvas canvas, {Transform2D? worldTransform}) {
     if (!isVisible || _opacity <= 0.001) return;
-    void paint(Canvas c) => _cardForeground.renderOuterGlow(
-      c,
-      worldTransform: worldTransform,
-    );
+    void paint(Canvas c) =>
+        _cardForeground.renderOuterGlow(c, worldTransform: worldTransform);
     if (worldTransform != null) {
       // 父级调用：无需再套组件自身 decorator（那会二次应用卡体位姿）。
       if (_opacity >= 0.999) {

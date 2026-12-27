@@ -60,10 +60,11 @@ Map<String, bool> chainNegatedByZoneKey(List<ChainLink> chains) {
   return negated;
 }
 
-Map<String, int> chainOrderByZoneKey(List<ChainLink> chains) {
+Map<String, int> chainOrderByZoneKey(List<ChainLink?> chains) {
   final orderByKey = <String, int>{};
   for (var i = 0; i < chains.length; i++) {
     final link = chains[i];
+    if (link == null) continue;
     var zone = link.zone;
     var sequence = link.sequence;
     if ((zone & CARD_ZONE_FZONE) != 0) {
@@ -86,13 +87,14 @@ Map<String, int> chainOrderByZoneKey(List<ChainLink> chains) {
 /// 手牌下标两侧同形，写错侧别不会报错只会标错牌，参数名能提醒调用方核对；
 /// 同时它与 [chainOrderByPileLabel] 的参数组保持同形，调用处不必记两套。
 Map<int, int> chainOrderByHandSequence(
-  List<ChainLink> chains, {
+  List<ChainLink?> chains, {
   required int controller,
   required int myController,
 }) {
   final orderBySequence = <int, int>{};
   for (var i = 0; i < chains.length; i++) {
     final link = chains[i];
+    if (link == null) continue;
     if (link.zone != CARD_ZONE_HAND) continue;
     if (link.controller != controller) continue;
     orderBySequence[link.sequence] = i + 1;
@@ -145,12 +147,13 @@ Map<String, bool> chainNegatedByPileLabel(
 }
 
 Map<String, int> chainOrderByPileLabel(
-  List<ChainLink> chains, {
+  List<ChainLink?> chains, {
   required int myController,
 }) {
   final orderByLabel = <String, int>{};
   for (var i = 0; i < chains.length; i++) {
     final link = chains[i];
+    if (link == null) continue;
     final side = link.controller == myController ? 'self' : 'opp';
     // 用 switch 精确匹配而不是位与：区域堆在协议里是单一位（0x01/0x10/
     // 0x20/0x40），但连锁链上的 zone 是「位置」语义而非位掩码，位与会把

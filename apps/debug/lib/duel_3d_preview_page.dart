@@ -1,3 +1,8 @@
+import 'package:duel_room3/field/widgets/screen_hands.dart';
+import 'package:duel_room3/field/models/duel_stage.dart';
+import 'package:duel_room3/field/widgets/field_chrome.dart';
+import 'package:duel_room3/field/widgets/arena_backdrop.dart';
+import 'package:duel_room3/field/field_interaction.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -13,7 +18,6 @@ import 'package:duelink/duelink.dart'
         MsgDeckTop,
         MsgReverseDeck,
         MsgAnnounceCard,
-        MsgChainEnd,
         MsgChained,
         MsgChaining,
         MsgChainSolved,
@@ -32,11 +36,9 @@ import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/random_event_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/widgets/random_event_overlay.dart';
-import 'package:biz/duel/states/duel_menu.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
-import 'package:biz/duel/states/select_state.dart';
 import 'package:duel_room3/field/components/card/card_state.dart';
 import 'package:duel_room3/field/util/hud.dart';
 import 'package:duel_room3/field/widgets/top_bar/top_bar.dart';
@@ -50,7 +52,7 @@ import 'package:duel_room3/field/models/card_menu_request.dart';
 import 'package:duel_room3/field/widgets/menus/card_menu_overlay.dart';
 import 'package:duel_room3/theme/hud_theme.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:flame_3d/core.dart';
+import 'package:vector_math/vector_math.dart' show Vector3;
 import 'package:flame_riverpod/flame_riverpod.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -115,7 +117,20 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   /// 卡片菜单里可切换的调试状态（只影响角标渲染）。
   bool _mockChainOn = false;
 
-  /// 可发动提醒（右上角红点）的两个开关：怪兽 / 魔陷。
+  bool _showBadgePanel = true;
+  static const _badgeKey = '0_4_0';
+  static const _baseMonster = FieldCard(
+    code: _blueEyes,
+    controller: 0,
+    zone: 4,
+    sequence: 0,
+    position: POS_FACEUP_ATTACK,
+    level: 8,
+    attack: 3000,
+    baseAttack: 3000,
+    defense: 2500,
+    baseDefense: 2500,
+  );
 
   /// 当前阶段：换值即重播 F03 阶段横幅（等价 `MSG_NEW_PHASE`）。
   DuelPhase _phase = DuelPhase.bp;
@@ -155,6 +170,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       // 洗切内容仍写 duelShuffleProvider，但预览页自行播放动效；不监听洗切状态，
       // 避免 provider 变化触发空 board 快照重放覆盖静态演示卡。
       _game = Duel3DGame(
+        screenHud: true,
         myController: 0,
         listenShuffle: false,
         listenConfirm: false,
@@ -266,8 +282,12 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       ..clear()
       ..addAll({
         // ── 我方 ──────────────────────────────────────────────
-        '0_4_0': _mockCard('0_4_0', _blueEyes, POS_FACEUP_ATTACK),
-        '0_4_1': _mockCard('0_4_1', _darkMagician, POS_FACEUP_DEFENSE),
+        _badgeKey: _baseMonster,
+        '0_4_1': _mockCard(
+          '0_4_1',
+          _darkMagician,
+          POS_FACEUP_DEFENSE,
+        ).copyWith(level: 7, attack: 2500, defense: 2100),
         // 额外怪兽区只能放额外卡组召唤出来的怪兽：超量怪 + 2 个素材。
         '0_4_5': _mockCard(
           '0_4_5',
@@ -292,7 +312,13 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         '1_64_0': _mockCard('1_64_0', _xyzMonster, POS_FACEUP_ATTACK),
       });
     _game.zoneGrid.applySnapshot(_mockCards, stackCounts: _stackCounts);
+    _game.zoneGrid.setAlert(_badgeKey, false);
+    for (final key in const [_badgeKey, '0_4_1', '1_4_0']) {
+      _game.zoneGrid.setChainSequence(key, null);
+    }
+    _mockChainOn = false;
     _syncHud();
+    setState(() {});
   }
 
   /// 牌堆张数（只用于「有没有叠放感」的观感验收）。
@@ -356,7 +382,11 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     };
     if (!_mockCards.containsKey(key)) return;
     final next = Map.of(_mockCards)..remove(key);
-    _game.zoneGrid.applySnapshot(next, exits: {key: exit});
+    _game.zoneGrid.applySnapshot(
+      next,
+      exits: {key: exit},
+      stackCounts: _stackCounts,
+    );
     _mockCards
       ..clear()
       ..addAll(next);
@@ -454,22 +484,9 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   bool _showSummonPanel = true;
 
-  /// 可召唤提醒：额外怪兽区（手牌另由手牌扇形高亮承担）。
-  static const summonZoneKeys = <String>['emz_1', 'emz_2'];
-
-  /// 可发动提醒：场地魔法 / 魔陷区 5 格 / 墓地 / 除外 / 额外怪兽区。
-  static const activateZoneKeys = <String>[
-    'self_field',
-    'self_st_0',
-    'self_st_1',
-    'self_st_2',
-    'self_st_3',
-    'self_st_4',
-    'self_grave',
-    'self_banish',
-    'emz_1',
-    'emz_2',
-  ];
+  // setAlert 接受协议槽位 key，不能传 self_grave 等场地 label。
+  static const summonZoneKeys = ['0_64_0'];
+  static const activateZoneKeys = ['0_16_0', '0_32_0'];
 
   List<_DebugAction> _summonActions() => [
     _DebugAction(
@@ -486,7 +503,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     ),
   ];
 
-  /// 可召唤提醒：手牌扇形整扇抬起 + 额外怪兽区打点。
+  /// 可召唤提醒：手牌扇形整扇抬起 + 额外卡组打点。
   void _toggleSummonReminder() {
     final next = !_remindSummon;
     _game.handFanSelf.setSelection(
@@ -498,7 +515,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     setState(() => _remindSummon = next);
   }
 
-  /// 可发动提醒：场地 / 魔陷 / 墓地 / 除外 / 额外怪兽区全部打点。
+  /// 可发动提醒：墓地和除外区打点。
   void _toggleActivateReminder() {
     final next = !_remindActivate;
     for (final key in activateZoneKeys) {
@@ -528,11 +545,11 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       onImpact: () {
         // 被打方滑退 220ms（设计稿第 07 行「冲刺 180 + 命中 220」）
         if (origin != null) _game.zoneGrid.shove('1_4_0', target - origin);
-        _game.boardVfx.playImpactVfx(target);
+        _game.battleVfx.playImpactVfx(target);
         _game.cameraRig.shake(intensity: 0.22, duration: 0.4);
       },
     );
-    if (origin != null) _game.boardVfx.playBeamVfx(origin, target);
+    if (origin != null) _game.battleVfx.playBeamVfx(origin, target);
   }
 
   /// 伤害 / 回复 / LP 飘字合并成一个演示入口：
@@ -612,9 +629,6 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     setState(() => _lpDemoStep++);
   }
 
-  /// 连锁标记：点一次三张卡显示 CL1/CL2/CL3，再点一次清空。
-  bool _chainDemoOn = false;
-
   void _playDraw() {
     // 设计稿 08 行「开场 5 张飞入」：每张 400ms、阶梯 80ms，
     // 落点是手牌扇形的第 i 个槽位（不是同一个点）。
@@ -673,6 +687,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
         body: Stack(
           fit: StackFit.expand,
           children: [
+            const ArenaBackdrop(),
             if (_gpuReady) ...[
               // 相机环视：拖拽改朝向、滚轮改距离（调试用，正式页面不挂）。
               Listener(
@@ -712,23 +727,31 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                     behavior: HitTestBehavior.opaque,
                     onPanUpdate: (details) =>
                         _game.orbit.orbit(details.delta.dx, details.delta.dy),
-                    child: RiverpodAwareGameWidget<Duel3DGame>(
-                      key: _gameWidgetKey,
-                      game: _game,
-                      overlayBuilderMap: {
-                        // gameRef 已是 Duel3DGame（RiverpodAwareGameWidget 的泛型），无需再强转。
-                        Duel3DGame.cardMenuOverlay: (context, gameRef) {
-                          return CardMenuOverlay(
-                            request: gameRef.cardMenu,
-                            onDismiss: gameRef.closeCardMenu,
-                            onEntryTap: (entry) => entry.onTap(),
-                          );
-                        },
-                      },
+                    child: LayoutBuilder(
+                      builder: (context, box) => Center(
+                        child: SizedBox.fromSize(
+                          size: DuelStage.resolve(box.biggest).world.size,
+                          child: RiverpodAwareGameWidget<Duel3DGame>(
+                            key: _gameWidgetKey,
+                            game: _game,
+                            overlayBuilderMap: {
+                              // gameRef 已是 Duel3DGame（RiverpodAwareGameWidget 的泛型），无需再强转。
+                              Duel3DGame.cardMenuOverlay: (context, gameRef) {
+                                return CardMenuOverlay(
+                                  request: gameRef.cardMenu,
+                                  onDismiss: gameRef.closeCardMenu,
+                                  onEntryTap: (entry) => entry.onTap(),
+                                );
+                              },
+                            },
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
+              const Positioned.fill(child: _R3PreviewChrome()),
               // 设计稿 F00 的右上角工具栏。
               //
               // 其余四块 HUD 主体（双方名牌 / 对方卡背扇形 / 阶段导轨 / 我方
@@ -752,6 +775,10 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
+                      if (_game.isSceneReady) ...[
+                        _buildBadgePanel(),
+                        const SizedBox(height: 6),
+                      ],
                       _buildTransitionPanel(),
                       const SizedBox(height: 6),
                       _buildEffectPanel(),
@@ -933,7 +960,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Text(
-        '点击: ' + _tapInfo,
+        '点击: $_tapInfo',
         style: TextStyle(
           color: HudTheme.cyan.withValues(alpha: 0.85),
           fontSize: 10,
@@ -966,7 +993,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
       4206964: '落穴',
       47355498: '王家长眠之谷',
     };
-    return names[code] ?? ('#' + code.toString());
+    return names[code] ?? '#$code';
   }
 
   /// 卡片菜单：用 flame overlay（Duel3DGame.cardMenuOverlay）承载。
@@ -979,13 +1006,13 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     final entries = <ActionMenuEntry>[];
     entries.add(
       ActionMenuEntry(
-        label: '连锁 CL ' + (_mockChainOn ? '清除' : '+1'),
+        label: '连锁 CL ${_mockChainOn ? '清除' : '1–3'}',
         onTap: _toggleMockChain,
       ),
     );
     entries.add(
       ActionMenuEntry(
-        label: '可召唤提醒 ' + (_remindSummon ? '关' : '开'),
+        label: '可召唤提醒 ${_remindSummon ? '关' : '开'}',
         onTap: _toggleSummonReminder,
       ),
     );
@@ -1010,8 +1037,8 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   void _toggleMockChain() {
     setState(() => _mockChainOn = !_mockChainOn);
-    for (final key in const ['0_4_0', '0_4_1', '1_4_0']) {
-      _game.zoneGrid.setChainSequence(key, _mockChainOn ? 1 : null);
+    for (final (i, key) in const [_badgeKey, '0_4_1', '1_4_0'].indexed) {
+      _game.zoneGrid.setChainSequence(key, _mockChainOn ? i + 1 : null);
     }
   }
 
@@ -1021,21 +1048,158 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   void _flipMockCard(String zoneKey) {
     final card = _mockCards[zoneKey];
     if (card == null) return;
-    final next = Map.of(_mockCards)
-      ..[zoneKey] = FieldCard(
-        code: card.code,
-        controller: card.controller,
-        zone: card.zone,
-        sequence: card.sequence,
+    _updateMockCard(
+      card.copyWith(
         position: _isFacedownMock(card)
             ? POS_FACEUP_ATTACK
             : POS_FACEDOWN_DEFENSE,
-        overlayCount: card.overlayCount,
+      ),
+    );
+  }
+
+  void _updateMockCard(FieldCard card) {
+    _mockCards[card.zoneKey] = card;
+    _game.zoneGrid.applySnapshot(_mockCards, stackCounts: _stackCounts);
+    setState(() {});
+  }
+
+  // 固定使用我方 M1。各项模拟协议字段，可叠加验证角标之间是否遮挡。
+  Widget _buildBadgePanel() {
+    final card = _mockCards[_badgeKey] ?? _baseMonster;
+    final view = _game.zoneGrid.at(_badgeKey);
+    final chain = view?.chainSequence ?? 0;
+    final alert = view?.alert ?? false;
+    final scales = (card.lscale ?? 0) > 0;
+    final counters = card.counters.values.fold<int>(0, (sum, n) => sum + n);
+    void reset({bool all = false}) {
+      _updateMockCard(
+        all
+            ? _baseMonster.copyWith(
+                level: null,
+                rank: 4,
+                attack: 3500,
+                defense: 2000,
+                lscale: 3,
+                rscale: 8,
+                counters: const {1: 2, 2: 1},
+                overlayCount: 2,
+              )
+            : _baseMonster,
       );
-    _mockCards
-      ..clear()
-      ..addAll(next);
-    _game.zoneGrid.applySnapshot(next, stackCounts: _stackCounts);
+      _game.zoneGrid
+        ..setAlert(_badgeKey, all)
+        ..setChainSequence(_badgeKey, all ? 2 : null);
+    }
+
+    _DebugAction item(
+      String name,
+      String tip,
+      VoidCallback tap, [
+      bool active = false,
+    ]) => _DebugAction(
+      label: tip,
+      shortLabel: name,
+      onTap: tap,
+      highlight: active,
+    );
+    return _buildCompactPanel(
+      title: '卡片信息 · 我方 M1',
+      icon: Icons.style_outlined,
+      expanded: _showBadgePanel,
+      onToggle: () => setState(() => _showBadgePanel = !_showBadgePanel),
+      buttonWidth: 58,
+      actions: [
+        item('全部展示', '组合示例：同时展示所有角标', () => reset(all: true)),
+        item('翻面', '在表侧攻击与里侧守备间切换', () => _flipMockCard(_badgeKey)),
+        item('复位', '恢复 M1 星级和基础攻守，清除角标', () => reset()),
+        item(
+          '攻击',
+          '表侧攻击表示',
+          () => _updateMockCard(card.copyWith(position: POS_FACEUP_ATTACK)),
+          card.position == POS_FACEUP_ATTACK,
+        ),
+        item(
+          '守备',
+          '表侧守备，角标保持正向',
+          () => _updateMockCard(card.copyWith(position: POS_FACEUP_DEFENSE)),
+          card.position == POS_FACEUP_DEFENSE,
+        ),
+        item(
+          '里侧',
+          '里侧守备，隐藏星级、攻守和刻度',
+          () => _updateMockCard(card.copyWith(position: POS_FACEDOWN_DEFENSE)),
+          _isFacedownMock(card),
+        ),
+        item(
+          '★8',
+          '右上角 · 星级',
+          () => _updateMockCard(card.copyWith(level: 8, rank: 0, link: 0)),
+          card.level == 8,
+        ),
+        item(
+          '阶4',
+          '右上角 · 超量阶级',
+          () => _updateMockCard(card.copyWith(level: null, rank: 4, link: 0)),
+          card.rank == 4,
+        ),
+        item(
+          'LINK3',
+          '右上角 · 连接值',
+          () => _updateMockCard(card.copyWith(level: null, rank: 0, link: 3)),
+          card.link == 3,
+        ),
+        item(
+          '攻↑ 守↓',
+          '底部 · 3500↑/2000↓',
+          () => _updateMockCard(card.copyWith(attack: 3500, defense: 2000)),
+          card.attack == 3500,
+        ),
+        item(
+          '攻↓ 守↑',
+          '底部 · 2500↓/3000↑',
+          () => _updateMockCard(card.copyWith(attack: 2500, defense: 3000)),
+          card.attack == 2500,
+        ),
+        item(
+          '原攻守',
+          '底部 · 3000/2500',
+          () => _updateMockCard(card.copyWith(attack: 3000, defense: 2500)),
+          card.attack == 3000,
+        ),
+        item(
+          '刻度 3/8',
+          '灵摆左右刻度 · 显示或隐藏',
+          () => _updateMockCard(
+            card.copyWith(lscale: scales ? 0 : 3, rscale: scales ? 0 : 8),
+          ),
+          scales,
+        ),
+        item('红点', '单卡警示红点 · 独立模拟', () {
+          _game.zoneGrid.setAlert(_badgeKey, !alert);
+          setState(() {});
+        }, alert),
+        item('CL $chain', '左上角 · 连锁序号 1 至 3，继续点击清除', () {
+          _game.zoneGrid.setChainSequence(
+            _badgeKey,
+            chain >= 3 ? null : chain + 1,
+          );
+          setState(() {});
+        }, chain > 0),
+        item(
+          '素材 ${card.overlayCount}',
+          '右下角 · 素材数 0 至 3 循环',
+          _debugUpdateCard,
+          card.overlayCount > 0,
+        ),
+        item(
+          '指示 $counters +',
+          '左下角 · 增加指示物',
+          () => _debugCounter(add: true),
+          counters > 0,
+        ),
+        item('指示 −', '左下角 · 移除指示物', () => _debugCounter(add: false)),
+      ],
+    );
   }
 
   Widget _buildCameraPanel() {
@@ -1076,8 +1240,8 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     actions: _cardTransitionActions(),
   );
 
-  /// 右下角「可召唤 / 可发动提醒」：可召唤（手牌 + 额外卡组 + EMZ）
-  /// 与可发动（场地 / 魔陷 / 墓地 / 除外 / EMZ）两个独立开关，
+  /// 右下角「可召唤 / 可发动提醒」：可召唤（手牌 + 额外卡组）
+  /// 与可发动（墓地 / 除外）两个独立开关，
   /// 结构与右上角转场面板一致（标题条折叠展开）。
   Widget _buildSummonPanel() => _buildCompactPanel(
     title: '可召唤 / 可发动提醒',
@@ -1222,7 +1386,6 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
   bool _showDuelEventPanel = true;
 
   /// 演示用的表侧/里侧开关（POS_CHANGE / SET 交替翻面）。
-  bool _fieldFaceDownDemo = false;
 
   /// 演示用的区域禁用红点开关（FIELD_DISABLED）。
   bool _fieldDisabledDemo = false;
@@ -1237,6 +1400,16 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   List<_DebugAction> _duelEventActions() => [
     _DebugAction(label: 'MSG_START 对局开始', shortLabel: '开局', onTap: _debugStart),
+    _DebugAction(
+      label: 'MSG_NEW_TURN 新回合',
+      shortLabel: '回合',
+      onTap: _debugNewTurn,
+    ),
+    _DebugAction(
+      label: 'MSG_NEW_PHASE 下一阶段',
+      shortLabel: '阶段',
+      onTap: _debugNewPhase,
+    ),
     _DebugAction(
       label: 'MSG_LP_UPDATE 生命值同步',
       shortLabel: 'LP同',
@@ -1390,7 +1563,8 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   void _debugNewTurn() {
     setState(() => _phase = DuelPhase.dp);
-    _debugLog('的回合。');
+    _syncHud();
+    _debugLog('新回合。');
   }
 
   /// 阶段循环：dp → sp → m1 → bp → m2 → ep。
@@ -1405,6 +1579,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     ];
     final next = order[(order.indexOf(_phase) + 1) % order.length];
     setState(() => _phase = next);
+    _syncHud();
   }
 
   /// LP 变动四类（伤害/回复/支付/直接改值）：数字牌 + 名牌闪烁 + 震屏。
@@ -1425,15 +1600,15 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   /// 反转召唤完成：把一张里侧卡翻到表侧。
   void _debugFlipSummon() {
-    final card = _game.zoneGrid.at('0_4_0');
-    final code = _mockCards['0_4_0']?.code ?? 89631139;
-    card?.setFace(code: code, faceDown: false);
+    final card = _mockCards[_badgeKey];
+    if (card == null) return;
+    _updateMockCard(card.copyWith(position: POS_FACEUP_ATTACK));
     _debugLog('反转召唤成功。');
   }
 
   /// 战斗结算：命中爆点 + 震屏。
   void _debugBattle() {
-    _game.boardVfx.playImpactVfx(
+    _game.battleVfx.playImpactVfx(
       _game.zoneGrid.slotCardCenter('0_4_0') ?? Vector3(0, 0.2, 0),
     );
     _game.cameraRig.shake(intensity: 0.2, duration: 0.35);
@@ -1442,7 +1617,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   /// 决出胜负：全场红光（结算页由房间层承担，这里只做场地提示）。
   void _debugWin() {
-    _game.boardVfx.playImpactVfx(
+    _game.battleVfx.playImpactVfx(
       Vector3(0, 0.25, 0),
       color: const ui.Color(0xFFFFD166),
     );
@@ -1498,7 +1673,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   /// MSG_MATCH_KILL：全场红闪 + 强震。
   void _debugMatchKill() {
-    _game.boardVfx.playImpactVfx(
+    _game.battleVfx.playImpactVfx(
       Vector3(0, 0.25, 0),
       color: const ui.Color(0xFFFF6B6B),
     );
@@ -1521,10 +1696,11 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   /// MSG_UPDATE_CARD：改一张卡的素材数（卡面右下角计数）。
   void _debugUpdateCard() {
-    final card = _game.zoneGrid.at('0_4_0');
+    final card = _mockCards[_badgeKey];
     if (card == null) return;
-    card.overlayCount = (card.overlayCount + 1) % 4;
-    _debugLog('单卡数据更新：素材 ${card.overlayCount}。');
+    final next = (card.overlayCount + 1) % 4;
+    _updateMockCard(card.copyWith(overlayCount: next));
+    _debugLog('单卡数据更新：素材 $next。');
   }
 
   /// MSG_FIELD_DISABLED：区域禁用用右上角红点示意（场地没有单独的禁用贴图）。
@@ -1536,10 +1712,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   /// MSG_POS_CHANGE：翻转一张卡的表示形式（表侧/里侧）。
   void _debugPosChange() {
-    final card = _game.zoneGrid.at('0_4_0');
-    final code = _mockCards['0_4_0']?.code ?? 89631139;
-    _fieldFaceDownDemo = !_fieldFaceDownDemo;
-    card?.setFace(code: code, faceDown: _fieldFaceDownDemo);
+    _flipMockCard(_badgeKey);
     _debugLog('表示形式变更。');
   }
 
@@ -1553,10 +1726,11 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
 
   /// MSG_ADD_COUNTER / MSG_REMOVE_COUNTER：指示物 +1 / -1。
   void _debugCounter({required bool add}) {
-    final card = _game.zoneGrid.at('0_4_0');
-    if (card == null) return;
-    final next = (card.counters[1] ?? 0) + (add ? 1 : -1);
-    card.counters = {1: next < 0 ? 0 : next};
+    final card = _mockCards[_badgeKey];
+    if (card == null || (!add && card.counters.isEmpty)) return;
+    _updateMockCard(
+      card.withCounter(add ? 1 : card.counters.keys.first, add ? 1 : -1),
+    );
     _debugLog(add ? '放置指示物。' : '移除指示物。');
   }
 
@@ -2121,6 +2295,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
     required bool expanded,
     required VoidCallback onToggle,
     required List<_DebugAction> actions,
+    double buttonWidth = 34,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -2179,7 +2354,7 @@ class _Duel3DPreviewPageState extends State<Duel3DPreviewPage> {
               children: [
                 for (final action in actions)
                   SizedBox(
-                    width: 34,
+                    width: buttonWidth,
                     child: Tooltip(
                       message: action.label,
                       child: _MiniTransitionButton(
@@ -2335,4 +2510,81 @@ class _GroupTitle extends StatelessWidget {
       ),
     );
   }
+}
+
+class _R3PreviewChrome extends ConsumerStatefulWidget {
+  const _R3PreviewChrome();
+  @override
+  ConsumerState<_R3PreviewChrome> createState() => _R3PreviewChromeState();
+}
+
+class _R3PreviewChromeState extends ConsumerState<_R3PreviewChrome> {
+  late final FieldInteraction input = FieldInteraction(ref);
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final stage = DuelStage.resolve(box.biggest);
+        Widget tools(bool communication) => FieldTools(
+          input: input,
+          panel: FieldPanel.closed,
+          compact: false,
+          duelist: true,
+          camera: null,
+          effects: true,
+          communication: communication,
+          onTool: (tool) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('预览工具 · ${tool.name}')));
+          },
+        );
+        return Stack(
+          children: [
+            for (final self in [false, true])
+              StageLayer(
+                rect: stage.life(self),
+                scale: stage.life(self).width / 192,
+                child: IgnorePointer(
+                  child: FieldScore(self: self, players: const []),
+                ),
+              ),
+            Positioned.fill(child: ScreenHands(input: input)),
+            WorldStageLayer(
+              world: stage.world,
+              position: const Offset(3.32, -.55),
+              worldSize: const Size(.56, 2.60),
+              designSize: const Size(75, 268),
+              child: FieldRail(input: input),
+            ),
+            WorldStageLayer(
+              world: stage.world,
+              position: const Offset(-3.82, .55),
+              worldSize: const Size(.54, 1.8),
+              designSize: const Size(44, 176),
+              child: const FieldResponse(),
+            ),
+            StageLayer(
+              rect: stage.tools,
+              scale: stage.toolsScale,
+              child: tools(false),
+            ),
+            WorldStageLayer(
+              world: stage.world,
+              position: const Offset(3.97, .7),
+              worldSize: const Size(.50, 1.04),
+              designSize: const Size(44, 88),
+              child: tools(true),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }

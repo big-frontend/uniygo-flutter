@@ -32,13 +32,16 @@ final class FieldMenu extends OpenMenu {
   final FieldCard card;
 }
 
-
-
 /// 操作菜单条目：标签 + 点击回调。
 /// 由业务侧（store / resolver）构建，UI 组件只负责渲染与触发回调。
 class ActionMenuEntry {
   final String label;
+  final String? summary;
   final VoidCallback onTap;
 
-  const ActionMenuEntry({required this.label, required this.onTap});
+  const ActionMenuEntry({
+    required this.label,
+    required this.onTap,
+    this.summary,
+  });
 }

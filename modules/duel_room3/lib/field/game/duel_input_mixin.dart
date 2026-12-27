@@ -89,8 +89,8 @@ mixin DuelInputMixin on FlameGame3D<World3D, CameraComponent3D> {
         for (final dy in [-hh, hh])
           center +
               (rotation == null
-                  ? Vector3(dx, dy, 0)
-                  : rotation.rotated(Vector3(dx, dy, 0))),
+                  ? Vector3(dx, 0, dy)
+                  : rotation.rotated(Vector3(dx, 0, dy))),
     ];
     return _projectBbox(corners, viewportSize);
   }

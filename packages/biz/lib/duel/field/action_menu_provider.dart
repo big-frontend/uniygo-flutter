@@ -21,6 +21,7 @@ import '../states/duel_menu.dart';
 import '../states/action_menu_state.dart';
 import '../states/playmat_resolved_action.dart';
 import '../states/field_card.dart';
+import '../states/select_state.dart' show SelectPromptMode;
 import '../../util/action_resolve.dart';
 import 'duel_board_provider.dart';
 import 'duel_card_info_provider.dart';
@@ -156,9 +157,7 @@ void dispatchResolvedAction(
   required ActionMenuNotifier menuN,
 }) {
   if (kDebugMode) {
-    console.log(
-      'dispatchResolvedAction: ${action.kind} ${action.label}',
-    );
+    console.log('dispatchResolvedAction: ${action.kind} ${action.label}');
   }
   menuN.close();
   selectN.respondCurrentCommand(action.response);
@@ -201,13 +200,12 @@ List<ActionMenuEntry> _handActionMenu(Ref ref) {
   }
   final cardInfo = _cardInfoForHandSequence(selectedSequence, board, cardInfoN);
   final actions = handActionsForSequence(selectedSequence, select, board);
-  final labels = [
-    for (final action in actions) resolvedActionLabel(action, cardInfo),
-  ];
+  final labels = resolvedActionLabels(actions, cardInfo);
   return [
     for (var i = 0; i < actions.length; i++)
       ActionMenuEntry(
         label: labels[i],
+        summary: resolvedEffectSummary(actions[i], cardInfo),
         // 与场上菜单共用 dispatchResolvedAction：回包路径统一（含调试日志），
         // 排查「点了手牌没反应」时能看到到底发出去了什么。
         onTap: () =>
@@ -250,13 +248,12 @@ List<ActionMenuEntry> _fieldActionMenu(Ref ref) {
   }
   final cardInfo = cardInfoN.getCardInfo(fieldCard.code);
   final actions = resolveFieldActions(fieldCard, select, board);
-  final labels = [
-    for (final action in actions) resolvedActionLabel(action, cardInfo),
-  ];
+  final labels = resolvedActionLabels(actions, cardInfo);
   return [
     for (var i = 0; i < actions.length; i++)
       ActionMenuEntry(
         label: labels[i],
+        summary: resolvedEffectSummary(actions[i], cardInfo),
         onTap: () =>
             dispatchResolvedAction(actions[i], selectN: selectN, menuN: menuN),
       ),
@@ -273,5 +270,9 @@ final needsHigherPriorityDismissProvider = Provider<bool>((ref) {
   final hasHigherPriorityOverlay =
       select.currentSelect != null && !select.hasPhaseCommand;
   if (!hasHigherPriorityOverlay) return false;
+  if (ref.watch(selectPromptModeProvider) == SelectPromptMode.inline) {
+    // 就地选择允许查看公开卡；仅操作菜单需要让位，不能每帧清空检视器。
+    return ref.watch(actionMenuProvider) != null;
+  }
   return ref.watch(anyOverlayOpenProvider);
-}, dependencies: [selectProvider, anyOverlayOpenProvider]);
+}, dependencies: [selectProvider, selectPromptModeProvider, actionMenuProvider, anyOverlayOpenProvider]);

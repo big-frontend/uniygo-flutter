@@ -9,6 +9,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:biz/duel/field/action_menu_provider.dart';
+import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
@@ -141,4 +142,17 @@ void main() {
     container.read(actionMenuProvider.notifier).openHand(1);
     expect(container.read(handActionMenuProvider), isEmpty);
   });
+  test('连锁就地选择期间检视公开卡不会被让位逻辑关闭', () {
+    givenHandCardWithActivate();
+    container.read(selectProvider.notifier).state = const SelectState(
+      currentSelect: ChainPrompt(options: [SelectOption(code: 1142880, controller: 0, zone: CARD_ZONE_HAND, sequence: 0)], min: 0),
+    );
+    expect(container.read(selectPromptModeProvider), SelectPromptMode.inline);
+    container.read(inspectorProvider.notifier).applyInspect(58069384, null);
+    expect(container.read(needsHigherPriorityDismissProvider), isFalse);
+    expect(container.read(inspectorProvider).showInspector, isTrue);
+    container.read(actionMenuProvider.notifier).openHand(0);
+    expect(container.read(needsHigherPriorityDismissProvider), isTrue);
+  });
+
 }

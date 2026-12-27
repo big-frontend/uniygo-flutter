@@ -13,6 +13,8 @@ class RoomInfoCard extends StatelessWidget {
     required this.room,
     required this.lfTable,
     required this.onOpenBanlist,
+    this.onDownload,
+    this.downloadStatus,
     required this.onShowDeckCheck,
   });
 
@@ -23,6 +25,8 @@ class RoomInfoCard extends StatelessWidget {
   final LfTable? lfTable;
 
   final VoidCallback? onOpenBanlist;
+  final VoidCallback? onDownload;
+  final String? downloadStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -38,11 +42,7 @@ class RoomInfoCard extends StatelessWidget {
       2 => 'OT 混',
       _ => 'OCG',
     };
-    final master = switch (o?.duelRule) {
-      DuelRule.mr3 => '大师规则 3',
-      DuelRule.mr4 => '新大师规则',
-      _ => '大师规则 2020',
-    };
+    final master = o?.duelRule.label ?? '—';
     final banlist = o == null || o.lfTableHash == 0
         ? '不限制'
         : (lfTable?.name ?? '加载中…');
@@ -50,43 +50,52 @@ class RoomInfoCard extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final dense = box.maxHeight < 340;
-        Widget row(String label, String value, {VoidCallback? onTap}) =>
-            InkWell(
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: onTap != null
-                      ? 44
-                      : dense
-                      ? 23
-                      : 36,
-                ),
-                child: Row(
-                  children: [
-                    Text(label, style: HudTheme.caption),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: HudTheme.body.copyWith(
-                          fontSize: dense ? 12 : 14,
-                          color: onTap == null ? duelTextColor : duelCyan,
-                        ),
-                      ),
+        Widget row(
+          String label,
+          String value, {
+          VoidCallback? onTap,
+          bool download = false,
+        }) => InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: onTap != null
+                  ? 44
+                  : dense
+                  ? 23
+                  : 36,
+            ),
+            child: Row(
+              children: [
+                Text(label, style: HudTheme.caption),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: HudTheme.body.copyWith(
+                      fontSize: dense ? 12 : 14,
+                      color: onTap == null ? duelTextColor : duelCyan,
                     ),
-                    if (onTap != null)
-                      const Icon(
-                        Icons.chevron_right,
-                        size: 16,
-                        color: duelCyan,
-                      ),
-                  ],
+                  ),
                 ),
-              ),
-            );
+                if (download)
+                  const Tooltip(
+                    message: '下载禁限表',
+                    child: Icon(
+                      Icons.download_rounded,
+                      size: 18,
+                      color: duelCyan,
+                    ),
+                  )
+                else if (onTap != null)
+                  const Icon(Icons.chevron_right, size: 16, color: duelCyan),
+              ],
+            ),
+          ),
+        );
         return Center(
           child: AstralFrame(
             color: duelGold,
@@ -117,7 +126,12 @@ class RoomInfoCard extends StatelessWidget {
                     '限时',
                     o == null || o.timeLimit == 0 ? '不限时' : '${o.timeLimit} 秒',
                   ),
-                  row('禁限表', banlist, onTap: onOpenBanlist),
+                  row(
+                    '禁限表',
+                    downloadStatus ?? banlist,
+                    onTap: onDownload ?? onOpenBanlist,
+                    download: onDownload != null,
+                  ),
                   row('检查卡组', o?.noCheckDeck == true ? '否' : '是'),
                   row('切洗卡组', o?.noShuffleDeck == true ? '否' : '是'),
                   if (room.selfType.isDuelist)

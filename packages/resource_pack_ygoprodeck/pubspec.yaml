@@ -1,0 +1,20 @@
+name: resource_pack_ygoprodeck
+description: "YGOPRODeck 卡包数据源 — 卡包列表与卡包内卡片查询。"
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.12.2
+
+resolution: workspace
+
+dependencies:
+  http: ^1.2.1
+  resource_card_ygoprodeck:
+    path: ../resource_card_ygoprodeck
+  resource_data:
+    path: ../resource_data
+
+dev_dependencies:
+  test: ^1.24.0
+  flutter_lints: ^6.0.0

@@ -157,10 +157,10 @@ void main() {
 
   /// MSG_MOVE 的两段（与 router 的分发顺序一致）：board 合成场地事实并
   /// 返回抽卡展示方，非空时再补 board 的抽卡动画事件。
-  void move(int code, CardLocation from, CardLocation to) {
+  void move(int code, CardLocation from, CardLocation to, {int reason = 0}) {
     final drawPlayer = container
         .read(duelBoardProvider.notifier)
-        .applyMove(MsgMove(code: code, from: from, to: to, reason: 0));
+        .applyMove(MsgMove(code: code, from: from, to: to, reason: reason));
     if (drawPlayer == null) return;
     container
         .read(duelBoardProvider.notifier)
@@ -215,6 +215,25 @@ void main() {
       move(0, loc(1, CARD_ZONE_DECK, 0), loc(1, CARD_ZONE_HAND, 0));
       expect(board().cardMoveEvent, isNull);
       expect(effect().drawAnimationEvent, isNotNull);
+    });
+
+    test('reason 透传到 CardMoveEvent，可区分效果破坏与普通移动', () {
+      move(
+        46986414,
+        loc(0, CARD_ZONE_MZONE, 0),
+        loc(0, CARD_ZONE_GRAVE, 0),
+        reason: 65,
+      );
+      final destroyed = board().cardMoveEvent!;
+      expect(destroyed.reason, 65);
+      expect(destroyed.isDestroyed, isTrue);
+      expect(destroyed.isEffectDestroyed, isTrue);
+      expect(destroyed.isBattleDestroyed, isFalse);
+
+      move(46986414, loc(0, CARD_ZONE_MZONE, 1), loc(0, CARD_ZONE_GRAVE, 0));
+      final normal = board().cardMoveEvent!;
+      expect(normal.reason, 0);
+      expect(normal.isDestroyed, isFalse);
     });
 
     test('tick 单调递增', () {

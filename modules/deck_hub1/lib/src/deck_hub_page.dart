@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'deck_square/deck_square_page.dart';
 import 'deck_theme.dart';
+import 'historical/historical_deck.dart';
 import 'historical/historical_decks_page.dart';
 import 'widgets/deck_navigation.dart';
 import 'my_decks/my_decks_controller.dart';
@@ -13,13 +14,15 @@ class DeckHubPage extends StatelessWidget {
     super.key,
     this.myDecksPage,
     this.marketPage,
-    this.historicalPage,
+    this.championPage,
+    this.environment408Page,
     this.onNewDeck,
   });
 
   final Widget? myDecksPage;
   final Widget? marketPage;
-  final Widget? historicalPage;
+  final Widget? championPage;
+  final Widget? environment408Page;
   final VoidCallback? onNewDeck;
 
   @override
@@ -89,8 +92,17 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
                         else
                           const SizedBox.shrink(),
                         if (_opened.contains(2))
-                          widget.pages.historicalPage ??
-                              const HistoricalDecksPage()
+                          widget.pages.championPage ??
+                              const HistoricalDecksPage(
+                                category: HistoricalDeckCategory.champion,
+                              )
+                        else
+                          const SizedBox.shrink(),
+                        if (_opened.contains(3))
+                          widget.pages.environment408Page ??
+                              const HistoricalDecksPage(
+                                category: HistoricalDeckCategory.environment408,
+                              )
                         else
                           const SizedBox.shrink(),
                       ],
@@ -110,6 +122,8 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
         layout.narrow ||
         layout.bounds.maxWidth <
             380 + MediaQuery.textScalerOf(context).scale(280);
+    // 页签较多，窄一些的顶栏放不下图标，改用纯文字页签避免溢出。
+    final tabIcons = !compact && layout.bounds.maxWidth >= 900;
     final create = Tooltip(
       message: '新建卡组',
       child: FilledButton(
@@ -214,14 +228,14 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
             onTap: () => _selectTab(i),
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 0 : 14,
+                horizontal: compact ? 0 : (tabIcons ? 10 : 8),
                 vertical: 10,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (!compact) ...[
+                  if (tabIcons) ...[
                     Icon(spec.icon, color: color, size: 20),
                     const SizedBox(width: 9),
                   ],

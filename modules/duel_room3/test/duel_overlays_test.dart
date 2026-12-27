@@ -13,10 +13,11 @@ import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/duel/states/field_card.dart';
+import 'package:duel_room3/widgets/astral_frame.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:duel_room3/field/duel_field_page.dart';
-import 'package:duel_room3/field/widgets/flat_field.dart';
 import 'package:duel_room3/field/widgets/field_scene.dart';
 import 'package:duel_room3/field/models/field_layout.dart';
 import 'package:duel_room3/field/models/table_projection.dart';
@@ -25,6 +26,7 @@ import 'package:duel_room3/field/widgets/field_chrome.dart';
 import 'package:flutter/gestures.dart';
 import 'package:biz/widgets/card_image.dart';
 import 'package:biz/service_providers.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
@@ -202,11 +204,12 @@ void main() {
         .setSelect(select, cancelable: cancelable);
   }
 
-  // 显式模拟设备不可用，避免依赖本机是否支持 Impeller 或浏览器异步申请适配器的耗时。
-  Future<void> unavailableGpu() async =>
-      throw UnsupportedError('GPU unavailable');
-
-  Future<void> pumpField(WidgetTester tester) async {
+  // HUD 独立于 Flame，保持 GPU 初始化挂起，避免依赖测试机的图形后端。
+  Future<void> pumpField(
+    WidgetTester tester, {
+    Future<void> Function()? initializeGpu,
+    VoidCallback? onSceneReady,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(844, 390);
     addTearDown(tester.view.reset);
@@ -218,15 +221,40 @@ void main() {
             resizeToAvoidBottomInset: false,
             body: DuelFieldPage3D(
               players: const [],
-              initializeGpu: unavailableGpu,
+              initializeGpu: initializeGpu ?? () => Completer<void>().future,
+              onSceneReady: onSceneReady,
             ),
           ),
         ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.byType(FlatField), findsOneWidget);
   }
+
+  testWidgets('GPU 不可用直接显示加载失败，重试不误报场景就绪', (tester) async {
+    var attempts = 0;
+    var ready = 0;
+    await pumpField(
+      tester,
+      initializeGpu: () async {
+        attempts++;
+        throw UnsupportedError('GPU unavailable');
+      },
+      onSceneReady: () => ready++,
+    );
+    expect(find.text('3D 场地加载失败'), findsOneWidget);
+    expect(find.text('退出房间'), findsOneWidget);
+    expect(find.byType(FieldScene), findsNothing);
+    expect(find.byType(FieldRail), findsNothing);
+    expect(find.byKey(const ValueKey('duel-world')), findsNothing);
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    await tester.pump();
+    expect(attempts, 2);
+    expect(ready, 0);
+    expect(find.text('3D 场地加载失败'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('场地跨断点保持同一张牌和对局，超宽屏自动停靠日志', (tester) async {
     await pumpField(tester);
@@ -249,15 +277,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       expect(tester.takeException(), isNull, reason: '$size');
       expect(container.read(inspectorProvider).inspectedCardCode, 123);
-      expect(
-        find.byType(FieldDrawer),
-        size.width == 2560 ? findsOneWidget : findsNothing,
-      );
+      expect(find.byType(FieldDrawer), findsNothing);
       expect(
         tester
             .getSize(find.byKey(const ValueKey('duel-chat-button')))
             .shortestSide,
-        greaterThanOrEqualTo(44),
+        greaterThanOrEqualTo(44 - 1e-9),
       );
     }
     await tester.binding.handlePopRoute();
@@ -313,7 +338,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  void offerSummon() {
+  void offerSummon({
+    bool field = false,
+    bool extraActions = false,
+    bool grave = false,
+  }) {
     container
         .read(selectProvider.notifier)
         .applyIdleCmd(
@@ -329,15 +358,38 @@ void main() {
                 MsgIdleCmdGroup(
                   type: type,
                   options: [
-                    if (type == IdleCmdType.summon)
+                    if (grave && type == IdleCmdType.activate)
                       const MsgIdleCmdOption(
                         cardInfo: dl.CardInfo(
+                          code: 456,
+                          controller: 0,
+                          location: CARD_ZONE_GRAVE,
+                          sequence: 0,
+                        ),
+                        response: 2,
+                      ),
+                    if (field && type == IdleCmdType.activate)
+                      const MsgIdleCmdOption(
+                        cardInfo: dl.CardInfo(
+                          code: 789,
+                          controller: 0,
+                          location: CARD_ZONE_MZONE,
+                          sequence: 2,
+                        ),
+                        response: 1,
+                      ),
+                    if (type == IdleCmdType.summon ||
+                        (extraActions &&
+                            (type == IdleCmdType.mset ||
+                                type == IdleCmdType.activate)))
+                      MsgIdleCmdOption(
+                        cardInfo: const dl.CardInfo(
                           code: 123,
                           controller: 0,
                           location: CARD_ZONE_HAND,
                           sequence: 0,
                         ),
-                        response: 0,
+                        response: type.index,
                       ),
                   ],
                 ),
@@ -346,14 +398,17 @@ void main() {
         );
   }
 
-  testWidgets('阶段轨道只提交当前题面允许的阶段，侧栏展开后仍可点选', (tester) async {
+  testWidgets('侧栏浮层关闭后轨道恢复点选，只提交合法阶段', (tester) async {
     await pumpField(tester);
     tester.view.physicalSize = const Size(1920, 1080);
     offerSummon();
     await tester.pump();
     await tester.tap(find.byTooltip('决斗日志'));
+    await tester.pump(); // 挂载侧栏后再推进滑入动画。
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(FieldDrawer), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭侧栏'));
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.tap(
       find.descendant(of: find.byType(FieldRail), matching: find.text('M2')),
     );
@@ -368,7 +423,7 @@ void main() {
   });
 
   // 使用带 Flutter GPU 的测试后端单独运行这一条，验证实战渲染路径。
-  testWidgets('GPU 首帧同步手牌，缩放后可用相同的世界坐标点选', (tester) async {
+  testWidgets('GPU 首帧同步手牌，缩放后可点选 3D 场地和屏幕手牌', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     tester.view.physicalSize = const Size(844, 390);
@@ -395,6 +450,31 @@ void main() {
     final game = tester.widget<FieldScene>(find.byType(FieldScene)).game;
     expect(game.isSceneReady, isTrue);
     expect(game.handFanSelf.cardCount, 2);
+    final grave = game.zoneGrid.pileOf('self_grave')!.topCard!;
+    offerSummon(grave: true);
+    await tester.pump();
+    expect(grave.alert, isTrue);
+    expect(game.zoneGrid.pileOf('opp_extra')!.topCard!.alert, isFalse);
+    openWindow(
+      const ChainPrompt(
+        options: [
+          SelectOption(
+            code: 123,
+            controller: 0,
+            zone: CARD_ZONE_HAND,
+            sequence: 0,
+          ),
+        ],
+      ),
+      cancelable: true,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 240));
+    expect(game.handFanSelf.selectableSequences, contains(0));
+    expect(grave.alert, isFalse);
+    container.read(selectProvider.notifier).cancelSelect();
+    await tester.pump();
+
     for (final size in const [
       Size(844, 390),
       Size(1024, 768),
@@ -406,16 +486,21 @@ void main() {
         await tester.pump(const Duration(milliseconds: 80));
       }
       final rect = tester.getRect(find.byType(FieldScene));
-      final at = Field3DLayout.handFanTarget(0, 2, self: true);
+      final slot = Field3DLayout.buildSlots(
+        0,
+      ).firstWhere((s) => s.label == 'self_m_2');
       final point =
           rect.center +
           MatrixUtils.transformPoint(
-            TableProjection.plane(rect.size, at.y),
-            Offset(at.x, at.z) * TableProjection.unit,
+            TableProjection.plane(rect.size, 0),
+            Offset(slot.center.x, slot.center.z) * TableProjection.unit,
           );
+      game.lastTapResult = null;
       await tester.tapAt(point);
       await tester.pump();
-      expect(game.lastTapResult, startsWith('hand:0'));
+      expect(game.lastTapResult, 'slot:${slot.id}');
+      await tester.tap(find.byKey(const ValueKey('pick-0_2_0')));
+      await tester.pump();
       expect(container.read(inspectorProvider).inspectedCardCode, 123);
       await tester.binding.handlePopRoute();
       await tester.pump();
@@ -424,6 +509,100 @@ void main() {
     // 测试卡没有图源，耗尽共用缓存的异步重试计时器。
     await tester.pump(const Duration(seconds: 30));
   }, skip: !const bool.fromEnvironment('R3_GPU_TEST'));
+
+  final menuFrame = find.descendant(
+    of: find.byType(FieldCommands),
+    matching: find.byType(AstralFrame),
+  );
+  final menuRow = find.descendant(
+    of: find.byType(FieldCommands),
+    matching: find.byType(Row),
+  );
+
+  testWidgets('手牌菜单锁定抬起卡片，移动到邻卡不改变菜单，关闭后恢复悬停', (tester) async {
+    await pumpField(tester);
+    offerSummon();
+    await tester.pump();
+    final first = find.byKey(const ValueKey('pick-0_2_0'));
+    final other = find.byKey(const ValueKey('pick-0_2_1'));
+    final rest = tester.getRect(other);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(first));
+    await tester.pump();
+    await mouse.down(tester.getCenter(first));
+    await mouse.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    final anchor = tester.getRect(first);
+    final frame = tester.getRect(menuFrame);
+    expect(anchor.top, lessThan(rest.top));
+    expect(frame.center.dx, closeTo(anchor.center.dx, .1));
+    expect(
+      frame.width,
+      lessThan(tester.getSize(find.byType(FieldCommands)).width * .8),
+    );
+    expect(tester.getCenter(menuRow).dx, closeTo(frame.center.dx, .1));
+    await mouse.moveTo(rest.center);
+    await tester.pump();
+    expect(tester.getRect(other), rest);
+    expect(tester.getRect(first), anchor);
+    expect(tester.getRect(menuFrame), frame);
+    container.read(actionMenuProvider.notifier).close();
+    await tester.pump();
+    expect(tester.getRect(other).top, lessThan(rest.top));
+    expect(tester.getRect(first).top, rest.top);
+  });
+
+  testWidgets('召唤、盖放、发动效果三项菜单左右只留等宽内边距', (tester) async {
+    await pumpField(tester);
+    tester.view.physicalSize = const Size(1800, 1038);
+    offerSummon(extraActions: true);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('pick-0_2_0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(container.read(handActionMenuProvider), hasLength(3));
+    final frame = tester.getRect(menuFrame);
+    final row = tester.getRect(menuRow);
+    expect(row.left - frame.left, closeTo(frame.right - row.right, .1));
+    expect(frame.width - row.width, inInclusiveRange(1, 26));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('场上卡菜单紧贴关闭键和操作按钮，悬停手牌不抬起', (tester) async {
+    await pumpField(tester);
+    offerSummon(field: true);
+    await tester.pump();
+    container
+        .read(actionMenuProvider.notifier)
+        .openField(
+          const FieldCard(
+            code: 789,
+            controller: 0,
+            zone: CARD_ZONE_MZONE,
+            sequence: 2,
+            position: 1,
+          ),
+        );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(container.read(fieldActionMenuProvider), hasLength(1));
+    final frame = tester.getRect(menuFrame);
+    final row = tester.getRect(menuRow);
+    expect(frame.center.dx, closeTo(row.center.dx, .1));
+    expect(frame.width - row.width, lessThan(20));
+    final hand = find.byKey(const ValueKey('pick-0_2_0'));
+    final rest = tester.getRect(hand);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(rest.center);
+    await tester.pump();
+    expect(tester.getRect(hand), rest);
+    expect(tester.getRect(menuFrame), frame);
+  });
 
   testWidgets('手牌指令从当前菜单派发，已关闭的菜单不能响应', (tester) async {
     await pumpField(tester);
@@ -436,7 +615,8 @@ void main() {
     final label = container.read(handActionMenuProvider).single.label;
     final button = find.widgetWithText(FilledButton, label);
     final obsolete = tester.widget<FilledButton>(button).onPressed!;
-    await tester.tap(find.byTooltip('取消操作'));
+    // 手牌菜单不再显示关闭按钮；验证关闭状态使旧回调失效。
+    container.read(actionMenuProvider.notifier).close();
     await tester.pump();
     expect(container.read(actionMenuProvider), isNull);
     await tester.tap(hand);
@@ -605,6 +785,71 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '确认'));
       await tester.pump();
       expect(svc.responses.single.selectMultiPtrs, [0, 1]);
+    });
+
+    testWidgets('连锁多选默认关闭：多选项点一个立即回包，无确认按钮', (tester) async {
+      await pumpOverlay(tester);
+      openWindow(
+        const ChainPrompt(
+          min: 0,
+          options: [
+            SelectOption(
+              code: 89631139,
+              controller: 0,
+              zone: CARD_ZONE_GRAVE,
+              sequence: 0,
+            ),
+            SelectOption(
+              code: 46986414,
+              controller: 0,
+              zone: CARD_ZONE_GRAVE,
+              sequence: 1,
+            ),
+          ],
+        ),
+        cancelable: true,
+      );
+      await tester.pump();
+      expect(find.text('选择要发动的连锁'), findsOneWidget);
+      expect(find.text('确认发动'), findsNothing);
+      await tester.tap(find.byType(CardImage).at(1));
+      await tester.pump();
+      expect(svc.responses.single.selectSinglePtr, 1);
+    });
+
+    testWidgets('开启连锁多选：按发动顺序勾选后确认', (tester) async {
+      container.read(ygoSettingsProvider.notifier).setChainMultiSelect(true);
+      await pumpOverlay(tester);
+      openWindow(
+        const ChainPrompt(
+          min: 0,
+          options: [
+            SelectOption(
+              code: 89631139,
+              controller: 0,
+              zone: CARD_ZONE_GRAVE,
+              sequence: 0,
+            ),
+            SelectOption(
+              code: 46986414,
+              controller: 0,
+              zone: CARD_ZONE_GRAVE,
+              sequence: 1,
+            ),
+          ],
+        ),
+        cancelable: true,
+      );
+      await tester.pump();
+      expect(find.text('按发动顺序选择连锁，可多选'), findsOneWidget);
+      await tester.tap(find.byType(CardImage).at(1));
+      await tester.pump();
+      await tester.tap(find.byType(CardImage).at(0));
+      await tester.pump();
+      expect(svc.responses, isEmpty);
+      await tester.tap(find.textContaining('确认发动'));
+      await tester.pump();
+      expect(svc.responses.single.selectSinglePtr, 1);
     });
 
     testWidgets('可取消连锁显示「不连锁」，点了回 -1', (tester) async {

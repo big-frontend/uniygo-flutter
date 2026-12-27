@@ -101,6 +101,7 @@ class TexturePlaneComponent extends MeshComponent {
           _hasTexture = true;
           _material.albedoTexture = texture;
           _applyOpacity();
+          _applyVisibility();
         })
         .catchError((Object _) {
           // 烘焙失败保持旧贴图，不把异常抛进游戏循环。
@@ -108,7 +109,7 @@ class TexturePlaneComponent extends MeshComponent {
   }
 
   void _applyVisibility() {
-    scale = _visible ? Vector3.all(1) : Vector3.zero();
+    scale = _visible && _hasTexture ? Vector3.all(1) : Vector3.zero();
   }
 
   void _applyOpacity() {

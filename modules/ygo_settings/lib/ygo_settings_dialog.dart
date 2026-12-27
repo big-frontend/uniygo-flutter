@@ -13,6 +13,15 @@ import 'theme/duel_controls.dart';
 import 'theme/duel_sound.dart';
 import 'theme/duel_theme.dart';
 
+/// 预览入口独立于正式对局的渲染偏好。
+enum DuelScenePreview {
+  room2d('2D 场景预览'),
+  room3d('3D 场景预览');
+
+  const DuelScenePreview(this.label);
+  final String label;
+}
+
 /// 设置弹窗附加动作（宿主注入的自定义入口，如「3D 场景预览」）。
 class SettingsExtraAction {
   const SettingsExtraAction({
@@ -44,8 +53,8 @@ class YgoSettingsDialog extends ConsumerStatefulWidget {
   /// 是否绘制内部遮罩（嵌入舞台时为 true；showDialog 自带 barrier 时为 false）。
   final bool scrim;
 
-  /// 画面页的 2D/3D 场景预览入口。
-  final void Function(bool is3d)? onOpenPreview;
+  /// 对局页的场景预览入口。
+  final ValueChanged<DuelScenePreview>? onOpenPreview;
 
   @override
   ConsumerState<YgoSettingsDialog> createState() => _YgoSettingsDialogState();
@@ -88,9 +97,8 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
   /// 恢复默认：默认值立即写回偏好，不再依赖随后点「保存」。
   Future<void> _restoreDefaults() async {
     final notifier = ref.read(ygoSettingsProvider.notifier);
-    notifier.setChainResponseMode(
-      YgoSettingsState.defaults.chainResponseMode,
-    );
+    notifier.setChainResponseMode(YgoSettingsState.defaults.chainResponseMode);
+    notifier.setChainMultiSelect(false);
     notifier.setAutoMonsterPosition(false);
     notifier.setAutoSpellTrapPosition(false);
     notifier.setSpectateJumpToCurrent(false);
@@ -318,6 +326,12 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                 ),
                 _hDivider(),
               ],
+              _switchRow(
+                '双方布局中心对称',
+                settings.symmetricDuelLayout,
+                notifier.setSymmetricDuelLayout,
+              ),
+              _hDivider(),
               _sectionLabel('等候厅'),
               _switchRow('录制比赛', settings.recordDuels, notifier.setRecordDuels),
               _noteLine('只录制自己参与的比赛，观战不录制'),
@@ -341,6 +355,13 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                 width: 72,
               ),
               _noteLine('可选连锁窗口的响应策略；智能响应跳过非必要的普通连锁'),
+              _hDivider(),
+              _switchRow(
+                '连锁按顺序多选',
+                settings.chainMultiSelect,
+                notifier.setChainMultiSelect,
+              ),
+              _noteLine('关闭时每次只选一个连锁；开启后可一次勾选多个并按顺序连续发动'),
               _hDivider(),
               _switchRow(
                 '自动选择怪兽卡片位置',
@@ -387,14 +408,10 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                 _hDivider(),
                 _linkRow(action.label, () => action.onTap(context)),
               ],
-              if (!kIsWeb) ...[
+              if (!kIsWeb && widget.onOpenPreview != null) ...[
                 _hDivider(),
-                _linkRow('2D 场景预览', () {
-                  widget.onOpenPreview?.call(false);
-                }),
-                _linkRow('3D 场景预览', () {
-                  widget.onOpenPreview?.call(true);
-                }),
+                for (final preview in DuelScenePreview.values)
+                  _linkRow(preview.label, () => widget.onOpenPreview!(preview)),
               ],
               const SizedBox(height: 6),
             ],

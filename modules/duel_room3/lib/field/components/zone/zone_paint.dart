@@ -14,7 +14,7 @@ Future<Image> paintZoneField({int width = 1400, int height = 1000}) async {
   }
 }
 
-/// 同一份画稿用于 Flame 的场地纹理和兼容渲染器的透视平面。每格 200 单位。
+/// 同一份画稿用于 Flame 的场地纹理和入场演出的透视平面。每格 200 单位。
 abstract final class ArenaArt {
   static const ice = Color(0xff64eaff);
   static const rose = Color(0xffff6688);

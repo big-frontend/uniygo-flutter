@@ -7,12 +7,13 @@ import 'card_component.dart';
 
 /// 2D 卡面角标组件（[Component]）。
 ///
-/// 与 [CardImage]（卡面）分工，类名沿用 CardBadge 语义：渲染顺序排在
-/// 卡面之后，只负责星级/阶级/连接值（右上角）、攻守（底部居中 `atk/def`）、
-/// 警示红点、数量（右下角）、指示物（左下角）、连锁序号（左上角）与
-/// 灵摆刻度；外发光、选中描边/置灰状态层以及整卡范围的前景图由
-/// [CardForeground] 负责。
-/// 全部使用父卡片坐标与状态。
+/// 表侧怪兽右上角显示星级、阶级或连接值，底部居中显示攻守及升降箭头。
+/// 左上角显示连锁序号，顶部显示灵摆刻度，左下角显示指示物总数，
+/// 右下角显示超量素材数。牌堆剩余张数由 PileComponent 单独绘制。
+///
+/// 右上角红点只读取 [CardComponent.alert]。实战中，主阶段空闲指令
+/// 包含墓地、除外区或额外卡组的可用动作时，场地层会点亮对应牌堆。
+/// 外发光、选中描边、置灰与整卡前景由 [CardForeground] 负责。
 class CardBadge extends Component {
   CardBadge({required this.owner, required this.width, required this.height})
     : super(priority: 2);
@@ -181,10 +182,10 @@ class CardBadge extends Component {
     _paintChainBadge(canvas);
   }
 
-  /// 右上角竖排：星级/阶级/连接值（按怪兽类型三选一，沿用原有配色）；
+  /// 右上角单枚徽标：星级/阶级/连接值（按怪兽类型三选一，沿用原有配色）；
   /// 攻击/守备合并为底部居中一枚徽标（`1000/0` 形式，攻粉守青）。
   ///
-  /// - 星级/阶级/连接值：贴卡面右上角，金色 `★N` / 紫色 `阶N` / 青蓝 `LINK N`。
+  /// - 星级/阶级/连接值：贴卡面右上角，金色 `★N` / 紫色 `阶N` / 青蓝 `LINKN`。
   /// - 攻守：贴卡片底部居中，`atk/def` 合并显示，攻守相对基础值
   ///   （[CardComponent.baseAttack]/[CardComponent.baseDefense]）有修正时
   ///   对应半段提亮并在末尾追加 ↑/↓ 箭头（如 `3000↑/2500`）。

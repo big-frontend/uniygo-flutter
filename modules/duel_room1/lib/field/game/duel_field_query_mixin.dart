@@ -3,7 +3,6 @@ import 'package:biz/util/field_zone_key.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
-import '../components/phase_rail/phase_rail_layout.dart';
 import '../util/duel_field_layout.dart';
 
 /// 区域/卡牌坐标查询：卡槽 key → 棋盘坐标、槽位屏幕矩形。
@@ -53,21 +52,6 @@ mixin DuelFieldQueryMixin on FlameGame {
 
   Vector2? worldPositionForZoneKey(String zoneKey) =>
       boardPositionForZoneKey(zoneKey)?..x *= columnStretch;
-
-  Rect phaseActionButtonRect() {
-    final zoom = camera.viewfinder.zoom;
-    final center = worldToWidget(
-      Vector2(
-        PhaseRailLayout.centerX + columnExtension,
-        PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
-      ),
-    );
-    return Rect.fromCenter(
-      center: center,
-      width: PhaseRailLayout.actionButtonWidth * zoom,
-      height: PhaseRailLayout.actionButtonHeight * zoom,
-    );
-  }
 
   Rect deckSlotWidgetRect(bool isSelf) {
     final zoom = camera.viewfinder.zoom;

@@ -413,7 +413,7 @@ void main() {
       expect(phone.toolbarScale, .75);
       expect(
         phone.actionScale,
-        closeTo(desktop.actionScale * phone.scale, 1e-9),
+        .70,
       );
       for (final spec in [phone, desktop, tablet]) {
         expect(

@@ -50,8 +50,8 @@ void main() {
 
     final centerY =
         rail.size.y / 2 -
-        PhaseRailLayout.actionButtonShift +
-        PhaseRailLayout.actionButtonCenterY;
+        PhaseRailLayout.centerShift +
+        PhaseRailLayout.pillCenterY(3);
     final insideExpanded = Vector2(rail.size.x + 10, centerY);
     final outsideExpanded = Vector2(rail.size.x + 51, centerY);
 
@@ -75,8 +75,8 @@ void main() {
       120,
     );
     final outwardPoint = Vector2(
-      PhaseRailLayout.centerX + PhaseRailLayout.actionButtonWidth / 2 + 20,
-      PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
+      PhaseRailLayout.centerX + PhaseRailLayout.pillWidth / 2 + 20,
+      PhaseRailLayout.centerY + PhaseRailLayout.pillCenterY(3),
     );
 
     expect(
@@ -93,8 +93,12 @@ void main() {
       var surrenderTaps = 0;
       var enabled = true;
       final game = DuelFieldGame(listenProviders: false);
-      game.onPhaseLampTap = () => phaseTaps++;
-      game.isPhaseLampEnabled = () => enabled;
+      final taps = <int>[];
+      game.onPhaseTap = (index) {
+        taps.add(index);
+        phaseTaps++;
+      };
+      game.isPhaseEnabled = (i) => enabled && i >= 3;
       game.onSurrenderTap = () => surrenderTaps++;
       game.isSurrenderEnabled = () => enabled;
       await tester.pumpWidget(_gameHost(game, size: const Size(800, 600)));
@@ -106,7 +110,7 @@ void main() {
 
       final boardPoint = Vector2(
         290,
-        PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
+        PhaseRailLayout.centerY + PhaseRailLayout.pillCenterY(3),
       );
       final probe = _TapProbe(boardPoint);
       game.world.add(probe);
@@ -123,11 +127,11 @@ void main() {
       expect(surrenderTaps, 0);
 
       const outwardX =
-          PhaseRailLayout.centerX + PhaseRailLayout.actionButtonWidth / 2 + 20;
+          PhaseRailLayout.centerX + PhaseRailLayout.pillWidth / 2 + 20;
       await tester.tapAt(
         screenPoint(
           outwardX,
-          PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
+          PhaseRailLayout.centerY + PhaseRailLayout.pillCenterY(3),
         ),
       );
       await tester.pump(const Duration(milliseconds: 50));
@@ -145,12 +149,22 @@ void main() {
       expect(phaseTaps, 1);
       expect(surrenderTaps, 1);
 
+      for (final i in [2, 4, 5]) {
+        await tester.tapAt(
+          screenPoint(
+            PhaseRailLayout.centerX,
+            PhaseRailLayout.centerY + PhaseRailLayout.pillCenterY(i),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(taps, [3, 4, 5]);
       enabled = false;
       rail.notifyStateChanged();
       await tester.tapAt(
         screenPoint(
           outwardX,
-          PhaseRailLayout.centerY + PhaseRailLayout.actionButtonCenterY,
+          PhaseRailLayout.centerY + PhaseRailLayout.pillCenterY(3),
         ),
       );
       await tester.tapAt(
@@ -160,7 +174,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 50));
-      expect(phaseTaps, 1);
+      expect(phaseTaps, 3);
       expect(surrenderTaps, 1);
       expect(probe.taps, 1);
     },

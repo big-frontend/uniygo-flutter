@@ -11,7 +11,7 @@ import '../../model/room_options.dart';
 /// - lflist:       uint32 — 禁限卡表 ID
 /// - rule:         uint8  — 规则版本
 /// - mode:         uint8  — 房间模式 (0=single, 1=match, 2=tag)
-/// - duelRule:     uint8  — 决斗规则 (3=MR3, 4=MR4, 其他=MR2020+)
+/// - duelRule:     uint8  — 决斗规则 (1=MR1, 2=MR2, 3=MR3, 4=MR4, 其他=MR2020+)
 /// - noCheckDeck:  uint8  — 是否跳过卡组检查
 /// - noShuffleDeck:uint8  — 是否跳过洗牌
 /// - (padding):    3 bytes
@@ -110,13 +110,7 @@ class StocJoinGame {
     }
   }
 
-  static DuelRule _readDuelRule(int v) {
-    switch (v) {
-      case 3: return DuelRule.mr3;
-      case 4: return DuelRule.mr4;
-      default: return DuelRule.mr2020;
-    }
-  }
+  static DuelRule _readDuelRule(int v) => DuelRule.of(v);
 
   @override
   String toString() =>

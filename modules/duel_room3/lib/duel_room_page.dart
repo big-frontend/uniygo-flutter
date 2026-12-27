@@ -3,6 +3,7 @@ import 'dart:developer' as console;
 
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_attack_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_lp_provider.dart';
@@ -65,6 +66,7 @@ class DuelRoomPage3D extends StatelessWidget {
           // 战场四个子状态在房间 scope 内重建（不 override 会解析到
           // parent 容器变成跨房间单例）。
           duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+          duelAttackProvider.overrideWith(DuelAttackNotifier.new),
           duelStatusProvider.overrideWith(DuelStatusNotifier.new),
           duelLpProvider.overrideWith(DuelLpNotifier.new),
           duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:typed_data';
+import 'package:biz/util/deck_display_order.dart';
 
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/service_providers.dart';
@@ -71,6 +72,21 @@ void main() {
     await container.read(duelRoomProvider.notifier).loadDecks();
     return (container, deckService);
   }
+
+  test('排序保存后已打开的决斗房同步刷新并保留所选卡组', () async {
+    final (container, _) = await setup([
+      DeckInfo(deckName: 'A'),
+      DeckInfo(deckName: 'B'),
+    ]);
+    final before = container.read(duelRoomProvider).selectedDeckName;
+    await DeckDisplayOrder.save(['B', 'A']);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(
+      container.read(duelRoomProvider).availableDecks.map((d) => d.deckName),
+      ['B', 'A'],
+    );
+    expect(container.read(duelRoomProvider).selectedDeckName, before);
+  });
 
   test('有本地自建卡组时等待房不展示内置卡组', () async {
     final (container, _) = await setup([

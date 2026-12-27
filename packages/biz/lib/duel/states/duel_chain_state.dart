@@ -30,6 +30,10 @@ class ChainLink {
   /// 这一环已处理完（MSG_CHAIN_SOLVED）。
   final bool solved;
 
+  /// 效果不处理（例如永续/场地/装备魔法·陷阱在自身结算前被破坏或离场）。
+  /// 这不是“发动无效”或“效果无效”，单独保留用于提示与展示。
+  final bool notResolved;
+
   const ChainLink({
     required this.code,
     required this.controller,
@@ -38,9 +42,15 @@ class ChainLink {
     this.negated = false,
     this.disabled = false,
     this.solved = false,
+    this.notResolved = false,
   });
 
-  ChainLink copyWith({bool? negated, bool? disabled, bool? solved}) {
+  ChainLink copyWith({
+    bool? negated,
+    bool? disabled,
+    bool? solved,
+    bool? notResolved,
+  }) {
     return ChainLink(
       code: code,
       controller: controller,
@@ -49,6 +59,7 @@ class ChainLink {
       negated: negated ?? this.negated,
       disabled: disabled ?? this.disabled,
       solved: solved ?? this.solved,
+      notResolved: notResolved ?? this.notResolved,
     );
   }
 }

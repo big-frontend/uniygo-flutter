@@ -3,7 +3,6 @@ library;
 
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/widgets/notice_toast.dart';
-import 'package:duel_room3/field/widgets/opponent_waiting_pill.dart';
 import 'package:duel_room3/field/widgets/selector/duel_rps_dialog.dart';
 import 'package:duelink/duelink.dart' show HandType;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,25 +60,6 @@ void main() {
       expect(find.text('错过时点'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       expect(find.text('错过时点'), findsNothing);
-    });
-  });
-
-  group('OpponentWaitingPill', () {
-    testWidgets('设计稿尺寸 132×40 与单行文案', (tester) async {
-      await tester.pumpWidget(_wrap(const OpponentWaitingPill(scale: 1)));
-      expect(find.text('等待对方选择'), findsOneWidget);
-      expect(
-        tester.getSize(find.byType(OpponentWaitingPill)),
-        const Size(132, 40),
-      );
-    });
-
-    testWidgets('随 HUD 缩放系数等比缩放', (tester) async {
-      await tester.pumpWidget(_wrap(const OpponentWaitingPill(scale: 0.5)));
-      expect(
-        tester.getSize(find.byType(OpponentWaitingPill)),
-        const Size(66, 20),
-      );
     });
   });
 

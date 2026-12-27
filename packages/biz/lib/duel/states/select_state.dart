@@ -173,6 +173,7 @@ class SelectState {
 /// 主阶段可执行动作（MSG_SELECT_IDLECMD 的一项）：
 /// 召唤/特召/改表示/盖放/发动，[type] 为引擎指令序号。
 class IdleAction {
+  final int? effectDescription;
   final IdleCmdType type;
   final int sequence;
   final int code;
@@ -182,6 +183,7 @@ class IdleAction {
   final int position;
 
   const IdleAction({
+    this.effectDescription,
     required this.type,
     required this.sequence,
     required this.code,
@@ -214,6 +216,7 @@ class IdleAction {
 /// 战斗阶段可执行动作（MSG_SELECT_BATTLE_CMD 的一项）：
 /// 发动效果或（直接）攻击，[type] 为引擎指令序号。
 class BattleAction {
+  final int? effectDescription;
   final BattleCmdType type;
   final int sequence;
   final int code;
@@ -228,6 +231,7 @@ class BattleAction {
   final int targetPosition;
 
   const BattleAction({
+    this.effectDescription,
     required this.type,
     required this.sequence,
     this.code = 0,

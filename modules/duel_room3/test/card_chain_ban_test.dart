@@ -31,6 +31,30 @@ void main() {
     expect(identical(negated, disabled), isFalse);
   });
 
+  test('CardForeground.chainDestroy 能烘出独立的破坏覆盖层贴图', () async {
+    final destroy = await CardForeground.chainDestroy();
+    final ban = await CardForeground.chainBan(ChainFailure.disabled);
+    expect(destroy, isNotNull);
+    expect(identical(destroy, ban), isFalse);
+  });
+
+  test('CardComponent.chainDestroyed 标记被无效后破坏的离场样式', () {
+    final card = CardComponent(code: 14558127, faceDown: false);
+    card.chainFailure = ChainFailure.disabled;
+    card.chainDestroyed = true;
+    expect(card.chainDestroyed, isTrue);
+    expect(card.chainFailure, ChainFailure.disabled);
+    card.chainFailure = null;
+    expect(card.chainDestroyed, isFalse);
+  });
+
+  test('没有连锁失败时也能单独标记破坏离场样式', () {
+    final card = CardComponent(code: 14558127, faceDown: false);
+    card.chainDestroyed = true;
+    expect(card.chainDestroyed, isTrue);
+    expect(card.chainFailure, isNull);
+  });
+
   test('CardForeground 提供外发光与整卡描边高亮遮罩贴图', () async {
     final glow = await CardForeground.glowTexture();
     final highlight = await CardForeground.highlightTexture();

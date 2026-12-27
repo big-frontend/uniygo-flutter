@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:biz/duel/states/duel_attack_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
+import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:biz/duel/states/card_confirm_state.dart';
 import 'package:biz/duel/states/duel_shuffle_state.dart';
 import 'package:biz/duel/states/duel_status_state.dart';
@@ -18,6 +20,7 @@ import '../components/player_status/player_status_card_component.dart';
 import '../components/zone/zone_grid_component.dart';
 import '../util/duel_field_layout.dart';
 import '../vfx/battle_presentation_component.dart';
+import '../vfx/card_destroy_feedback.dart';
 import '../vfx/card_flight_component.dart';
 import '../vfx/card_move_geometry.dart';
 import '../vfx/field_feedback_component.dart';
@@ -39,6 +42,9 @@ mixin DuelFieldEffectMixin on FlameGame {
 
   /// 当前场地/表现状态（直接读取游戏缓存的领域状态）。
   DuelBoardState get boardState;
+
+  /// 当前攻击演出会话（独立子状态）。
+  DuelAttackState get attackState;
   DuelStatusState get statusState;
   CardConfirmState get confirmState;
   DuelLpState get lpState;
@@ -66,7 +72,18 @@ mixin DuelFieldEffectMixin on FlameGame {
   bool isDeferredMoveEvent(CardMoveEvent event);
 
   /// 连锁暂存放行时补播飞牌动画（与常规移动同一条演出）。
-  void playDeferredCardMove(CardMoveEvent event) => _playCardMoveEvent(event);
+  ///
+  /// [chainFailure]/[chainSequence] 非空时飞牌途中继续画失效覆盖层与连锁
+  /// 序号；被破坏离场时无论有无连锁失败都改用裂纹破坏样式，落地即隐藏。
+  void playDeferredCardMove(
+    CardMoveEvent event, {
+    ChainFailure? chainFailure,
+    int? chainSequence,
+  }) => _playCardMoveEvent(
+    event,
+    chainFailure: chainFailure,
+    chainSequence: chainSequence,
+  );
 
   void resetCameraTransform();
 
@@ -409,7 +426,7 @@ mixin DuelFieldEffectMixin on FlameGame {
   }
 
   void syncBattlePresentation() {
-    final presentation = boardState.battlePresentation;
+    final presentation = attackState.battlePresentation;
     Offset? attacker;
     Offset? defender;
     Offset? directTarget;
@@ -477,7 +494,15 @@ mixin DuelFieldEffectMixin on FlameGame {
     }
   }
 
-  void _playCardMoveEvent(CardMoveEvent event) {
+  void _playCardMoveEvent(
+    CardMoveEvent event, {
+    ChainFailure? chainFailure,
+    int? chainSequence,
+  }) {
+    // 破坏反馈与实际离场同帧触发：连锁暂存的离场只在放行补播时经过这里
+    // 一次；普通移动 destroyKind 为 null 不触发。
+    // 已被无效的连锁卡已有 BAN + 连锁序号提醒，不再叠加破坏爆发/闪光。
+    if (chainFailure == null) _playCardDestroyFeedback(event);
     final fromRect = _cardMoveRectFor(
       event.fromController,
       event.fromLocation,
@@ -506,6 +531,10 @@ mixin DuelFieldEffectMixin on FlameGame {
       ),
       perCardDuration: 0.5,
       stagger: 0,
+      chainFailure: chainFailure,
+      chainSequence: chainSequence,
+      // 战斗破坏已有攻击/战斗动效，不再叠加裂纹破坏样式。
+      destroyed: event.isDestroyed && !event.isBattleDestroyed,
       onCardArrived: (_) {},
       onAllDone: () {
         moveFlights.remove(flight);
@@ -518,6 +547,25 @@ mixin DuelFieldEffectMixin on FlameGame {
     );
     moveFlights.add(flight);
     camera.viewport.add(flight);
+  }
+
+  /// 卡片被破坏：全屏闪光 + 源槽位脉冲，按破坏类型区分颜色/强度。
+  /// 只由 [_playCardMoveEvent] 调用，保证同一事件只触发一次。
+  void _playCardDestroyFeedback(CardMoveEvent event) {
+    final feedback = cardDestroyFeedbackFor(event);
+    if (feedback == null) return;
+    fieldFeedbackComponent.playCardDestroyed(feedback.kind);
+    fieldRelationOverlay.flashSlots(
+      [
+        boardState.fieldCardKey(
+          event.fromController,
+          event.fromLocation,
+          event.fromSequence,
+        ),
+      ],
+      color: feedback.color,
+      duration: feedback.slotFlashDuration,
+    );
   }
 
   String? _concealFieldMoveTarget(CardMoveEvent event) {
@@ -554,8 +602,11 @@ mixin DuelFieldEffectMixin on FlameGame {
       case MoveEndpointSource.handBar:
         final bar = isSelf ? handFanSelfComponent : handFanOppComponent;
         final codes = isSelf ? boardState.selfHand : boardState.opponentHand;
-        if (codes.isEmpty) return null;
-        final index = sequence.clamp(0, codes.length - 1);
+        // 手牌已少一张（如最后一张发动后离场）时仍给一个手牌栏兜底起点，
+        // 保证带着 BAN 的离场飞牌能播出来。
+        final index = codes.isEmpty
+            ? sequence
+            : sequence.clamp(0, codes.length - 1);
         return bar.cardSlotRect(index);
       case MoveEndpointSource.deckSlot:
         return deckSlotWidgetRect(isSelf);

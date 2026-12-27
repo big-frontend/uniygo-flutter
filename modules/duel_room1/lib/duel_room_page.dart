@@ -13,6 +13,7 @@ import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/replay/replay_duel_service.dart';
 import 'package:biz/replay/replay_playback.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_attack_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_lp_provider.dart';
@@ -22,7 +23,7 @@ import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/duel_message_router.dart';
 import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
-import 'package:biz/widgets/duel_tools/duel_room_tools.dart';
+import 'package:duel_room1/widgets/duel_tools/duel_room_tools.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,6 +96,7 @@ class DuelRoomPage extends StatelessWidget {
           // 四个子 provider 都是 keepAlive 手写 Notifier，各自按房间
           // scope 覆盖，等价原单体 duelFieldProvider 的一次覆盖。
           duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+          duelAttackProvider.overrideWith(DuelAttackNotifier.new),
           duelStatusProvider.overrideWith(DuelStatusNotifier.new),
           duelLpProvider.overrideWith(DuelLpNotifier.new),
           duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
@@ -499,6 +501,31 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
                 key: const PageStorageKey('duel-room1-field'),
                 isInDuel: isInDuel,
                 onHudAnchorChanged: _handleFieldHudAnchor,
+                toolsBuilder:
+                    shouldShowDuelRoomTools(
+                      stage: stage,
+                      hasResult: showResult,
+                      isLobby: false,
+                    )
+                    ? (context) {
+                        final layout = DuelRoomLayout.of(context);
+                        final anchor = _resolveFieldHudAnchor(layout);
+                        return DuelRoomTools(
+                          scale: layout.toolbarScale,
+                          railRect: anchor.railRect,
+                          boardRight: anchor.boardRight,
+                          chainAnchor: fieldChainToolAnchor(
+                            layout,
+                            anchor.boardRight,
+                            anchor.railRect,
+                          ),
+                          playing: tab == DuelRoomTab.field,
+                          onSettings: () => context.push(Routes.settings),
+                          replay: isReplay,
+                          duelist: room.selfType.isDuelist,
+                        );
+                      }
+                    : null,
               )
             : const SizedBox.shrink(),
         tab == DuelRoomTab.end && effectiveRoundResult != null
@@ -531,34 +558,6 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
               playback: widget.replayPlayback!,
               onRestart: widget.onRestartReplay,
               onClose: () => Navigator.of(context).maybePop(),
-            ),
-          ),
-        if (tab == DuelRoomTab.field &&
-            shouldShowDuelRoomTools(
-              stage: stage,
-              hasResult: showResult,
-              isLobby: tab == DuelRoomTab.lobby,
-            ))
-          Positioned.fill(
-            child: Builder(
-              builder: (context) {
-                final layout = DuelRoomLayout.of(context);
-                final anchor = _resolveFieldHudAnchor(layout);
-                return DuelRoomTools(
-                  scale: layout.toolbarScale,
-                  railRect: anchor.railRect,
-                  boardRight: anchor.boardRight,
-                  chainAnchor: fieldChainToolAnchor(
-                    layout,
-                    anchor.boardRight,
-                    anchor.railRect,
-                  ),
-                  playing: tab == DuelRoomTab.field,
-                  onSettings: () => context.push(Routes.settings),
-                  replay: isReplay,
-                  duelist: room.selfType.isDuelist,
-                );
-              },
             ),
           ),
       ],

@@ -93,9 +93,11 @@ void main() {
       game.fieldCardsComponent.at('0_8_1')!.chainFailure,
       ChainFailure.disabled,
     );
-    game.update(ChainDepartureStage.failureLinger + 0.01);
+    game.update(0.02);
     expect(game.moveFlights, hasLength(1));
     expect(game.fieldCardsComponent.at('0_8_0')!.chainFailure, isNull);
+    expect(game.fieldCardsComponent.at('0_8_0')!.chainSequence, isNull);
+    expect(game.fieldCardsComponent.at('0_8_1')!.chainSequence, 2);
     expect(
       game.fieldCardsComponent.at('0_8_1')!.chainFailure,
       ChainFailure.disabled,

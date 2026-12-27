@@ -18,6 +18,7 @@ import 'widgets/selector/counter_allocator_dialog.dart';
 import 'package:duel_room3/field/util/hud.dart';
 
 import 'package:biz/duel/states/select/select_prompt.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:biz/util/idle_hint.dart';
 
 /// 选择窗口 HUD（MDPro3 风格）：顶部提示横幅 + 就地选择操作栏 +
@@ -235,6 +236,9 @@ class _ModalForSelect extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(selectProvider.notifier);
+    final chainMultiSelect = ref.watch(
+      ygoSettingsProvider.select((s) => s.chainMultiSelect),
+    );
     switch (select) {
       case YesNoPrompt():
       case EffectYnPrompt():
@@ -292,7 +296,14 @@ class _ModalForSelect extends ConsumerWidget {
       case ChainPrompt():
       case UnselectPrompt():
       case SumPrompt():
-        return _cardGridFor(select, notifier, generation, hint, cancelable);
+        return _cardGridFor(
+          select,
+          notifier,
+          generation,
+          hint,
+          cancelable,
+          chainMultiSelect,
+        );
       case CounterPrompt():
         final cardInfoN = ref.read(duelCardInfoProvider.notifier);
         return CounterAllocatorDialog(
@@ -332,13 +343,29 @@ class _ModalForSelect extends ConsumerWidget {
     int generation,
     String? hint,
     bool cancelable,
+    bool chainMultiSelect,
   ) {
     final title = hint ?? '请选择卡片';
     switch (select) {
       case ChainPrompt():
+        if (select.options.length > 1 && chainMultiSelect) {
+          return CardGridSelectDialog(
+            key: ValueKey(generation),
+            select: select,
+            title: '按发动顺序选择连锁，可多选',
+            ordered: true,
+            submitLabel: '确认发动',
+            onSubmit: (indices) =>
+                notifier.respondChainOrder(indices, generation: generation),
+            onCancel: cancelable
+                ? () => notifier.respondSelectChain(-1, generation: generation)
+                : null,
+            cancelLabel: '不连锁',
+          );
+        }
         return CardGridSelectDialog(
           select: select,
-          title: title,
+          title: select.options.length > 1 ? '选择要发动的连锁' : title,
           onImmediateTap: (i) =>
               notifier.respondSelectChain(i, generation: generation),
           onCancel: cancelable

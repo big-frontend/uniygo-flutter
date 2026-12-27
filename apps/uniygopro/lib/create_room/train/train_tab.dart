@@ -85,6 +85,11 @@ class _TrainTabState extends ConsumerState<TrainTab> {
       switch (_entry.id) {
         case 'practice-ai':
           DuelSounds.pageTransition();
+          // 与好友/自由房间一致：进入对局前记录当前模式与规则，
+          // 首页匹配条才能在返回后显示刚决斗过的入口。
+          ModeSelection.instance.rememberRoom(_entry, _config);
+          await ModeSelection.instance.saved;
+          if (!mounted) return;
           await startAiDuel(context, _config);
         case 'practice-puzzle':
           _openPuzzlePicker();

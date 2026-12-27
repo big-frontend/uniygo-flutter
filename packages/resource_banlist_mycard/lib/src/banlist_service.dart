@@ -8,6 +8,20 @@ import 'deck_validator.dart';
 
 bool _banlistLoaded = false;
 
+void _installBanlists(http.Response response) {
+  final previous = lflistHashToTable;
+  try {
+    parseLflistConf(utf8.decode(response.bodyBytes));
+    if (lflistHashToTable.isEmpty) {
+      throw const FormatException('No banlists found');
+    }
+    _banlistLoaded = true;
+  } catch (_) {
+    lflistHashToTable = previous;
+    rethrow;
+  }
+}
+
 Future<void> preloadBanlist(String lflistUrl) async {
   if (_banlistLoaded) return;
   try {
@@ -17,11 +31,10 @@ Future<void> preloadBanlist(String lflistUrl) async {
     if (response.statusCode != 200) {
       throw Exception('HTTP ${response.statusCode}');
     }
-    parseLflistConf(utf8.decode(response.bodyBytes));
-    _banlistLoaded = true;
+    if (!_banlistLoaded) _installBanlists(response);
   } catch (e) {
     console.log('加载禁限卡表失败: $e', name: 'DuelRoomStore');
-    _banlistLoaded = false;
+    // 手动下载可能已成功，预加载失败不能重置已就绪的缓存。
   }
 }
 
@@ -66,8 +79,7 @@ class BanlistService extends IBanlistService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('HTTP ${response.statusCode}');
     }
-    parseLflistConf(utf8.decode(response.bodyBytes));
-    _banlistLoaded = true;
+    _installBanlists(response);
     return lflistHashToTable;
   }
 }

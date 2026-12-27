@@ -1,6 +1,7 @@
 import 'package:biz/service_singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:biz/util/deck_display_order.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resource_data/deck_info.dart';
 
@@ -155,7 +156,9 @@ class MyDecksPage extends ConsumerWidget {
             child: const Text('取消'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: DeckCenterTheme.danger),
+            style: FilledButton.styleFrom(
+              backgroundColor: DeckCenterTheme.danger,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(action),
           ),
@@ -167,7 +170,9 @@ class MyDecksPage extends ConsumerWidget {
 
   static void _toast(BuildContext context, String message) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -361,9 +366,7 @@ class _CloudDeckListTile extends ConsumerWidget {
         if (!context.mounted) return;
         MyDecksPage._toast(
           context,
-          result.ok
-              ? (next ? '已设为公开' : '已设为私密')
-              : '操作失败：${result.error}',
+          result.ok ? (next ? '已设为公开' : '已设为私密') : '操作失败：${result.error}',
         );
       case 'copy':
         final name = await MyDecksPage._askText(
@@ -416,6 +419,72 @@ class MyDecksContent extends StatefulWidget {
 }
 
 class _MyDecksContentState extends State<MyDecksContent> {
+  List<String> _order = [];
+  Future<void> _save = Future.value();
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreOrder();
+  }
+
+  Future<void> _restoreOrder() async {
+    final order = await DeckDisplayOrder.load();
+    if (mounted) setState(() => _order = order);
+  }
+
+  void _moveDeck(String source, String target) {
+    final names = [
+      ...widget.decks.where((d) => !d.isBuiltin).map((d) => d.deckName),
+      ...widget.cloudDecks.map((d) => 'cloud:${d.deckId}'),
+    ];
+    names.sort((a, b) => _rank(a).compareTo(_rank(b)));
+    final from = names.indexOf(source), to = names.indexOf(target);
+    if (from < 0 || to < 0 || from == to) return;
+    names.removeAt(from);
+    names.insert(to, source);
+    setState(() => _order = names);
+    _save = _save.then((_) async {
+      await DeckDisplayOrder.save(names);
+    });
+  }
+
+  int _rank(String name) {
+    final index = _order.indexOf(name);
+    return index < 0 ? _order.length : index;
+  }
+
+  Widget _sortable(String id, Widget tile) => DragTarget<String>(
+    onWillAcceptWithDetails: (details) => details.data != id,
+    onAcceptWithDetails: (details) => _moveDeck(details.data, id),
+    builder: (context, candidates, rejected) => AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      padding: EdgeInsets.zero,
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(
+          color: candidates.isEmpty ? Colors.transparent : DeckCenterTheme.cyan,
+          width: 2,
+        ),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: LayoutBuilder(
+        builder: (context, bounds) => LongPressDraggable<String>(
+          data: id,
+          feedback: Material(
+            color: Colors.transparent,
+            child: SizedBox(
+              width: bounds.maxWidth,
+              height: bounds.maxHeight,
+              child: Opacity(opacity: .85, child: tile),
+            ),
+          ),
+          childWhenDragging: Opacity(opacity: .25, child: tile),
+          child: tile,
+        ),
+      ),
+    ),
+  );
+
   final _search = TextEditingController();
   _Group _group = _Group.all;
 
@@ -429,19 +498,32 @@ class _MyDecksContentState extends State<MyDecksContent> {
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
     bool matches(String name) => name.toLowerCase().contains(query);
-    final localAll = widget.decks.where((d) => !d.isBuiltin).toList();
+    final localAll = widget.decks.where((d) => !d.isBuiltin).toList()
+      ..sort((a, b) => _rank(a.deckName).compareTo(_rank(b.deckName)));
     final builtinAll = widget.decks.where((d) => d.isBuiltin).toList();
     final local = localAll.where((d) => matches(d.deckName)).toList();
     final builtin = builtinAll.where((d) => matches(d.deckName)).toList();
-    final cloud = widget.cloudDecks.where((d) => matches(d.name)).toList();
-    final visible = <_Entry>[
-      if (_group != _Group.cloud && _group != _Group.builtin)
-        for (final d in local) _Entry.local(d),
-      if (_group != _Group.local && _group != _Group.builtin)
-        for (final d in cloud) _Entry.cloud(d),
-      if (_group != _Group.local && _group != _Group.cloud)
-        for (final d in builtin) _Entry.local(d),
-    ];
+    final cloud = DeckDisplayOrder.sort(
+      widget.cloudDecks.where((d) => matches(d.name)),
+      _order,
+      (d) => 'cloud:${d.deckId}',
+    );
+    final visible = DeckDisplayOrder.sort<_Entry>(
+      <_Entry>[
+        if (_group != _Group.cloud && _group != _Group.builtin)
+          for (final d in local) _Entry.local(d),
+        if (_group != _Group.local && _group != _Group.builtin)
+          for (final d in cloud) _Entry.cloud(d),
+        if (_group != _Group.local && _group != _Group.cloud)
+          for (final d in builtin) _Entry.local(d),
+      ],
+      _order,
+      (e) => e.cloud != null
+          ? 'cloud:${e.cloud!.deckId}'
+          : e.local!.isBuiltin
+          ? 'builtin:${e.local!.deckName}'
+          : e.local!.deckName,
+    );
     final total = widget.decks.length + widget.cloudDecks.length;
     final empty = total == 0;
     Widget filter(_Group group, String label, int count) => DeckFilter(
@@ -578,9 +660,17 @@ class _MyDecksContentState extends State<MyDecksContent> {
                     final entry = visible[i];
                     final cloud = entry.cloud;
                     if (cloud != null) {
-                      return _CloudDeckListTile(deck: cloud);
+                      return _sortable(
+                        'cloud:${cloud.deckId}',
+                        _CloudDeckListTile(deck: cloud),
+                      );
                     }
-                    return _DeckListTile(deck: entry.local!);
+                    return entry.local!.isBuiltin
+                        ? _DeckListTile(deck: entry.local!)
+                        : _sortable(
+                            entry.local!.deckName,
+                            _DeckListTile(deck: entry.local!),
+                          );
                   },
                 ),
               ),

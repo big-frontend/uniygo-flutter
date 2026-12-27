@@ -22,7 +22,7 @@ library;
 /// 233 token 解码出的房间规则（均为 ygopro 协议取值）。
 ///
 /// * [mode]：0=单局 / 1=三局两胜 / 2=双打
-/// * [duelRule]：3=MR3 / 4=MR4 / 5=MR2020
+/// * [duelRule]：1=MR1 / 2=MR2 / 3=MR3 / 4=MR4 / 5=MR2020
 /// * [rule]：0=OCG / 1=TCG / 2=OT 混 / 3=自制卡 / 4=专有卡禁止 / 5=所有卡片
 /// * [timeLimit]：每回合时限（秒，0=不限时）
 /// * [lfTableIndex]：>0=`LF<n>` 序号 / 0=NF（无禁限） / -1=未指定
@@ -57,7 +57,7 @@ class Room233Password {
   /// [roomName] 房间名（去首尾空格；为空时只输出 token 部分）
   /// [lfTableIndex] 禁限序号：>0 → LFn，0 → NF，-1 → 不写
   /// [mode] 0=单局 / 1=三局两胜 / 2=双打
-  /// [duelRule] 3=MR3 / 4=MR4 / 5=MR2020
+  /// [duelRule] 1=MR1 / 2=MR2 / 3=MR3 / 4=MR4 / 5=MR2020
   /// [rule] 0=OCG / 1=TCG / 2=OT 混 / 3=自制卡 / 4=专有卡禁止 / 5=所有卡片
   /// [timeLimit] 每回合时限（秒）
   ///
@@ -158,6 +158,10 @@ class Room233Password {
         mode = 1;
       } else if (token == 'T') {
         mode = 2;
+      } else if (token == 'MR1') {
+        duelRule = 1;
+      } else if (token == 'MR2') {
+        duelRule = 2;
       } else if (token == 'MR3') {
         duelRule = 3;
       } else if (token == 'MR4') {
@@ -224,6 +228,8 @@ class Room233Password {
         _ => '',
       },
       switch (r.duelRule) {
+        1 => 'MR1',
+        2 => 'MR2',
         3 => 'MR3',
         4 => 'MR4',
         _ => '',

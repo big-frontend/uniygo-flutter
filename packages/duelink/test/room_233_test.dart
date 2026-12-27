@@ -232,6 +232,27 @@ void main() {
       expect(Room233Password.tryParseRoomPassword('AI,MR5'), isNull);
       expect(Room233Password.tryParseRoomPassword('AI'), isNull);
     });
+
+    test('MR1 / MR2 房间串解码为大师规则1 / 大师规则2', () {
+      expect(Room233Password.tryParseRoomPassword('MR1#房')?.rules.duelRule, 1);
+      expect(Room233Password.tryParseRoomPassword('MR2#房')?.rules.duelRule, 2);
+    });
+
+    test('大师规则1 / 2 编码 → 解码往返', () {
+      for (final rule in [1, 2]) {
+        final roomString = Room233Password.encodeRoomPassword(
+          mode: 0,
+          roomName: '房',
+          duelRule: rule,
+          timeLimit: 60,
+        );
+        expect(roomString, startsWith('MR$rule,'));
+        final parsed = Room233Password.tryParseRoomPassword(roomString);
+        expect(parsed, isNotNull, reason: roomString);
+        expect(parsed!.rules.duelRule, rule, reason: roomString);
+        expect(parsed.rules.mode, 0, reason: roomString);
+      }
+    });
   });
 
   group('Koishi / 233 统一 SRVPro 规则', () {

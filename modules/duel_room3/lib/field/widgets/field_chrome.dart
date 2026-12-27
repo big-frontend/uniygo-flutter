@@ -1,13 +1,12 @@
 import 'package:biz/duel/field/action_menu_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
-import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_lp_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
-import 'package:biz/duel/states/chain_response_mode.dart';
 import 'package:biz/duel/states/select_state.dart';
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:biz/util/idle_hint.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter/material.dart';
@@ -145,43 +144,69 @@ class FieldResponse extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final chains = ref.watch(duelChainProvider.select((s) => s.chains.length));
-    final room = ref.watch(duelRoomProvider);
     final mode = ref.watch(selectProvider.select((s) => s.chainResponseMode));
-    final extra = [
-      if (chains > 0) '连锁 × $chains',
-      if (room.matchGamesPlayed > 0) room.matchScoreLabel,
-    ].join(' · ');
-    return Center(
-      child: AstralFrame(
-        cut: 7,
-        child: SizedBox(
-          width: 116,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (extra.isNotEmpty)
-                Flexible(
-                  child: FittedBox(
-                    child: Text(
-                      extra,
-                      style: HudTheme.body.copyWith(color: HudTheme.gold),
-                    ),
+    final chainMultiSelect = ref.watch(
+      ygoSettingsProvider.select((s) => s.chainMultiSelect),
+    );
+    return AstralFrame(
+      child: Column(
+        children: [
+          const SizedBox.square(
+            dimension: 44,
+            child: Tooltip(
+              message: '自动托管 · 暂未开放',
+              child: Icon(
+                Icons.smart_toy_outlined,
+                color: HudTheme.textSecondary,
+                size: 20,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Tooltip(
+              message: chainMultiSelect ? '连锁多选：已开启' : '连锁多选：已关闭',
+              child: IconButton(
+                onPressed: () => ref
+                    .read(ygoSettingsProvider.notifier)
+                    .setChainMultiSelect(!chainMultiSelect),
+                icon: Icon(
+                  chainMultiSelect
+                      ? Icons.playlist_add_check
+                      : Icons.playlist_add,
+                  color: chainMultiSelect
+                      ? HudTheme.gold
+                      : HudTheme.textSecondary,
+                ),
+              ),
+            ),
+          ),
+
+          for (final entry in const {
+            ChainResponseMode.always: '每次询问',
+            ChainResponseMode.smart: '智能响应',
+            ChainResponseMode.off: '不响应',
+          }.entries)
+            Expanded(
+              child: Tooltip(
+                message: entry.value,
+                child: IconButton(
+                  onPressed: () => ref
+                      .read(selectProvider.notifier)
+                      .setChainResponseMode(entry.key),
+                  icon: Icon(
+                    entry.key == ChainResponseMode.off
+                        ? Icons.link_off
+                        : entry.key == ChainResponseMode.smart
+                        ? Icons.auto_awesome
+                        : Icons.link,
+                    color: mode == entry.key
+                        ? HudTheme.gold
+                        : HudTheme.textSecondary,
                   ),
                 ),
-              if (room.selfType.isDuelist)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: _ChainMode(mode: mode),
-                )
-              else
-                const Padding(
-                  padding: EdgeInsets.all(10),
-                  child: Text('观战中', style: HudTheme.body),
-                ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -302,7 +327,7 @@ class FieldRail extends ConsumerWidget {
   }
 }
 
-enum RoomTool { settings, camera, effects, surrender, exit, retry }
+enum RoomTool { settings, camera, effects, surrender, exit }
 
 class FieldTools extends StatelessWidget {
   const FieldTools({
@@ -314,7 +339,9 @@ class FieldTools extends StatelessWidget {
     required this.camera,
     required this.effects,
     required this.onTool,
+    this.communication = false,
   });
+  final bool communication;
   final FieldInteraction input;
   final FieldPanel panel;
   final bool duelist, effects, compact;
@@ -342,14 +369,23 @@ class FieldTools extends StatelessWidget {
             ),
           ),
         );
+    if (communication) {
+      return AstralFrame(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            button('决斗日志', Icons.history_edu, FieldPanel.log),
+            button('聊天', Icons.forum_outlined, FieldPanel.chat),
+          ],
+        ),
+      );
+    }
     return AstralFrame(
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            button('决斗日志', Icons.history_edu, FieldPanel.log),
-            button('聊天', Icons.forum_outlined, FieldPanel.chat),
             SizedBox.square(
               dimension: 44,
               child: IconButton(
@@ -359,17 +395,6 @@ class FieldTools extends StatelessWidget {
                   Icons.settings_outlined,
                   size: 20,
                   color: HudTheme.textPrimary,
-                ),
-              ),
-            ),
-            const SizedBox.square(
-              dimension: 44,
-              child: Tooltip(
-                message: '自动托管 · 暂未开放',
-                child: Icon(
-                  Icons.smart_toy_outlined,
-                  color: HudTheme.textSecondary,
-                  size: 20,
                 ),
               ),
             ),
@@ -408,6 +433,9 @@ class FieldCommands extends ConsumerWidget {
       duelRoomProvider.select((r) => r.selfType.isDuelist),
     );
     final owner = ref.watch(actionMenuProvider);
+    if (owner == null && mode == SelectPromptMode.none) {
+      return const SizedBox.shrink();
+    }
     final inline = mode == SelectPromptMode.inline;
     final place = mode == SelectPromptMode.place;
     final entries = !duelist || mode != SelectPromptMode.none
@@ -428,8 +456,7 @@ class FieldCommands extends ConsumerWidget {
         ? state.selectHint
         : owner != null
         ? '选择卡片操作'
-        : idleActionHint(state) ??
-              (state.hasBattleCommand ? '点击怪兽选择攻击' : '等待对局继续');
+        : idleActionHint(state) ?? (state.hasBattleCommand ? '点击怪兽选择攻击' : '');
     Widget button(
       String text,
       VoidCallback? action, {
@@ -447,7 +474,7 @@ class FieldCommands extends ConsumerWidget {
       child: Text(text, style: const TextStyle(fontSize: 13)),
     );
     final buttons = <Widget>[
-      if (owner != null)
+      if (owner != null && owner is! HandMenu)
         IconButton(
           tooltip: '取消操作',
           onPressed: input.closeCards,
@@ -488,16 +515,23 @@ class FieldCommands extends ConsumerWidget {
         ),
       ),
     );
+    final cardMenu = owner is HandMenu || owner is FieldMenu;
     return Align(
-      alignment: Alignment.bottomRight,
+      alignment: cardMenu ? Alignment.bottomCenter : Alignment.bottomRight,
       child: AstralFrame(
         color: buttons.isEmpty ? CyberPalette.panelBorder : HudTheme.gold,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Flexible(child: Center(heightFactor: 1, child: text)),
+            Flexible(
+              child: Center(
+                widthFactor: cardMenu ? 1 : null,
+                heightFactor: 1,
+                child: text,
+              ),
+            ),
             if (buttons.isNotEmpty)
               SizedBox(
                 height: 46,
@@ -519,53 +553,4 @@ class FieldCommands extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _ChainMode extends ConsumerWidget {
-  const _ChainMode({required this.mode});
-  final ChainResponseMode mode;
-  static const labels = {
-    ChainResponseMode.always: '每次询问',
-    ChainResponseMode.smart: '智能响应',
-    ChainResponseMode.off: '不响应',
-  };
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      PopupMenuButton<ChainResponseMode>(
-        tooltip: '连锁响应',
-        initialValue: mode,
-        color: CyberPalette.deepNavy,
-        onSelected: ref.read(selectProvider.notifier).setChainResponseMode,
-        itemBuilder: (_) => [
-          const PopupMenuItem(
-            enabled: false,
-            child: Text('从下一次生效，强制连锁始终询问', style: HudTheme.caption),
-          ),
-          for (final entry in labels.entries)
-            CheckedPopupMenuItem(
-              value: entry.key,
-              checked: entry.key == mode,
-              child: Text(entry.value, style: HudTheme.body),
-            ),
-        ],
-        child: SizedBox(
-          height: 44,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                mode == ChainResponseMode.off ? Icons.link_off : Icons.link,
-                color: mode == ChainResponseMode.off
-                    ? HudTheme.danger
-                    : HudTheme.cyan,
-                size: 18,
-              ),
-              const SizedBox(width: 4),
-              Text(labels[mode]!, style: HudTheme.body),
-              const Icon(Icons.arrow_drop_down, color: HudTheme.textSecondary),
-            ],
-          ),
-        ),
-      );
 }

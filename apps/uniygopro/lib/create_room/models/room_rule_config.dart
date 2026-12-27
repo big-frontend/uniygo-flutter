@@ -11,11 +11,11 @@ class RoomRuleConfig {
     this.mode = 0,
     this.env = 0,
     this.rule = 0,
-    this.master = 0,
+    this.master = 5,
     int? lp,
     this.hand = 5,
     this.draw = 1,
-    this.time = 180,
+    this.time = 300,
     this.banlist = 0,
     this.noCheck = false,
     this.noShuffle = false,
@@ -44,8 +44,9 @@ class RoomRuleConfig {
 
   // ── 协议数值（编解码用）────────────────────────────────────────
 
-  /// 大师规则：1=MR4，其它=MR2020。
-  int get duelRuleValue => master == 1 ? 4 : 5;
+  /// 大师规则协议值：1=大师规则1 / 2=大师规则2 / 3=大师规则3 /
+  /// 4=新大师规则 / 5=大师规则2020。
+  int get duelRuleValue => master.clamp(1, 5);
 
   /// 初始 LP（直接存数值）。
   int get startLpValue => lp;
@@ -101,6 +102,7 @@ class RoomRuleConfig {
     'env': env,
     'rule': rule,
     'master': master,
+    'masterVersion': 2,
     'lp': lp,
     'hand': hand,
     'draw': draw,
@@ -115,15 +117,24 @@ class RoomRuleConfig {
     final env = (json['env'] ?? 0) as int;
     final hasLegacyKoishiNoBanlist = json.containsKey('koishiNoBanlist');
     final legacyKoishiNoBanlist = (json['koishiNoBanlist'] ?? false) as bool;
+    // 旧版 master 存的是下拉下标：0=MR 2020、1=MR 2019、2=新大师规则；
+    // 新版直接存协议值 1～5，用 masterVersion=2 区分。
+    final rawMaster = json['master'] as int?;
+    final master = json['masterVersion'] == 2
+        ? (rawMaster ?? 5).clamp(1, 5)
+        : switch (rawMaster) {
+            1 || 2 => 4,
+            _ => 5,
+          };
     return RoomRuleConfig(
       mode: (json['mode'] ?? 0) as int,
       env: env,
       rule: (json['rule'] ?? 0) as int,
-      master: (json['master'] ?? 0) as int,
+      master: master,
       lp: (json['lp'] ?? (json['mode'] == 2 ? 16000 : 8000)) as int,
       hand: (json['hand'] ?? 5) as int,
       draw: (json['draw'] ?? 1) as int,
-      time: ((json['time'] ?? 180) as int).clamp(60, 999),
+      time: ((json['time'] ?? 300) as int).clamp(60, 999),
       // 旧版 Koishi 的独立「无禁限」开关迁移为统一 banlist 下标：
       // true → 无禁限(1)，false → 服务器默认(0)；不能沿用旧的 233 banlist。
       banlist: env == 0 && hasLegacyKoishiNoBanlist

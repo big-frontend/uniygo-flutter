@@ -5,6 +5,7 @@
 /// 主阶段菜单的已解析动作项（标签 + 引擎应答值 + 语义类别）。
 class PlaymatResolvedAction {
   final String label;
+  final int? effectDescription;
   final int response;
   final PlaymatResolvedActionKind kind;
   final int? code;
@@ -14,6 +15,7 @@ class PlaymatResolvedAction {
 
   const PlaymatResolvedAction({
     required this.label,
+    this.effectDescription,
     required this.response,
     this.kind = PlaymatResolvedActionKind.unknown,
     this.code,

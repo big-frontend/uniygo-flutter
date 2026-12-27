@@ -7,14 +7,14 @@ import '../components/camera_rig.dart';
 import '../components/hand_fan/hand_fan_component.dart';
 import '../components/zone/zone_grid_component.dart';
 import '../models/field_layout.dart';
-import 'board_vfx_component.dart';
+import 'battle_vfx_component.dart';
 import 'vfx_runtime.dart';
 
 /// 与 `duelStatusProvider` 对应的状态动效组件：
 /// Tag 换人（手牌重排/卡组顶翻开/槽位粒子）与 Match Kill（全场红闪 + 强震）。
 class StatusVfxComponent extends Component3D {
   StatusVfxComponent({
-    required this.boardVfx,
+    required this.battleVfx,
     required this.zoneGrid,
     required this.slots,
     required this.handFanSelf,
@@ -22,7 +22,7 @@ class StatusVfxComponent extends Component3D {
     required this.cameraRig,
   });
 
-  final BoardVfxComponent boardVfx;
+  final BattleVfxComponent battleVfx;
   final ZoneGridComponent zoneGrid;
   final List<ZoneSlot3D> slots;
   final HandFanComponent handFanSelf;
@@ -50,7 +50,7 @@ class StatusVfxComponent extends Component3D {
 
   /// 对局终止（MSG_MATCH_KILL）：全场红闪 + 强震。
   void playMatchKill() {
-    boardVfx.playImpactVfx(
+    battleVfx.playImpactVfx(
       Vector3(0, 0.25, 0),
       color: const ui.Color(0xFFFF6B6B),
     );

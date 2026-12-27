@@ -1,6 +1,6 @@
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
-import 'package:biz/widgets/duel_tools/duel_room_tools.dart';
+import 'package:duel_room1/widgets/duel_tools/duel_room_tools.dart';
 import 'package:biz/service_loader.registrations.g.dart';
 import 'package:debug/duel_1_preview_page.dart';
 import 'package:duel_room1/field/duel_field_game.dart';

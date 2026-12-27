@@ -1,3 +1,4 @@
+import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,9 @@ class CardFlightComponent extends PositionComponent {
     ),
     this.perCardDuration = perCardSeconds,
     this.stagger = staggerSeconds,
+    this.chainFailure,
+    this.chainSequence,
+    this.destroyed = false,
   }) : super(priority: 100);
 
   /// 每张卡的飞行时长（抽卡默认值；移动飞牌更快）。
@@ -63,6 +67,15 @@ class CardFlightComponent extends PositionComponent {
   /// 逐张错位（秒）。
   final double stagger;
 
+  /// 连锁失败 BAN：非空时飞行卡保留 BAN 覆盖层，落地销毁即隐藏。
+  final ChainFailure? chainFailure;
+
+  /// 连锁序号：与 BAN 一样在飞行途中显示，落地随组件隐藏。
+  final int? chainSequence;
+
+  /// 本次因破坏离场：飞行途中使用裂纹破坏覆盖样式。
+  final bool destroyed;
+
   int _completed = 0;
 
   @override
@@ -79,7 +92,11 @@ class CardFlightComponent extends PositionComponent {
         height: cardSize.height,
         anchor: Anchor.center,
         asyncFaceLoad: faceUp && codes[i] > 0,
-      )..position = Vector2(source.center.dx, source.center.dy);
+      )
+        ..position = Vector2(source.center.dx, source.center.dy)
+        ..chainFailure = chainFailure
+        ..chainDestroyed = destroyed
+        ..chainSequence = chainSequence;
       final delay = i * stagger;
       final move = MoveEffect.to(
         Vector2(

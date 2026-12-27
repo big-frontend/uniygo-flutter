@@ -6,45 +6,33 @@ part of 'select_prompt.dart';
 /// 保留 [min]：非强制连锁（forced=false）下发 0，强制连锁下发 1，
 /// 与既有的「min==1 即单选」判定口径保持一致。
 final class ChainPrompt extends SelectPrompt {
-  const ChainPrompt({
-    this.options = const [],
-    this.min = 1,
-  });
+  const ChainPrompt({this.options = const [], this.min = 1});
 
   final List<SelectOption> options;
 
   final int min;
 
-  /// 连锁题可就地选择（高亮手牌/场上卡，点卡即发动）。
+  /// 连锁题在单选模式下可就地选择（高亮手牌/场上卡，点卡即发动）；
+  /// 多选排序由 [selectPromptModeProvider] 按开关额外拦成弹窗。
   @override
   bool get supportsInlineSelect => true;
 
   @override
-  String defaultHintText(int selectedCount) => '选择要发动连锁的卡';
+  String defaultHintText(int selectedCount) =>
+      options.length > 1 ? '按发动顺序选择连锁，可多选' : '选择要发动连锁的卡';
 
   /// 只拷贝题面自有字段；作答槽位元数据在 [SelectState] 上。
-  ChainPrompt copyWith({
-    List<SelectOption>? options,
-    int? min,
-  }) => ChainPrompt(
-        options: options ?? this.options,
-        min: min ?? this.min,
-      );
+  ChainPrompt copyWith({List<SelectOption>? options, int? min}) =>
+      ChainPrompt(options: options ?? this.options, min: min ?? this.min);
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ChainPrompt &&
-          other.options == options &&
-          other.min == min;
+      other is ChainPrompt && other.options == options && other.min == min;
 
   @override
-  int get hashCode => Object.hash(
-    options,
-    min,
-  );
+  int get hashCode => Object.hash(options, min);
 
   @override
-  String? cancelLabel({required bool cancelable}) =>
-      cancelable ? '不连锁' : null;
+  String? cancelLabel({required bool cancelable}) => cancelable ? '不连锁' : null;
 }

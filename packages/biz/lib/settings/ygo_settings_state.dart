@@ -13,6 +13,7 @@ import 'duel_server.dart';
 class YgoSettingsState {
   const YgoSettingsState({
     this.chainResponseMode = ChainResponseMode.always,
+    this.chainMultiSelect = false,
     this.autoMonsterPosition = false,
     this.autoSpellTrapPosition = false,
     this.spectateJumpToCurrent = false,
@@ -21,6 +22,7 @@ class YgoSettingsState {
     this.autoTurnOrder = false,
     this.soundEnabled = true,
     this.recordDuels = true,
+    this.symmetricDuelLayout = false,
     this.aiServer233 = true,
     this.aiModel = AiModel.onDevice,
     this.duelRoomRenderer = DuelRoomRenderer.room2d,
@@ -30,6 +32,9 @@ class YgoSettingsState {
   /// 可选连锁（MSG_SELECT_CHAIN）的响应模式：每次询问 / 智能响应 / 不响应。
   /// 设置弹窗与对局工具栏共用这一份全局设置。
   final ChainResponseMode chainResponseMode;
+
+  /// 可选连锁是否允许按顺序多选多个连锁，默认关闭（每次只选一个连锁）。
+  final bool chainMultiSelect;
 
   /// 自动选择怪兽卡放置位置（MSG_SELECT_PLACE 时自动回包）。
   final bool autoMonsterPosition;
@@ -56,6 +61,7 @@ class YgoSettingsState {
 
   /// 自动保存自己参与的比赛录像；观众身份始终不录制。
   final bool recordDuels;
+  final bool symmetricDuelLayout;
 
   /// AI 来源：是否使用 233 服 AI（false = 本地 AI）。
   final bool aiServer233;
@@ -76,6 +82,7 @@ class YgoSettingsState {
 
   YgoSettingsState copyWith({
     ChainResponseMode? chainResponseMode,
+    bool? chainMultiSelect,
     bool? autoMonsterPosition,
     bool? autoSpellTrapPosition,
     bool? spectateJumpToCurrent,
@@ -84,6 +91,7 @@ class YgoSettingsState {
     bool? autoTurnOrder,
     bool? soundEnabled,
     bool? recordDuels,
+    bool? symmetricDuelLayout,
     bool? aiServer233,
     AiModel? aiModel,
     DuelRoomRenderer? duelRoomRenderer,
@@ -91,6 +99,7 @@ class YgoSettingsState {
   }) {
     return YgoSettingsState(
       chainResponseMode: chainResponseMode ?? this.chainResponseMode,
+      chainMultiSelect: chainMultiSelect ?? this.chainMultiSelect,
       autoMonsterPosition: autoMonsterPosition ?? this.autoMonsterPosition,
       autoSpellTrapPosition:
           autoSpellTrapPosition ?? this.autoSpellTrapPosition,
@@ -101,6 +110,7 @@ class YgoSettingsState {
       autoTurnOrder: autoTurnOrder ?? this.autoTurnOrder,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       recordDuels: recordDuels ?? this.recordDuels,
+      symmetricDuelLayout: symmetricDuelLayout ?? this.symmetricDuelLayout,
       aiServer233: aiServer233 ?? this.aiServer233,
       aiModel: aiModel ?? this.aiModel,
       duelRoomRenderer: duelRoomRenderer ?? this.duelRoomRenderer,
@@ -112,6 +122,7 @@ class YgoSettingsState {
   bool operator ==(Object other) =>
       other is YgoSettingsState &&
       other.chainResponseMode == chainResponseMode &&
+      other.chainMultiSelect == chainMultiSelect &&
       other.autoMonsterPosition == autoMonsterPosition &&
       other.autoSpellTrapPosition == autoSpellTrapPosition &&
       other.spectateJumpToCurrent == spectateJumpToCurrent &&
@@ -120,6 +131,7 @@ class YgoSettingsState {
       other.autoTurnOrder == autoTurnOrder &&
       other.soundEnabled == soundEnabled &&
       other.recordDuels == recordDuels &&
+      other.symmetricDuelLayout == symmetricDuelLayout &&
       other.aiServer233 == aiServer233 &&
       other.aiModel == aiModel &&
       other.duelRoomRenderer == duelRoomRenderer &&
@@ -128,6 +140,7 @@ class YgoSettingsState {
   @override
   int get hashCode => Object.hash(
     chainResponseMode,
+    chainMultiSelect,
     autoMonsterPosition,
     autoSpellTrapPosition,
     spectateJumpToCurrent,
@@ -136,6 +149,7 @@ class YgoSettingsState {
     autoTurnOrder,
     soundEnabled,
     recordDuels,
+    symmetricDuelLayout,
     aiServer233,
     aiModel,
     duelRoomRenderer,

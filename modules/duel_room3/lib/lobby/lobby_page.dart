@@ -1,10 +1,12 @@
-import 'package:biz/duel/ai/ai_bots.dart';
-import 'package:biz/duel/ai/ai_deck_picker.dart';
+import 'package:biz/widgets/room_banlist.dart';
+import 'package:biz/widgets/duel_recording_toggle.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/service_providers.dart';
 import 'package:biz/route.dart';
+import 'package:biz/widgets/ai/ai_bots.dart';
+import 'package:biz/widgets/ai/ai_deck_picker.dart';
 import 'package:biz/widgets/banlist_detail_dialog.dart';
 import 'package:duelink/duelink.dart' hide CardInfo, ConnectionState;
 import 'package:resource_data/lf_table.dart';
@@ -106,23 +108,6 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
       ..showSnackBar(SnackBar(content: Text(error)));
   }
 
-  LfTable? _lfTable;
-  int _lfTableHash = 0;
-
-  /// 房间信息卡常驻展示，需要提前加载禁限卡表（显示卡表名 + 可点开详情）。
-  Future<void> _ensureLfTable(int hash) async {
-    if (!mounted || hash == 0 || hash == _lfTableHash) return;
-    _lfTableHash = hash;
-    LfTable? table;
-    try {
-      table = ref.read(duelRoomProvider.notifier).getLfTable(hash);
-    } catch (_) {
-      table = null;
-    }
-    if (!mounted) return;
-    setState(() => _lfTable = table);
-  }
-
   /// 打开 AI 卡组选择器；选中后先移除当前 AI，再发送随机或指定卡组指令。
   Future<void> _openAiPicker() async {
     final List<AiBotInfo> bots;
@@ -185,9 +170,7 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
     );
   }
 
-  void _openBanlist() {
-    final table = _lfTable;
-    if (table == null) return;
+  void _openBanlist(LfTable table) {
     BanlistDetailDialog.show(
       context,
       lfTable: table,
@@ -208,17 +191,10 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
         ref.read(duelChatProvider.notifier).sendChat('/ai');
       });
     }
-    // 房间信息卡直接展示：卡表 hash 就绪后异步补加载。
-    final lfHash = room.roomOptions?.lfTableHash ?? 0;
-    if (lfHash != 0 && lfHash != _lfTableHash) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _ensureLfTable(lfHash),
-      );
-    }
     final roomId = widget.roomId ?? room.roomId;
     final roomName = widget.roomName ?? room.roomName;
     final notifier = ref.read(duelRoomProvider.notifier);
-    final banlist = lfHash == _lfTableHash ? _lfTable : null;
+
     final invite = roomId == null
         ? null
         : () => showInviteDialog(
@@ -262,10 +238,6 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        SpectatorStackIcon(
-                          count: room.observerCount,
-                          onTap: () => _openSpectators(room),
                         ),
                         if (invite != null)
                           IconButton(
@@ -313,15 +285,24 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
                         room: room,
                         lobby: true,
                         onInvite: invite,
-                        onChangeDeck: _pending
+                        onChangeDeck: _pending || room.isSelfReady
                             ? null
                             : () => _showDeckPicker(context, ref, room),
                         onShowDeckCheck: checkDeck,
-                        child: RoomInfoCard(
-                          room: room,
-                          lfTable: banlist,
-                          onOpenBanlist: banlist == null ? null : _openBanlist,
-                          onShowDeckCheck: checkDeck,
+                        child: RoomBanlist(
+                          hash: room.roomOptions?.lfTableHash ?? 0,
+                          builder: (table, status, retry) => RoomInfoCard(
+                            room: room,
+                            lfTable: table,
+                            downloadStatus: room.roomOptions == null
+                                ? null
+                                : status,
+                            onDownload: room.roomOptions == null ? null : retry,
+                            onOpenBanlist: table == null
+                                ? null
+                                : () => _openBanlist(table),
+                            onShowDeckCheck: checkDeck,
+                          ),
                         ),
                       ),
                     ),
@@ -331,6 +312,16 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
                     height: layout.barHeight + 6,
                     child: RoomActions(
                       room: room,
+                      utilities: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const DuelRecordingToggle(scale: .8),
+                          SpectatorStackIcon(
+                            count: room.observerCount,
+                            onTap: () => _openSpectators(room),
+                          ),
+                        ],
+                      ),
                       stage: stage,
                       pending: _pending,
                       isAiRoom: widget.isAiRoom,

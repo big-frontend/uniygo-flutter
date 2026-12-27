@@ -17,6 +17,8 @@ abstract final class DeckCenterTheme {
   static const faint = DuelColors.textDim;
   static const green = Color(0xFF5FD08A);
   static const gold = DuelColors.gold;
+  static const silver = Color(0xFFC7D2E0);
+  static const bronze = Color(0xFFD99A5B);
   static const danger = Color(0xFFFF667A);
 
   static TextStyle textStyle(

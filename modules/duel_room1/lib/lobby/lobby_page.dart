@@ -1,8 +1,9 @@
+import 'package:biz/widgets/room_banlist.dart';
 import 'dart:async';
 
-import 'package:biz/duel/ai/ai_bots.dart';
-import 'package:biz/duel/ai/ai_deck_picker.dart';
 import 'package:biz/service_providers.dart';
+import 'package:biz/widgets/ai/ai_bots.dart';
+import 'package:biz/widgets/ai/ai_deck_picker.dart';
 import 'package:biz/widgets/duel_recording_toggle.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
@@ -255,10 +256,15 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
             );
             final rules = opts == null
                 ? null
-                : RoomInfoPanel(
-                    opts: opts,
-                    lfTable: controller.getLfTable(opts.lfTableHash),
-                    cardLoader: ref.watch(dataServiceProvider).getCard,
+                : RoomBanlist(
+                    hash: opts.lfTableHash,
+                    builder: (table, status, retry) => RoomInfoPanel(
+                      opts: opts,
+                      lfTable: table,
+                      downloadStatus: status,
+                      onDownload: retry,
+                      cardLoader: ref.read(dataServiceProvider).getCard,
+                    ),
                   );
             Widget tool(
               String key,

@@ -138,6 +138,7 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
 
   bool get _canSubmit {
     if (widget.ordered) {
+      if (widget.select is ChainPrompt) return _selected.isNotEmpty;
       return _selected.length == _options.length;
     }
     final custom = widget.canSubmit;
@@ -266,6 +267,20 @@ class _CardGridSelectDialogState extends State<CardGridSelectDialog> {
                 decoration: BoxDecoration(
                   border: Border.all(color: HudTheme.cyan, width: 3),
                   borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          if (option.overlaySequence != null)
+            Positioned(
+              bottom: 2,
+              left: 2,
+              right: 2,
+              child: ColoredBox(
+                color: Colors.black87,
+                child: Text(
+                  option.label ?? '',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: HudTheme.cyan, fontSize: 11),
                 ),
               ),
             ),

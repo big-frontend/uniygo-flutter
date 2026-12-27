@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'widgets/screen_hands.dart';
+import 'package:biz/duel/states/select_state.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
 import 'dart:async';
 
@@ -13,6 +16,7 @@ import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/action_menu_state.dart';
 import 'package:biz/route.dart';
+import 'package:biz/service_providers.dart';
 import 'package:biz/widgets/card_detail_inspector.dart';
 import 'package:biz/widgets/notice_toast.dart';
 import 'package:biz/widgets/random_event_overlay.dart';
@@ -44,7 +48,6 @@ import 'widgets/cyber_overlay.dart';
 import 'widgets/field_chrome.dart';
 import 'widgets/field_drawer.dart';
 import 'widgets/field_scene.dart';
-import 'widgets/flat_field.dart';
 import 'widgets/phase_banner.dart';
 import 'widgets/turn_order_hint.dart';
 
@@ -66,7 +69,7 @@ class DuelFieldPage3D extends ConsumerStatefulWidget {
     this.initializeGpu = Duel3DGame.ensureGpuBackend,
   });
 
-  /// 浏览器异步获取 WebGPU 设备，设备不可用时沿用本局状态切换到透视兼容场地。
+  /// 创建游戏前初始化 GPU。
   final Future<void> Function() initializeGpu;
   final List<PlayerInfo> players;
   final VoidCallback? onSceneReady;
@@ -78,8 +81,17 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   late final FieldInteraction _input = FieldInteraction(ref);
   final _draft = TextEditingController();
   Duel3DGame? _game;
-  bool _flat = false;
+  bool _loadFailed = false;
+  int _attempt = 0;
   bool _turnHintDismissed = false;
+  bool _turnHintPlayed = false;
+
+  void _playTurnHint() {
+    if (_turnHintPlayed) return;
+    _turnHintPlayed = true;
+    unawaited(ref.read(ygoSoundServiceProvider).playTurnHint());
+  }
+
   DuelPhase? _banner;
   Timer? _bannerTimer;
 
@@ -107,10 +119,11 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   }
 
   Future<void> _startScene() async {
-    if (_flat) setState(() => _flat = false);
+    final attempt = ++_attempt;
+    if (_loadFailed) setState(() => _loadFailed = false);
     try {
       await widget.initializeGpu();
-      if (!mounted) return;
+      if (!mounted || attempt != _attempt) return;
       final game = Duel3DGame(
         screenHud: true,
         myController: ref.read(duelBoardProvider).myController,
@@ -119,19 +132,18 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
       await game.sceneReady;
       if (mounted && game == _game) widget.onSceneReady?.call();
     } catch (error) {
-      _fallback(error);
+      if (attempt == _attempt) _failScene(error);
     }
   }
 
-  void _fallback(Object error) {
-    if (!mounted || _flat) return;
-    debugPrint('3D 场地不可用，切换至平面场地：$error');
+  void _failScene(Object error) {
+    if (!mounted || _loadFailed) return;
+    debugPrint('3D 场地加载失败：$error');
     _game?.detachPlayback();
     setState(() {
       _game = null;
-      _flat = true;
+      _loadFailed = true;
     });
-    widget.onSceneReady?.call();
   }
 
   @override
@@ -154,8 +166,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
   void _tool(RoomTool tool) {
     if (!mounted || _input.blocked) return;
     switch (tool) {
-      case RoomTool.retry:
-        if (_flat) unawaited(_startScene());
       case RoomTool.effects:
         unawaited(CyberSkin.toggle());
       case RoomTool.settings:
@@ -176,6 +186,71 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loadFailed) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _exit();
+        },
+        child: ColoredBox(
+          color: const Color(0xff080f1f),
+          child: SizedBox.expand(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 40,
+                      color: HudTheme.cyan,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '3D 场地加载失败',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      '请检查设备或浏览器是否支持 GPU 渲染。',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                    const SizedBox(height: 20),
+                    Wrap(
+                      spacing: 16,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        OutlinedButton(
+                          onPressed: _exit,
+                          child: const Text('退出房间'),
+                        ),
+                        FilledButton(
+                          onPressed: _startScene,
+                          child: const Text('重试'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    ref.listen(inspectorProvider.select((s) => s.multiCardKey), (
+      before,
+      after,
+    ) {
+      final sound = ref.read(ygoSoundServiceProvider);
+      unawaited(after == null ? sound.playZoneClose() : sound.playZoneOpen());
+    });
     ref.listen(duelChatProvider.select((s) => s.messages), (before, after) {
       if (after.isNotEmpty && before?.lastOrNull != after.last) {
         _input.messageArrived();
@@ -193,7 +268,10 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
         return;
       }
       _bannerTimer?.cancel();
-      setState(() => _banner = next);
+      setState(() {
+        if (_turnHintPlayed) _turnHintDismissed = true;
+        _banner = next;
+      });
       _bannerTimer = Timer(PhaseBanner.duration, () {
         if (mounted) setState(() => _banner = null);
       });
@@ -222,7 +300,13 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
         mine: mine,
       );
     }
+    ref.listen(actionMenuProvider, (_, next) {
+      if (next != null) _game?.clearHover();
+    });
     final owner = ref.watch(actionMenuProvider);
+    final handCount = owner is HandMenu
+        ? ref.watch(duelBoardProvider.select((board) => board.selfHand.length))
+        : 0;
     final inspect = ref.watch(inspectorProvider);
     final zone = inspect.multiCardKey;
     final code = inspect.showInspector ? inspect.inspectedCardCode : null;
@@ -255,52 +339,37 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                       : 0.0;
                   var commandRect = stage.commands;
                   Rect? cardRect;
-                  if (game != null && game.isSceneReady) {
-                    if (owner is HandMenu) {
-                      cardRect = game.handCardScreenRect(
-                        owner.sequence,
-                        stage.world.size,
-                      );
-                    }
-                    if (owner is FieldMenu) {
+                  if (owner is HandMenu && owner.sequence < handCount) {
+                    cardRect = ScreenHands.cardRect(
+                      stage.size,
+                      handCount,
+                      owner.sequence,
+                      raised: true,
+                    ).shift(-stage.world.topLeft);
+                  } else if (owner is FieldMenu) {
+                    if (game != null && game.isSceneReady) {
                       cardRect = game.fieldCardScreenRect(
                         owner.card.zoneKey,
                         stage.world.size,
                       );
                     }
-                  }
-                  if (cardRect == null && owner != null) {
-                    Offset? local;
-                    if (owner is HandMenu) {
-                      final board = ref.read(duelBoardProvider);
-                      final at = Field3DLayout.handFanTarget(
-                        owner.sequence,
-                        board.selfHand.length,
-                        self: true,
-                      );
-                      local = MatrixUtils.transformPoint(
-                        TableProjection.plane(stage.world.size, at.y),
-                        Offset(at.x, at.z) * TableProjection.unit,
-                      );
-                    } else if (owner is FieldMenu) {
+                    if (cardRect == null) {
                       final board = ref.read(duelBoardProvider);
                       final slot = Field3DLayout.buildSlots(board.myController)
                           .where((s) => s.slotKeys.contains(owner.card.zoneKey))
                           .firstOrNull;
                       if (slot != null) {
-                        local = MatrixUtils.transformPoint(
+                        final local = MatrixUtils.transformPoint(
                           TableProjection.plane(stage.world.size, 0),
                           Offset(slot.center.x, slot.center.z) *
                               TableProjection.unit,
                         );
+                        cardRect = Rect.fromCenter(
+                          center: stage.world.size.center(Offset.zero) + local,
+                          width: 50,
+                          height: 60,
+                        );
                       }
-                    }
-                    if (local != null) {
-                      cardRect = Rect.fromCenter(
-                        center: stage.world.size.center(Offset.zero) + local,
-                        width: 50,
-                        height: 60,
-                      );
                     }
                   }
                   if (cardRect != null) {
@@ -317,6 +386,13 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                       h,
                     );
                   }
+                  if (owner == null &&
+                      ref.watch(selectPromptModeProvider) ==
+                          SelectPromptMode.inline) {
+                    commandRect = stage.inlineCommands(
+                      ScreenHands.handHeight(stage.size),
+                    );
+                  }
                   final effects =
                       CyberSkin.isOn &&
                       !MediaQuery.disableAnimationsOf(context);
@@ -325,16 +401,39 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                     input: _input,
                     panel: panel,
                     duelist: duelist,
-                    camera: _flat
-                        ? null
-                        : (game?.currentPreset ?? CameraPreset.overview).label,
+                    camera:
+                        (game?.currentPreset ?? CameraPreset.overview).label,
                     effects: CyberSkin.isOn,
                     onTool: _tool,
                   );
                   return Stack(
                     fit: StackFit.expand,
                     children: [
-                      for (final self in [false, true])
+                      Positioned.fromRect(
+                        key: const ValueKey('duel-world'),
+                        rect: stage.world,
+                        child: MouseRegion(
+                          onEnter: (_) => _hoverTable(true),
+                          onExit: (_) => _hoverTable(false),
+                          child: game == null
+                              ? const Center(
+                                  child: CircularProgressIndicator(
+                                    color: HudTheme.cyan,
+                                  ),
+                                )
+                              : FieldScene(
+                                  key: ObjectKey(game),
+                                  game: game,
+                                  hoverEnabled: owner == null,
+                                  input: _input,
+                                  onError: (error) {
+                                    if (game == _game) _failScene(error);
+                                  },
+                                ),
+                        ),
+                      ),
+                      if (effects) const Positioned.fill(child: CyberOverlay()),
+                      for (final self in [true, false])
                         StageLayer(
                           key: ValueKey('duel-life-$self'),
                           rect: stage.life(self),
@@ -346,42 +445,64 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                             ),
                           ),
                         ),
-                      Positioned.fromRect(
-                        key: const ValueKey('duel-world'),
-                        rect: stage.world,
-                        child: MouseRegion(
-                          onEnter: (_) => _hoverTable(true),
-                          onExit: (_) => _hoverTable(false),
-                          child: _flat
-                              ? FlatField(input: _input)
-                              : game == null
-                              ? const Center(
-                                  child: CircularProgressIndicator(
-                                    color: HudTheme.cyan,
-                                  ),
-                                )
-                              : FieldScene(
-                                  key: ObjectKey(game),
-                                  game: game,
+                      Positioned.fill(
+                        child: game == null
+                            ? (hud.turnCount <= 1 &&
+                                      ref.watch(
+                                        duelBoardProvider.select(
+                                          (b) =>
+                                              b.drawAnimationTick > 0 ||
+                                              (b.fieldCards.isEmpty &&
+                                                  (b.selfHand.length >= 5 ||
+                                                      b.opponentHand.length >=
+                                                          5)),
+                                        ),
+                                      )
+                                  ? const SizedBox.shrink()
+                                  : ScreenHands(input: _input))
+                            : ValueListenableBuilder<int>(
+                                valueListenable: game.handRevision,
+                                builder: (_, _, _) => ScreenHands(
                                   input: _input,
-                                  onError: _fallback,
+                                  stage: game.handStage,
+                                  selfDeal: game.selfDeal,
+                                  opponentDeal: game.opponentDeal,
                                 ),
-                        ),
+                              ),
                       ),
-                      if (effects) const Positioned.fill(child: CyberOverlay()),
                       StageLayer(
                         rect: stage.tools,
-                        scale: stage.controlScale,
+                        scale: stage.toolsScale,
                         child: tools,
                       ),
-                      StageLayer(
-                        rect: stage.response,
-                        scale: stage.response.width / 116,
+                      WorldStageLayer(
+                        world: stage.world,
+                        position: const Offset(-3.82, .55),
+                        worldSize: const Size(.54, 2.25),
+                        designSize: const Size(44, 220),
                         child: const FieldResponse(),
                       ),
-                      StageLayer(
-                        rect: stage.rail,
-                        scale: stage.rail.height / 268,
+                      WorldStageLayer(
+                        world: stage.world,
+                        position: DuelStage.communicationOrigin,
+                        worldSize: const Size(.50, 1.04),
+                        designSize: const Size(44, 88),
+                        child: FieldTools(
+                          input: _input,
+                          panel: panel,
+                          compact: false,
+                          duelist: duelist,
+                          camera: null,
+                          effects: false,
+                          onTool: _tool,
+                          communication: true,
+                        ),
+                      ),
+                      WorldStageLayer(
+                        world: stage.world,
+                        position: DuelStage.railOrigin,
+                        worldSize: const Size(.56, 2.60),
+                        designSize: const Size(75, 268),
                         child: FieldRail(input: _input),
                       ),
                       StageLayer(
@@ -412,7 +533,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                           scale: stage.panelScale,
                           child: RoomReveal(
                             from: const Offset(-.18, 0),
-                            child: _detail(code),
+                            child: _detail(code, stage.detailImageWidth),
                           ),
                         ),
                       if (banner != null)
@@ -446,7 +567,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     );
   }
 
-  Widget _detail(int code) => Consumer(
+  Widget _detail(int code, double imageWidth) => Consumer(
     builder: (_, ref, _) {
       ref.watch(duelCardInfoProvider.select((s) => s.version));
       return CardDetailInspector(
@@ -456,7 +577,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
             ref.watch(inspectorProvider).inspectedCardInfo,
         onClose: ref.read(inspectorProvider.notifier).dismissInspector,
         width: double.infinity,
-        maxCardWidth: 172,
+        maxCardWidth: imageWidth,
         style: HudTheme.cardDetailInspectorStyle,
       );
     },
@@ -485,9 +606,10 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
         selectedSequence: ref
             .watch(inspectorProvider)
             .selectedMultiCardSequence,
-        recordedCount: zone == 'opp_extra'
-            ? board.oppExtra
-            : board.getZoneCodes(zone).length,
+        recordedCount: math.max(
+          ref.read(duelBoardProvider.notifier).zoneHiddenCount(zone),
+          board.getZoneCodes(zone).length,
+        ),
         isDuelist: duelist,
         onCardTap: _input.inspectEntry,
         onClose: ref.read(inspectorProvider.notifier).closeMultiCardInspector,
@@ -514,11 +636,13 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
     return [
       if (!_turnHintDismissed && _banner == null && first != null)
         IgnorePointer(
+          key: const ValueKey('turn-order-hint'),
           child: Center(
             child: TurnOrderHint(
               isFirst: first,
               isDuelist: duelist,
               scale: scale,
+              onShown: duelist ? _playTurnHint : () => _turnHintPlayed = true,
               onDismiss: () => setState(() => _turnHintDismissed = true),
             ),
           ),

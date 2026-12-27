@@ -36,7 +36,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   /// 卡信息加载/缓存另立 provider：本类只把回填结果写回场地。
   DuelCardInfoNotifier get _cardInfo => ref.read(duelCardInfoProvider.notifier);
   bool _disposed = false;
-  Timer? _battlePresentationTimer;
 
   /// 目标环/取对象连线是**瞬时**反馈：协议只在建立时下发 MSG_BECOME_TARGET /
   /// MSG_CARD_TARGET，效果处理完/对象转移后并不保证有 MSG_CANCEL_TARGET，
@@ -72,8 +71,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     });
     ref.onDispose(() {
       _disposed = true;
-      _battlePresentationTimer?.cancel();
-      _battlePresentationTimer = null;
       _relationTimer?.cancel();
       _relationTimer = null;
     });
@@ -118,8 +115,10 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       final fillBaseDefense = card.baseDefense == null && info.defense >= 0;
       final fillLevel =
           infoLevel != null && (card.level == null || card.level! <= 0);
-      final fillRank = infoRank != null && (card.rank == null || card.rank! <= 0);
-      final fillLink = infoLink != null && (card.link == null || card.link! <= 0);
+      final fillRank =
+          infoRank != null && (card.rank == null || card.rank! <= 0);
+      final fillLink =
+          infoLink != null && (card.link == null || card.link! <= 0);
       final fillLscale =
           info.lscale > 0 && (card.lscale == null || card.lscale! <= 0);
       final fillRscale =
@@ -164,10 +163,14 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     return card?.name ?? _cardInfo.getCardInfo(card?.code ?? 0)?.name ?? '怪兽';
   }
 
+  // 超量召唤时素材 MOVE 可能先于额外卡组的宿主入场。
+  final _pendingMaterials = <(int, int), List<int>>{};
+
   /// MSG_START 的 board 部分：身份、卡组数量、手牌、场地与场地表现事件清空。
   ///
   /// LP/回合/胜负属 status，连锁栈属 chain，由编排层分别写入。
   void applyStart(MsgStart msg) {
+    _pendingMaterials.clear();
     _cancelRelationExpiry();
     // MSG_START 首字节是服务端按客户端单独下发的引擎玩家编号
     // （0x00 = 引擎 0 号玩家，0x01 = 引擎 1 号玩家），不是房间座位号。
@@ -184,9 +187,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       cardMoveEvent: null,
       drawAnimationEvent: null,
       drawAnimationTick: 0,
-      battlePresentation: null,
-      lastAttackFrom: null,
-      lastAttackTo: null,
       effectTargetKeys: const {},
       cardLinks: const {},
       relationEvent: null,
@@ -194,15 +194,13 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     );
   }
 
-  /// 新对局清理：清空上一局残留的抽卡动画、战斗演出与攻击残留。
+  /// 新对局清理：清空上一局残留的抽卡动画与表现事件。
   void clearForNewDuel() {
+    _pendingMaterials.clear();
     _cancelRelationExpiry();
     state = state.copyWith(
       drawAnimationEvent: null,
       drawAnimationTick: 0,
-      battlePresentation: null,
-      lastAttackFrom: null,
-      lastAttackTo: null,
       effectTargetKeys: const {},
       cardLinks: const {},
       relationEvent: null,
@@ -340,6 +338,7 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   /// LP 属于 status，这里只带回快照里出现的双方 LP（null = 该侧不在快照里，
   /// 保持 status 现有值），由编排层写入 status。
   ({int? selfLp, int? opponentLp}) applyReloadField(MsgReloadField msg) {
+    _pendingMaterials.clear();
     final fieldCards = <String, FieldCard>{};
     final selfGraveCodes = <int>[];
     final opponentGraveCodes = <int>[];
@@ -503,7 +502,19 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
             msg.from.controller != state.myController) ||
         (toHand && msg.to.controller != state.myController);
     var eventCode = msg.code;
-    if (eventCode <= 0) {
+    final source =
+        state.fieldCards[state.fieldCardKey(
+          msg.from.controller,
+          msg.from.location,
+          msg.from.sequence,
+        )];
+    final extraKey = (msg.from.controller, msg.from.sequence);
+    final materials = msg.from.location == CARD_ZONE_EXTRA
+        ? _pendingMaterials[extraKey]
+        : source?.materials;
+    if (eventCode <= 0 && fromOverlay) {
+      eventCode = materials?.elementAtOrNull(msg.from.overlaySequence) ?? 0;
+    } else if (eventCode <= 0) {
       eventCode =
           state
               .fieldCards[zoneKeyOf(
@@ -539,12 +550,25 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       );
       final host = next.fieldCards[hostKey];
       if (host != null && host.overlayCount > 0) {
+        materials!.removeAt(
+          msg.from.overlaySequence.clamp(0, materials.length - 1),
+        );
         next = next.copyWith(
           fieldCards: {
             ...next.fieldCards,
-            hostKey: host.copyWith(overlayCount: host.overlayCount - 1),
+            hostKey: host.copyWith(
+              overlayCount: host.overlayCount - 1,
+              overlayCodes: materials,
+            ),
           },
         );
+      }
+    }
+    if (msg.from.location == CARD_ZONE_EXTRA && materials != null) {
+      if (!fromOverlay) {
+        _pendingMaterials.remove(extraKey);
+      } else if (msg.from.overlaySequence < materials.length) {
+        materials.removeAt(msg.from.overlaySequence);
       }
     }
     if (!toOverlay) {
@@ -556,9 +580,39 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
         msg.to.sequence,
         msg.to.position,
       );
+      if (!fromOverlay &&
+          materials != null &&
+          materials.isNotEmpty &&
+          isFieldCardLocation(msg.to.location)) {
+        final key = next.fieldCardKey(
+          msg.to.controller,
+          msg.to.location,
+          msg.to.sequence,
+        );
+        final host = next.fieldCards[key];
+        if (host != null) {
+          next = next.copyWith(
+            fieldCards: {
+              ...next.fieldCards,
+              key: host.copyWith(
+                overlayCount: materials.length,
+                overlayCodes: materials,
+              ),
+            },
+          );
+        }
+      }
+    } else if (msg.to.location == CARD_ZONE_EXTRA) {
+      final pending = _pendingMaterials.putIfAbsent((
+        msg.to.controller,
+        msg.to.sequence,
+      ), () => []);
+      pending.insert(
+        msg.to.overlaySequence.clamp(0, pending.length),
+        eventCode,
+      );
     } else if ((msg.to.location & (CARD_ZONE_MZONE | CARD_ZONE_SZONE)) != 0) {
       // 叠放到场上宿主下面：不加进目的地区域，只给宿主累加素材数
-      // （宿主还在额外卡组时等它入场后的卡片更新来补）。
       final hostKey = state.fieldCardKey(
         msg.to.controller,
         msg.to.location,
@@ -569,7 +623,14 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
         next = next.copyWith(
           fieldCards: {
             ...next.fieldCards,
-            hostKey: host.copyWith(overlayCount: host.overlayCount + 1),
+            hostKey: host.copyWith(
+              overlayCount: host.overlayCount + 1,
+              overlayCodes: host.materials
+                ..insert(
+                  msg.to.overlaySequence.clamp(0, host.overlayCount),
+                  eventCode,
+                ),
+            ),
           },
         );
       }
@@ -589,10 +650,12 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
         code: eventCode,
         fromController: msg.from.controller,
         fromLocation: msg.from.location,
+        fromOverlay: fromOverlay,
         fromSequence: msg.from.sequence,
         toController: msg.to.controller,
         toLocation: msg.to.location,
         toSequence: msg.to.sequence,
+        reason: msg.reason,
       );
       next = next.copyWith(cardMoveEvent: event, cardMoveTick: event.id);
     }
@@ -647,28 +710,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
   // ──────────────────────────────────────────
   // 表现事件（由场地事实派生，统一归 board）
   // ──────────────────────────────────────────
-
-  /// 对局结束或阶段推进时，延迟清掉残留的战斗演出。
-  void scheduleBattlePresentationClear({
-    Duration delay = const Duration(milliseconds: 900),
-  }) {
-    _battlePresentationTimer?.cancel();
-    _battlePresentationTimer = Timer(delay, () {
-      _battlePresentationTimer = null;
-      if (_disposed) return;
-      state = state.copyWith(
-        battlePresentation: null,
-        lastAttackFrom: null,
-        lastAttackTo: null,
-      );
-    });
-  }
-
-  /// 对局结束：停掉战斗演出的清理计时器。
-  void cancelBattlePresentationTimer() {
-    _battlePresentationTimer?.cancel();
-    _battlePresentationTimer = null;
-  }
 
   /// 抽卡动画事件：id 取单调 tick，展示层按 tick diff 或队列消费。
   void emitDrawAnimation({
@@ -943,6 +984,13 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     state = state.copyWith(lastSummonKey: null);
   }
 
+  /// 召唤/特殊召唤/反转召唤在完成前被无效（卡离场）：清掉待完成槽位，
+  /// 不播召唤完成特效。
+  void cancelPendingSummon() {
+    if (state.lastSummonKey == null) return;
+    state = state.copyWith(lastSummonKey: null);
+  }
+
   /// 依据完成消息与卡数据推断特效类型并发事件（SUMMONED 时机播放）。
   void _emitSummonEffect(String slotId, String actionLabel) {
     final code = state.fieldCards[slotId]?.code ?? 0;
@@ -979,88 +1027,6 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       ),
       summonEffectTick: state.summonEffectTick + 1,
     );
-  }
-
-  /// MSG_ATTACK（攻击宣言）：记录攻击起止与攻击事件序号。
-  void handleAttack(dynamic data) {
-    final msg = data as MsgAttack;
-    final from = zoneKeyOf(
-      msg.attacker.controller,
-      msg.attacker.location,
-      msg.attacker.sequence,
-    );
-    final to = msg.target != null
-        ? zoneKeyOf(
-            msg.target!.controller,
-            msg.target!.location,
-            msg.target!.sequence,
-          )
-        : null;
-    final attackerCard = state.fieldCards[from];
-    final defenderCard = to == null ? null : state.fieldCards[to];
-    final attackerName = fieldCardName(from);
-    _battlePresentationTimer?.cancel();
-    state = state.copyWith(
-      lastAttackFrom: from,
-      lastAttackTo: to,
-      attackEventId: state.attackEventId + 1,
-      battlePresentation: BattlePresentation(
-        attackerZoneKey: from,
-        defenderZoneKey: to,
-        attackerName: attackerName,
-        defenderName: to == null ? null : fieldCardName(to),
-        // 宣言阶段即带上场上已知攻防（MSG_BATTLE 到达后以服务端数值
-        // 覆盖）：信息牌不再经过「ATK ?」占位期；里侧守备攻防本身
-        // 未知（null），维持 '?' 语义。
-        attackerAttack: attackerCard?.attack,
-        attackerDefense: attackerCard?.defense,
-        attackerPosition: attackerCard?.position,
-        defenderAttack: defenderCard?.attack,
-        defenderDefense: defenderCard?.defense,
-        defenderPosition: defenderCard?.position,
-      ),
-    );
-  }
-
-  /// MSG_BATTLE 的表现部分：用服务端结算值覆盖战斗信息牌。
-  void applyBattlePresentation(MsgBattle msg) {
-    final attackerZoneKey = zoneKeyOf(
-      msg.attacker.controller,
-      msg.attacker.location,
-      msg.attacker.sequence,
-    );
-    final defenderZoneKey = msg.hasDefender
-        ? zoneKeyOf(
-            msg.defender.controller,
-            msg.defender.location,
-            msg.defender.sequence,
-          )
-        : null;
-    final base =
-        state.battlePresentation ??
-        BattlePresentation(
-          attackerZoneKey: attackerZoneKey,
-          defenderZoneKey: defenderZoneKey,
-          attackerName: fieldCardName(attackerZoneKey),
-          defenderName: defenderZoneKey == null
-              ? null
-              : fieldCardName(defenderZoneKey),
-        );
-    final presentation = base.copyWith(
-      attackerZoneKey: attackerZoneKey,
-      defenderZoneKey: defenderZoneKey,
-      attackerName: fieldCardName(attackerZoneKey),
-      defenderName: defenderZoneKey == null
-          ? null
-          : fieldCardName(defenderZoneKey),
-      attackerAttack: msg.attackerAttack,
-      attackerDefense: msg.attackerDefense,
-      attackerPosition: msg.attackerPosition,
-      defenderAttack: msg.hasDefender ? msg.defenderAttack : null,
-      defenderDefense: msg.hasDefender ? msg.defenderDefense : null,
-      defenderPosition: msg.hasDefender ? msg.defenderPosition : null,
-    );
-    state = state.copyWith(battlePresentation: presentation);
   }
 
   void _writeBattleCardStats(
@@ -1195,7 +1161,9 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
     // 整区重建后 current 为 null，回退到旧卡（previous）补齐快照未带的字段。
     final base = previous;
     final effectiveCode = code > 0 ? code : (base?.code ?? 0);
-    final overlayCount = action.overlayCards.isNotEmpty
+    final hasMaterials =
+        action.hasOverlayCards || action.overlayCards.isNotEmpty;
+    final overlayCount = hasMaterials
         ? action.overlayCards.length
         : (base?.overlayCount ?? 0);
     final card = FieldCard(
@@ -1205,17 +1173,16 @@ class DuelBoardNotifier extends _$DuelBoardNotifier {
       sequence: normalizedSequence,
       position: position != 0 ? position : (base?.position ?? 0),
       overlayCount: overlayCount,
+      overlayCodes: hasMaterials
+          ? action.overlayCards
+          : base?.overlayCodes ?? const [],
       disabled: base?.disabled ?? false,
       level: action.level ?? base?.level,
       attack: action.attack ?? base?.attack,
       defense: action.defense ?? base?.defense,
       // 协议对非对应类别会下发 0（如普通怪兽 rank=0/link=0），只有正值才覆盖。
-      rank: action.rank != null && action.rank! > 0
-          ? action.rank
-          : base?.rank,
-      link: action.link != null && action.link! > 0
-          ? action.link
-          : base?.link,
+      rank: action.rank != null && action.rank! > 0 ? action.rank : base?.rank,
+      link: action.link != null && action.link! > 0 ? action.link : base?.link,
       lscale: action.lscale != null && action.lscale! > 0
           ? action.lscale
           : base?.lscale,

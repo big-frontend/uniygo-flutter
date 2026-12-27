@@ -1,6 +1,5 @@
 import 'dart:ui';
 
-import 'package:duel_room3/field/components/hand_fan/hand_fan_geometry.dart';
 import 'package:duel_room3/field/models/duel_stage.dart';
 import 'package:duel_room3/field/models/field_layout.dart';
 import 'package:duel_room3/field/models/table_projection.dart';
@@ -8,6 +7,39 @@ import 'package:flutter/painting.dart' show MatrixUtils;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('就地连锁提示在手牌上方居中，手机收窄且保留点击高度', () {
+    for (final size in [
+      const Size(640, 320),
+      ...DuelProfile.values.map((p) => p.base),
+    ]) {
+      final stage = DuelStage.resolve(size);
+      final hand = size.height * .18;
+      final bar = stage.inlineCommands(hand);
+      expect(bar.center.dx, closeTo(size.width / 2, .01));
+      expect(bar.bottom, lessThan(size.height - hand * .78));
+      expect(bar.height, greaterThanOrEqualTo(78));
+      expect(bar.top, greaterThan(0));
+      if (stage.profile == DuelProfile.phone) expect(bar.width, 204);
+    }
+  });
+
+  test('详情图片按可用高度等比收缩，桌面保持原上限', () {
+    for (final profile in DuelProfile.values) {
+      final stage = DuelStage.resolve(profile.base);
+      expect(
+        stage.detailImageWidth * 86 / 59 * stage.panelScale,
+        lessThanOrEqualTo(stage.detail.height * .36 + .01),
+      );
+    }
+    expect(DuelStage.resolve(DuelProfile.desktop.base).detailImageWidth, 172);
+  });
+  test('保留桌面横向展开，通过行深增加纵深，卡槽容纳卡面', () {
+    expect(Field3DLayout.cellD, greaterThan(1));
+    expect(Field3DLayout.monsterRowZ, Field3DLayout.cellD);
+    expect(Field3DLayout.spellTrapRowZ, 2 * Field3DLayout.cellD);
+    expect(Field3DLayout.cellW, greaterThan(Field3DLayout.cardW));
+    expect(Field3DLayout.cellW - Field3DLayout.cardW, lessThan(.35));
+  });
   test('三档在各自基准尺寸下按原比例布局，同档翻倍不伸缩单轴', () {
     for (final profile in DuelProfile.values) {
       final stage = DuelStage.resolve(profile.base);
@@ -30,6 +62,22 @@ void main() {
     }
   });
 
+  test('临时侧栏覆盖工具区，打开后牌桌和 LP 不移动', () {
+    for (final size in const [
+      Size(844, 390),
+      Size(1180, 820),
+      Size(1920, 1080),
+      Size(2560, 1080),
+    ]) {
+      final closed = DuelStage.resolve(size);
+      final open = DuelStage.resolve(size, panelOpen: true);
+      expect(open.world, closed.world);
+      expect(open.life(true), closed.life(true));
+      expect(open.life(false), closed.life(false));
+      expect(open.autoLog, isFalse);
+    }
+  });
+
   for (final size in const [
     Size(640, 360),
     Size(480, 320),
@@ -48,7 +96,7 @@ void main() {
     Size(2560, 1080),
     Size(3840, 2160),
   ]) {
-    test('$size 侧栏切换时手牌完整，场地可拾取，场内 HUD 保持可达', () {
+    test('$size 侧栏切换时场地可拾取，场内 HUD 保持可达', () {
       for (final open in [false, true]) {
         final stage = DuelStage.resolve(size, panelOpen: open);
         final view = stage.world;
@@ -80,39 +128,6 @@ void main() {
             projected,
           );
           expect((local - recovered).distance, lessThan(.001));
-        }
-        for (final self in [true, false]) {
-          for (final n in [1, 5, 12]) {
-            final fan = HandFanProfile.table(n, self: self);
-            expect(fan.cardW / fan.cardH, closeTo(59 / 86, 1e-9));
-            for (int i = 0; i < n; i++) {
-              final p = Field3DLayout.handFanTarget(i, n, self: self);
-              final pose = fan.poseAt(i, n, mirrored: !self);
-              final transform = TableProjection.plane(view.size, p.y)
-                ..translateByDouble(
-                  p.x * TableProjection.unit,
-                  p.z * TableProjection.unit,
-                  0,
-                  1,
-                )
-                ..rotateZ(-pose.angle);
-              final half =
-                  Offset(pose.width, pose.height) *
-                  (TableProjection.unit * Field3DLayout.handUnit / 2);
-              for (final x in [-half.dx, half.dx]) {
-                for (final y in [-half.dy, half.dy]) {
-                  final corner =
-                      view.center +
-                      MatrixUtils.transformPoint(transform, Offset(x, y));
-                  expect(
-                    view.contains(corner),
-                    isTrue,
-                    reason: '$self $i/$n $corner',
-                  );
-                }
-              }
-            }
-          }
         }
       }
     });

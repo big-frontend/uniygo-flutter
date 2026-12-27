@@ -42,11 +42,14 @@ import 'package:biz/duel/states/select/select_prompt.dart';
 
 // ── 桩（对齐 field_start_lp_test） ──
 
+/// 测试用卡信息表：需要卡名/卡种（永续魔陷判定）的用例往这里塞数据。
+final Map<int, CardInfo> _testCards = {};
+
 class _StubCardService extends ICardService {
   @override
   dynamic envType;
   @override
-  Future<CardInfo?> getCard(int code) async => null;
+  Future<CardInfo?> getCard(int code) async => _testCards[code];
   @override
   Future<Uint8List> getCardImage(int code) => throw UnimplementedError();
   @override
@@ -148,6 +151,7 @@ class _JumpSettingsNotifier extends YgoSettingsNotifier {
 class _RecordingSoundService extends YgoSoundService {
   final List<bool> newPhaseSuppressStates = [];
   int duelStartCount = 0;
+  int cardDestroyCount = 0;
 
   @override
   Future<void> playNewPhase() async {
@@ -157,6 +161,11 @@ class _RecordingSoundService extends YgoSoundService {
   @override
   Future<void> playDuelStart() async {
     duelStartCount++;
+  }
+
+  @override
+  Future<void> playCardDestroy() async {
+    cardDestroyCount++;
   }
 }
 
@@ -311,6 +320,23 @@ YgoStocMsg _chainNegatedMsg(int chainIndex) => YgoStocMsg.gameMsg(
   ),
 );
 
+YgoStocMsg _moveMsg(MsgMove msg) =>
+    YgoStocMsg.gameMsg(StocGameMessage(func: MSG_MOVE, innerMsg: msg));
+
+YgoStocMsg _summoningMsg(MsgSummoning msg) =>
+    YgoStocMsg.gameMsg(StocGameMessage(func: MSG_SUMMONING, innerMsg: msg));
+
+YgoStocMsg _attackDisableMsg() => YgoStocMsg.gameMsg(
+  const StocGameMessage(func: MSG_ATTACK_DISABLE, innerMsg: MsgAttackDisable()),
+);
+
+YgoStocMsg _chainSolvingMsg(int chainIndex) => YgoStocMsg.gameMsg(
+  StocGameMessage(
+    func: MSG_CHAIN_SOLVING,
+    innerMsg: MsgChainSolving(chainIndex: chainIndex),
+  ),
+);
+
 YgoStocMsg _missedMsg() => YgoStocMsg.gameMsg(
   const StocGameMessage(
     func: MSG_MISSED_EFFECT,
@@ -390,6 +416,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    _testCards.clear();
     service = _FakeDuelService();
   });
 
@@ -430,6 +457,136 @@ void main() {
       ),
     ],
   );
+
+  test('额外区宿主入场保留素材，按素材序号弹窗选取，取除时不移动宿主', () {
+    container = makeContainer();
+    final board = container.read(duelBoardProvider.notifier);
+    CardLocation at(int zone, int slot, [int? index]) => CardLocation(
+      controller: 0,
+      location: zone,
+      sequence: slot,
+      isOverlay: index != null,
+      overlaySequence: index ?? 0,
+    );
+    void move(int code, CardLocation from, CardLocation to) =>
+        board.applyMove(MsgMove(code: code, from: from, to: to, reason: 0));
+    for (var i = 0; i < 2; i++) {
+      move(111 + i, at(CARD_ZONE_MZONE, i), at(CARD_ZONE_EXTRA, 4, i));
+    }
+    move(333, at(CARD_ZONE_EXTRA, 4), at(CARD_ZONE_MZONE, 5));
+    final before = container.read(duelBoardProvider);
+    expect(before.fieldCards['0_4_5']?.overlayCount, 2);
+    final locs = [at(CARD_ZONE_MZONE, 5, 1), at(CARD_ZONE_MZONE, 5, 0)];
+    container
+        .read(selectProvider.notifier)
+        .applySelectCard(
+          MsgSelectCard(
+            player: 0,
+            cancelable: 0,
+            min: 1,
+            max: 1,
+            count: 2,
+            codes: [0, 0],
+            locations: locs,
+          ),
+        );
+    final prompt = container.read(selectProvider).currentSelect!;
+    expect(resolveInlineSelectActive(prompt, before), isFalse);
+    expect(prompt.options.map((o) => o.code), [112, 111]);
+    move(0, locs.first, at(CARD_ZONE_GRAVE, 0));
+    final after = container.read(duelBoardProvider);
+    expect(after.cardMoveEvent?.fromOverlay, true);
+    expect(after.cardMoveEvent?.code, 112);
+    expect(after.fieldCards['0_4_5']?.code, 333);
+    expect(after.fieldCards['0_4_5']?.materials, [111]);
+  });
+
+  test('连锁排序逐题匹配效果，候选重排后使用新下标，缺失时恢复手动', () {
+    container = makeContainer();
+    final select = container.read(selectProvider.notifier);
+    select.setChainResponseMode(ChainResponseMode.always);
+    container.read(ygoSettingsProvider.notifier).setChainMultiSelect(true);
+    MsgSelectChain choices(List<int> ids) => MsgSelectChain(
+      player: 0,
+      chainCount: ids.length,
+      specialCount: 0,
+      hint0: 0,
+      hint1: 0,
+      forced: false,
+      chains: [
+        for (final (i, id) in ids.indexed)
+          MsgSelectChainOption(
+            flag: 0,
+            isForced: false,
+            code: 123,
+            location: location,
+            effectDescription: id,
+            response: i,
+          ),
+      ],
+    );
+    select.applySelectChain(choices([1, 2, 3]));
+    select.respondChainOrder([
+      2,
+      0,
+      1,
+    ], generation: container.read(selectProvider).generation);
+    expect(service.lastResponse?.selectSinglePtr, 2);
+    service.lastResponse = null;
+    select.applySelectChain(choices([2, 1]));
+    expect(service.lastResponse?.selectSinglePtr, 1);
+    service.lastResponse = null;
+    select.applySelectChain(choices([4]));
+    expect(service.lastResponse, isNull);
+    expect(container.read(selectProvider).currentSelect, isA<ChainPrompt>());
+  });
+
+  test('关闭连锁多选（默认）：只提交首个连锁，不排队后续连锁，关闭时清空旧队列', () {
+    container = makeContainer();
+    final select = container.read(selectProvider.notifier);
+    MsgSelectChain choices(List<int> ids) => MsgSelectChain(
+      player: 0,
+      chainCount: ids.length,
+      specialCount: 0,
+      hint0: 0,
+      hint1: 0,
+      forced: false,
+      chains: [
+        for (final (i, id) in ids.indexed)
+          MsgSelectChainOption(
+            flag: 0,
+            isForced: false,
+            code: 123,
+            location: location,
+            effectDescription: id,
+            response: i,
+          ),
+      ],
+    );
+    select.applySelectChain(choices([1, 2, 3]));
+    select.respondChainOrder([
+      2,
+      0,
+      1,
+    ], generation: container.read(selectProvider).generation);
+    expect(service.lastResponse?.selectSinglePtr, 2);
+    service.lastResponse = null;
+    // 默认关闭多选：下一窗口不会自动续答排队的连锁。
+    select.applySelectChain(choices([2, 1]));
+    expect(service.lastResponse, isNull);
+    expect(container.read(selectProvider).currentSelect, isA<ChainPrompt>());
+    // 开启多选后排队，再关闭设置应立刻清空队列。
+    container.read(ygoSettingsProvider.notifier).setChainMultiSelect(true);
+    select.respondChainOrder([
+      1,
+      0,
+    ], generation: container.read(selectProvider).generation);
+    expect(service.lastResponse?.selectSinglePtr, 1);
+    service.lastResponse = null;
+    container.read(ygoSettingsProvider.notifier).setChainMultiSelect(false);
+    select.applySelectChain(choices([1, 2]));
+    expect(service.lastResponse, isNull);
+  });
 
   test('不响应只放弃本机可选连锁，不生成提示，重试恢复手动选择', () {
     container = makeContainer();
@@ -1181,6 +1338,225 @@ void main() {
           hasLength(1),
         );
         async.elapse(const Duration(seconds: 1));
+      });
+    });
+  });
+
+  group('破坏 / 无效 / 效果不处理 结果表现', () {
+    test('MSG_MOVE 仅真实破坏才播破坏音效、提醒并写细分文案', () async {
+      final sound = _RecordingSoundService();
+      container = makeContainer(sound: sound);
+      _testCards[6001] = const CardInfo(
+        code: 6001,
+        type: 0x2 | 0x20000, // 永续魔法
+        name: '电子暗黑世界',
+      );
+      await container.read(dataServiceProvider).getCard(6001);
+
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        // 普通送墓（reason=0）：只写旧口径战报，不播破坏音效/不弹提醒。
+        service.emit(
+          _moveMsg(
+            const MsgMove(
+              code: 6001,
+              from: CardLocation(
+                controller: 0,
+                location: CARD_ZONE_MZONE,
+                sequence: 0,
+              ),
+              to: CardLocation(
+                controller: 0,
+                location: CARD_ZONE_GRAVE,
+                sequence: 0,
+                position: POS_FACEUP,
+              ),
+              reason: 0,
+            ),
+          ),
+        );
+        async.elapse(const Duration(milliseconds: 130));
+        expect(sound.cardDestroyCount, 0);
+        expect(log().notice, isNull);
+        expect(log().logs.last, contains('电子暗黑世界 送入墓地。'));
+
+        // 效果破坏（0x41 = REASON_EFFECT | REASON_DESTROY）。
+        service.emit(
+          _moveMsg(
+            const MsgMove(
+              code: 6001,
+              from: CardLocation(
+                controller: 0,
+                location: CARD_ZONE_MZONE,
+                sequence: 0,
+              ),
+              to: CardLocation(
+                controller: 0,
+                location: CARD_ZONE_GRAVE,
+                sequence: 0,
+                position: POS_FACEUP,
+              ),
+              reason: 65,
+            ),
+          ),
+        );
+        async.elapse(const Duration(milliseconds: 130));
+        expect(board().cardMoveEvent!.isEffectDestroyed, isTrue);
+        expect(sound.cardDestroyCount, 1);
+        expect(log().notice?.text, '电子暗黑世界 被效果破坏，送入墓地');
+        expect(log().logs.last, contains('电子暗黑世界 被效果破坏，送入墓地。'));
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+
+    test('召唤中卡离场判定召唤无效并取消待播特效', () async {
+      container = makeContainer();
+      _testCards[7001] = const CardInfo(
+        code: 7001,
+        type: 0x1, // 通常怪兽
+        name: '电子龙',
+      );
+      await container.read(dataServiceProvider).getCard(7001);
+
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        service.emit(
+          _summoningMsg(
+            const MsgSummoning(
+              code: 7001,
+              location: CardLocation(
+                controller: 0,
+                location: CARD_ZONE_MZONE,
+                sequence: 0,
+              ),
+            ),
+          ),
+        );
+        async.elapse(const Duration(milliseconds: 130));
+        expect(board().lastSummonKey, '0_4_0');
+        final summonTick = board().summonEffectTick;
+
+        // 收到 MSG_SUMMONED 前卡离场：召唤无效，不播完成特效。
+        service.emit(
+          _moveMsg(
+            const MsgMove(
+              code: 7001,
+              from: CardLocation(
+                controller: 0,
+                location: CARD_ZONE_MZONE,
+                sequence: 0,
+              ),
+              to: CardLocation(
+                controller: 0,
+                location: CARD_ZONE_GRAVE,
+                sequence: 0,
+                position: POS_FACEUP,
+              ),
+              reason: 0,
+            ),
+          ),
+        );
+        async.elapse(const Duration(milliseconds: 130));
+        expect(board().lastSummonKey, isNull);
+        expect(board().summonEffectTick, summonTick);
+        expect(log().notice?.text, '召唤无效：电子龙');
+        expect(log().logs.any((l) => l.contains('召唤无效')), isTrue);
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+
+    test('MSG_ATTACK_DISABLE 写入战报并弹出攻击无效提醒', () {
+      container = makeContainer();
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+
+        service.emit(_attackDisableMsg());
+        expect(log().notice?.text, '此次攻击无效');
+        expect(log().logs.last, '此次攻击无效。');
+        async.elapse(const Duration(seconds: 3));
+      });
+    });
+
+    test('永续魔法结算前离场：标记效果不处理并提示，区别于发动/效果无效', () async {
+      container = makeContainer();
+      _testCards[6001] = const CardInfo(
+        code: 6001,
+        type: 0x2 | 0x20000, // 永续魔法
+        name: '电子暗黑世界',
+      );
+      await container.read(dataServiceProvider).getCard(6001);
+
+      fakeAsync((async) {
+        final router = container.read(duelMessageRouterProvider.notifier);
+        router.start();
+        final boardN = container.read(duelBoardProvider.notifier);
+        final chainN = container.read(duelChainProvider.notifier);
+
+        // 永续魔法发动并留在场上。
+        boardN.applyMove(
+          const MsgMove(
+            code: 6001,
+            from: CardLocation(
+              controller: 0,
+              location: CARD_ZONE_HAND,
+              sequence: 0,
+            ),
+            to: CardLocation(
+              controller: 0,
+              location: CARD_ZONE_SZONE,
+              sequence: 0,
+              position: POS_FACEUP,
+            ),
+            reason: 0,
+          ),
+        );
+        chainN.applyChaining(
+          const MsgChaining(
+            code: 6001,
+            location: CardLocation(
+              controller: 0,
+              location: CARD_ZONE_SZONE,
+              sequence: 0,
+            ),
+          ),
+        );
+
+        // 仍在场上：正常结算提示。
+        service.emit(_chainSolvingMsg(1));
+        expect(chain().chains.single.notResolved, isFalse);
+        expect(log().notice?.text, '处理连锁 1：电子暗黑世界');
+        async.elapse(const Duration(milliseconds: 130));
+
+        // 结算前被效果破坏送墓：效果不处理，不标发动无效/效果无效。
+        boardN.applyMove(
+          const MsgMove(
+            code: 6001,
+            from: CardLocation(
+              controller: 0,
+              location: CARD_ZONE_SZONE,
+              sequence: 0,
+            ),
+            to: CardLocation(
+              controller: 0,
+              location: CARD_ZONE_GRAVE,
+              sequence: 0,
+              position: POS_FACEUP,
+            ),
+            reason: 65,
+          ),
+        );
+        service.emit(_chainSolvingMsg(1));
+        expect(chain().chains.single.notResolved, isTrue);
+        expect(chain().chains.single.negated, isFalse);
+        expect(chain().chains.single.disabled, isFalse);
+        expect(log().notice?.text, '连锁 1 效果不处理：电子暗黑世界');
+        expect(log().logs.last, contains('效果不处理'));
+        async.elapse(const Duration(seconds: 3));
       });
     });
   });

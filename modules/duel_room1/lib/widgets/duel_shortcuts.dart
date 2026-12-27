@@ -72,12 +72,6 @@ class DuelShortcuts extends ConsumerWidget {
       return true;
     }
 
-    // 3. 阶段动作菜单
-    if (ref.read(phaseMenuOpenProvider)) {
-      ref.read(actionMenuProvider.notifier).close();
-      return true;
-    }
-
     // 4. 手牌或场上操作菜单：统一清掉本地弹层。
     if (ref.read(actionMenuProvider) != null) {
       overlayN.clearLocalUi();

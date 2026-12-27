@@ -11,6 +11,7 @@ void main() {
   test('YgoSettingsNotifier 从 SharedPreferences 加载并在 setter 中持久化', () async {
     SharedPreferences.setMockInitialValues({
       'duel_settings.chain_response_mode': 'smart',
+      'duel_settings.chain_multi_select': true,
       'duel_settings.auto_monster_position': true,
       'duel_settings.auto_spell_trap_position': true,
       'duel_settings.spectate_jump_to_current': true,
@@ -33,6 +34,7 @@ void main() {
       container.read(ygoSettingsProvider),
       const YgoSettingsState(
         chainResponseMode: ChainResponseMode.smart,
+        chainMultiSelect: true,
         autoMonsterPosition: true,
         autoSpellTrapPosition: true,
         spectateJumpToCurrent: true,
@@ -49,6 +51,7 @@ void main() {
     final notifier = container.read(ygoSettingsProvider.notifier);
     notifier
       ..setChainResponseMode(ChainResponseMode.off)
+      ..setChainMultiSelect(false)
       ..setAutoMonsterPosition(false)
       ..setAutoSpellTrapPosition(false)
       ..setSpectateJumpToCurrent(false)
@@ -71,6 +74,7 @@ void main() {
     );
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('duel_settings.chain_response_mode'), 'off');
+    expect(prefs.getBool('duel_settings.chain_multi_select'), isFalse);
     expect(prefs.getBool('duel_settings.auto_monster_position'), isFalse);
     expect(prefs.getBool('duel_settings.auto_spell_trap_position'), isFalse);
     expect(prefs.getBool('duel_settings.spectate_jump_to_current'), isFalse);

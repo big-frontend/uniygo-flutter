@@ -55,17 +55,34 @@ String? locationToZonePrefix(int location) {
   return null;
 }
 
+// Stringid 只定位描述文本，不能推导卡面效果编号。
 String resolvedActionLabel(
   PlaymatResolvedAction action,
   pkg.CardInfo? cardInfo,
 ) {
-  final isSpellTrap = cardInfo?.isSpell == true || cardInfo?.isTrap == true;
-  switch (action.kind) {
-    case PlaymatResolvedActionKind.activate:
-      return isSpellTrap ? '发动' : action.label;
-    default:
-      return action.label;
-  }
+  if (action.kind != PlaymatResolvedActionKind.activate) return action.label;
+  return cardInfo?.isSpell == true || cardInfo?.isTrap == true ? '发动' : '发动效果';
+}
+
+/// 同卡有多个发动动作时优先展示摘要。重复或缺失时仅标出菜单选项顺序。
+List<String> resolvedActionLabels(
+  List<PlaymatResolvedAction> actions,
+  pkg.CardInfo? card,
+) {
+  final effects = actions
+      .where((a) => a.kind == PlaymatResolvedActionKind.activate)
+      .toList();
+  if (effects.length < 2)
+    return [for (final a in actions) resolvedActionLabel(a, card)];
+  final summaries = [for (final a in effects) resolvedEffectSummary(a, card)];
+  var index = 0;
+  return actions.map((a) {
+    if (a.kind != PlaymatResolvedActionKind.activate) return a.label;
+    final summary = summaries[index++];
+    if (summary != null && summaries.where((s) => s == summary).length == 1)
+      return summary;
+    return '${summary ?? "发动"}（选项$index）';
+  }).toList();
 }
 
 /// 去掉同一张卡重复下发的等效特殊召唤动作，只保留第一条。
@@ -97,6 +114,7 @@ PlaymatResolvedAction _resolveIdleAction(IdleAction action, int myController) {
   return PlaymatResolvedAction(
     label: action.label(myController),
     response: action.sequence,
+    effectDescription: action.effectDescription,
     kind: action.kind,
     code: action.code,
     controller: action.controller,
@@ -109,6 +127,7 @@ PlaymatResolvedAction _resolveBattleAction(BattleAction action) {
   return PlaymatResolvedAction(
     label: action.label,
     response: action.sequence,
+    effectDescription: action.effectDescription,
     kind: action.kind,
     code: action.code,
     controller: action.attackerController,
@@ -122,8 +141,7 @@ List<PlaymatResolvedAction> resolveHandActions(
   SelectState select,
   DuelBoardState board,
 ) {
-  if (!select.hasIdleCommand ||
-      !select.hasActivePrompt) {
+  if (!select.hasIdleCommand || !select.hasActivePrompt) {
     return const [];
   }
   return deduplicateSpecialSummons(
@@ -196,8 +214,7 @@ List<PlaymatResolvedAction> resolveZoneActions(
   SelectState select,
   DuelBoardState board,
 ) {
-  if (!select.hasActivePrompt ||
-      !isBrowserZone(location)) {
+  if (!select.hasActivePrompt || !isBrowserZone(location)) {
     return const [];
   }
 
@@ -315,9 +332,7 @@ List<PlaymatResolvedAction> resolveFieldActions(
     select,
     board,
   );
-  if (actions.isEmpty &&
-      select.hasIdleCommand &&
-      select.hasActivePrompt) {
+  if (actions.isEmpty && select.hasIdleCommand && select.hasActivePrompt) {
     final candidateDebug = !kDebugMode
         ? ''
         : select.selectedIdleActions
@@ -334,4 +349,26 @@ List<PlaymatResolvedAction> resolveFieldActions(
     }
   }
   return actions;
+}
+
+/// 通过卡码校验编码，兼容旧核心的低 4 位与 EDO 的低 20 位索引。
+int? resolvedEffectIndex(PlaymatResolvedAction action) {
+  final desc = action.effectDescription;
+  final code = action.code;
+  if (desc == null || desc <= 0 || code == null || code <= 0) return null;
+  if (desc >> 4 == code) return desc & 0xf;
+  if (desc >> 20 == code) return desc & 0xfffff;
+  return null;
+}
+
+String? resolvedEffectSummary(
+  PlaymatResolvedAction action,
+  pkg.CardInfo? card,
+) {
+  if (action.kind != PlaymatResolvedActionKind.activate) return null;
+  final index = resolvedEffectIndex(action);
+  if (index == null || card == null || index >= card.strings.length)
+    return null;
+  final text = card.strings[index]?.trim();
+  return text == null || text.isEmpty ? null : text;
 }

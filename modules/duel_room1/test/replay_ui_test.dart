@@ -276,7 +276,7 @@ void main() {
     fieldState.inspectCard(1001);
     fieldState.handleZoneInspect('self_grave');
     fieldState.inspectMultiCardCard(0, 1001);
-    fieldState.togglePhaseMenu();
+    fieldState.handlePhaseTap(5);
     expect(scope.read(inspectorProvider).showInspector, isFalse);
     expect(scope.read(inspectorProvider).multiCardKey, isNull);
     expect(scope.read(selectProvider), same(selectBeforeTap));

@@ -3,11 +3,8 @@
 /// 世界坐标约定：Y 轴向上，场地在 XZ 平面（y=0 为地砖上表面）；
 /// 己方在 +Z（近相机端），对方在 -Z。长度单位：卡宽 = 1.0。
 ///
-/// 几何对齐设计稿 F14「场地透视规范」：5 行 × 7 列世界等宽，
-/// 侧区占第 1、7 列，卡位为格内 62% × 90%。相机默认机位由 F14 的
-/// 四条硬约束反解（1600×900 画幅、前缘 y=695.6 宽 1180、后缘宽 794，
-/// 行深 84.7/97.4/113.3/133.4/159.3 亦即总高 588）：
-/// 俯角 63.7°、fovY 61.14°、相机高度 4.697、z=3.194。
+/// 5 行 × 7 列紧凑网格：横向列距 0.90，纵向行深 1.18。
+/// 较高俯视机位保留透视，同时让场地呈纵向细长轮廓。
 ///
 /// 槽位语义与 duel_room1 的 buildZoneSlotSpecs 逐项一致（32 槽）：
 /// 对方 S/T 行（DECK | S/T×5 逆序 | EXTRA）、对方怪兽行（Grave | M×5 逆序
@@ -79,15 +76,14 @@ class ZoneSlot3D {
 
   /// 列号 0..6（0/6 为侧区）。
   int get column =>
-      ((center.x + (Field3DLayout.cols - 1) / 2) / Field3DLayout.cellW)
+      (center.x / Field3DLayout.cellW + (Field3DLayout.cols - 1) / 2)
           .round()
           .clamp(0, Field3DLayout.cols - 1);
 
   /// 行号 0..4（0 = 对方魔陷，4 = 我方魔陷）。
-  int get row =>
-      ((center.z + (Field3DLayout.rows - 1) / 2) / Field3DLayout.cellD)
-          .round()
-          .clamp(0, Field3DLayout.rows - 1);
+  int get row => (center.z / Field3DLayout.cellD + (Field3DLayout.rows - 1) / 2)
+      .round()
+      .clamp(0, Field3DLayout.rows - 1);
 
   /// 侧区（卡组/额外/墓地/除外/场地卡）：0.84×0.90 格，不走卡位比例。
   bool get isSideZone => switch (role) {
@@ -102,17 +98,19 @@ class ZoneSlot3D {
 
 /// 3D 场地布局常量与槽位构建。
 abstract final class Field3DLayout {
+  static bool symmetricOpponent = false;
+
   /// 卡宽（世界单位）。卡高 = cardW * 86 / 59（卡面 59×86）。
-  static const double cardW = 0.66;
+  static const double cardW = 0.60;
   static const double cardH = cardW * 86 / 59;
 
-  /// 世界等宽网格：7 列 × 5 行，行深/列宽都为 1.0。
+  /// 7 列 × 5 行：横向列距 0.90，纵向行深 1.18。
   static const int cols = 7;
   static const int rows = 5;
-  static const double cellW = 1.0;
-  static const double cellD = 1.0;
+  static const double cellW = 0.90;
+  static const double cellD = 1.18;
 
-  /// 场地总尺寸（XZ），与设计稿 1180×588 @1600×900 同比例。
+  /// 场地总尺寸（XZ）：宽 6.30、纵深 5.90。
   static const double fieldW = cols * cellW;
   static const double fieldD = rows * cellD;
 
@@ -124,7 +122,7 @@ abstract final class Field3DLayout {
 
   /// 格内卡位：62% × 90%（设计稿 F14 实测：前排列宽 168.6、卡位宽 104.5；
   /// 行深 159.3、卡位高 143.4）。
-  static const double slotW = 0.62 * cellW;
+  static const double slotW = 0.62;
   static const double slotD = 0.90 * cellD;
 
   /// 侧区（卡组/额外/墓地/除外/场地卡）宽度：84% × 90%。
@@ -133,12 +131,12 @@ abstract final class Field3DLayout {
   /// 格宽 159.5px → 0.84；深度与卡位一致（0.90）。**侧区比卡位宽**
   /// ——之前按 F14 的示意线误当成与卡位共线（0.62），实机比设计稿窄
   /// 一大截，面板里的标签也因此挤在一起。
-  static const double sideW = 0.84 * cellW;
+  static const double sideW = 0.75;
 
   /// 行中心 Z：对方魔陷 -2、对方怪兽 -1、EMZ 0、我方怪兽 +1、我方魔陷 +2。
-  static const double monsterRowZ = 1.0;
-  static const double spellTrapRowZ = 2.0;
-  static const double emzX = 1.0;
+  static const double monsterRowZ = cellD;
+  static const double spellTrapRowZ = 2 * cellD;
+  static const double emzX = 0.90;
 
   /// 卡面离地高度（平铺在格子上方，避开地砖面板 y=0.0068 的 z-fighting）。
   ///
@@ -149,49 +147,21 @@ abstract final class Field3DLayout {
   /// 卡牌厚度（边框薄板的 Y 向尺寸）。
   static const double cardThickness = 0.012;
 
-  /// 默认相机：设计稿 F00/F14 的梯形比例反推机位（四条约束联立求解，
-  /// 残差 <0.001px）：前缘 x 210~1390、y=695.6、后缘 x 404~1196、
-  /// 五行行深 84.7/97.4/113.3/133.4/159.3。俯角 63.7°。
-  /// 默认机位：按设计稿 F14 的四条硬约束反解出来的值。
-  ///
-  /// 设计画幅（1600×900）下场地前缘占屏宽 73.75%、竖向占 65.3%。
-  /// 曾经为了「填满屏幕」把它沿视线拉近到 86%，结果实机上场地顶到画面
-  /// 四边、手牌被裁——设计稿的留白本来就是构图的一部分，这里还原。
+  /// 固定最初的透视机位；场地比例由网格控制，不通过抬高相机调整。
   static final Vector3 defaultCameraPosition = Vector3(0, 4.697, 3.194);
-  static final Vector3 defaultCameraTarget = Vector3(0, 0, 0.875);
+  static final Vector3 defaultCameraTarget = Vector3(0, 0, .875);
 
-  /// 设计画幅下（1600×900）的透视 fovY。16.5:9 及更窄的画幅直接用这个值，
-  /// 更宽的画幅由 [fovYForAspect] 放大场地（见该函数说明）。
+  /// 各档共享取景角，放大场地并允许屏幕手牌覆盖场地前后缘。
   static const double defaultFovY = 61.14;
 
   // ── 画幅自适应（F00 是 1600×900 的 16:9 画幅，手机是 20:9）──────────
 
-  /// 场地在设计画幅里的竖直占比：前后缘 y=107.5→695.6 @900。
-  static const double designFieldHeightFraction = 588.1 / 900;
+  /// 默认相机下 6.30 × 5.90 场地的投影高度占比，宽屏只增加水平视野。
+  static const double designFieldHeightFraction = 0.78342;
 
-  /// 设计画幅 16:9 的宽高比（F00 主视觉 / F14 透视规范都按 1600×900 导出）。
-  static const double designAspect = 16 / 9;
-
-  /// 视口 aspect（宽/高）→ 场地目标竖直占比。
-  ///
-  /// **恒等于设计稿的 65.3%，不随画幅变化。** F00/F14 是 1600×900 的
-  /// 16:9 画幅，机位、俯角、场地占比都是从这个画幅反解的。更宽的手机
-  /// 画幅（20:9 ≈ 2.22）只要保持同一个**竖直**取景，场地在屏幕上的
-  /// 上下位置与竖直占比就与设计稿逐像素一致，多出来的宽度只是让两侧
-  /// 露出更多竞技场背景（水平视野变大）——这是「每一屏都对上设计稿」
-  /// 唯一自洽的做法。
-  ///
-  /// aspect 参数只为签名稳定保留，返回值与它无关。
   static double fieldHeightFraction(double aspect) => designFieldHeightFraction;
 
-  /// 视口 aspect → 透视 fovY（度）。
-  ///
-  /// **恒等于 [defaultFovY]。** 曾经按 `(aspect / 16:9)` 把场地等比放大
-  /// 到竖直 72% 占地，理由是「按 16:9 装订后真机上场地只占屏宽 43%，
-  /// 又小又平」。但真机实测代价是**场地比设计稿高约 8%**，且随 fov 变化
-  /// 整体还会轻微漂移——这本身就是「实机与设计稿的差异」。满屏感和忠于
-  /// 构图不可兼得，这里选择后者：竖向取景锁定在设计画幅上，宽度交给
-  /// 竞技场背景去扩。
+  /// 各宽高比使用相同纵向取景角，两侧背景自然延伸。
   static double fovYForAspect(double aspect) => defaultFovY;
 
   static double colX(int col) => (col - (cols - 1) / 2) * cellW;

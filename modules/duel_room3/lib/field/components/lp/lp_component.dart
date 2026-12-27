@@ -25,13 +25,14 @@ export 'plate_key.dart';
 /// 外部只需调用 Android Toast 风格的 [show]（可传 [anchor] 覆盖落点）。
 
 class LpComponent extends Component3D {
-  LpComponent({required Vector3 anchor}) : _anchor = anchor.clone();
+  LpComponent({required Vector3 anchor, this.screenLayout})
+    : _anchor = anchor.clone();
 
   /// 本侧默认锚点（世界坐标）；[show] 的 anchor 可逐条覆盖。
-  Vector3 _anchor;
+  final Vector3 _anchor;
 
-  /// 更新本侧默认锚点。
-  void setAnchor(Vector3 anchor) => _anchor = anchor.clone();
+  final ({ui.Rect rect, double viewportHeight, bool self}) Function()?
+  screenLayout;
 
   /// 牌面世界尺寸。10:3 与烘焙画布 640×192 同比，字形不会被拉伸。
   static const double plateWidth = 1.2;
@@ -163,10 +164,31 @@ class LpComponent extends Component3D {
           1.0,
         );
     plate.visible = true;
-    plate.mesh.scale.setFrom(Vector3.all(scale));
-    plate.mesh.position.setFrom(
-      Vector3(anchor.x, anchor.y + fade * riseHeight, anchor.z),
-    );
+    final layout = _entry?.anchor == null ? screenLayout?.call() : null;
+    if (layout != null && layout.viewportHeight > 0) {
+      // 在固定相机深度将屏幕像素换算为世界单位，跟随窗口和镜头变化。
+      final camera = VfxRuntime.instance.camera;
+      const depth = 2.0;
+      final units =
+          2 *
+          depth /
+          (layout.viewportHeight * camera.projectionMatrix.entry(1, 1).abs());
+      final forward = camera.forward.normalized();
+      final up = camera.right.cross(forward)..normalize();
+      final drift = (layout.self ? 1 : -1) * fade * layout.rect.height * .45;
+      final y = layout.viewportHeight / 2 - layout.rect.center.dy + drift;
+      plate.mesh.position.setFrom(
+        camera.position + forward * depth + up * (y * units),
+      );
+      plate.mesh.scale.setFrom(
+        Vector3.all(scale * layout.rect.height * units / plateHeight),
+      );
+    } else {
+      plate.mesh.scale.setFrom(Vector3.all(scale));
+      plate.mesh.position.setFrom(
+        Vector3(anchor.x, anchor.y + fade * riseHeight, anchor.z),
+      );
+    }
     final alpha = plate.textureReady ? 1 - fade : 0.0;
     plate.material.albedoColor = const ui.Color(
       0xFFFFFFFF,

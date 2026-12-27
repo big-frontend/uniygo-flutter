@@ -10,12 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 Future<List<int>> _renderCardFace(
   ChainFailure? failure, {
   bool useForeground = true,
+  bool destroyed = false,
 }) async {
   const w = 89.0;
   const h = 125.0;
   final card = CardComponent(code: 14558127, width: w, height: h);
   card.chainSequence = 2;
   card.chainFailure = failure;
+  card.chainDestroyed = destroyed;
   final layer = useForeground
       ? CardForeground(owner: card, width: w, height: h, radius: 5)
       : CardBadge(owner: card, width: w, height: h);
@@ -89,5 +91,22 @@ void main() {
     bool amber(int r, int g, int b) => r > 220 && g > 150 && g < 210 && b < 120;
     expect(_hasPixel(rgba, amber), isTrue);
     expect(_coversCardEdges(rgba, amber), isTrue);
+  });
+
+  test('无效后被破坏：改用珊瑚色裂纹破坏覆盖层并铺满整卡', () async {
+    final rgba = await _renderCardFace(
+      ChainFailure.disabled,
+      destroyed: true,
+    );
+    bool coral(int r, int g, int b) => r > 220 && g > 90 && g < 165 && b < 120;
+    expect(_hasPixel(rgba, coral), isTrue);
+    expect(_coversCardEdges(rgba, coral), isTrue);
+  });
+
+  test('没有连锁失败但被破坏：同样画裂纹破坏覆盖层', () async {
+    final rgba = await _renderCardFace(null, destroyed: true);
+    bool coral(int r, int g, int b) => r > 220 && g > 90 && g < 165 && b < 120;
+    expect(_hasPixel(rgba, coral), isTrue);
+    expect(_coversCardEdges(rgba, coral), isTrue);
   });
 }

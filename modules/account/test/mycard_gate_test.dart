@@ -57,7 +57,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(done, isFalse, reason: '门控应等待用户操作');
-    expect(find.text('登录 MyCard 账号'), findsOneWidget);
+    expect(find.text('欢迎回来'), findsOneWidget);
     expect(find.text('测试原因'), findsOneWidget);
 
     await tester.tap(find.text('取消'));
@@ -65,7 +65,7 @@ void main() {
 
     expect(done, isTrue);
     expect(result, isNull);
-    expect(find.text('登录 MyCard 账号'), findsNothing);
+    expect(find.text('欢迎回来'), findsNothing);
   });
 
   testWidgets('未登录：用户名/密码为空时本地报错，不发请求', (tester) async {
@@ -77,7 +77,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('请输入用户名和密码'), findsOneWidget);
-    expect(find.text('登录 MyCard 账号'), findsOneWidget);
+    expect(find.text('欢迎回来'), findsOneWidget);
   });
 
   testWidgets('已登录：不弹登录框，直接返回当前账号', (tester) async {
@@ -99,7 +99,7 @@ void main() {
     await tester.tap(find.text('开始'));
     await tester.pumpAndSettle();
 
-    expect(find.text('登录 MyCard 账号'), findsNothing);
+    expect(find.text('欢迎回来'), findsNothing);
     expect(result?.username, 'kai');
   });
 }

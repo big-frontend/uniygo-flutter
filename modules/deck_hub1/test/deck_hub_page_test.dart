@@ -3,6 +3,7 @@ import 'package:deck_hub1/src/deck_theme.dart';
 import 'package:deck_hub1/src/widgets/deck_detail_page.dart';
 import 'package:deck_hub1/src/my_decks/my_decks_page.dart';
 import 'package:flutter/gestures.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,67 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(844, 390));
     addTearDown(() => tester.binding.setSurfaceSize(null));
   }
+
+  testWidgets('本地与云卡组共用拖动顺序并持久保存', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await setLandscape(tester);
+    Widget page() => ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: MyDecksContent(
+            cloudDecks: const [MdPro3DeckInfo(deckId: '42', name: 'Cloud')],
+            decks: [
+              DeckInfo(deckName: 'A'),
+              DeckInfo(deckName: 'B'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(page());
+    await tester.pumpAndSettle();
+    final source = find.byWidgetPredicate(
+      (w) => w is LongPressDraggable<String> && w.data == 'A',
+    );
+    final target = find.byWidgetPredicate(
+      (w) => w is LongPressDraggable<String> && w.data == 'B',
+    );
+    final destination = tester.getCenter(target);
+    final gesture = await tester.startGesture(tester.getCenter(source));
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveTo(destination);
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).getStringList(
+        'decks.local.display_order',
+      ),
+      ['B', 'A', 'cloud:42'],
+    );
+    final cloud = find.byWidgetPredicate(
+      (w) => w is LongPressDraggable<String> && w.data == 'cloud:42',
+    );
+    final drag = await tester.startGesture(tester.getCenter(cloud));
+    await tester.pump(const Duration(milliseconds: 600));
+    await drag.moveTo(tester.getCenter(target));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).getStringList(
+        'decks.local.display_order',
+      ),
+      ['cloud:42', 'B', 'A'],
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(page());
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('B')).dx,
+      lessThan(tester.getTopLeft(find.text('A')).dx),
+    );
+  });
 
   testWidgets('独立入口顶栏展示标识、标题、页签和新建按钮', (tester) async {
     await setLandscape(tester);
@@ -30,9 +92,13 @@ void main() {
             color: Colors.blue,
             child: Text('market-body'),
           ),
-          historicalPage: const ColoredBox(
+          championPage: const ColoredBox(
             color: Colors.green,
-            child: Text('history-body'),
+            child: Text('champion-body'),
+          ),
+          environment408Page: const ColoredBox(
+            color: Colors.orange,
+            child: Text('env408-body'),
           ),
           onNewDeck: () => created = true,
         ),
@@ -44,7 +110,8 @@ void main() {
     expect(find.text('卡组中心'), findsOneWidget);
     expect(find.text('我的卡组'), findsOneWidget);
     expect(find.text('卡组市场'), findsOneWidget);
-    expect(find.text('历代卡组'), findsOneWidget);
+    expect(find.text('历年冠亚季军卡组'), findsOneWidget);
+    expect(find.text('408 环境卡组'), findsOneWidget);
     expect(find.byTooltip('新建卡组'), findsOneWidget);
     expect(find.text('新建卡组'), findsOneWidget);
     expect(
@@ -78,23 +145,29 @@ void main() {
     expect(find.text('my-body').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('可切换到历代卡组，新建按钮只在我的卡组出现', (tester) async {
+  testWidgets('可切换到历年冠亚季军卡组与 408 环境卡组，新建按钮只在我的卡组出现', (tester) async {
     await setLandscape(tester);
     await tester.pumpWidget(
       const MaterialApp(
         home: DeckHubPage(
           myDecksPage: Center(child: Text('my-body')),
           marketPage: Center(child: Text('market-body')),
-          historicalPage: Center(child: Text('history-body')),
+          championPage: Center(child: Text('champion-body')),
+          environment408Page: Center(child: Text('env408-body')),
         ),
       ),
     );
 
-    await tester.tap(find.byKey(const ValueKey('deck-history-tab')));
+    await tester.tap(find.byKey(const ValueKey('deck-champion-tab')));
     await tester.pump();
-    expect(find.text('history-body').hitTestable(), findsOneWidget);
+    expect(find.text('champion-body').hitTestable(), findsOneWidget);
     expect(find.text('my-body').hitTestable(), findsNothing);
     expect(find.byKey(const ValueKey('new-deck-button')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('deck-env408-tab')));
+    await tester.pump();
+    expect(find.text('env408-body').hitTestable(), findsOneWidget);
+    expect(find.text('champion-body').hitTestable(), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('deck-market-tab')));
     await tester.pump();
@@ -218,10 +291,7 @@ void main() {
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(const Key('local-deck-search')),
-      '俱舍',
-    );
+    await tester.enterText(find.byKey(const Key('local-deck-search')), '俱舍');
     await tester.pump();
     expect(cloudRows, findsOneWidget);
     expect(find.text('云端俱舍'), findsOneWidget);

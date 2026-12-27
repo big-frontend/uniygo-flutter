@@ -16,6 +16,12 @@ abstract final class Routes {
   static const cardLive = '/card-live';
   static const deckHub = '/deck-hub';
   static const deckEditor = '/deck-editor';
+
+  /// 卡池（全卡检索/筛选/详情，只读）。
+  static const cardPool = '/card-pool';
+
+  /// 卡包（YGOPRODeck 卡包浏览与卡包内卡片，只读）。
+  static const cardPack = '/card-pack';
   static const settings = '/settings';
   static const replays = '/replays';
   static const replay = '/replays/play';

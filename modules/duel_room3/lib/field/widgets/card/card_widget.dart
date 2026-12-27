@@ -1,6 +1,8 @@
+import 'package:biz/duel/states/duel_chain_state.dart';
 import 'package:duel_room3/field/components/card/astral_sleeve.dart';
 import 'package:biz/widgets/card_image.dart';
 import 'package:flutter/material.dart';
+import '../../components/card/marker_painter.dart';
 
 import '../../../theme/hud_theme.dart';
 
@@ -30,6 +32,9 @@ class CardWidget extends StatelessWidget {
     this.borderColor,
     this.borderWidth = 2,
     this.chainSequence,
+    this.chainInset = 0,
+    this.chainOnRight = false,
+    this.chainFailure,
     this.alert = false,
     this.count,
     this.radius = 6,
@@ -61,6 +66,9 @@ class CardWidget extends StatelessWidget {
 
   /// 左上角连锁序号（1 起），null 不显示。
   final int? chainSequence;
+  final double chainInset;
+  final bool chainOnRight;
+  final ChainFailure? chainFailure;
 
   /// 右上角红点提醒。
   final bool alert;
@@ -123,14 +131,57 @@ class CardWidget extends StatelessWidget {
                   ),
                 ),
               ),
+            if (chainFailure != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(chainFailure),
+                    tween: Tween(begin: 1.45, end: 1),
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutBack,
+                    builder: (_, scale, child) =>
+                        Transform.scale(scale: scale, child: child),
+                    child: ColoredBox(
+                      color: const Color(0x66000000),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.block,
+                              color: chainFailure == ChainFailure.negated
+                                  ? const Color(0xFFFF3B5C)
+                                  : const Color(0xFFFFB84D),
+                              size: _w * .44,
+                            ),
+                            Text(
+                              chainFailure == ChainFailure.negated
+                                  ? '发动无效'
+                                  : '效果无效',
+                              style: TextStyle(
+                                fontSize: _w * .17,
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             if (chainSequence != null)
               Positioned(
-                left: 2,
-                top: 2,
-                child: CardBadge(
-                  text: 'CL$chainSequence',
-                  background: const Color(0xFF22E6FF),
-                  foreground: Colors.black,
+                left: chainOnRight ? null : 2,
+                right: chainOnRight ? 2 : null,
+                top: chainInset + 2,
+                child: CustomPaint(
+                  size: const Size.square(16),
+                  painter: MarkerPainter.chain(
+                    chainSequence,
+                    negated: chainFailure != null,
+                  ),
                 ),
               ),
             if (alert)
@@ -205,25 +256,15 @@ class CardBadge extends StatelessWidget {
 
 /// 右上角红点提醒（可发动 / 需响应）。
 class CardAlertDot extends StatelessWidget {
-  const CardAlertDot({super.key, this.size = 8});
+  const CardAlertDot({super.key, this.size = 11});
 
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: const Color(0xFFFF4B6E),
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFF4B6E).withValues(alpha: 0.8),
-            blurRadius: 5,
-          ),
-        ],
-      ),
+    return CustomPaint(
+      size: Size.square(size),
+      painter: const MarkerPainter.alert(),
     );
   }
 }

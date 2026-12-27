@@ -8,9 +8,15 @@ import '../widgets/deck_tile.dart';
 import '../widgets/deck_toolbar.dart';
 import 'historical_deck.dart';
 
-/// 历代卡组页：只读展示 assets 归档的冠军卡组与 408 环境卡组，可保存到本地。
+/// 历代卡组页：只读展示单个归档分类（历年冠亚季军卡组 / 408 环境卡组），可保存到本地。
+/// 408 环境按子分组（人气 / 经典 / 竞技）再筛选。
 class HistoricalDecksPage extends StatefulWidget {
-  const HistoricalDecksPage({super.key});
+  const HistoricalDecksPage({
+    super.key,
+    this.category = HistoricalDeckCategory.champion,
+  });
+
+  final HistoricalDeckCategory category;
 
   @override
   State<HistoricalDecksPage> createState() => _HistoricalDecksPageState();
@@ -55,14 +61,31 @@ class _HistoricalDecksPageState extends State<HistoricalDecksPage> {
           ),
         );
       }
-      return HistoricalDecksContent(decks: decks);
+      final category = widget.category;
+      return HistoricalDecksContent(
+        decks: decks.where((d) => d.category == category).toList(),
+        showGroups: category == HistoricalDeckCategory.environment408,
+        showRanks: category == HistoricalDeckCategory.champion,
+      );
     },
   );
 }
 
 class HistoricalDecksContent extends StatefulWidget {
-  const HistoricalDecksContent({super.key, required this.decks});
+  const HistoricalDecksContent({
+    super.key,
+    required this.decks,
+    this.showGroups = false,
+    this.showRanks = false,
+  });
+
   final List<HistoricalDeck> decks;
+
+  /// 是否展示 408 子分组筛选（人气 / 经典 / 竞技）。
+  final bool showGroups;
+
+  /// 是否展示冠亚季军名次筛选（全部 / 冠军 / 亚军 / 季军）。
+  final bool showRanks;
 
   @override
   State<HistoricalDecksContent> createState() => _HistoricalDecksContentState();
@@ -70,7 +93,8 @@ class HistoricalDecksContent extends StatefulWidget {
 
 class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
   final _search = TextEditingController();
-  HistoricalDeckCategory? _category;
+  Environment408Group? _group;
+  HistoricalDeckRank? _rank;
 
   @override
   void dispose() {
@@ -81,23 +105,34 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
+    HistoricalDeckRank rankOf(HistoricalDeck d) =>
+        d.rank ?? HistoricalDeckRank.champion;
     final visible = widget.decks
         .where(
           (d) =>
-              (_category == null || d.category == _category) &&
+              (!widget.showGroups || _group == null || d.group == _group) &&
+              (!widget.showRanks || _rank == null || rankOf(d) == _rank) &&
               d.name.toLowerCase().contains(query),
         )
         .toList();
     final empty = widget.decks.isEmpty;
-    int count(HistoricalDeckCategory? category) => widget.decks
-        .where((d) => category == null || d.category == category)
-        .length;
-    Widget filter(HistoricalDeckCategory? category, String label, int total) =>
+    int count(Environment408Group? group) =>
+        widget.decks.where((d) => group == null || d.group == group).length;
+    int rankCount(HistoricalDeckRank? rank) =>
+        widget.decks.where((d) => rank == null || rankOf(d) == rank).length;
+    Widget filter(Environment408Group? group, String label, int total) =>
         DeckFilter(
-          key: Key('historical-filter-${category?.name ?? 'all'}'),
+          key: Key('historical-filter-${group?.name ?? 'all'}'),
           label: '$label  $total',
-          selected: _category == category,
-          onPressed: () => setState(() => _category = category),
+          selected: _group == group,
+          onPressed: () => setState(() => _group = group),
+        );
+    Widget rankFilter(HistoricalDeckRank? rank, String label, int total) =>
+        DeckFilter(
+          key: Key('historical-rank-filter-${rank?.name ?? 'all'}'),
+          label: '$label  $total',
+          selected: _rank == rank,
+          onPressed: () => setState(() => _rank = rank),
         );
     return LayoutBuilder(
       builder: (context, bounds) {
@@ -120,7 +155,7 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
                       style: DeckCenterTheme.textStyle(14),
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        hintText: '搜索历代卡组',
+                        hintText: '搜索卡组',
                         prefixIcon: const Icon(Icons.search, size: 21),
                         suffixIcon: _search.text.isEmpty
                             ? null
@@ -131,13 +166,23 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
                               ),
                       ),
                     ),
-                    filters: Row(
-                      children: [
-                        filter(null, '全部', count(null)),
-                        for (final category in HistoricalDeckCategory.values)
-                          filter(category, category.label, count(category)),
-                      ],
-                    ),
+                    filters: widget.showGroups
+                        ? Row(
+                            children: [
+                              filter(null, '全部', count(null)),
+                              for (final group in Environment408Group.values)
+                                filter(group, group.label, count(group)),
+                            ],
+                          )
+                        : widget.showRanks
+                        ? Row(
+                            children: [
+                              rankFilter(null, '全部', rankCount(null)),
+                              for (final rank in HistoricalDeckRank.values)
+                                rankFilter(rank, rank.label, rankCount(rank)),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
                   ),
                 ),
               ),
@@ -156,7 +201,7 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        empty ? '暂无历代卡组' : '未找到匹配的卡组',
+                        empty ? '暂无历史卡组' : '未找到匹配的卡组',
                         style: DeckCenterTheme.textStyle(
                           16,
                           color: DeckCenterTheme.body,
@@ -166,7 +211,8 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
                         TextButton(
                           onPressed: () => setState(() {
                             _search.clear();
-                            _category = null;
+                            _group = null;
+                            _rank = null;
                           }),
                           child: const Text('查看全部'),
                         ),
@@ -206,6 +252,9 @@ class _HistoricalDeckTile extends StatelessWidget {
       ...deck.deck.extraDeck,
       ...deck.deck.sideDeck,
     ].map((c) => c.code).where((c) => c > 0).toSet().take(3).toList();
+    final rank = deck.category == HistoricalDeckCategory.champion
+        ? (deck.rank ?? HistoricalDeckRank.champion)
+        : deck.rank;
     return DeckTile(
       key: const ValueKey('historical-deck-card'),
       name: deck.name,
@@ -224,13 +273,16 @@ class _HistoricalDeckTile extends StatelessWidget {
         );
       },
       badge: Text(
-        deck.category.badge,
+        deck.badge,
         style: DeckCenterTheme.textStyle(
           11,
           weight: FontWeight.w600,
-          color: deck.category == HistoricalDeckCategory.champion
-              ? DeckCenterTheme.gold
-              : DeckCenterTheme.cyan,
+          color: switch (rank) {
+            HistoricalDeckRank.champion => DeckCenterTheme.gold,
+            HistoricalDeckRank.runnerUp => DeckCenterTheme.silver,
+            HistoricalDeckRank.third => DeckCenterTheme.bronze,
+            null => DeckCenterTheme.cyan,
+          },
         ),
       ),
       subtitle: Text(

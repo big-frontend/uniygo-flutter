@@ -18,6 +18,7 @@ export 'ygo_settings_state.dart';
 part 'ygo_settings_provider.g.dart';
 
 const _kChainResponseMode = 'duel_settings.chain_response_mode';
+const _kChainMultiSelect = 'duel_settings.chain_multi_select';
 const _kMonster = 'duel_settings.auto_monster_position';
 const _kSpellTrap = 'duel_settings.auto_spell_trap_position';
 const _kSpectateJump = 'duel_settings.spectate_jump_to_current';
@@ -59,6 +60,8 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
             _kChainResponseMode,
           )] ??
           state.chainResponseMode,
+      chainMultiSelect:
+          prefs.getBool(_kChainMultiSelect) ?? state.chainMultiSelect,
       autoMonsterPosition:
           prefs.getBool(_kMonster) ?? state.autoMonsterPosition,
       autoSpellTrapPosition:
@@ -71,6 +74,7 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
       autoTurnOrder: prefs.getBool(_kAutoTurnOrder) ?? state.autoTurnOrder,
       soundEnabled: prefs.getBool(_kSound) ?? state.soundEnabled,
       recordDuels: prefs.getBool(_kRecordDuels) ?? state.recordDuels,
+      symmetricDuelLayout: prefs.getBool('duel.symmetric_layout') ?? false,
       aiServer233: prefs.getBool(_kAiServer233) ?? state.aiServer233,
       aiModel:
           AiModel.values[(prefs.getInt(_kAiModel) ?? state.aiModel.index).clamp(
@@ -89,6 +93,11 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
   void setChainResponseMode(ChainResponseMode value) {
     state = state.copyWith(chainResponseMode: value);
     _persistString(_kChainResponseMode, value.name);
+  }
+
+  void setChainMultiSelect(bool value) {
+    state = state.copyWith(chainMultiSelect: value);
+    _persistBool(_kChainMultiSelect, value);
   }
 
   void setAutoMonsterPosition(bool value) {
@@ -125,6 +134,13 @@ class YgoSettingsNotifier extends _$YgoSettingsNotifier {
     state = state.copyWith(soundEnabled: value);
     YgoSoundService.enabled = value;
     _persistBool(_kSound, value);
+  }
+
+  void setSymmetricDuelLayout(bool value) {
+    state = state.copyWith(symmetricDuelLayout: value);
+    SharedPreferences.getInstance().then(
+      (prefs) => prefs.setBool('duel.symmetric_layout', value),
+    );
   }
 
   void setRecordDuels(bool value) {

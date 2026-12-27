@@ -1,3 +1,5 @@
+import 'package:resource_data/env_config.dart';
+import 'package:biz/util/deck_display_order.dart';
 import 'dart:async';
 import 'package:applog/console.dart' as console;
 import 'dart:math';
@@ -104,6 +106,12 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
 
   @override
   DuelRoomState build() {
+    void orderChanged() {
+      if (!_disposed) loadDecks();
+    }
+
+    DeckDisplayOrder.changed.addListener(orderChanged);
+    ref.onDispose(() => DeckDisplayOrder.changed.removeListener(orderChanged));
     ref.onDispose(() {
       _disposed = true;
       _roomStageSub?.cancel();
@@ -224,12 +232,8 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
   ///
   /// 玩家已有本地或云卡组时，等待房只能从这两类里选（不再提供内置卡组）；
   /// 两者都为空（如游客且尚未创建卡组）才回退到完整列表（含内置卡组）。
-  Future<List<DeckInfo>> _composeWaitingRoomDecks(
-    List<DeckInfo> all,
-  ) async {
-    final decks = <DeckInfo>[
-      ...all.where((d) => !d.isBuiltin),
-    ];
+  Future<List<DeckInfo>> _composeWaitingRoomDecks(List<DeckInfo> all) async {
+    final decks = <DeckInfo>[...all.where((d) => !d.isBuiltin)];
     final cloud = await _fetchCloudDecks();
     if (cloud.isNotEmpty) {
       final names = decks.map((d) => d.deckName).toSet();
@@ -248,7 +252,13 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
         decks.add(deck.copyWith(deckName: name));
       }
     }
-    return decks.isEmpty ? all : decks;
+    final order = await DeckDisplayOrder.load();
+    final sorted = DeckDisplayOrder.sort(
+      decks.isEmpty ? all : decks,
+      order,
+      (d) => d.cloudDeckId == null ? d.deckName : 'cloud:${d.cloudDeckId}',
+    );
+    return sorted;
   }
 
   /// 拉取当前登录账号的云卡组；未登录或请求失败时返回空列表。
@@ -264,8 +274,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
           token: account.token,
         );
         return [
-          for (final deck in remote)
-            deck.toDeckInfo(cloudDeckId: deck.deckId),
+          for (final deck in remote) deck.toDeckInfo(cloudDeckId: deck.deckId),
         ];
       } finally {
         api.dispose();
@@ -405,6 +414,22 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
       console.log('Deck validation skipped (banlist unavailable): $e');
       return null;
     }
+  }
+
+  /// 重新拉取与启动预加载相同的禁限表，不切换卡组、不自动准备。
+  Future<bool> downloadRoomBanlist(int hash) async {
+    final tables = await _dataService
+        .fetchBanlists(EnvConfig.production)
+        .timeout(const Duration(seconds: 15));
+    if (tables.isEmpty || (hash != 0 && !tables.containsKey(hash))) {
+      return false;
+    }
+    if (_disposed || state.roomOptions?.lfTableHash != hash) return true;
+    final deck = state.selectedDeckName;
+    if (deck != null && state.roomOptions?.noCheckDeck == false) {
+      await selectDeck(deck);
+    }
+    return true;
   }
 
   Future<void> refreshSelectedDeckValidation() async {

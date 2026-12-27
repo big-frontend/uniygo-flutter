@@ -18,7 +18,10 @@ class ActionPopover extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
 
-    final spec = DuelRoomLayout.of(context);
+    final spec = DuelRoomLayoutSpec.resolve(
+      DuelRoomLayout.of(context).viewport,
+      EdgeInsets.zero,
+    );
     final s = spec.actionScale;
     final menuWidth = menuWidthFor(spec);
     if (menuWidth <= 0) return const SizedBox.shrink();

@@ -114,7 +114,11 @@ class DuelRoomLayoutSpec {
 
   /// 常驻工具的 48px 按钮在小屏上保留至少 36 个逻辑像素。
   double get toolbarScale => math.max(.75, scale);
-  double get actionScale => 1.32 * scale;
+  double get actionScale => switch (profile) {
+    DuelViewport.phone => (.70 * profileScale).clamp(.60, .85),
+    DuelViewport.tablet => (.94 * profileScale).clamp(.75, 1.15),
+    DuelViewport.desktop => 1.32 * scale,
+  };
 
   /// 龙纹贴近左右边缘。宽屏的额外空间留在龙纹与棋盘之间。
   Offset crestCenter({required bool right}) {
@@ -364,11 +368,7 @@ class DuelRoomViewport extends StatelessWidget {
   const DuelRoomViewport({super.key, required this.child});
   final Widget child;
 
-  /// 安全区四边取 `padding` 与 `viewPadding` 的较大值。
-  ///
-  /// 全屏沉浸式（挖孔屏/刘海屏）下系统栏方向 `padding` 可能被消费为 0，
-  /// 但挖孔仍出现在 `viewPadding` 中；只取 `padding` 会让内容（卡详情抽屉、
-  /// 返回按钮等）贴进挖孔黑边。逐侧取大保持「系统栏 + 挖孔」都让开。
+  /// 上游已经处理安全边距；布局入口不重复扣除，保持全屏坐标。
   static EdgeInsets safeInsets(MediaQueryData media) => EdgeInsets.zero;
 
   @override

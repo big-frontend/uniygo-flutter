@@ -18,6 +18,7 @@ import 'package:ygo_settings/theme/duel_controls.dart';
 import 'package:ygo_settings/theme/duel_sound.dart';
 import 'package:ygo_settings/theme/duel_theme.dart';
 import '../util/snack_bar.dart';
+import 'open_registration.dart';
 
 /// 「记住账号」持久化的用户名键（不保存密码）。
 const String kRememberedUsernameKey = 'mycard_login_username';
@@ -145,6 +146,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             _loginCard(),
             _stats(),
             _serviceStatus(),
+            Positioned(
+              right: 20,
+              top: 16,
+              child: TextButton.icon(
+                onPressed: _busy ? null : () => openMyCardRegistration(context),
+                icon: const Icon(Icons.person_add_alt_1, size: 18),
+                label: const Text('注册 MyCard 账号'),
+              ),
+            ),
           ],
         ),
       ),

@@ -1,3 +1,4 @@
+import '../room/duel_room_provider.dart';
 import 'dart:async';
 import 'package:applog/console.dart' as console;
 
@@ -80,6 +81,13 @@ class SelectNotifier extends _$SelectNotifier {
       ygoSettingsProvider.select((s) => s.chainResponseMode),
       (_, next) => _applyChainResponseMode(next),
     );
+    // 关闭连锁多选时清掉尚未消费的预选队列，避免之前排队的连锁仍被自动续答。
+    ref.listen(ygoSettingsProvider.select((s) => s.chainMultiSelect), (
+      _,
+      next,
+    ) {
+      if (!next) clearChainOrder();
+    });
     return SelectState(
       chainResponseMode: ref.read(ygoSettingsProvider).chainResponseMode,
     );
@@ -172,6 +180,7 @@ class SelectNotifier extends _$SelectNotifier {
   ///
   /// [cancelable] 是本次作答槽位的可取消性（尚未写入 state，故由调用方传入）。
   bool _tryAutoAnswer(SelectPrompt prompt, bool cancelable) {
+    if (prompt.options.any((o) => o.overlaySequence != null)) return false;
     if (_duelService == null) return false;
     if (!isForcedSingleSelect(prompt, cancelable: cancelable)) return false;
     // isForcedSingleSelect 只放行 card / tribute 且恰有一个必选项。
@@ -238,6 +247,7 @@ class SelectNotifier extends _$SelectNotifier {
 
   /// 新对局（MSG_START）重置：清题面与重试缓存，避免上一局的题面复活。
   void resetForNewDuel() {
+    clearChainOrder();
     _lastRespondedPrompt = null;
     _lastAnnounceCard = null;
     _clearSelect();
@@ -249,6 +259,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// `_lastAnnounceCard` 兜底。不重开的话，客户端已 clearSelect，
   /// 服务端仍在等待重答，对局会卡死。
   void handleRetry() {
+    _chainOrder.clear();
     if (state.currentSelect != null) return;
     // 优先重开刚刚被拒的通用题面；宣言卡名题面保留原有兜底路径。
     // 作答槽位元数据（hint / cancelable）随快照一起恢复，重开后的题面
@@ -390,6 +401,58 @@ class SelectNotifier extends _$SelectNotifier {
     }
     _sendResponse(CtosGameMsgResponse.selectMulti(sequences));
     _clearSelect();
+  }
+
+  // SELECT_CHAIN 每题只接收一个下标。下一题可能重排，按位置、卡号和
+  // 效果描述重新匹配；候选缺失或有歧义时交回手动选择。
+  List<MsgSelectChainOption> _chainWindow = const [];
+  final _chainOrder = <MsgSelectChainOption>[];
+
+  void clearChainOrder() {
+    _chainWindow = const [];
+    _chainOrder.clear();
+  }
+
+  void respondChainOrder(List<int> indices, {required int generation}) {
+    if (!_acceptGeneration(generation, 'respondChainOrder')) return;
+    final prompt = state.currentSelect;
+    if (prompt is! ChainPrompt ||
+        indices.isEmpty ||
+        indices.toSet().length != indices.length ||
+        indices.any((i) => i < 0 || i >= prompt.options.length)) {
+      return;
+    }
+    _chainOrder.clear();
+    // 未开启连锁多选时只允许单发：即使调用方带了多个下标，也只提交第一个，
+    // 不建立后续自动续答队列。
+    if (_settings.chainMultiSelect &&
+        _chainWindow.length == prompt.options.length) {
+      _chainOrder.addAll(indices.skip(1).map((i) => _chainWindow[i]));
+    }
+    respondSelectChain(indices.first, generation: generation);
+  }
+
+  int? _nextChainIndex(MsgSelectChain msg) {
+    if (!_settings.chainMultiSelect || _chainOrder.isEmpty) return null;
+    final target = _chainOrder.first;
+    final matches = <int>[];
+    for (final (i, c) in msg.chains.indexed) {
+      if (c.code == target.code &&
+          c.flag == target.flag &&
+          c.effectDescription == target.effectDescription &&
+          c.location.controller == target.location.controller &&
+          c.location.location == target.location.location &&
+          c.location.sequence == target.location.sequence &&
+          (!msg.forced || c.isForced)) {
+        matches.add(i);
+      }
+    }
+    if (matches.length != 1) {
+      _chainOrder.clear();
+      return null;
+    }
+    _chainOrder.removeAt(0);
+    return matches.single;
   }
 
   void respondSelectChain(int sequence, {int? generation}) => _respond(
@@ -620,6 +683,7 @@ class SelectNotifier extends _$SelectNotifier {
       for (final option in group.options) {
         actions.add(
           IdleAction(
+            effectDescription: option.effectDescription,
             type: group.type,
             sequence: option.response,
             code: option.cardInfo.code,
@@ -671,6 +735,7 @@ class SelectNotifier extends _$SelectNotifier {
       for (final option in group.options) {
         actions.add(
           BattleAction(
+            effectDescription: option.effectDescription,
             type: type,
             sequence: option.response,
             code: option.cardInfo.code,
@@ -714,6 +779,30 @@ class SelectNotifier extends _$SelectNotifier {
   /// [zoneCodesOf]：按「控制者 + 区域」取该区已同步卡密（board 的事实）。
   ///
   /// 选择层不持有 board：卡密回查需要的只是这一份列表，由调用方注入。
+  SelectOption _materialOption(int code, CardLocation loc) {
+    if (code <= 0) {
+      final board = ref.read(duelBoardProvider);
+      final key = board.fieldCardKey(
+        loc.controller,
+        loc.location,
+        loc.sequence,
+      );
+      code =
+          board.fieldCards[key]?.overlayCodes.elementAtOrNull(
+            loc.overlaySequence,
+          ) ??
+          0;
+    }
+    return SelectOption(
+      code: code,
+      controller: loc.controller,
+      zone: loc.location,
+      sequence: loc.sequence,
+      overlaySequence: loc.overlaySequence,
+      label: '素材 ${loc.overlaySequence + 1}',
+    );
+  }
+
   void applySelectCard(
     MsgSelectCard msg, {
     List<int>? Function(int controller, int zone)? zoneCodesOf,
@@ -723,6 +812,10 @@ class SelectNotifier extends _$SelectNotifier {
     final options = <SelectOption>[];
     for (int i = 0; i < msg.count; i++) {
       final loc = msg.locations[i];
+      if (loc.isOverlay) {
+        options.add(_materialOption(msg.codes[i], loc));
+        continue;
+      }
       options.add(
         SelectOption(
           // 服务端选卡载荷对候选卡可能下发 code=0；公开区域（墓地/除外/额外）
@@ -759,11 +852,13 @@ class SelectNotifier extends _$SelectNotifier {
   void applySelectChain(MsgSelectChain msg) {
     // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
     if (msg.player != myController) return;
+    _chainWindow = msg.chains;
     // 官方客户端在无可连锁卡、非强制且非时点提示时直接回传 -1 放弃连锁，
     // 避免弹出空选择器阻塞对局。
     final isEmptyWindow =
         msg.chains.isEmpty && !msg.forced && msg.specialCount != 0x7f;
     if (isEmptyWindow) {
+      clearChainOrder();
       console.log('applySelectChain: 无可连锁卡，自动放弃连锁');
       respondSelectChain(-1);
       return;
@@ -784,6 +879,19 @@ class SelectNotifier extends _$SelectNotifier {
       );
     }
     final prompt = ChainPrompt(options: options, min: msg.forced ? 1 : 0);
+    final queued = _nextChainIndex(msg);
+    if (queued != null) {
+      final hint = _pendingSelectHint;
+      _pendingSelectHint = null;
+      _pendingPlaceCardCode = null;
+      respondSelectChain(queued);
+      _lastRespondedPrompt = (
+        prompt: prompt,
+        hint: hint,
+        cancelable: !msg.forced,
+      );
+      return;
+    }
     if (state.chainResponseMode != ChainResponseMode.always) {
       final chain = ref.read(duelChainProvider);
       final last = chain.chains.lastOrNull;
@@ -848,13 +956,7 @@ class SelectNotifier extends _$SelectNotifier {
   /// count==1 才自动回包；多位放置（如灵摆刻度）保持手动，
   /// 避免单格回包被服务端 MSG_RETRY。
   ///
-  /// 连接怪兽例外：可选格含额外怪兽区（MZONE sequence 5/6）时优先放入
-  /// EMZ。mask 按 bit 升序展开，主怪兽区永远排在 EMZ 前，朴素地取第一个
-  /// 会把 Link 怪兽放进主区（占箭头位且导致「幻兽机 曙光女神百头龙」
-  /// 这类依赖 EMZ 起手的展开断链）；与引擎自带 SIMPLE_AI 的选位偏好
-  /// （playerop.cpp select_place：先 6 后 5）一致。是否连接怪兽由
-  /// [placeCardCode]（MSG_HINT selectMessage 携带的卡码）查询卡表判断，
-  /// 查不到时维持原行为。
+  /// 融合、同调、超量、连接优先使用合法的额外怪兽区（先 6 后 5）。
   void _maybeAutoRespondPlace(
     List<SelectOption> options,
     int count, {
@@ -872,27 +974,84 @@ class SelectNotifier extends _$SelectNotifier {
         : false;
     if (!auto) return;
     var chosen = first;
-    final isLinkSummon =
-        chosen.zone == CARD_ZONE_MZONE &&
-        placeCardCode != null &&
-        (_dataService.getCardCached(placeCardCode)?.isLink ?? false);
-    if (isLinkSummon) {
-      final emz = options.where(
-        (option) =>
-            option.zone == CARD_ZONE_MZONE &&
-            (option.sequence == 6 || option.sequence == 5),
-      );
-      if (emz.isNotEmpty) {
-        chosen = emz.firstWhere(
-          (option) => option.sequence == 6,
-          orElse: () => emz.first,
+    final card = placeCardCode == null
+        ? null
+        : _dataService.getCardCached(placeCardCode);
+    final rule = ref.read(duelRoomProvider).roomOptions?.duelRule.value ?? 5;
+    final board = ref.read(duelBoardProvider);
+    final reserveLinked =
+        rule == 4 ||
+        board.selfExtraCodes.any(
+          (code) => _dataService.getCardCached(code)?.isLink == true,
         );
+    // EMZ 中连接怪兽的向下箭头映射到己方主怪兽区。这里只用于偏好，
+    // 合法性始终由服务端 options 决定，未知卡片不推测箭头。
+    final linked = <int>{};
+    for (final existing in board.fieldCards.values) {
+      if (existing.controller != first.controller ||
+          existing.zone != CARD_ZONE_MZONE ||
+          existing.sequence < 5 ||
+          (existing.position & POS_FACEUP) == 0)
+        continue;
+      final info = _dataService.getCardCached(existing.code);
+      if (info?.isLink != true) continue;
+      final center = existing.sequence == 5 ? 1 : 3;
+      final marker = info!.linkMarker;
+      if ((marker & 0x1) != 0) linked.add(center - 1);
+      if ((marker & 0x2) != 0) linked.add(center);
+      if ((marker & 0x4) != 0) linked.add(center + 1);
+    }
+    if (first.zone == CARD_ZONE_MZONE) {
+      final candidates = options
+          .where(
+            (o) => o.controller == first.controller && o.zone == first.zone,
+          )
+          .toList();
+      int score(SelectOption o) {
+        final extra = o.sequence >= 5;
+        if (rule <= 3) return extra ? -100 : 10;
+        if (card?.isLink == true) {
+          if (!extra) return 10;
+          // 优先提供更多尚未占用的向下连接落点。
+          final center = o.sequence == 5 ? 1 : 3;
+          var free = 0;
+          for (final pair in [(1, center - 1), (2, center), (4, center + 1)]) {
+            if ((card!.linkMarker & pair.$1) != 0 &&
+                !board.fieldCards.values.any(
+                  (c) =>
+                      c.controller == first.controller &&
+                      c.zone == CARD_ZONE_MZONE &&
+                      c.sequence == pair.$2,
+                ))
+              free++;
+          }
+          return 100 + free * 10;
+        }
+        // MR4 额外卡组怪兽受落点限制；MR5 融合/同调/超量优先主区，
+        // 为后续连接或额外卡组表侧灵摆召唤保留额外区。
+        if (rule == 4 &&
+            (card?.isFusion == true ||
+                card?.isSynchro == true ||
+                card?.isXyz == true))
+          return extra ? 100 : 50;
+        return extra
+            ? 0
+            : 100 - (reserveLinked && linked.contains(o.sequence) ? 50 : 0);
+      }
+
+      if (candidates.isNotEmpty) {
+        chosen = candidates.first;
+        for (final option in candidates.skip(1)) {
+          if (score(option) > score(chosen) ||
+              (score(option) == score(chosen) &&
+                  option.sequence == 6 &&
+                  chosen.sequence == 5))
+            chosen = option;
+        }
       }
     }
     console.log(
-      'applySelectPlace: auto place controller=${chosen.controller} '
-      'zone=${chosen.zone} sequence=${chosen.sequence}'
-      '${isLinkSummon ? ' (link→EMZ)' : ''}',
+      'applySelectPlace: MR$rule auto zone=${chosen.zone} sequence=${chosen.sequence}',
     );
     respondSelectPlace(chosen.controller, chosen.zone, chosen.sequence);
   }
@@ -1262,12 +1421,14 @@ class SelectNotifier extends _$SelectNotifier {
     final options = <SelectOption>[];
     for (final card in msg.selectableCards) {
       options.add(
-        SelectOption(
-          code: card.code,
-          controller: card.location.controller,
-          zone: card.location.location,
-          sequence: card.location.sequence,
-        ),
+        card.location.isOverlay
+            ? _materialOption(card.code, card.location)
+            : SelectOption(
+                code: card.code,
+                controller: card.location.controller,
+                zone: card.location.location,
+                sequence: card.location.sequence,
+              ),
       );
     }
     final initiallySelected = <int>[];
@@ -1275,12 +1436,14 @@ class SelectNotifier extends _$SelectNotifier {
     for (int i = 0; i < msg.selectedCards.length; i++) {
       final card = msg.selectedCards[i];
       options.add(
-        SelectOption(
-          code: card.code,
-          controller: card.location.controller,
-          zone: card.location.location,
-          sequence: card.location.sequence,
-        ),
+        card.location.isOverlay
+            ? _materialOption(card.code, card.location)
+            : SelectOption(
+                code: card.code,
+                controller: card.location.controller,
+                zone: card.location.location,
+                sequence: card.location.sequence,
+              ),
       );
       initiallySelected.add(selectableCount + i);
     }
@@ -1651,8 +1814,9 @@ final selectPromptModeProvider = Provider<SelectPromptMode>(
   (ref) => _selectPromptMode(
     ref.watch(selectProvider),
     ref.watch(duelBoardProvider),
+    ref.watch(ygoSettingsProvider.select((s) => s.chainMultiSelect)),
   ),
-  dependencies: [selectProvider, duelBoardProvider],
+  dependencies: [selectProvider, duelBoardProvider, ygoSettingsProvider],
 );
 
 /// 就地选择中可点击的己方手牌下标。
@@ -1710,7 +1874,11 @@ final placeTargetFieldKeysProvider = Provider<Set<String>>(
 // 派生 Provider 的实现（只吃数据，不吃 Ref）
 // ──────────────────────────────────────────
 
-SelectPromptMode _selectPromptMode(SelectState select, DuelBoardState board) {
+SelectPromptMode _selectPromptMode(
+  SelectState select,
+  DuelBoardState board,
+  bool chainMultiSelect,
+) {
   final currentSelect = select.currentSelect;
   // 阶段指令题面由阶段菜单/场上操作处理，不出选择提示。
   if (currentSelect == null || select.hasPhaseCommand) {
@@ -1725,21 +1893,36 @@ SelectPromptMode _selectPromptMode(SelectState select, DuelBoardState board) {
   // 就地选择：题面变体支持就地选择，且所有选项都落在己方手牌或双方场上
   // （怪兽/魔陷区）的可见位置——后者要读场地事实，是这里唯一依赖 board 的
   // 判定。
-  return resolveInlineSelectActive(currentSelect, board)
+  return resolveInlineSelectActive(
+        currentSelect,
+        board,
+        chainMultiSelect: chainMultiSelect,
+      )
       ? SelectPromptMode.inline
       : SelectPromptMode.modal;
 }
 
 /// 就地选择可用性：题面变体支持就地选择，且所有选项都落在可直接点击的
 /// 区域（己方手牌 / 双方场上实际存在的卡）。
-bool resolveInlineSelectActive(SelectPrompt? select, DuelBoardState board) {
+///
+/// 连锁题在开启「连锁多选」且候选多于 1 个时走弹窗队列；关闭多选时
+/// 直接在场地/手牌上点选发动。
+bool resolveInlineSelectActive(
+  SelectPrompt? select,
+  DuelBoardState board, {
+  bool chainMultiSelect = false,
+}) {
   if (select == null || !select.supportsInlineSelect) return false;
   final options = optionsOf(select);
   if (options.isEmpty) return false;
+  if (select is ChainPrompt && chainMultiSelect && options.length > 1) {
+    return false;
+  }
   return options.every((option) => _isInlineVisibleOptionIn(option, board));
 }
 
 bool _isInlineVisibleOptionIn(SelectOption option, DuelBoardState board) {
+  if (option.overlaySequence != null) return false;
   if (isMyHandOption(option, board.myController)) return true;
   if (isOnFieldZone(option)) {
     return board.fieldCards.containsKey(optionZoneKey(option));

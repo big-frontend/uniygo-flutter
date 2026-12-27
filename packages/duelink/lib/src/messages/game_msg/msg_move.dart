@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import '../../constants.dart';
+import '../../model/move_reason.dart';
 import '../../protocol/buffer_io.dart';
 
 /// MSG_MOVE (0x32) — 卡牌移动通知。
@@ -17,6 +18,25 @@ class MsgMove {
     required this.to,
     required this.reason,
   });
+
+  /// 来源区域是否为场上（怪兽/魔陷/融合/灵摆区）。
+  bool get fromField => isFieldCardLocation(from.location);
+
+  /// 目的区域是否为场上。
+  bool get toField => isFieldCardLocation(to.location);
+
+  /// 是否带有值得写入战报/提示的离场原因。
+  bool get hasNotableMoveReason => reason.hasNotableMoveReason;
+
+  /// 场上的卡被破坏时的分类；非场上来源、叠放移动或未带破坏位时为 null。
+  CardDestroyKind? get destroyKind =>
+      from.isOverlay ? null : reason.destroyKind;
+
+  bool get isDestroyed => destroyKind != null;
+
+  bool get isBattleDestroyed => destroyKind == CardDestroyKind.battle;
+
+  bool get isEffectDestroyed => destroyKind == CardDestroyKind.effect;
 
   int get funcId => MSG_MOVE;
 

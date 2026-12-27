@@ -131,8 +131,11 @@ class _FakeDuelService implements IDuelService {
   @override
   void enterRoom(String password) {}
   @override
-  void submitDeck(Uint8List mainDeck, Uint8List extraDeck,
-      [Uint8List? sideDeck]) {}
+  void submitDeck(
+    Uint8List mainDeck,
+    Uint8List extraDeck, [
+    Uint8List? sideDeck,
+  ]) {}
   @override
   void ready() {}
   @override
@@ -189,17 +192,19 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    container = ProviderContainer(overrides: [
-      duelServiceProvider.overrideWithValue(_FakeDuelService()),
-      dataServiceProvider.overrideWithValue(
-        YgoDataService(
-          cardService: _StubCardService(),
-          deckService: _StubDeckService(),
-          banlistService: _StubBanlistService(),
+    container = ProviderContainer(
+      overrides: [
+        duelServiceProvider.overrideWithValue(_FakeDuelService()),
+        dataServiceProvider.overrideWithValue(
+          YgoDataService(
+            cardService: _StubCardService(),
+            deckService: _StubDeckService(),
+            banlistService: _StubBanlistService(),
+          ),
         ),
-      ),
-      ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
-    ]);
+        ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
+      ],
+    );
   });
   tearDown(() => container.dispose());
 
@@ -212,15 +217,26 @@ void main() {
       const MsgMove(
         code: 93808927,
         from: CardLocation(
-            controller: 1, location: CARD_ZONE_GRAVE, sequence: 2, position: 8),
+          controller: 1,
+          location: CARD_ZONE_GRAVE,
+          sequence: 2,
+          position: 8,
+        ),
         to: CardLocation(
-            controller: 1, location: CARD_ZONE_MZONE, sequence: 4, position: 1),
+          controller: 1,
+          location: CARD_ZONE_MZONE,
+          sequence: 4,
+          position: 1,
+        ),
         reason: 2048,
       ),
     );
     const key = '1_4_4';
-    expect(read().fieldCards[key]!.attack, isNull,
-        reason: '截图实测：徽章只显示 ATK 字样（attack == null）');
+    expect(
+      read().fieldCards[key]!.attack,
+      isNull,
+      reason: '截图实测：徽章只显示 ATK 字样（attack == null）',
+    );
 
     // 整区快照反复到达（flag=0x3 不带攻守），值仍然缺失。
     notifier().applyUpdateData(
@@ -229,7 +245,9 @@ void main() {
     expect(read().fieldCards[key]!.attack, isNull);
 
     // 卡查库入库后回退基础攻守（applyMove 触发的 ensureCardInfo 异步完成）。
-    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(93808927);
+    await container
+        .read(duelCardInfoProvider.notifier)
+        .ensureCardInfo(93808927);
     expect(read().fieldCards[key]!.attack, 2600);
     expect(read().fieldCards[key]!.defense, 2100);
     expect(read().fieldCards[key]!.baseAttack, 2600);
@@ -254,16 +272,21 @@ void main() {
           flag: 0x103, // code|position|attack
           code: 93808927,
           location: CardLocation(
-              controller: 1,
-              location: CARD_ZONE_MZONE,
-              sequence: 4,
-              position: 1),
+            controller: 1,
+            location: CARD_ZONE_MZONE,
+            sequence: 4,
+            position: 1,
+          ),
           attack: 1300,
+          defense: 900,
+          level: 5,
         ),
       ),
     );
     expect(read().fieldCards[key]!.attack, 1300, reason: '服务器当前值优先');
-    expect(read().fieldCards[key]!.defense, 2100, reason: '未推送的字段保留');
+    expect(read().fieldCards[key]!.defense, 900);
+    expect(read().fieldCards[key]!.level, 5);
+    expect(read().fieldCards[key]!.defense, 900, reason: '服务端防御更新优先');
     expect(read().fieldCards[key]!.baseAttack, 2600, reason: '基准攻守不回改');
     expect(read().fieldCards[key]!.baseDefense, 2100);
   });
@@ -312,13 +335,23 @@ void main() {
       const MsgMove(
         code: 88888888,
         from: CardLocation(
-            controller: 0, location: CARD_ZONE_EXTRA, sequence: 0, position: 0),
+          controller: 0,
+          location: CARD_ZONE_EXTRA,
+          sequence: 0,
+          position: 0,
+        ),
         to: CardLocation(
-            controller: 0, location: CARD_ZONE_MZONE, sequence: 5, position: 1),
+          controller: 0,
+          location: CARD_ZONE_MZONE,
+          sequence: 5,
+          position: 1,
+        ),
         reason: 2048,
       ),
     );
-    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(88888888);
+    await container
+        .read(duelCardInfoProvider.notifier)
+        .ensureCardInfo(88888888);
     final linkCard = read().fieldCards['0_4_5']!;
     expect(linkCard.link, 2);
     expect(linkCard.level, isNull);
@@ -328,13 +361,23 @@ void main() {
       const MsgMove(
         code: 77777777,
         from: CardLocation(
-            controller: 1, location: CARD_ZONE_HAND, sequence: 0, position: 0),
+          controller: 1,
+          location: CARD_ZONE_HAND,
+          sequence: 0,
+          position: 0,
+        ),
         to: CardLocation(
-            controller: 1, location: CARD_ZONE_MZONE, sequence: 1, position: 1),
+          controller: 1,
+          location: CARD_ZONE_MZONE,
+          sequence: 1,
+          position: 1,
+        ),
         reason: 0,
       ),
     );
-    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(77777777);
+    await container
+        .read(duelCardInfoProvider.notifier)
+        .ensureCardInfo(77777777);
     final pendCard = read().fieldCards['1_4_1']!;
     expect(pendCard.level, 4);
     expect(pendCard.lscale, 2);
@@ -349,28 +392,51 @@ void main() {
       const MsgMove(
         code: 40605147,
         from: CardLocation(
-            controller: 1, location: CARD_ZONE_HAND, sequence: 0, position: 10),
+          controller: 1,
+          location: CARD_ZONE_HAND,
+          sequence: 0,
+          position: 10,
+        ),
         to: CardLocation(
-            controller: 1, location: CARD_ZONE_SZONE, sequence: 3, position: 4),
+          controller: 1,
+          location: CARD_ZONE_SZONE,
+          sequence: 3,
+          position: 4,
+        ),
         reason: 0,
       ),
     );
-    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(40605147);
-    expect(read().fieldCards['1_8_3']!.attack, isNull,
-        reason: '魔陷不回填攻守（否则误显示 ATK 0）');
+    await container
+        .read(duelCardInfoProvider.notifier)
+        .ensureCardInfo(40605147);
+    expect(
+      read().fieldCards['1_8_3']!.attack,
+      isNull,
+      reason: '魔陷不回填攻守（否则误显示 ATK 0）',
+    );
 
     // ? 怪（攻击 -2）：不兜底，保持 null（徽章维持现状只显示字样）。
     notifier().applyMove(
       const MsgMove(
         code: 99999999,
         from: CardLocation(
-            controller: 0, location: CARD_ZONE_DECK, sequence: 0, position: 0),
+          controller: 0,
+          location: CARD_ZONE_DECK,
+          sequence: 0,
+          position: 0,
+        ),
         to: CardLocation(
-            controller: 0, location: CARD_ZONE_MZONE, sequence: 0, position: 1),
+          controller: 0,
+          location: CARD_ZONE_MZONE,
+          sequence: 0,
+          position: 1,
+        ),
         reason: 2048,
       ),
     );
-    await container.read(duelCardInfoProvider.notifier).ensureCardInfo(99999999);
+    await container
+        .read(duelCardInfoProvider.notifier)
+        .ensureCardInfo(99999999);
     expect(read().fieldCards['0_4_0']!.attack, isNull);
   });
 }

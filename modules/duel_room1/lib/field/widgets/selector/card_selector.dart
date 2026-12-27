@@ -44,6 +44,9 @@ class CardSelector extends StatefulWidget {
   /// 作答槽位是否可取消（SelectState.cancelable）：决定是否显示「取消」。
   final bool cancelable;
 
+  /// 可选连锁是否允许按顺序多选；关闭时点选单个连锁立即回包（默认关闭）。
+  final bool chainMultiSelect;
+
   /// 自定义确认门槛（SUM 窗口按引擎 sum_check 判定合计合法性）；
   /// null 时回退到「勾选数 >= 该窗口的张数下限」。
   final bool Function(Set<int> selectedIndices)? selectionValidator;
@@ -57,6 +60,7 @@ class CardSelector extends StatefulWidget {
     required this.myController,
     this.generation = 0,
     this.cancelable = false,
+    this.chainMultiSelect = false,
     this.selectionValidator,
   });
 
@@ -105,6 +109,7 @@ class _CardSelectorState extends State<CardSelector> {
 
   /// 张数上限：携带数量约束的变体各自持有该字段，其余变体为 1。
   int get _max => switch (widget.select) {
+    ChainPrompt(:final options) => options.length,
     CardPrompt(:final max) ||
     PlacePrompt(:final max) ||
     TributePrompt(:final max) ||
@@ -132,8 +137,23 @@ class _CardSelectorState extends State<CardSelector> {
     _ => const <int>[],
   };
 
+  /// 多选项连锁且开启多选：按发动顺序勾选后确认。
+  bool get _orderedChain =>
+      widget.select is ChainPrompt &&
+      _options.length > 1 &&
+      widget.chainMultiSelect;
+
+  /// 多选项连锁且关闭多选：点一个连锁立即回包。
+  bool get _singleChainSelect =>
+      widget.select is ChainPrompt &&
+      _options.length > 1 &&
+      !widget.chainMultiSelect;
+
   /// 确认按钮门槛：有自定义校验（SUM 合计）走校验，否则按张数下限。
   bool get _canConfirm {
+    if (_orderedChain) {
+      return _selectedIndices.isNotEmpty;
+    }
     final validator = widget.selectionValidator;
     if (validator != null) return validator(_selectedIndices.toSet());
     return _selectedIndices.length >= _min;
@@ -197,9 +217,12 @@ class _CardSelectorState extends State<CardSelector> {
                 minimumSize: Size(spec.selectorButtonWidth, tap),
                 textStyle: TextStyle(fontSize: 14 * s),
               ),
-              child: const Text('取消', style: TextStyle(color: Colors.red)),
+              child: Text(
+                widget.select is ChainPrompt ? '不连锁' : '取消',
+                style: const TextStyle(color: Colors.red),
+              ),
             ),
-          if (!_immediateToggle) ...[
+          if (!_immediateToggle && !_singleChainSelect) ...[
             ElevatedButton(
               onPressed: _canConfirm ? _confirmSelection : null,
               style: ElevatedButton.styleFrom(
@@ -263,7 +286,7 @@ class _CardSelectorState extends State<CardSelector> {
         borderRadius: BorderRadius.circular(4),
         onTap: () {
           widget.onInspectCard(option.code);
-          if (_immediateToggle) {
+          if (_immediateToggle || _singleChainSelect) {
             widget.onSelect([index]);
             return;
           }
@@ -301,6 +324,22 @@ class _CardSelectorState extends State<CardSelector> {
               // 「增援」选卡组）。option 的 zone/controller 即线格式位置。
               if (widget.select is! OptionPrompt)
                 Positioned(top: 2, left: 2, child: _buildSourceBadge(option)),
+              if (selected && _orderedChain)
+                Positioned(
+                  right: 2,
+                  top: 2,
+                  child: CircleAvatar(
+                    radius: 13,
+                    backgroundColor: const Color(0xff00efff),
+                    child: Text(
+                      '${_selectedIndices.indexOf(index) + 1}',
+                      style: const TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
               if (!selected)
                 Positioned.fill(
                   child: IgnorePointer(
@@ -351,6 +390,12 @@ class _CardSelectorState extends State<CardSelector> {
   }
 
   String _title() {
+    if (_orderedChain) {
+      return "按发动顺序选择连锁，可多选（已选 ${_selectedIndices.length}）";
+    }
+    if (_singleChainSelect) {
+      return '选择要发动的连锁';
+    }
     if (_immediateToggle) {
       return '已选择 ${_selectedIndices.length} 张卡，继续点卡切换，满足条件后完成';
     }
@@ -412,7 +457,9 @@ class _CardSelectorState extends State<CardSelector> {
 
   /// 卡片来源徽标：区域名（墓地/卡组/…），卡属于对方时加「对方」前缀。
   Widget _buildSourceBadge(SelectOption option) {
-    final label = _sourceLabel(option);
+    final label = option.overlaySequence != null
+        ? option.label
+        : _sourceLabel(option);
     if (label == null) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),

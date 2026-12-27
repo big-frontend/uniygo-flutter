@@ -9,7 +9,9 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:biz/duel/field/duel_attack_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
+import 'package:biz/duel/states/duel_attack_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/service_providers.dart';
@@ -151,8 +153,10 @@ void main() {
   });
   tearDown(() => container.dispose());
 
-  DuelBoardState read() => container.read(duelBoardProvider);
-  DuelBoardNotifier notifier() => container.read(duelBoardProvider.notifier);
+  DuelAttackState read() => container.read(duelAttackProvider);
+  DuelAttackNotifier notifier() => container.read(duelAttackProvider.notifier);
+  DuelBoardNotifier boardNotifier() =>
+      container.read(duelBoardProvider.notifier);
 
   group('attackEventId', () {
     test('默认 0', () {
@@ -160,13 +164,13 @@ void main() {
     });
 
     test('同攻击方+同目标连续攻击：事件序号照涨（不被 diff 吞）', () {
-      notifier().handleAttack(_attack());
+      notifier().start(_attack());
       final first = read();
       expect(first.attackEventId, 1);
       expect(first.lastAttackFrom, isNotNull);
 
-      // 清理计时器触发前的第二次同 key 攻击
-      notifier().handleAttack(_attack());
+      // 会话未结束时的第二次同 key 攻击
+      notifier().start(_attack());
       final second = read();
       expect(second.attackEventId, 2);
       expect(second.lastAttackFrom, first.lastAttackFrom);
@@ -174,8 +178,8 @@ void main() {
     });
 
     test('攻击宣言即带上场上已知攻防与名称（不再有 ATK ? 占位期）', () {
-      // 场上卡面归 board：直接写 board 子状态（不再经已删除的单体 notifier）。
-      container.read(duelBoardProvider.notifier).state = const DuelBoardState(
+      // 场上卡面归 board：直接写 board 子状态。
+      boardNotifier().state = const DuelBoardState(
         fieldCards: {
           '0_4_0': FieldCard(
             code: 123,
@@ -197,7 +201,7 @@ void main() {
           ),
         },
       );
-      notifier().handleAttack(_attack());
+      notifier().start(_attack());
       final p = read().battlePresentation!;
       expect(p.attackerName, '电子龙');
       expect(p.attackerAttack, 2100);
@@ -209,14 +213,167 @@ void main() {
     });
 
     test('handleStart 清攻击残留（Match 局间）', () {
-      notifier().handleAttack(_attack());
+      notifier().start(_attack());
       expect(read().lastAttackFrom, isNotNull);
 
       // 清掉上一局的战斗演出残留（复合消息由 router 编排）。
-      container.read(duelBoardProvider.notifier).clearForNewDuel();
+      notifier().clearForNewDuel();
       expect(read().lastAttackFrom, isNull);
       expect(read().lastAttackTo, isNull);
+      expect(read().attackPresentationEnd, isNull);
+      expect(read().phase, AttackPresentationPhase.idle);
       // attackEventId 不归零也无妨（单调递增语义），但残留 key 必须清掉
+    });
+  });
+
+  group('攻击会话生命周期（AttackPresentationEnd）', () {
+    void seedBattlefield() {
+      boardNotifier().state = const DuelBoardState(
+        fieldCards: {
+          '0_4_0': FieldCard(
+            code: 123,
+            controller: 0,
+            zone: CARD_ZONE_MZONE,
+            sequence: 0,
+            position: 0x1,
+            attack: 2100,
+            defense: 1600,
+            name: '电子龙',
+          ),
+          '1_4_1': FieldCard(
+            code: 456,
+            controller: 1,
+            zone: CARD_ZONE_MZONE,
+            sequence: 1,
+            position: 0x4,
+            defense: 2200,
+            name: '守备怪兽',
+          ),
+        },
+      );
+      notifier().start(_attack());
+    }
+
+    const defenderToGrave = MsgMove(
+      code: 456,
+      from: CardLocation(
+        controller: 1,
+        location: CARD_ZONE_MZONE,
+        sequence: 1,
+        position: 0x4,
+      ),
+      to: CardLocation(controller: 1, location: CARD_ZONE_GRAVE, sequence: 0),
+      reason: 0,
+    );
+
+    test('守方送去墓地立即结束攻击会话，不等伤害步骤/连锁结束', () {
+      seedBattlefield();
+      expect(read().battlePresentation, isNotNull);
+
+      boardNotifier().applyMove(defenderToGrave);
+      notifier().onCardMoved(defenderToGrave);
+
+      final state = read();
+      expect(state.battlePresentation, isNull);
+      expect(state.lastAttackFrom, isNull);
+      expect(state.lastAttackTo, isNull);
+      expect(
+        state.attackPresentationEnd,
+        const AttackPresentationEnd(
+          attackEventId: 1,
+          reason: AttackPresentationEndReason.combatantLeftField,
+        ),
+      );
+    });
+
+    test('攻方离场同样立即结束攻击会话', () {
+      seedBattlefield();
+      const attackerMove = MsgMove(
+        code: 123,
+        from: CardLocation(
+          controller: 0,
+          location: CARD_ZONE_MZONE,
+          sequence: 0,
+          position: 0x1,
+        ),
+        to: CardLocation(
+          controller: 0,
+          location: CARD_ZONE_REMOVED,
+          sequence: 0,
+        ),
+        reason: 0,
+      );
+      boardNotifier().applyMove(attackerMove);
+      notifier().onCardMoved(attackerMove);
+      expect(read().battlePresentation, isNull);
+      expect(
+        read().attackPresentationEnd?.reason,
+        AttackPresentationEndReason.combatantLeftField,
+      );
+    });
+
+    test('叠放素材移动/无关卡移动不会误结束攻击会话', () {
+      seedBattlefield();
+
+      // 从守方槽位取下的叠放素材：不是守方怪兽本身离场。
+      const overlayMove = MsgMove(
+        code: 999,
+        from: CardLocation(
+          controller: 1,
+          location: CARD_ZONE_MZONE,
+          sequence: 1,
+          isOverlay: true,
+        ),
+        to: CardLocation(controller: 1, location: CARD_ZONE_GRAVE, sequence: 0),
+        reason: 0,
+      );
+      boardNotifier().applyMove(overlayMove);
+      notifier().onCardMoved(overlayMove);
+      expect(read().battlePresentation, isNotNull);
+
+      // 另一只怪兽送墓，与本次攻击方/守方无关。
+      const unrelatedMove = MsgMove(
+        code: 888,
+        from: CardLocation(
+          controller: 1,
+          location: CARD_ZONE_MZONE,
+          sequence: 2,
+        ),
+        to: CardLocation(controller: 1, location: CARD_ZONE_GRAVE, sequence: 1),
+        reason: 0,
+      );
+      boardNotifier().applyMove(unrelatedMove);
+      notifier().onCardMoved(unrelatedMove);
+      expect(read().battlePresentation, isNotNull);
+      expect(read().attackPresentationEnd, isNull);
+    });
+
+    test('结束事件带结束原因且不会覆盖；新攻击宣言开启新会话', () {
+      seedBattlefield();
+      notifier().end(AttackPresentationEndReason.attackDisabled);
+      expect(
+        read().attackPresentationEnd,
+        const AttackPresentationEnd(
+          attackEventId: 1,
+          reason: AttackPresentationEndReason.attackDisabled,
+        ),
+      );
+      expect(read().phase, AttackPresentationPhase.ended);
+
+      // 已结束会话后再次收尾是幂等的，不覆盖第一次原因。
+      notifier().end(AttackPresentationEndReason.battleFinished);
+      expect(
+        read().attackPresentationEnd?.reason,
+        AttackPresentationEndReason.attackDisabled,
+      );
+
+      // 新攻击宣言清空上一次结束事件并递增会话 id。
+      notifier().start(_attack());
+      final state = read();
+      expect(state.attackEventId, 2);
+      expect(state.battlePresentation, isNotNull);
+      expect(state.attackPresentationEnd, isNull);
+      expect(state.phase, AttackPresentationPhase.declared);
     });
   });
 }

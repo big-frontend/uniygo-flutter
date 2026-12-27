@@ -14,6 +14,7 @@ class RuleRowSpec {
     required this.selected,
     this.onSelected,
     this.wheel = false,
+    this.tooltip,
   });
 
   final String key;
@@ -21,6 +22,9 @@ class RuleRowSpec {
   final List<String> options;
   final int selected;
   final ValueChanged<int>? onSelected;
+
+  /// 可选的点击提示说明（标签旁显示 ? 图标）。
+  final String? tooltip;
 
   /// 是否用滚轮拨盘选择（数值类条目）；否则点击后在面板内展开选项列表。
   final bool wheel;

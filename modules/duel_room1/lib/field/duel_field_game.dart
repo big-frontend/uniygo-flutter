@@ -38,6 +38,9 @@ import 'util/camera_viewport_layout.dart';
 import 'game/duel_field_anchor_mixin.dart';
 import 'game/duel_field_camera_mixin.dart';
 import 'game/duel_field_effect_mixin.dart';
+import 'package:biz/duel/field/duel_attack_provider.dart';
+import 'package:biz/duel/states/duel_attack_state.dart';
+
 import 'game/duel_field_query_mixin.dart';
 import 'game/field_scene_mixin.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
@@ -63,7 +66,9 @@ class DuelFieldGame extends FlameGame
   @override
   double get boardContentWidth =>
       PhaseRailLayout.boardContentWidth + 2 * columnExtension;
+  @override
   double get columnStretch => activeLayout.columnStretch;
+  @override
   double get columnExtension => DuelFieldLayout.lastColX * (columnStretch - 1);
 
   @override
@@ -105,9 +110,9 @@ class DuelFieldGame extends FlameGame
   @override
   void Function(String zoneKey)? onZoneInspect;
   @override
-  VoidCallback? onPhaseLampTap;
+  void Function(int)? onPhaseTap;
   @override
-  bool Function()? isPhaseLampEnabled;
+  bool Function(int)? isPhaseEnabled;
   @override
   VoidCallback? onSurrenderTap;
   @override
@@ -140,6 +145,8 @@ class DuelFieldGame extends FlameGame
   // ── 当前对局状态（provider 订阅刷新；listenProviders=false 时可由外部注入）──
   @override
   DuelBoardState boardState = const DuelBoardState();
+  @override
+  DuelAttackState attackState = const DuelAttackState();
   @override
   DuelStatusState statusState = const DuelStatusState();
   @override
@@ -223,6 +230,7 @@ class DuelFieldGame extends FlameGame
     void push(_, _) => _refreshFromProviders();
     _providerSubs.addAll([
       ref.listenManual(duelBoardProvider, push),
+      ref.listenManual(duelAttackProvider, push),
       ref.listenManual(duelStatusProvider, push),
       ref.listenManual(duelLpProvider, push),
       ref.listenManual(duelChainProvider, push),
@@ -272,6 +280,7 @@ class DuelFieldGame extends FlameGame
   void _refreshFromProviders() {
     _commitState(
       board: ref.read(duelBoardProvider),
+      attack: ref.read(duelAttackProvider),
       status: ref.read(duelStatusProvider),
       lp: ref.read(duelLpProvider),
       shuffle: ref.read(duelShuffleProvider),
@@ -330,7 +339,8 @@ class DuelFieldGame extends FlameGame
   void update(double dt) {
     super.update(dt);
     tickCameraShake(dt);
-    if (isSceneReady && boardState.battlePresentation?.isDirectAttack == true) {
+    if (isSceneReady &&
+        attackState.battlePresentation?.isDirectAttack == true) {
       syncBattlePresentation();
     }
     _tickChainDepartureStage(dt);
@@ -340,6 +350,10 @@ class DuelFieldGame extends FlameGame
   void _tickChainDepartureStage(double dt) {
     final result = _departureStage.tick(dt);
     if (result.displayChanged || result.failureChanged) {
+      _chainOrders = buildChainOrderMaps(
+        _departureStage.displayChains,
+        boardState.myController,
+      );
       _chainFailureMaps = _departureStage.failureMaps(boardState.myController);
     }
     if (isSceneReady && (result.displayChanged || result.failureChanged)) {
@@ -348,7 +362,14 @@ class DuelFieldGame extends FlameGame
       emitAnchors();
     }
     for (final event in _departureStage.takeReleasedMoves()) {
-      if (isSceneReady && world.isLoaded) playDeferredCardMove(event);
+      final mark = _departureStage.takeReleasedMark(event.id);
+      if (isSceneReady && world.isLoaded) {
+        playDeferredCardMove(
+          event,
+          chainFailure: mark?.failure,
+          chainSequence: mark?.sequence,
+        );
+      }
     }
   }
 
@@ -405,6 +426,7 @@ class DuelFieldGame extends FlameGame
   /// 场地重建短路（HUD 计时/LP 数值等变化不触发全量槽位同步）。
   void _commitState({
     required DuelBoardState board,
+    required DuelAttackState attack,
     required DuelStatusState status,
     required DuelLpState lp,
     required DuelShuffleState shuffle,
@@ -421,6 +443,7 @@ class DuelFieldGame extends FlameGame
     required Set<String> activatableZoneKeys,
   }) {
     final prevBoard = boardState;
+    final prevAttack = attackState;
     final prevPhase = statusState.phase;
     final prevLp = lpState;
     final prevShuffle = shuffleState;
@@ -432,6 +455,7 @@ class DuelFieldGame extends FlameGame
     final prevChainFailureField = _chainFailureMaps.field;
 
     boardState = board;
+    attackState = attack;
     statusState = status;
     lpState = lp;
     shuffleState = shuffle;
@@ -447,19 +471,19 @@ class DuelFieldGame extends FlameGame
     _placeTargetFieldKeys = placeTargetFieldKeys;
     _activatableZoneKeys = activatableZoneKeys;
 
-    _chainOrders = buildChainOrderMaps(
-      chainState.chains,
-      boardState.myController,
-    );
     final displayBefore = _departureStage.displayBoard;
     final stageUpdate = _departureStage.update(board: board, chain: chain);
+    _chainOrders = buildChainOrderMaps(
+      _departureStage.displayChains,
+      boardState.myController,
+    );
     _chainFailureMaps = _departureStage.failureMaps(boardState.myController);
 
     final changed =
         boardState.myController != prevBoard.myController ||
         statusState.phase != prevPhase ||
         lpState.inDamageStep != prevLp.inDamageStep ||
-        boardState.battlePresentation != prevBoard.battlePresentation ||
+        attackState.battlePresentation != prevAttack.battlePresentation ||
         shuffleState.selfDeckShuffleTick != prevShuffle.selfDeckShuffleTick ||
         shuffleState.oppDeckShuffleTick != prevShuffle.oppDeckShuffleTick ||
         shuffleState.selfExtraShuffleTick != prevShuffle.selfExtraShuffleTick ||

@@ -8,27 +8,11 @@ import 'package:duel_room1/field/components/phase_rail/phase_rail_effects.dart';
 import 'package:duel_room1/field/components/phase_rail/phase_rail_layout.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
-/// 阶段轨道：棋盘右侧的垂直阶段按钮列（DP/SP/M1/BP/M2/EP），
-/// 顶部（DP 上方）挂回合徽章（T{n} · 我方/对方），
-/// 末端（EP 下方）挂一个阶段操作菜单按钮（≡），
-/// 最顶端（回合徽章上方）挂投降按钮——危险操作远离 ≡ 点击区。
-///
-/// 视觉语义：
-/// - 已过阶段：青色淡填充（本回合已走过的流程）；
-/// - 当前阶段：发光胶囊（纯展示，不可点击）；
-/// - 未到阶段：暗色空心；
-/// - idle（回合间隙）：全部按未到处理；
-/// - 末端按钮（≡）：阶段菜单入口，可点击时呼吸发光；
-///   胶囊区域不响应点击。
-/// - 顶端投降按钮：红色系（危险操作），可用时红色呼吸辉光；
-///   观战/已结束暗色禁用。
-///
-/// 几何全部来自 [PhaseRailLayout]（纯数据，单测锁定与相机内容宽度的
-/// 关系）；组件尺寸固定，duel_flame_game 的菜单锚点按同一几何上报。
+/// 当前阶段为金色，可直接切换的阶段以青色高亮。
 class PhaseRailComponent extends PositionComponent
     with TapCallbacks, HasGameReference<DuelFieldGame> {
-  VoidCallback? onTap;
-  bool Function()? enabledGetter;
+  void Function(int)? onPhaseTap;
+  bool Function(int)? enabledGetter;
 
   /// 投降按钮点击回调（页面侧弹确认框后 surrender）。
   VoidCallback? onSurrenderTap;
@@ -104,7 +88,7 @@ class PhaseRailComponent extends PositionComponent
     ),
   );
 
-  bool _enabled = false;
+  final _available = <int>{};
   bool _surrenderEnabled = false;
 
   /// 上次锚点位置标量：未变则不重新赋值。
@@ -116,7 +100,7 @@ class PhaseRailComponent extends PositionComponent
         anchor: Anchor.center,
         size: Vector2(
           PhaseRailLayout.turnBadgeWidth + _haloMargin * 2,
-          PhaseRailLayout.heightWithSurrenderBadgeAndButton + _haloMargin * 2,
+          PhaseRailLayout.totalHeight + _haloMargin * 2,
         ),
       );
 
@@ -127,7 +111,7 @@ class PhaseRailComponent extends PositionComponent
     _refreshEnabled();
   }
 
-  /// 快照变更后由 [DuelFieldGame.refreshPhaseRail] 调用：刷新可点击态
+  /// 快照变更后由场景调用：刷新可点击态
   /// （阶段文本固定六个短码，无需重测字号）。
   void notifyStateChanged() {
     if (!isLoaded) return;
@@ -135,16 +119,19 @@ class PhaseRailComponent extends PositionComponent
   }
 
   void _refreshEnabled() {
-    _enabled = enabledGetter?.call() ?? false;
+    _available.clear();
+    for (var i = 0; i < PhaseRailLayout.phases.length; i++) {
+      if (enabledGetter?.call(i) == true) _available.add(i);
+    }
     _surrenderEnabled = surrenderEnabledGetter?.call() ?? false;
   }
 
   void _syncPosition() {
-    // centerY 定位我方侧的胶囊区，actionButtonShift 补偿顶部/底部附件，
+    // centerY 定位我方侧的胶囊区，centerShift 补偿顶部/底部附件，
     // 使整块底板的下沿对齐我方场地底边。
     final anchor = Vector2(
       PhaseRailLayout.centerX + game.columnExtension,
-      PhaseRailLayout.centerY + PhaseRailLayout.actionButtonShift,
+      PhaseRailLayout.centerY + PhaseRailLayout.centerShift,
     );
     if (anchor.x == _lastAnchorX && anchor.y == _lastAnchorY) return;
     _lastAnchorX = anchor.x;
@@ -165,21 +152,18 @@ class PhaseRailComponent extends PositionComponent
     canvas.save();
     // 上半段（胶囊区）仍按 centerY 居中绘制：组件中心被按钮下移，
     // 这里反向平移回去。
-    canvas.translate(
-      size.x / 2,
-      size.y / 2 - PhaseRailLayout.actionButtonShift,
-    );
+    canvas.translate(size.x / 2, size.y / 2 - PhaseRailLayout.centerShift);
 
     final count = PhaseRailLayout.phases.length;
     final currentIndex = PhaseRailLayout.orderIndex(_phase);
 
-    // 1. 整条轨道的底板（含顶端投降按钮/顶部徽章与末端按钮区，
+    // 1. 整条轨道的底板（含顶端投降按钮/顶部徽章与阶段区，
     // 提升在棋盘上的可读性）。
     final dockRect = RRect.fromRectAndRadius(
       Rect.fromCenter(
-        center: Offset(0, PhaseRailLayout.actionButtonShift),
+        center: Offset(0, PhaseRailLayout.centerShift),
         width: PhaseRailLayout.turnBadgeWidth + 8,
-        height: PhaseRailLayout.heightWithSurrenderBadgeAndButton + 8,
+        height: PhaseRailLayout.totalHeight + 8,
       ),
       const Radius.circular(9),
     );
@@ -206,6 +190,19 @@ class PhaseRailComponent extends PositionComponent
       );
       if (i == currentIndex) {
         _renderCurrentPill(canvas, pill);
+      } else if (_available.contains(i)) {
+        canvas.drawRRect(
+          pill,
+          _effects.glowPaint..color = _accent.withValues(alpha: _effects.pulse),
+        );
+        _renderStyledPill(
+          canvas,
+          pill,
+          _currentFillPaint,
+          _currentBorderPaint,
+          _pastTextPaint,
+          i,
+        );
       } else if (currentIndex >= 0 && i < currentIndex) {
         _renderStyledPill(
           canvas,
@@ -230,10 +227,6 @@ class PhaseRailComponent extends PositionComponent
     // 4. 顶部回合徽章（T{n} · 我方/对方）。
     _renderTurnBadge(canvas);
 
-    // 5. 末端阶段操作菜单按钮（≡）。
-    _renderActionButton(canvas);
-
-    // 6. 最顶端投降按钮（徽章上方，远离 ≡ 点击区）。
     _renderSurrenderButton(canvas);
 
     canvas.restore();
@@ -354,47 +347,6 @@ class PhaseRailComponent extends PositionComponent
     );
   }
 
-  /// 阶段操作菜单按钮：可点击时呼吸发光（同当前阶段胶囊语义），
-  /// 不可点击时暗色降级。图标为手绘三线，避免引入字体图标依赖。
-  void _renderActionButton(Canvas canvas) {
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(0, PhaseRailLayout.actionButtonCenterY),
-        width: PhaseRailLayout.actionButtonWidth,
-        height: PhaseRailLayout.actionButtonHeight,
-      ),
-      const Radius.circular(PhaseRailLayout.actionButtonHeight / 2),
-    );
-    if (_enabled) {
-      final pulse = _effects.pulse;
-      canvas.drawRRect(
-        rect,
-        _effects.glowPaint..color = _accent.withValues(alpha: pulse),
-      );
-      canvas.drawRRect(rect, _currentFillPaint);
-      canvas.drawRRect(rect, _currentBorderPaint);
-    } else {
-      canvas.drawRRect(rect, _futureFillPaint);
-      canvas.drawRRect(rect, _futureBorderPaint);
-    }
-    final iconColor = _enabled ? _accent : DuelTheme.textSecondary;
-    final iconPaint = Paint()
-      ..color = iconColor
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
-    const iconHalfWidth = 6.0;
-    const iconSpacing = 4.0;
-    final cy = PhaseRailLayout.actionButtonCenterY;
-    for (var i = -1; i <= 1; i++) {
-      final y = cy + i * iconSpacing;
-      canvas.drawLine(
-        Offset(-iconHalfWidth, y),
-        Offset(iconHalfWidth, y),
-        iconPaint,
-      );
-    }
-  }
-
   void _renderStyledPill(
     Canvas canvas,
     RRect pill,
@@ -413,8 +365,6 @@ class PhaseRailComponent extends PositionComponent
     );
   }
 
-  /// 当前阶段胶囊：高亮描边 + 白字 + 恒定辉光（胶囊不可点，
-  /// 呼吸脉动只保留在末端菜单按钮上）。
   void _renderCurrentPill(Canvas canvas, RRect pill) {
     const pulse = 0.22;
     canvas.drawRRect(
@@ -431,9 +381,9 @@ class PhaseRailComponent extends PositionComponent
   }
 
   /// 把按钮的世界 y 中心换算成组件本地 y（渲染时反向平移了
-  /// actionButtonShift，命中区做同一换算）。
+  /// centerShift，命中区做同一换算）。
   double _localCenterY(double worldCenterY) =>
-      size.y / 2 - PhaseRailLayout.actionButtonShift + worldCenterY;
+      size.y / 2 - PhaseRailLayout.centerShift + worldCenterY;
 
   bool _inRect(Vector2 p, double worldCenterY, double width, double height) {
     final visualRect = Rect.fromCenter(
@@ -448,14 +398,26 @@ class PhaseRailComponent extends PositionComponent
     return hitRect.contains(Offset(p.x, p.y));
   }
 
+  // 小屏上扩大横向热区，纵向按相邻阶段的中线分界，避免误点结束回合。
+  int? _phaseAt(Vector2 point) {
+    final stride = PhaseRailLayout.pillHeight + PhaseRailLayout.pillSpacing;
+    final index =
+        ((point.y - _localCenterY(PhaseRailLayout.pillCenterY(0))) / stride)
+            .round();
+    if (index < 0 || index >= PhaseRailLayout.phases.length) return null;
+    return _inRect(
+          point,
+          PhaseRailLayout.pillCenterY(index),
+          PhaseRailLayout.pillWidth,
+          stride,
+        )
+        ? index
+        : null;
+  }
+
   @override
   bool containsLocalPoint(Vector2 point) =>
-      _inRect(
-        point,
-        PhaseRailLayout.actionButtonCenterY,
-        PhaseRailLayout.actionButtonWidth,
-        PhaseRailLayout.actionButtonHeight,
-      ) ||
+      _phaseAt(point) != null ||
       _inRect(
         point,
         PhaseRailLayout.surrenderButtonCenterY,
@@ -463,20 +425,14 @@ class PhaseRailComponent extends PositionComponent
         PhaseRailLayout.surrenderButtonHeight,
       );
 
-  // onTapUp 而非 onTapDown：与双指捏合缩放共存（见 slot_component.dart 注释）。
   @override
   void onTapUp(TapUpEvent event) {
-    // 仅两个按钮响应点击：末端「阶段菜单」（≡）与最顶端「投降」；
-    // 阶段胶囊纯展示，不弹菜单。两按钮命中区独立判定、各自有开关。
     final p = event.localPosition;
-    if (_enabled &&
-        _inRect(
-          p,
-          PhaseRailLayout.actionButtonCenterY,
-          PhaseRailLayout.actionButtonWidth,
-          PhaseRailLayout.actionButtonHeight,
-        )) {
-      onTap?.call();
+    final index = _phaseAt(p);
+    if (index != null) {
+      if (_available.contains(index) && enabledGetter?.call(index) == true) {
+        onPhaseTap?.call(index);
+      }
       return;
     }
     if (_surrenderEnabled &&

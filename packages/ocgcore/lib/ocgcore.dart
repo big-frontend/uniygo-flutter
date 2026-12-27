@@ -93,6 +93,12 @@ const int PROCESSOR_END = 0x20000000;
 // 大师规则常量
 // ---------------------------------------------------------------------------
 
+/// Master Rule 1 (2008)
+const int MASTER_RULE1 = 1;
+
+/// Master Rule 2 (2011)
+const int MASTER_RULE2 = 2;
+
 /// Master Rule 3 (2014)
 const int MASTER_RULE3 = 3;
 

@@ -12,8 +12,8 @@ import 'ygo_settings_dialog.dart';
 class YgoSettingsPage extends StatelessWidget {
   const YgoSettingsPage({super.key, this.onOpenPreview});
 
-  /// 画面页的 2D/3D 场景预览入口；不传时使用宿主路由表里的预览路由。
-  final void Function(bool is3d)? onOpenPreview;
+  /// 对局页的场景预览入口，默认使用宿主路由表。
+  final ValueChanged<DuelScenePreview>? onOpenPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +29,10 @@ class YgoSettingsPage extends StatelessWidget {
             child: YgoSettingsDialog(
               onOpenPreview:
                   onOpenPreview ??
-                  (is3d) => router.pushReplacement(
-                    is3d ? Routes.duelRoom3Preview : Routes.duelRoomPreview,
-                  ),
+                  (preview) => router.pushReplacement(switch (preview) {
+                    DuelScenePreview.room2d => Routes.duelRoomPreview,
+                    DuelScenePreview.room3d => Routes.duelRoom3Preview,
+                  }),
             ),
           ),
         ),

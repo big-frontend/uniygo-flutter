@@ -1,7 +1,9 @@
+import 'package:biz/settings/ygo_settings_provider.dart';
 import 'dart:async';
 import 'dart:ui' show Color;
 
 import 'package:biz/duel/field/card_confirm_provider.dart';
+import 'package:biz/duel/field/duel_attack_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_chain_provider.dart';
 import 'package:biz/duel/field/duel_status_provider.dart';
@@ -91,6 +93,9 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     _attachPlaybackSubscriptions();
     await ensureGpuBackend();
     applyFraming(size);
+    Field3DLayout.symmetricOpponent = ref
+        .read(ygoSettingsProvider)
+        .symmetricDuelLayout;
     await assembleScene();
   }
 
@@ -100,6 +105,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
   /// 同一次回调里只读一次，保证一份快照内部不会新旧混用。
   FieldSnapshot _readField() => (
     board: ref.read(duelBoardProvider),
+    attack: ref.read(duelAttackProvider),
     hud: ref.read(duelStatusProvider),
     lp: ref.read(duelLpProvider),
     shuffle: ref.read(duelShuffleProvider),
@@ -123,12 +129,29 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
 
     _playbackSubs.addAll([
       ref.listenManual(duelBoardProvider, (_, _) => onSubChanged()),
+      ref.listenManual(duelAttackProvider, (_, _) => onSubChanged()),
       ref.listenManual(duelStatusProvider, (_, _) => onSubChanged()),
       ref.listenManual(duelLpProvider, (_, _) => onSubChanged()),
       if (listenShuffle)
         ref.listenManual(duelShuffleProvider, (_, _) => onSubChanged()),
       ref.listenManual(duelChainProvider, (_, _) => onSubChanged()),
       ref.listenManual(selectProvider, (_, _) => _syncHighlights()),
+      ref.listenManual(
+        inlineSelectableHandSequencesProvider,
+        (_, _) => _syncHighlights(),
+      ),
+      ref.listenManual(
+        inlineSelectableFieldKeysProvider,
+        (_, _) => _syncHighlights(),
+      ),
+      ref.listenManual(
+        inlineSelectedHandSequencesProvider,
+        (_, _) => _syncHighlights(),
+      ),
+      ref.listenManual(
+        inlineSelectedFieldKeysProvider,
+        (_, _) => _syncHighlights(),
+      ),
       ref.listenManual(cardConfirmProvider, (prev, next) {
         if (listenConfirm && _confirmAffectsPlayback(prev, next)) {
           onSubChanged();
@@ -161,6 +184,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     syncHighlights(
       field: _readField(),
       select: ref.read(selectProvider),
+      activatableZones: ref.read(activatableZoneKeysProvider),
       placeTargetFieldKeys: ref.read(placeTargetFieldKeysProvider),
       selectableFieldKeys: ref.read(inlineSelectableFieldKeysProvider),
       selectedFieldKeys: ref.read(inlineSelectedFieldKeysProvider),
@@ -183,6 +207,7 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
     onSceneReady(
       field: _readField(),
       select: ref.read(selectProvider),
+      activatableZones: ref.read(activatableZoneKeysProvider),
       placeTargetFieldKeys: ref.read(placeTargetFieldKeysProvider),
       selectableFieldKeys: ref.read(inlineSelectableFieldKeysProvider),
       selectedFieldKeys: ref.read(inlineSelectedFieldKeysProvider),
@@ -230,10 +255,20 @@ class Duel3DGame extends FlameGame3D<World3D, CameraComponent3D>
 
   @override
   void update(double dt) {
+    if (screenHud && isSceneReady) {
+      handFanSelf.scale.setValues(0, 0, 0);
+      handFanOpp.scale.setValues(0, 0, 0);
+    }
     followCardMenu();
     super.update(dt);
     if (!isSceneReady) return;
+    final symmetric = ref.read(ygoSettingsProvider).symmetricDuelLayout;
+    if (Field3DLayout.symmetricOpponent != symmetric) {
+      Field3DLayout.symmetricOpponent = symmetric;
+      zoneGrid.refreshOpponentOrientation();
+    }
     tickCamera(dt);
+    advanceDeals(dt);
     if (tickChainDeparted(dt)) _syncHighlights();
     // 名牌 billboard：远端那块躺着看几乎是侧边，文字读不出来。
     // 每帧跟相机（环视/运镜时也要跟着转）。

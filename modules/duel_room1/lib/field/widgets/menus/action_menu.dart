@@ -10,7 +10,7 @@ import 'package:duel_room1/theme/duel_theme.dart';
 class ActionMenu extends StatelessWidget {
   final List<ActionMenuEntry> actions;
 
-  /// 点击菜单外收起（阶段菜单用；为 null 时不监听外部点击）。
+  /// 点击菜单外收起（为 null 时不监听外部点击）。
   final VoidCallback? onDismiss;
 
   const ActionMenu({super.key, required this.actions, this.onDismiss});
@@ -21,10 +21,13 @@ class ActionMenu extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final spec = DuelRoomLayout.of(context);
+    final spec = DuelRoomLayoutSpec.resolve(
+      DuelRoomLayout.of(context).viewport,
+      EdgeInsets.zero,
+    );
     final s = spec.actionScale;
     final width = menuWidthFor(spec);
-    final tapHeight = 44 * s;
+    final tapHeight = (44 * s).clamp(32.0, 64.0);
     final menu = ConstrainedBox(
       key: const ValueKey('action-menu'),
       constraints: BoxConstraints(
@@ -37,7 +40,9 @@ class ActionMenu extends StatelessWidget {
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: Container(
             width: width,
-            padding: EdgeInsets.all(10 * s),
+            padding: EdgeInsets.all(
+              (spec.profile == DuelViewport.phone ? 6 : 10) * s,
+            ),
             decoration: BoxDecoration(
               color: DuelTheme.panelGlass,
               borderRadius: BorderRadius.circular(10 * s),
@@ -63,30 +68,37 @@ class ActionMenu extends StatelessWidget {
                           index < actions.length;
                           index++
                         ) ...[
-                          TextButton(
-                            key: ValueKey('action-$index'),
-                            onPressed: actions[index].onTap,
-                            style: TextButton.styleFrom(
-                              minimumSize: Size(44 * s, tapHeight),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: EdgeInsets.symmetric(horizontal: 12 * s),
-                              foregroundColor: Colors.white,
-                              backgroundColor: DuelTheme.panelHigh,
-                              side: const BorderSide(
-                                color: DuelTheme.panelBorder,
+                          Tooltip(
+                            message: actions[index].summary ?? '',
+                            triggerMode: TooltipTriggerMode.longPress,
+                            waitDuration: const Duration(milliseconds: 350),
+                            child: TextButton(
+                              key: ValueKey('action-$index'),
+                              onPressed: actions[index].onTap,
+                              style: TextButton.styleFrom(
+                                minimumSize: Size(44 * s, tapHeight),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12 * s,
+                                ),
+                                foregroundColor: Colors.white,
+                                backgroundColor: DuelTheme.panelHigh,
+                                side: const BorderSide(
+                                  color: DuelTheme.panelBorder,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6 * s),
+                                ),
+                                textStyle: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: (14 * s).clamp(12.0, 20.0),
+                                ),
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6 * s),
+                              child: Text(
+                                actions[index].label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              textStyle: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14 * s,
-                              ),
-                            ),
-                            child: Text(
-                              actions[index].label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           if (index != actions.length - 1)
@@ -115,7 +127,10 @@ class ActionMenu extends StatelessWidget {
 
 double menuWidthFor(DuelRoomLayoutSpec spec) =>
     (spec.safeRect.width - spec.pagePadding * 2)
-        .clamp(0, 220 * spec.actionScale)
+        .clamp(
+          0,
+          (spec.profile == DuelViewport.phone ? 176 : 220) * spec.actionScale,
+        )
         .toDouble();
 
 @Preview(name: 'ActionMenu', size: Size(240, 200), brightness: Brightness.dark)

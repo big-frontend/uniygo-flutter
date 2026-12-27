@@ -12,6 +12,7 @@
 /// 与引擎自带 SIMPLE_AI 的 select_place 偏好一致）。
 library;
 
+import 'package:biz/duel/room/duel_room_provider.dart';
 import 'dart:typed_data';
 
 import 'package:biz/duel/field/select_provider.dart';
@@ -36,8 +37,7 @@ const int _kRampageDragon = 84058253;
 const int _kMaskMain1AndEmz2 = 4294967229;
 
 /// 己方主怪兽区 s1 与额外怪兽区 s5（EMZ1）可用。
-final int _kMaskMain1AndEmz1 =
-    0xFFFFFFFF & ~((1 << 1) | (1 << 5)) & 0xFFFFFFFF;
+final int _kMaskMain1AndEmz1 = 0xFFFFFFFF & ~((1 << 1) | (1 << 5)) & 0xFFFFFFFF;
 
 class _StubCardService extends ICardService {
   _StubCardService(this._cards);
@@ -96,8 +96,11 @@ class _FakeDuelService implements IDuelService {
   @override
   void enterRoom(String password) {}
   @override
-  void submitDeck(Uint8List mainDeck, Uint8List extraDeck,
-      [Uint8List? sideDeck]) {}
+  void submitDeck(
+    Uint8List mainDeck,
+    Uint8List extraDeck, [
+    Uint8List? sideDeck,
+  ]) {}
   @override
   void ready() {}
   @override
@@ -155,25 +158,38 @@ void main() {
       deckService: _StubDeckService(),
       banlistService: _StubBanlistService(),
     );
-    container = ProviderContainer(overrides: [
-      duelServiceProvider.overrideWithValue(duelService),
-      dataServiceProvider.overrideWithValue(dataService),
-      ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
-    ]);
+    container = ProviderContainer(
+      overrides: [
+        duelServiceProvider.overrideWithValue(duelService),
+        dataServiceProvider.overrideWithValue(dataService),
+        ygoSoundServiceProvider.overrideWithValue(YgoSoundService()),
+      ],
+    );
     // 打开「自动选择怪兽位置」全局设置，并预热卡表缓存
     // （getCardCached 只读已缓存数据）。
-    container
-        .read(ygoSettingsProvider.notifier)
-        .setAutoMonsterPosition(true);
+    container.read(ygoSettingsProvider.notifier).setAutoMonsterPosition(true);
     await dataService.getCard(_kAuroradon);
     await dataService.getCard(_kRampageDragon);
   });
   tearDown(() => container.dispose());
 
-  SelectNotifier selectN() =>
-      container.read(selectProvider.notifier);
+  SelectNotifier selectN() => container.read(selectProvider.notifier);
 
   CtosSelectPlace? lastPlace() => duelService.lastResponse?.selectPlace;
+
+  for (var mr = 1; mr <= 5; mr++) {
+    test('MR$mr 融合怪兽自动选位采用对应房间规则', () {
+      final room = container.read(duelRoomProvider.notifier);
+      room.state = room.state.copyWith(
+        roomOptions: RoomOptions(duelRule: DuelRule.of(mr)),
+      );
+      selectN().setPendingPlaceCardCode(_kRampageDragon);
+      selectN().applySelectPlace(
+        const MsgSelectPlace(player: 0, count: 1, field: _kMaskMain1AndEmz2),
+      );
+      expect(lastPlace()?.sequence, mr == 4 ? 6 : 1);
+    });
+  }
 
   test('连接召唤：可选格含 EMZ2 时自动放进 EMZ2 而非主区（回归）', () {
     selectN().setPendingPlaceCardCode(_kAuroradon);
@@ -197,18 +213,14 @@ void main() {
     expect(lastPlace()?.sequence, 5);
   });
 
-  test('非连接额外怪兽（融合）维持原行为：取第一个可用主区', () {
+  test('MR5 融合怪兽优先主区，为连接召唤保留额外区', () {
     selectN().setPendingPlaceCardCode(_kRampageDragon);
     selectN().applySelectPlace(
       const MsgSelectPlace(player: 0, count: 1, field: _kMaskMain1AndEmz2),
     );
 
     expect(lastPlace()?.zone, CARD_ZONE_MZONE);
-    expect(
-      lastPlace()?.sequence,
-      1,
-      reason: 'MR5 下融合/同调/超量应留在主区，不占 EMZ',
-    );
+    expect(lastPlace()?.sequence, 1);
   });
 
   test('无待放置卡码（服务端未下发提示）维持原行为：取第一个可用格', () {

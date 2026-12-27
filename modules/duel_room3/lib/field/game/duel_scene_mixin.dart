@@ -19,10 +19,12 @@ import '../components/player_status/player_status_component.dart';
 import '../components/player_status/player_status_spec.dart';
 import '../components/zone/zone_grid_component.dart';
 import '../vfx/board_vfx_component.dart';
+import '../vfx/battle_vfx_component.dart';
 import '../vfx/status_vfx_component.dart';
 import '../vfx/vfx_runtime.dart';
 import '../models/card_menu_request.dart';
 import '../models/field_layout.dart';
+import '../widgets/screen_hands.dart';
 
 const _defaultSelfLabel = 'DUELIST  ·  LP 8000';
 const _defaultOppLabel = 'NEON_RIVAL  ·  LP 8000';
@@ -44,6 +46,7 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
 
   late final ZoneGridComponent zoneGrid;
   late final BoardVfxComponent boardVfx;
+  late final BattleVfxComponent battleVfx;
   late final LpComponent selfLpComponent;
   late final LpComponent oppoLpComponent;
   late final StatusVfxComponent statusVfx;
@@ -112,6 +115,7 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     zoneGrid = ZoneGridComponent(slots: slots, myController: myController);
     zoneGrid.onCardTap = (key) => onFieldCardTap?.call(key);
     boardVfx = BoardVfxComponent();
+    battleVfx = BattleVfxComponent(zoneGrid: zoneGrid, cameraRig: cameraRig);
 
     const handWpp = Field3DLayout.handUnit;
     handFanSelf = HandFanComponent(
@@ -135,7 +139,7 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
     handFanOpp.position = Field3DLayout.handFanBase(self: false);
 
     statusVfx = StatusVfxComponent(
-      boardVfx: boardVfx,
+      battleVfx: battleVfx,
       zoneGrid: zoneGrid,
       slots: slots,
       handFanSelf: handFanSelf,
@@ -186,36 +190,25 @@ mixin DuelSceneMixin on FlameGame3D<World3D, CameraComponent3D> {
       ),
     );
 
-    // LP toast 默认锚点：抬得比名牌高一些——伤害/回复数字是 billboard，
-    // 浮在牌面上方时会直接盖住 LP 读数（self 侧尤其明显）。
-    // selfAnchor / oppAnchor 拆成两个单侧组件，各自绑定名牌与锚点。
-    // LP toast 再抬高到「我方手牌扇形上沿之上」：3D 渲染按到相机距离排序，
-    // 手牌在名牌前上方（更近相机），锚点只高 0.95 时数字会被手牌压住。
-    selfLpComponent = LpComponent(
-      anchor: Vector3(
-        selfPlate.position.x,
-        selfPlate.position.y + 1.6,
-        selfPlate.position.z,
-      ),
+    LpComponent lpFor(bool self, Vector3 plate) => LpComponent(
+      anchor: plate + Vector3(0, self ? 1.6 : 1.1, 0),
+      screenLayout: screenHud
+          ? () => (
+              rect: ScreenHands.lpToastRect(Size(size.x, size.y), self: self),
+              viewportHeight: size.y,
+              self: self,
+            )
+          : null,
     );
-    oppoLpComponent = LpComponent(
-      anchor: Vector3(
-        oppPlate.position.x,
-        oppPlate.position.y + 1.1,
-        oppPlate.position.z,
-      ),
-    );
-
-    if (screenHud) {
-      selfLpComponent.setAnchor(Vector3(-2.4, .55, 1.7));
-      oppoLpComponent.setAnchor(Vector3(-2.4, .55, -1.3));
-    }
+    selfLpComponent = lpFor(true, selfPlate.position);
+    oppoLpComponent = lpFor(false, oppPlate.position);
 
     await world.addAll([
       ArenaComponent(),
       zoneGrid,
       VfxRuntime.instance,
       boardVfx,
+      battleVfx,
       selfLpComponent,
       oppoLpComponent,
       statusVfx,

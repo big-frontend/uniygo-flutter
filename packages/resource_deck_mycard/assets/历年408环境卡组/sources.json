@@ -1,6 +1,6 @@
 [
   {
-    "file": "2026-10-14_入门预组_Good Stuff.ydk",
+    "file": "2026-10-14_人气卡组_入门预组_Good Stuff.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -11,10 +11,11 @@
     "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
   },
   {
-    "file": "2026-10-14_入门预组_不死族.ydk",
+    "file": "2026-10-14_人气卡组_入门预组_不死族.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -25,66 +26,11 @@
     "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
   },
   {
-    "file": "2026-10-14_入门预组_战士族.ydk",
-    "counts": {
-      "main": 40,
-      "extra": 0,
-      "side": 0
-    },
-    "sha256": "5b2cdb15b35b2a1116f5d543ead7e7869ed7bbd1c80f88b78e237bffa6d0834c",
-    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
-    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
-    "date": "2026-10-14",
-    "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
-  },
-  {
-    "file": "2026-10-14_入门预组_龙族.ydk",
-    "counts": {
-      "main": 40,
-      "extra": 0,
-      "side": 0
-    },
-    "sha256": "15855f558d32f39da5b95856ad82ba702ce15d2c097b15a3936dcd18a68d2696",
-    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
-    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
-    "date": "2026-10-14",
-    "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
-  },
-  {
-    "file": "2026-10-14_入门预组_恶魔族.ydk",
-    "counts": {
-      "main": 40,
-      "extra": 0,
-      "side": 0
-    },
-    "sha256": "92a1979f6ebe93efbb589b51c64a98bd4fc7a43318019738f91b5ce00fcf5940",
-    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
-    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
-    "date": "2026-10-14",
-    "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
-  },
-  {
-    "file": "2026-10-14_入门预组_魔法师族.ydk",
-    "counts": {
-      "main": 40,
-      "extra": 0,
-      "side": 0
-    },
-    "sha256": "5e239849d86e4f07e4f533a901ee2887b2fa38a60ec4b64d6c4db87fe1118c30",
-    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
-    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
-    "date": "2026-10-14",
-    "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
-  },
-  {
-    "file": "2026-10-14_入门预组_岩石族.ydk",
+    "file": "2026-10-14_人气卡组_入门预组_岩石族.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -95,10 +41,41 @@
     "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
   },
   {
-    "file": "2026-10-14_入门预组_机械族.ydk",
+    "file": "2026-10-14_人气卡组_入门预组_恶魔族.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "92a1979f6ebe93efbb589b51c64a98bd4fc7a43318019738f91b5ce00fcf5940",
+    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
+    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
+    "date": "2026-10-14",
+    "kind": "社区预组，非赛事冠军",
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
+  },
+  {
+    "file": "2026-10-14_人气卡组_入门预组_战士族.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "5b2cdb15b35b2a1116f5d543ead7e7869ed7bbd1c80f88b78e237bffa6d0834c",
+    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
+    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
+    "date": "2026-10-14",
+    "kind": "社区预组，非赛事冠军",
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
+  },
+  {
+    "file": "2026-10-14_人气卡组_入门预组_机械族.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -109,24 +86,41 @@
     "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
   },
   {
-    "file": "2026-10-14_比赛预组_混沌.ydk",
+    "file": "2026-10-14_人气卡组_入门预组_魔法师族.ydk",
     "counts": {
-      "main": 45,
+      "main": 40,
       "extra": 0,
       "side": 0
     },
-    "sha256": "b3efc2a215a03391a82e3183294ff3a67a3507ae77b4aa9087af07e8ad12c2d7",
+    "sha256": "5e239849d86e4f07e4f533a901ee2887b2fa38a60ec4b64d6c4db87fe1118c30",
     "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
     "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
   },
   {
-    "file": "2026-10-14_比赛预组_不死族.ydk",
+    "file": "2026-10-14_人气卡组_入门预组_龙族.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "15855f558d32f39da5b95856ad82ba702ce15d2c097b15a3936dcd18a68d2696",
+    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
+    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
+    "date": "2026-10-14",
+    "kind": "社区预组，非赛事冠军",
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
+  },
+  {
+    "file": "2026-10-14_人气卡组_比赛预组_不死族.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -137,38 +131,11 @@
     "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
   },
   {
-    "file": "2026-10-14_比赛预组_帝王.ydk",
-    "counts": {
-      "main": 45,
-      "extra": 0,
-      "side": 0
-    },
-    "sha256": "9dbbc846199dbf649ac40f6757b8f70af1198ca86c4b6642d92687f0daf5c236",
-    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
-    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
-    "date": "2026-10-14",
-    "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
-  },
-  {
-    "file": "2026-10-14_比赛预组_零件.ydk",
-    "counts": {
-      "main": 45,
-      "extra": 0,
-      "side": 0
-    },
-    "sha256": "728c4d0e32c63db6a52954bd8eaddcd3232a2a91f71f13698d356f12330c810d",
-    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
-    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
-    "date": "2026-10-14",
-    "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
-  },
-  {
-    "file": "2026-10-14_比赛预组_地属性.ydk",
+    "file": "2026-10-14_人气卡组_比赛预组_地属性.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -179,6 +146,1652 @@
     "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
-    "missing": "来源未提供额外及副卡组"
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
+  },
+  {
+    "file": "2026-10-14_人气卡组_比赛预组_帝王.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "9dbbc846199dbf649ac40f6757b8f70af1198ca86c4b6642d92687f0daf5c236",
+    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
+    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
+    "date": "2026-10-14",
+    "kind": "社区预组，非赛事冠军",
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
+  },
+  {
+    "file": "2026-10-14_人气卡组_比赛预组_混沌.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "b3efc2a215a03391a82e3183294ff3a67a3507ae77b4aa9087af07e8ad12c2d7",
+    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
+    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
+    "date": "2026-10-14",
+    "kind": "社区预组，非赛事冠军",
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
+  },
+  {
+    "file": "2026-10-14_人气卡组_比赛预组_零件.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "728c4d0e32c63db6a52954bd8eaddcd3232a2a91f71f13698d356f12330c810d",
+    "source": "https://masteryuten.github.io/ygo408/Articles/Notices/Decks%28B%2CC%29.html",
+    "version": "e0e204ce38cd99f6bdd99ee94e1ffd40a17e57d7",
+    "date": "2026-10-14",
+    "kind": "社区预组，非赛事冠军",
+    "missing": "来源未提供额外及副卡组",
+    "group": "人气卡组"
+  },
+  {
+    "file": "2026-10-24_竞技卡组_不死族.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "04a20daec7dd8d903dc1aadf2395dced40bc60a9a05d2568d6254c9e478276e5",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/b37c0e29-4459-48d6-bcd4-cd928b7e9131",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 主流",
+    "category": "主流",
+    "title": "不死族.",
+    "group": "竞技卡组"
+  },
+  {
+    "file": "2026-10-24_竞技卡组_帝王.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "074581fc76b49287b06749785e7bd0277d32d7232a500bf16fde4d815d9cbbe2",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/398b23a5-89f1-457a-bf09-43abaeb12f25",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 主流",
+    "category": "主流",
+    "title": "帝王.",
+    "group": "竞技卡组"
+  },
+  {
+    "file": "2026-10-24_竞技卡组_暗黑界.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "b8bfc1b9e22ff67eb11d356a42f43f62dcde1cf16f1767d968570fd8214a2b90",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/submission-dc6a111a-465c-49f3-923d-f13ec2196878",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 竞技",
+    "category": "竞技",
+    "title": "暗黑界",
+    "group": "竞技卡组"
+  },
+  {
+    "file": "2026-10-24_竞技卡组_混沌控制.ydk",
+    "counts": {
+      "main": 44,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "e24815ca44e3257b1500a97c2037f0f0d844f6364da440a14bf833f3250d7c13",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/submission-5db7d9b0-5c99-46d0-9b53-6909d12b02d3",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 竞技",
+    "category": "竞技",
+    "title": "混沌控制",
+    "group": "竞技卡组"
+  },
+  {
+    "file": "2026-10-24_竞技卡组_狒狒技抽.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "cc94646ac1dbde4f0797c166992b9775c476504130d4afc2d71de80d99895ecd",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/e0851cbe-4a4b-4f8a-baa1-4956a42070a7",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 竞技",
+    "category": "竞技",
+    "title": "狒狒技抽.",
+    "group": "竞技卡组"
+  },
+  {
+    "file": "2026-10-24_竞技卡组_硬币.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "c39f30b50551c64b9a3fa07e2d99edf28c9e54f4659e2e016a5c09154a42a499",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/50b6d615-c0eb-49c2-8e9a-1a2bc0961764",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 竞技",
+    "category": "竞技",
+    "title": "硬币.",
+    "group": "竞技卡组"
+  },
+  {
+    "file": "2026-10-24_竞技卡组_魔科混沌.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "18d4e39b735ccbc06bec33a030c6a600d0c66d059203a5616d09fc403dbf0093",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/submission-f3b25ce3-0e42-41f0-8ca2-5d99d9e7dc63",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 竞技",
+    "category": "竞技",
+    "title": "魔科混沌",
+    "group": "竞技卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_09 2006 0316 不死族 冠军.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "d8465e0490f99b206b9f702f0f1224b54dc8c4faa1b66d2a130a0ea5f3114882",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/3e3df38a-e85d-4126-bd14-df7d386360a1",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "09_2006_0316_不死族_冠军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(32强) ZOMBIE★STARさん.ydk",
+    "counts": {
+      "main": 52,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "fe6f675e6a763ac7a053aa01c02c75418fd09f088905e81df2dd239f4b37c45a",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/61dca91f-90d4-4346-a04f-d5e90bc23a99",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(32强) ZOMBIE★STARさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(64强) Jさん.ydk",
+    "counts": {
+      "main": 50,
+      "extra": 0,
+      "side": 14
+    },
+    "sha256": "d0a309d72b791cdc30d8125d0ae1128f1eac88d980f42092605e8765465082ca",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/7a4a2fda-d268-41c6-a704-d833db4e89f2",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(64强) Jさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(64强) サファイロスさん.ydk",
+    "counts": {
+      "main": 52,
+      "extra": 8,
+      "side": 15
+    },
+    "sha256": "7b40a72592f46f3abc9e6efd91cc58769f8336f1c4b826f73dd583c1f1124473",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/ddfb0fb0-fefa-41bd-9ec2-784bda6ed531",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(64强) サファイロスさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(99强) クララさん.ydk",
+    "counts": {
+      "main": 51,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "4d8283297f0e5d46cade56e35e724fbadd96499a5a2496311fc54f23198c82ed",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/b95a0406-1c86-4cae-918f-87be0c167072",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(99强) クララさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(99强) ハデスさん.ydk",
+    "counts": {
+      "main": 50,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "f9fc79ff345234de2b70527b9cb18f067dff57ed70739eac4a85cc7c343efc0e",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/c55c9a4e-cdae-4fee-b8d5-a8d6509ef569",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(99强) ハデスさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(亚军)2006.5.18 のんさん.ydk",
+    "counts": {
+      "main": 49,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "8f6d3e829f867f6755fd9c36d00a256ee2eeff515ba1d7a8c4f2081308d02e6b",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/88e045f4-4094-4e77-9a10-fd31ab7e54bd",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(亚军)2006.5.18 のんさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(亚军)2006.5.25 キロス.ydk",
+    "counts": {
+      "main": 52,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "59cf0b4142a7b934279629899972e684b643a83a106cdf9fd9cc0e8d4aed6788",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/cd821468-74b2-4ef1-8ddf-a3d31792b10d",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(亚军)2006.5.25 キロス",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(亚军4 20) キロス.ydk",
+    "counts": {
+      "main": 50,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "e6f3a54368634f08c3ccb94f3671afee178866c16d4d3ce845d55542e8069c3a",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/499217d1-57d7-4ce5-b957-425ddda7f621",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(亚军4 20) キロス",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(季军)2006.5.11 りっちーさん.ydk",
+    "counts": {
+      "main": 49,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "9acf2e08c4f22c2eb3c3e822f9d9cdbcd2563e0c32bb2c054599d8bebeb97530",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/d8d1f27c-522c-4053-be36-66be39ef3bed",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(季军)2006.5.11 りっちーさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50零件(季军4 27) キロス.ydk",
+    "counts": {
+      "main": 52,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "e294762822e7e1737a8f1e8b32b76a01777c805746f9f021ead0d404025db714",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/ffbf7dcd-5762-4ca1-8894-69958d17ac4b",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50零件(季军4 27) キロス",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_50齿轮(季军)2006.5.4 ZOMBIE☆STAR.ydk",
+    "counts": {
+      "main": 50,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "34e7cedd0309b0507f31c492b12e748c840ce8fb377a0d3b8c282cdbeffe18a9",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/bf90b5d4-1643-4bc1-8897-a06809fa4f1d",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "50齿轮(季军)2006.5.4 ZOMBIE☆STAR",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Beat混沌(日本代表)2006.7.2 Talesさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "407f0c8796d2384e556dce8d0176aba213922a930ff7bdb3fb472817a0f81c83",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/b2339d93-5c8c-4176-b334-764841f050c0",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Beat混沌(日本代表)2006.7.2 Talesさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Burn kill(32强) yoshiさん.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "5597e6bc7481c2ab5e5414b90558d43f9139bbfe2dd08f5d3c1c0e6f5bbe2434",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/4111fc4f-2995-48f2-8487-c853141b1af1",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Burn kill(32强) yoshiさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Burn kill(32强) ももさん.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "2ceecb16897f1c4183197f5294d3b9b574f7a602de3b8ed66ec97f5acd4bcec6",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/77ca94ad-84e3-440f-bb88-3e62000b0fe8",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Burn kill(32强) ももさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Burn kill(64强) K納弟さん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "26e771bcee8e19d116b9b332bec4cd36b8bbbec502d5aff2a8e54de7d461bbee",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/0168416b-3da5-4f35-80a3-61385492ad51",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Burn kill(64强) K納弟さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Burn kill(99强) ミナトさん.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 10,
+      "side": 15
+    },
+    "sha256": "a229ff2b6cd9552e22b30d78f84402d4bf193ac6330a3bcecb63f458339d0e75",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/b0f4fb9b-2f98-44ed-b2df-68671c88445a",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Burn kill(99强) ミナトさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Burn(冠军)2006.6.1 りるさん.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "f298bd0a24179faaeb63027ecf389f0ea123534158de46c8293ad5b0d80ce5a8",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/a8a9e43f-c04c-428b-b183-1a338c63885a",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Burn(冠军)2006.6.1 りるさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Burn(季军)2006.6.2 ワイバーンさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "d2b1b6cc28b382341e9da53792b453b4c87b8e0566398e907e4af16fbd1b3646",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/30236ace-ecbd-4e2d-80f3-10e1c080e245",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Burn(季军)2006.6.2 ワイバーンさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Good Stuff(64强) エスさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 12,
+      "side": 15
+    },
+    "sha256": "3aa31f1ef08b6f2c489176ce5d1f68ef5be71a24259bba335825292aeeeb4e47",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/59f1d224-98dc-4b64-b349-8942b952a700",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Good Stuff(64强) エスさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Good Stuff(99强) DUNKさん.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 10,
+      "side": 15
+    },
+    "sha256": "39e34fed887687cbc5e10e38f2c6f2d5575dbc6f43445c5bfd349f013bee85cc",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/efeb42ee-9fbc-4173-b577-d6c35e50059e",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Good Stuff(99强) DUNKさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Good Stuff(99强) ターボJさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "5d0428a067b8d1c8f66b95b59e51f6dc41ad0d780060ff0420920e8339aa3d05",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/c05fe9d9-154a-4426-b778-4e9f9cf2a0bd",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Good Stuff(99强) ターボJさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_Good Stuff(99强) 黒帽子さん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "6b864b8bc1372eb5a66841c4f452cd50d99d02861b2e4ad48f20e287f4fae52c",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/55fd1f4a-47e5-4ba8-ae41-e721d6f8b79e",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "Good Stuff(99强) 黒帽子さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_turbo混沌(冠军)3 30 yoshiさん.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "ca200809528aa8947de5d5296dc71815cff95c1ae5cb2467d58e38f7cdfdc228",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/93c4f836-7a00-4935-9f30-dc59c328c5e5",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "turbo混沌(冠军)3 30 yoshiさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_不死(冠军)3 16 Tさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "f6ff533d59321145fc959d5da9123071caad267bb6651eaf2d434f225cd89eaf",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/fa290b27-5df6-46d6-9429-c3d5d64574ae",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "不死(冠军)3 16 Tさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_代偿帝零件(64强)2006.7.2 Hokutoさん.ydk",
+    "counts": {
+      "main": 43,
+      "extra": 13,
+      "side": 15
+    },
+    "sha256": "0ff56f1074a35f8cb0c83a5d22947192886961db09e6d3bbb1e84b530ef8f188",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/bfb4b77f-a5e0-438c-a5b1-ffd3bcd2140a",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "代偿帝零件(64强)2006.7.2 Hokutoさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_代偿帝零件(99强) Kazeさん.ydk",
+    "counts": {
+      "main": 48,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "2f82f36ffd9da1b7f544c469e50ab356db62a4f0981f6825fdd083984fbff0ed",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/8af1b753-3cfd-463e-a300-a05edbc2b664",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "代偿帝零件(99强) Kazeさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_凤凰turbo(季军)3 30 ダークカイザーさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "7b22a489ddfa81437bda895d20bbb4ea215c3a2f1b90d49b87e1a65a40c35d51",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/fc41d288-8b84-48bb-8c91-16aa8ecb0947",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "凤凰turbo(季军)3 30 ダークカイザーさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_凤凰加速 季军.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "94abe234acf709b2fa62236d8782655fb2646fc0653cf71aa283a536bf2f6a7a",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/e8bd514c-cb10-4b8d-b7b7-939de8456b23",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "凤凰加速_季军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_加速混沌 冠军.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "35576f8a60e5868b2adecee900e6e7cda4873fe16a4563682f8524e9731dd2f3",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/f08ef57e-520e-4dbf-a19c-f2a76576d000",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "加速混沌_冠军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_反击天使(64强) いちてるさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "2916d1ae451f9d6ea3d5c52e9d6360478bab1b97101671d111ff20abc0e1d499",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/125e894e-ba7c-4a8d-830c-4f8eeb50bcd6",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "反击天使(64强) いちてるさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_召唤僧圣鸟(季军)2006.6.1 レンジさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "554c38b14eadd148441213939795e2b769a447d9136f0a4d48a6e9a0edf05598",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/22700c3e-9065-44e4-81ec-ddcdce4c2f4c",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "召唤僧圣鸟(季军)2006.6.1 レンジさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_召唤僧混沌(冠军4 27) レンジさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "ff8746e2881b8660cd137b720358f5f9957c98083ecfe178923421355474c560",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/655b2777-31d2-41bf-a0fc-fddc6cfd74c8",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "召唤僧混沌(冠军4 27) レンジさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_嵌合科学怪人(64强) 右京さん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "452b9a15829c392f0ca69586822b26d6751b9e17c005a1541888b760717f16ee",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/6393482e-b694-4d12-a54d-4295d9bbbe90",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "嵌合科学怪人(64强) 右京さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_弹压零件(冠军)2006.5.4 たかしさん.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "3bc78ba8ec44786bc41306674b63eb3705f3b7c4e46fa66f8381b8d695f1ecba",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/3aaab9d5-3ada-4ebf-809d-df58a020949c",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "弹压零件(冠军)2006.5.4 たかしさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_弹压零件(日本代表)2006.7.2 ぢさん.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 13,
+      "side": 15
+    },
+    "sha256": "a8becc0893ca21e86dfc10fd3f28c36c7083bb3188d320ec3fbbafaa2386be7b",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/dd4bab5d-b241-48a4-9fb5-541738cf0815",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "弹压零件(日本代表)2006.7.2 ぢさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_战士Beat 亚军.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "89a7268b9411f588913c8200c3b828827d0495152244c9ad0dfc14bb75b9bcc5",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/205df73e-6b05-4d56-ade0-4e4ae6d8f5b3",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "战士Beat_亚军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_战士beat(亚军)3 5.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "a61d973536fb3eade4aa6a991cb8935f4ec6ff6c0013845c3fbd9bbb970a839c",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/3929530e-20df-4dc1-8632-7f1d0ba3e444",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "战士beat(亚军)3 5",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_技抽狒狒(32强) Faithさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "75cca07d2042619f26936007e5bca534fe4f33800c201aa5116607f0fa1d2541",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/cf21a3e1-b131-4d1c-837c-967e86462be0",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "技抽狒狒(32强) Faithさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_技抽狒狒(32强)2006.7.2 Tさん(2005年度日本代表).ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "75cca07d2042619f26936007e5bca534fe4f33800c201aa5116607f0fa1d2541",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/c99081a1-66b7-4ac8-8be4-80a6a1aa8bfd",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "技抽狒狒(32强)2006.7.2 Tさん(2005年度日本代表)",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_技抽狒狒(32强)2006.7.2 カエルさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "2b54df200a7963d7759fc6be1a622763adfcb1268236236841f42beda6a07e0e",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/3c4fb314-69f4-45e3-983d-0d0e22877677",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "技抽狒狒(32强)2006.7.2 カエルさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_推理门(99强) Cocoaさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "8b7719229d33de6706d028e56dd14eb86f331ce59fcfb0fec862f75ce43425b8",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/4dc52638-460b-4158-9524-34dd7aa43a40",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "推理门(99强) Cocoaさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_暗黑界混沌(64强) 志賀さん.ydk",
+    "counts": {
+      "main": 43,
+      "extra": 13,
+      "side": 15
+    },
+    "sha256": "1c4afb888c3e1b2ea53daa7c8e46c19e48a5802ef0f586229112ff19625b3c1e",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/227647a0-db93-40b3-b562-45b62db1f602",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "暗黑界混沌(64强) 志賀さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_暗黑界混沌(亚军)2006.5.4 カズさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "4390427677417a0f8ce4e478f35b50a7ccd493578e26e8877b06cabe5fd403f4",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/c710d5b4-08c5-45f4-b065-d752cde373d6",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "暗黑界混沌(亚军)2006.5.4 カズさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_暗黑界混沌(亚军4 27) Tさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "743680a3f9eb048f41b088c771c0cd7dbbc01422130c1dc71bf4ea91b8880b18",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/3425549d-77a6-4997-bcb2-eb2e493e9ba6",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "暗黑界混沌(亚军4 27) Tさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军 4 6) りるさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "3a25222fad5fad01150ed291a83c64b653bcfecf8517fe46b09eafd6ea021df2",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/288a1e2c-05ee-4750-b833-bd7cebf0d2bc",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "暗黑界混沌(冠军 4 6) りるさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军)2006.5.11 ぢさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "d5b5c0e5260d7a9b58fc12a3d3aee4f799cd041837515794ca2c7489b31241fd",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/6ac5ab40-13b0-47d1-83c0-2420fc52fdf6",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "暗黑界混沌(冠军)2006.5.11 ぢさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军)2006.5.25 Faithさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "c8134a3ec184b70a2aabd86978a0596c92d29076626c2796de8a08e05037cdbd",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/f061add7-62d9-4510-b144-4e656a9f689b",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "暗黑界混沌(冠军)2006.5.25 Faithさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军)2006.6.2 Faithさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "2ad3f8a8d18df8d30e498765dbb175d7a4a851b785f41ac4287e2f205e8143d6",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/ca139f50-d76e-4cff-a415-a3d968f06112",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "暗黑界混沌(冠军)2006.6.2 Faithさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军4 20) Tさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "cb8c28d2f25e83a92d5f7c401af0a8546e6677c2f27eb0c4975260ffd0c74759",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/65fd5b33-3a08-491e-98dd-a63d3ac8afb8",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "暗黑界混沌(冠军4 20) Tさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_暗黑界混沌(季军4 20) Faithさん.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "09c96a05d98232551df06b0f1cee67757b1977eec366a85125b81a16568960c2",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/1032b94a-2517-45ce-85fc-0524342386e0",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "暗黑界混沌(季军4 20) Faithさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_次元帝 亚军.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "f79d4bfdec2fe4ed92b7b74589ab7fc7dab5694b5a0739c6bcdd9e00e267d892",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/6234782f-416f-4e92-91a7-9a8365ea9b49",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "次元帝_亚军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_次元帝 冠军 原表有误.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 14
+    },
+    "sha256": "0dc94258f1dbf90f8807037849f24f4a80084a3d2aa30dccafbb543033f3246b",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/8550c329-6f65-4b68-9f59-1095bc4e42e5",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "次元帝_冠军_原表有误",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_次元帝(亚军)3 12.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "bd3f62a1f7f96b98c67e0c6ef0f706a881253ab1e8bbf7485408f23af9346d72",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/2346c55a-0bdc-47f9-a4a0-802d9d161bfc",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "次元帝(亚军)3 12",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_次元帝(冠军)3 5.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 14
+    },
+    "sha256": "f9ba68226ba295720a0a53d7dd7cee55ebcf755f07395b82f37ff550ae4e00be",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/cbbb403b-b2cf-47b1-888e-23004eccd981",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "次元帝(冠军)3 5",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_死魔混沌(64强) たらこさん.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "55c77d5f80c70b04c348660fdb0584a13962e96637c0b0b4db7277062656613a",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/01bd3649-e082-48be-b494-fdcc6f30db72",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "死魔混沌(64强) たらこさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_死魔混沌(99强) 時雨さん.ydk",
+    "counts": {
+      "main": 41,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "51e4a1565eb2f10633c4eeb2f33cebe671ff2211530910d84148f5392995b634",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/71eb3e0f-83ef-414c-bffd-cfc87af71e16",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "死魔混沌(99强) 時雨さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_死魔混沌(亚军)2006.5.11 OHAさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "b62ef86ff715deae236e99c8f54be55cd831b99c16fb999b7ae68c1d293cc7b3",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/7242e35b-dd2d-480d-8544-1b4d90466505",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "死魔混沌(亚军)2006.5.11 OHAさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_死魔混沌(亚军)2006.6.1 サウスポーさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "0bec42f7e676d4870cca942fed55089c7bd9eda38319244ea3b1a4ef201d0162",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/fb5ec377-da8b-4159-b7f3-756d9503fd08",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "死魔混沌(亚军)2006.6.1 サウスポーさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_死魔混沌(殿军)2006.5.4 OHAさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "8d1d4c8218377f3a73ac86cd9230a9e11dee00bacc6e76d4279527f7d9f3550c",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/210412b1-d2e0-462b-9b91-8c243fdbdda6",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "死魔混沌(殿军)2006.5.4 OHAさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_海马零件(殿军)2006.6.1 海賊王さん.ydk",
+    "counts": {
+      "main": 43,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "5ed21f938e1fec5794a1c8c0909611d2c4b6e6a568ac7d33ea418ab317e9627f",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/f0229ac8-e17b-4af2-85a0-af7b10d35bbe",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "海马零件(殿军)2006.6.1 海賊王さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_混沌Beat 亚军.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "a82b242d57f36361f809ebe7087792eb20530dbf327b90f497ab25634bdf4786",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/d454d3ee-555c-401a-8ecc-c2515ca5eb81",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "混沌Beat_亚军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_混沌Beat 季军.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "5d0a329da9bbc4fddae98faf5909c91dcf636640230941538229ac256a0826ff",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/422bd1f9-7bf6-41b0-b0e8-852b10dcc8bd",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "混沌Beat_季军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_混沌beat(亚军)3 23 マイキーさん.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "43efebe336a9ddb4a0c48b74b233d7bece928c2247eca333b6f1822c79089417",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/52512bb1-003e-4a76-be6f-35c6e691cf9c",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "混沌beat(亚军)3 23 マイキーさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_混沌beat(季军)2 12.ydk",
+    "counts": {
+      "main": 42,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "c3a26be9adecd48f91c0eeb39173982f96db80f9ab2b1ce8a6657dcc7e61960a",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/f2b1760e-13e2-4b58-9bd2-c889997833f4",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "混沌beat(季军)2 12",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_狒狒(亚军)2006.6.2 たかあきさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "6ef84aee576babaf70807b570aa47a0873b51306804d2416a917672094280645",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/718eaaba-b63a-4716-b513-7ef88d01a252",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "狒狒(亚军)2006.6.2 たかあきさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_电子死灵(冠军)3 23 ダークカイザさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "10009b1cd15daf0aa3c39d79149e6bff0f21c33814e447f392b1d1f8c09a9bdc",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/544895a5-4456-432c-9334-0219040efc24",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "电子死灵(冠军)3 23 ダークカイザさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_电子死灵零件(16强) 暇さん.ydk",
+    "counts": {
+      "main": 46,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "ac00b564db7edf765e14e7533060d5700616b594c159db0f37e1a7546e25148d",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/611f1ad7-8f97-4d5b-9a28-62d14b2240f7",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "电子死灵零件(16强) 暇さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_电子龙死灵骑士 冠军.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "6b8d11f0a89fc4f5596c408c3e2d451711b6003e6899a774d465efc6df8aca75",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/223de153-142d-4afc-9a9a-c135d066efe3",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "电子龙死灵骑士_冠军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_番茄削手 季军.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "59d3e0f67817ee033afcd8ce3f9d38a80ce830ad67537cfcd0f102d29095f22d",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/099ef671-b8af-47e0-821d-ea8f468206d2",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "番茄削手_季军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_番茄手控(季军)3 23 Faithさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "3253ebbc318981355e2adaa48d1e0279169079bf8180838333c064cc78f92fde",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/bc518568-bffc-4c48-a344-10956d47da49",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "番茄手控(季军)3 23 Faithさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_病毒控制 亚军.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "6a5b8ab364e67821bc7755eb3a3740f7738b9d6adfb18be0a52782a764b95848",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/602d7f10-c968-4403-8d1a-92ce80529820",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "病毒控制_亚军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_病毒控制(亚军)3 30 Faithさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "d2be58833511541073111a10e5149c82b994106f02b8675835f7cd07971ea18e",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/dbef2793-d4ec-4e4c-88e7-1af24514e295",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "病毒控制(亚军)3 30 Faithさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_真烧回血(1).ydk",
+    "counts": {
+      "main": 43,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "42c5316972cec7d30b57a23567362ebd3552c974b8315c4cf47359255a86976b",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/9f7ecbbf-2397-48d8-a605-ca6b90f8d864",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "真烧回血(1)",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_通告混沌beat(32强) OHAさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 7,
+      "side": 15
+    },
+    "sha256": "6f901e5be68988f861e94d623a64d6ee8347a321306b6eae941f539034c0c8fe",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/72659f11-b5b8-4d19-a48d-4a66e1a6f1b1",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "通告混沌beat(32强) OHAさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_通告零件(16强) てっかめんさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "bdbbdfb3d147a766cbdcf22a3571410170c25a7264a6efb14991bf3ee0aaf77c",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/84e9da21-42b1-46b1-becf-e20675c5868f",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "通告零件(16强) てっかめんさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_通告零件(99强) 黒須太一さん.ydk",
+    "counts": {
+      "main": 44,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "c3998a8165131d1e40f0fd929b195c115d410d58794c1641e03e5b584cf6e70e",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/729d7d23-2af1-45ac-aadc-5e1c4782998c",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "通告零件(99强) 黒須太一さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_遗言混沌 季军.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "f947064c7d517ddd2680c79bc1ee540d0a000edb61330f906c7a22660d7085d7",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/a1d805c4-4f61-4a12-b8d2-533edd55905d",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "遗言混沌_季军",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_遗言混沌(季军)3 16 青龍さん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "384701e18a1948b5061b5864cc11b14cf8a2956c72e57f75d6407ff953f43fdb",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/a94918f4-e1d3-4cb3-a337-369ceed6a1c0",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "遗言混沌(季军)3 16 青龍さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光弹压零件(32强) LACKさん.ydk",
+    "counts": {
+      "main": 44,
+      "extra": 4,
+      "side": 15
+    },
+    "sha256": "ab7646de814cfbd5c5fcd2287e7afadb79e6355c7150ef4a8989bbf076af0fdd",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/30e1dd8a-9c5b-40d0-8599-06872d01ea3b",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光弹压零件(32强) LACKさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(32强) スナフさん.ydk",
+    "counts": {
+      "main": 43,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "ba94d477b5b1ada9357e1c76781c7f9a9745f788d15548981ab3b8b71eae22fc",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/aecdc657-40ea-4d6a-8fcd-c79e70ffa652",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(32强) スナフさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(64强) A氏さん.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "56b9763e9b2ed4e5e56259133cde15df2c18fae94fc0e8490f0ea1be76ae2eb4",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/397f9fb7-1174-49e8-8b81-82fc756f3d1e",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(64强) A氏さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(64强) TEROさん.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "c20fee68675bea912a5261e9ed7a97fd2c9bf9486e1bc8720910a3f49af2a612",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/9a403449-9e19-499c-bea5-8bb1dba88f0d",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(64强) TEROさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(64强) やすさん.ydk",
+    "counts": {
+      "main": 43,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "0da8386290bc23c2a4a603825a8f9432cab3f57f73a6ad86a6b322311a114655",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/03aaf669-e0ae-453f-83df-79abbbae2f5f",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(64强) やすさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(64强) 海賊王さん.ydk",
+    "counts": {
+      "main": 43,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "7656af2e38df7ee070e80d28c88016f100ade99eb1ebd341fd76bb5489ce55b0",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/3d503ee0-4262-4123-92ea-478e930fbb94",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(64强) 海賊王さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(64强)2006.7.2 たかしさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "cdd55fb64603503773924eedafa109dd4e17febbffbbb54bc9e2a8caaf532f2c",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/02c3a15b-78d6-435c-a61a-4fa1caac8483",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(64强)2006.7.2 たかしさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(99强) 光さん.ydk",
+    "counts": {
+      "main": 46,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "c9c501e7f67c5c4430839b77f2956d443c376bf01a3565b8d2de754928a5b6c1",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/371c5286-eb97-48ee-8f67-a3818c9b4c1a",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(99强) 光さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(99强) 楓さん.ydk",
+    "counts": {
+      "main": 44,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "17645d782f4534c776764acbc53ee84ef37897d17293cb6819382b96ceb5fbb3",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/466292ac-73b8-46cb-9144-888069848d7d",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(99强) 楓さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(99强) 翔太さん.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "5526d6db3b111d13fb19395365b28f3bb76dadfbe605c7a365d925a38f757575",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/c18d6d9c-f1f9-4eaf-863c-165fbfffb97e",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(99强) 翔太さん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(日本代表) maroさん.ydk",
+    "counts": {
+      "main": 44,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "9d4a4b5b06d531bf1cb8c681cf0974a622bb0787fee2d2caa437f80c08bd04e8",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/5b48f4ea-c15b-4d40-802f-11a087b2db0d",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(日本代表) maroさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光零件(日本代表) もけもけさん.ydk",
+    "counts": {
+      "main": 45,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "e6fc8854412cc593ee2961b508e1ccd0934556ff345a7e9935b65aaee85eb245",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/7ac62486-dfe1-4b28-8fe4-8e891fae3143",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光零件(日本代表) もけもけさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_闪光齿轮(亚军 4 6) suraraさん.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "f41afe4f5a8f2f2156a1bc95cb9a13970c6c321e9f8107e239665a14ce2b4c0c",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/7c3c93ac-7666-4f06-9b33-afad34e3bbe9",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "闪光齿轮(亚军 4 6) suraraさん",
+    "group": "经典卡组"
+  },
+  {
+    "file": "2026-10-24_经典卡组_黄泉帝 亚军.ydk",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 15
+    },
+    "sha256": "90099062d21a5424dc5d576a6d9baf4783fb06c4fc4566eb5517ddd88fbcf054",
+    "source": "https://lianshi1981.github.io/408kazubaoguan/#deck/b40c3cca-6974-435f-bbe9-f14d7ef97e4b",
+    "version": "f04e11d26a44e2ee2c55a0642aa58aa9570ae138",
+    "date": "2026-10-24",
+    "kind": "408 卡组资料库收录 · 日本上位",
+    "category": "日本上位",
+    "title": "黄泉帝_亚军",
+    "group": "经典卡组"
   }
 ]

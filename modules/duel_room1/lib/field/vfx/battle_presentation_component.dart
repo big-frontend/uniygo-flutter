@@ -1,30 +1,19 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:duelink/duelink.dart' show POS_DEFENSE;
 import 'package:flame/components.dart';
 import 'package:flame/text.dart';
 import 'package:flutter/material.dart';
 
 import 'package:biz/duel/states/duel_board_state.dart';
-import 'package:biz/util/field_zone_key.dart';
 import 'package:duel_room1/field/vfx/beam_energy_shader.dart';
 import 'package:duel_room1/theme/duel_theme.dart';
 
-/// 攻击宣言 / 战斗演出的纯表现层：光束、弹丸、受击冲击圈与攻守信息牌。
+/// 攻击宣言 / 战斗演出的纯表现层：光束、弹丸、受击冲击圈。
 ///
 /// 由场地状态里的 battlePresentation 与 damage step 标记
 /// 驱动，组件本身不产生任何对局事实；攻守位置不变时复用 beam path /
 /// shader / PathMetric，只在位置变化时重建。
 class BattlePresentationComponent extends Component {
-  static final _namePaint = TextPaint(
-    style: const TextStyle(
-      color: Colors.white,
-      fontSize: 10,
-      fontWeight: FontWeight.w800,
-      fontFamily: 'Orbitron',
-    ),
-  );
-
   static final _valuePaint = TextPaint(
     style: const TextStyle(
       color: Colors.white,
@@ -34,10 +23,15 @@ class BattlePresentationComponent extends Component {
     ),
   );
 
+  /// 攻击会话结束后演出淡出的时长。
+  static const double _fadeOutSeconds = 0.28;
+
   double _elapsed = 0;
   double _impactTime = 0;
   BattlePresentation? _lastPresentation;
   bool _wasInDamageStep = false;
+  bool _ending = false;
+  double _fade = 1;
 
   // ── 光束渲染缓存 ──
   // path / 渐变 shader / PathMetric 仅在攻守双方位置变化时重建，
@@ -92,7 +86,6 @@ class BattlePresentationComponent extends Component {
   Offset? _defender;
   Offset? _directTarget;
   bool _inDamageStep = false;
-  int _myController = 0;
 
   BattlePresentationComponent() : super(priority: 30);
 
@@ -105,18 +98,40 @@ class BattlePresentationComponent extends Component {
     required bool inDamageStep,
     required int myController,
   }) {
-    _presentation = presentation;
-    _attacker = attacker;
-    _defender = defender;
-    _directTarget = directTarget;
+    if (presentation != null) {
+      // 新会话或结算数值更新：恢复完整不透明度并刷新锚点。
+      _presentation = presentation;
+      _attacker = attacker;
+      _defender = defender;
+      _directTarget = directTarget;
+      _ending = false;
+      _fade = 1;
+    } else if (_presentation != null && !_ending) {
+      // 攻击会话结束：保留最后一帧表现数据，由组件自己淡出。
+      _ending = true;
+    }
     _inDamageStep = inDamageStep;
-    _myController = myController;
   }
 
   @override
   void update(double dt) {
     super.update(dt);
     _elapsed += dt;
+
+    if (_ending) {
+      _fade = (_fade - dt / _fadeOutSeconds).clamp(0.0, 1.0);
+      if (_fade <= 0) {
+        _presentation = null;
+        _attacker = null;
+        _defender = null;
+        _directTarget = null;
+        _ending = false;
+        _lastPresentation = null;
+        _impactTime = 0;
+        _wasInDamageStep = false;
+      }
+      return;
+    }
 
     final presentation = _presentation;
     if (!identical(_lastPresentation, presentation)) {
@@ -144,8 +159,25 @@ class BattlePresentationComponent extends Component {
         : _defender;
     if (defender == null) return;
 
-    final start = attacker;
-    final end = defender;
+    final fading = _fade < 1;
+    if (fading) {
+      canvas.saveLayer(
+        null,
+        Paint()..color = Colors.white.withValues(alpha: _fade),
+      );
+    }
+    _paintScene(canvas, presentation, attacker, defender);
+    if (fading) {
+      canvas.restore();
+    }
+  }
+
+  void _paintScene(
+    Canvas canvas,
+    BattlePresentation presentation,
+    Offset start,
+    Offset end,
+  ) {
     final path = _beamPathFor(start, end);
 
     _drawFocus(
@@ -172,43 +204,8 @@ class BattlePresentationComponent extends Component {
       _drawImpact(canvas, end, presentation.isDirectAttack);
     }
 
-    // 数值未知（里侧守备等只能显示「?」）时整块信息牌不画：
-    // 占位提示没有信息量，反而是视觉噪音。
-    final attackerValue = _battleValueLabel(
-      presentation.attackerAttack,
-      presentation.attackerDefense,
-      presentation.attackerPosition,
-    );
-    if (attackerValue != null) {
-      _drawInfoPlate(
-        canvas,
-        anchor: start,
-        alignRight: _slotBelongsToSelf(presentation.attackerZoneKey),
-        title: presentation.attackerName,
-        value: attackerValue,
-        accent: const Color(0xFFFF7A59),
-      );
-    }
-
     if (presentation.isDirectAttack) {
       _drawDirectLabel(canvas, end, towardTop: end.dy < start.dy);
-      return;
-    }
-
-    final defenderValue = _battleValueLabel(
-      presentation.defenderAttack,
-      presentation.defenderDefense,
-      presentation.defenderPosition,
-    );
-    if (defenderValue != null) {
-      _drawInfoPlate(
-        canvas,
-        anchor: end,
-        alignRight: !_slotBelongsToSelf(presentation.defenderZoneKey!),
-        title: presentation.defenderName ?? '怪兽',
-        value: defenderValue,
-        accent: DuelTheme.accent,
-      );
     }
   }
 
@@ -244,10 +241,6 @@ class BattlePresentationComponent extends Component {
 
   /// 着色器包围盒相对光斑的外扩余量：覆盖辉光半径（6*pulse + 14）+ 抗锯齿。
   static const double _beamEnergyMargin = 32;
-
-  bool _slotBelongsToSelf(String slotId) {
-    return parseZoneKey(slotId)?.controller == _myController;
-  }
 
   Offset _beamControlPoint(Offset start, Offset end) {
     final midX = (start.dx + end.dx) / 2;
@@ -385,52 +378,6 @@ class BattlePresentationComponent extends Component {
     );
   }
 
-  void _drawInfoPlate(
-    Canvas canvas, {
-    required Offset anchor,
-    required bool alignRight,
-    required String title,
-    required String value,
-    required Color accent,
-  }) {
-    final titleMetrics = _namePaint.getLineMetrics(title);
-    final valueMetrics = _valuePaint.getLineMetrics(value);
-    final width = math.max(titleMetrics.width, valueMetrics.width) + 20;
-    const height = 34.0;
-    final dx = alignRight ? anchor.dx - width - 48 : anchor.dx + 48;
-    final dy = anchor.dy - 20;
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(dx, dy, width, height),
-      const Radius.circular(10),
-    );
-
-    canvas.drawRRect(rect, Paint()..color = const Color(0xD9111722));
-    canvas.drawRRect(
-      rect,
-      Paint()
-        ..color = accent.withValues(alpha: 0.7)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(dx + 8, dy + height - 6, width - 16, 2),
-      Paint()..color = accent.withValues(alpha: 0.85),
-    );
-
-    _namePaint.render(
-      canvas,
-      title,
-      Vector2(dx + 10, dy + 8),
-      anchor: Anchor.topLeft,
-    );
-    _valuePaint.render(
-      canvas,
-      value,
-      Vector2(dx + 10, dy + 19),
-      anchor: Anchor.topLeft,
-    );
-  }
-
   void _drawDirectLabel(
     Canvas canvas,
     Offset center, {
@@ -457,15 +404,4 @@ class BattlePresentationComponent extends Component {
     );
   }
 
-  /// 信息牌的数值文案；应显示的数值未知时返回 null（调用方整块不画，
-  /// 不再输出「ATK ?」「DEF ?」占位）。
-  String? _battleValueLabel(int? attack, int? defense, int? position) {
-    final isDefense = position != null && (position & POS_DEFENSE) != 0;
-    if (isDefense) {
-      final d = defense;
-      return d == null ? null : 'DEF $d';
-    }
-    final a = attack;
-    return a == null ? null : 'ATK $a';
-  }
 }

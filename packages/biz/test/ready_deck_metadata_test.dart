@@ -1,4 +1,7 @@
 import 'dart:typed_data';
+import 'package:resource_data/env_config.dart';
+import 'package:biz/widgets/room_banlist.dart';
+import 'package:flutter/material.dart' hide Card;
 
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/service_providers.dart';
@@ -31,6 +34,23 @@ class _Decks extends Fake implements IDeckService {
 class _Banlist extends Fake implements IBanlistService {
   @override
   LfTable? getLfTable(int hash) => const LfTable();
+}
+
+class _RetryBanlist extends Fake implements IBanlistService {
+  int requests = 0;
+  @override
+  LfTable? getLfTable(int hash) {
+    if (requests < 2) throw StateError('Banlist not loaded');
+    return requests == 3 && hash == 42 ? const LfTable(name: '指定表') : null;
+  }
+
+  @override
+  Future<Map<int, LfTable>> fetchBanlists(EnvConfig config) async {
+    requests++;
+    if (requests == 1) throw Exception('offline');
+    if (requests == 2) return {1: const LfTable()};
+    return {42: getLfTable(42)!};
+  }
 }
 
 class _Duel extends Fake implements IDuelService {
@@ -70,6 +90,7 @@ void main() {
   Future<(_Duel, ProviderContainer)> setup(
     Future<CardInfo?> Function(int) lookup, {
     DeckInfo? selected,
+    IBanlistService? banlist,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final service = _Duel();
@@ -80,7 +101,7 @@ void main() {
           YgoDataService(
             cardService: _Cards(lookup),
             deckService: _Decks(selected ?? deck),
-            banlistService: _Banlist(),
+            banlistService: banlist ?? _Banlist(),
           ),
         ),
       ],
@@ -94,6 +115,43 @@ void main() {
         .copyWith(roomOptions: const RoomOptions());
     return (service, container);
   }
+
+  testWidgets('禁限表下载失败或缺少房间表可重试，成功后校验当前卡组但不准备', (tester) async {
+    final banlist = _RetryBanlist();
+    final (service, container) = await setup(
+      (code) async => CardInfo(code: code, type: 0x11),
+      banlist: banlist,
+    );
+    final notifier = container.read(duelRoomProvider.notifier);
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    notifier.state = container
+        .read(duelRoomProvider)
+        .copyWith(roomOptions: const RoomOptions(lfTableHash: 42));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: RoomBanlist(
+              hash: 42,
+              builder: (table, status, retry) => TextButton(
+                onPressed: retry,
+                child: Text(table?.name ?? status ?? '无'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final label in ['未加载', '下载失败', '未找到房间禁限表']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('指定表'), findsOneWidget);
+    expect(container.read(duelRoomProvider).invalidationDeckResult, isNotNull);
+    expect(service.readyCalls, 0);
+    expect(service.submitted, isNull);
+  });
 
   for (final mode in ['missing', 'throws', 'partial']) {
     test('ready preserves every deck ID when metadata is $mode', () async {

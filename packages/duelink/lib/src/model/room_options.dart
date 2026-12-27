@@ -2,15 +2,27 @@ import 'dart:typed_data';
 import '../protocol/buffer_io.dart';
 
 /// 决斗规则（对应 Master Rule 版本）
+///
+/// MR1-MR3 为大师规则1-3，MR4 为新大师规则，MR5 为大师规则2020。
 enum DuelRule {
-  mr3(3),
-  mr4(4),
-  mr2020(5);
+  mr1(1, '大师规则1'),
+  mr2(2, '大师规则2'),
+  mr3(3, '大师规则3'),
+  mr4(4, '新大师规则'),
+  mr2020(5, '大师规则2020');
 
   final int value;
-  const DuelRule(this.value);
+
+  /// 游戏王官方中文叫法。
+  final String label;
+
+  const DuelRule(this.value, this.label);
   static DuelRule of(int v) {
     switch (v) {
+      case 1:
+        return DuelRule.mr1;
+      case 2:
+        return DuelRule.mr2;
       case 3:
         return DuelRule.mr3;
       case 4:

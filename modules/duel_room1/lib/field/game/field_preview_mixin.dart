@@ -16,6 +16,7 @@ mixin DuelFieldPreviewMixin on DuelFieldGame {
   /// [selectedFieldKeys] 等选择态驱动可点击/已选高亮与放置目标槽。
   void applyPreviewState({
     DuelBoardState? board,
+    DuelAttackState? attack,
     DuelStatusState? status,
     DuelLpState? lp,
     DuelShuffleState? shuffle,
@@ -43,6 +44,7 @@ mixin DuelFieldPreviewMixin on DuelFieldGame {
     }
     _commitState(
       board: board ?? boardState,
+      attack: attack ?? attackState,
       status: status ?? statusState,
       lp: lp ?? lpState,
       shuffle: shuffle ?? shuffleState,

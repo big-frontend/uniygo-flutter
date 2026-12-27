@@ -19,6 +19,7 @@ import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/random_event_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/states/card_confirm_state.dart';
+import 'package:biz/duel/states/duel_attack_state.dart';
 import 'package:biz/duel/states/duel_board_state.dart';
 import 'package:biz/duel/states/duel_notice.dart';
 import 'package:biz/duel/states/duel_chain_state.dart';
@@ -29,7 +30,7 @@ import 'package:biz/duel/states/duel_status_state.dart';
 import 'package:biz/duel/states/playmat_anchor_data.dart';
 import 'package:biz/duel/states/field_card.dart';
 import 'package:biz/duel/states/select/select_prompt.dart';
-import 'package:biz/widgets/duel_tools/duel_room_tools.dart';
+import 'package:duel_room1/widgets/duel_tools/duel_room_tools.dart';
 import 'package:biz/widgets/notice_toast.dart';
 import 'package:biz/widgets/random_event_overlay.dart';
 import 'package:duel_room1/duel_room_layout.dart';
@@ -411,6 +412,7 @@ class _Duel1PreviewPageState extends ConsumerState<Duel1PreviewPage> {
         _buildBoard();
     _game.applyPreviewState(
       board: _buildBoard(),
+      attack: _buildAttack(),
       status: _buildStatus(),
       lp: _buildLp(),
       shuffle: _buildShuffle(),
@@ -490,10 +492,6 @@ class _Duel1PreviewPageState extends ConsumerState<Duel1PreviewPage> {
     swapTick: _swapTick,
     graveDeckSwapTick: _graveSwapTick,
     graveDeckSwapPlayer: 0,
-    battlePresentation: _battle,
-    lastAttackFrom: _battle?.attackerZoneKey,
-    lastAttackTo: _battle?.defenderZoneKey,
-    attackEventId: _attackEventId,
     effectTargetKeys: _effectTargets,
     cardLinks: _cardLinks,
     relationEvent: _relationEvent,
@@ -503,6 +501,13 @@ class _Duel1PreviewPageState extends ConsumerState<Duel1PreviewPage> {
     sibylNameTick: 0,
     sibylSelfName: '',
     sibylOppName: '',
+  );
+
+  DuelAttackState _buildAttack() => DuelAttackState(
+    attackEventId: _attackEventId,
+    battlePresentation: _battle,
+    lastAttackFrom: _battle?.attackerZoneKey,
+    lastAttackTo: _battle?.defenderZoneKey,
   );
 
   DuelStatusState _buildStatus() => DuelStatusState(
