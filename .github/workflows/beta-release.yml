@@ -558,6 +558,18 @@ jobs:
           New-Item -ItemType Directory -Force -Path $BUILD_DIR | Out-Null
           Copy-Item -Path (Join-Path $RELEASE_DIR "*") -Destination $BUILD_DIR -Recurse -Force
 
+          # 提前校验路径长度，避免 Inno Setup 在 Compressing 阶段报
+          # “The system cannot find the path specified” 难以定位。
+          $tooLong = Get-ChildItem -LiteralPath $BUILD_DIR -Recurse -File |
+            Where-Object { $_.FullName.Length -gt 240 } |
+            Sort-Object { $_.FullName.Length } -Descending
+          if ($tooLong) {
+            $tooLong | Select-Object -First 5 | ForEach-Object {
+              Write-Host "$($_.FullName.Length): $($_.FullName)"
+            }
+            throw "存在超过 240 字符的资源路径（共 $($tooLong.Count) 个），Inno Setup 打包会因 MAX_PATH 限制失败"
+          }
+
           $OUT_DIR = (Resolve-Path "artifacts").Path
           $ISS = Join-Path $env:RUNNER_TEMP "uniygopro.iss"
           @"

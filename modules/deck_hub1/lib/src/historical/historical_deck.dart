@@ -1,11 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mycard/ygo_deck_mycard.dart' show parseYdk;
 
 /// 历代卡组归档，目录位于 resource_deck_mycard 包的 assets 下。
 enum HistoricalDeckCategory {
-  champion('历年冠亚季军卡组', '冠亚季军卡组', '冠军'),
-  environment408('历年408环境卡组', '408 环境', '408');
+  champion('champions', '冠亚季军卡组', '冠军'),
+  environment408('env408', '408 环境', '408');
 
   const HistoricalDeckCategory(this.directory, this.label, this.badge);
 
@@ -110,21 +112,27 @@ class HistoricalDeckArchive {
   static Future<List<HistoricalDeck>> load() async {
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     final assets = manifest.listAssets();
+    final env408Names = await _loadEnv408DisplayNames();
     final decks = <HistoricalDeck>[];
     for (final category in HistoricalDeckCategory.values) {
       final prefix = '$_root/${category.directory}/';
-      final paths =
-          assets
-              .where((a) => a.startsWith(prefix) && a.endsWith('.ydk'))
-              .toList()
-            ..sort();
-      for (final path in paths) {
-        final fileName = path.substring(
-          prefix.length,
-          path.length - '.ydk'.length,
-        );
+      final entries =
+          assets.where((a) => a.startsWith(prefix) && a.endsWith('.ydk')).map((
+            path,
+          ) {
+            final physical = path.substring(
+              prefix.length,
+              path.length - '.ydk'.length,
+            );
+            final fileName = category == HistoricalDeckCategory.environment408
+                ? (env408Names[physical] ?? physical)
+                : physical;
+            return (path: path, fileName: fileName);
+          }).toList()..sort((a, b) => a.fileName.compareTo(b.fileName));
+      for (final entry in entries) {
+        final fileName = entry.fileName;
         final deck = parseYdk(
-          await rootBundle.loadString(path),
+          await rootBundle.loadString(entry.path),
           historicalDeckName(category, fileName),
         )..isBuiltin = true;
         decks.add(
@@ -143,5 +151,23 @@ class HistoricalDeckArchive {
       }
     }
     return decks;
+  }
+
+  /// env408 物理文件已改名为短英文 ID，展示标题记录在 sources.json 的 displayName。
+  static Future<Map<String, String>> _loadEnv408DisplayNames() async {
+    try {
+      final raw = await rootBundle.loadString(
+        '$_root/${HistoricalDeckCategory.environment408.directory}/sources.json',
+      );
+      final entries = jsonDecode(raw) as List<dynamic>;
+      return {
+        for (final entry in entries.cast<Map<String, dynamic>>())
+          if (entry['file'] is String && entry['displayName'] is String)
+            (entry['file'] as String).replaceFirst(RegExp(r'\.ydk$'), ''):
+                entry['displayName'] as String,
+      };
+    } catch (_) {
+      return const {};
+    }
   }
 }

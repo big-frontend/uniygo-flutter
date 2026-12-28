@@ -1,6 +1,6 @@
 [
   {
-    "file": "2026-10-14_人气卡组_入门预组_Good Stuff.ydk",
+    "file": "env408_popular_001.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -12,10 +12,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_入门预组_Good Stuff"
   },
   {
-    "file": "2026-10-14_人气卡组_入门预组_不死族.ydk",
+    "file": "env408_popular_002.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -27,10 +28,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_入门预组_不死族"
   },
   {
-    "file": "2026-10-14_人气卡组_入门预组_岩石族.ydk",
+    "file": "env408_popular_003.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -42,10 +44,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_入门预组_岩石族"
   },
   {
-    "file": "2026-10-14_人气卡组_入门预组_恶魔族.ydk",
+    "file": "env408_popular_004.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -57,10 +60,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_入门预组_恶魔族"
   },
   {
-    "file": "2026-10-14_人气卡组_入门预组_战士族.ydk",
+    "file": "env408_popular_005.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -72,10 +76,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_入门预组_战士族"
   },
   {
-    "file": "2026-10-14_人气卡组_入门预组_机械族.ydk",
+    "file": "env408_popular_006.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -87,10 +92,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_入门预组_机械族"
   },
   {
-    "file": "2026-10-14_人气卡组_入门预组_魔法师族.ydk",
+    "file": "env408_popular_007.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -102,10 +108,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_入门预组_魔法师族"
   },
   {
-    "file": "2026-10-14_人气卡组_入门预组_龙族.ydk",
+    "file": "env408_popular_008.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -117,10 +124,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_入门预组_龙族"
   },
   {
-    "file": "2026-10-14_人气卡组_比赛预组_不死族.ydk",
+    "file": "env408_popular_009.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -132,10 +140,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_比赛预组_不死族"
   },
   {
-    "file": "2026-10-14_人气卡组_比赛预组_地属性.ydk",
+    "file": "env408_popular_010.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -147,10 +156,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_比赛预组_地属性"
   },
   {
-    "file": "2026-10-14_人气卡组_比赛预组_帝王.ydk",
+    "file": "env408_popular_011.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -162,10 +172,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_比赛预组_帝王"
   },
   {
-    "file": "2026-10-14_人气卡组_比赛预组_混沌.ydk",
+    "file": "env408_popular_012.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -177,10 +188,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_比赛预组_混沌"
   },
   {
-    "file": "2026-10-14_人气卡组_比赛预组_零件.ydk",
+    "file": "env408_popular_013.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -192,10 +204,11 @@
     "date": "2026-10-14",
     "kind": "社区预组，非赛事冠军",
     "missing": "来源未提供额外及副卡组",
-    "group": "人气卡组"
+    "group": "人气卡组",
+    "displayName": "2026-10-14_人气卡组_比赛预组_零件"
   },
   {
-    "file": "2026-10-24_竞技卡组_不死族.ydk",
+    "file": "env408_competitive_001.ydk",
     "counts": {
       "main": 41,
       "extra": 15,
@@ -208,10 +221,11 @@
     "kind": "408 卡组资料库收录 · 主流",
     "category": "主流",
     "title": "不死族.",
-    "group": "竞技卡组"
+    "group": "竞技卡组",
+    "displayName": "2026-10-24_竞技卡组_不死族"
   },
   {
-    "file": "2026-10-24_竞技卡组_帝王.ydk",
+    "file": "env408_competitive_002.ydk",
     "counts": {
       "main": 40,
       "extra": 15,
@@ -224,10 +238,11 @@
     "kind": "408 卡组资料库收录 · 主流",
     "category": "主流",
     "title": "帝王.",
-    "group": "竞技卡组"
+    "group": "竞技卡组",
+    "displayName": "2026-10-24_竞技卡组_帝王"
   },
   {
-    "file": "2026-10-24_竞技卡组_暗黑界.ydk",
+    "file": "env408_competitive_003.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -240,10 +255,11 @@
     "kind": "408 卡组资料库收录 · 竞技",
     "category": "竞技",
     "title": "暗黑界",
-    "group": "竞技卡组"
+    "group": "竞技卡组",
+    "displayName": "2026-10-24_竞技卡组_暗黑界"
   },
   {
-    "file": "2026-10-24_竞技卡组_混沌控制.ydk",
+    "file": "env408_competitive_004.ydk",
     "counts": {
       "main": 44,
       "extra": 15,
@@ -256,10 +272,11 @@
     "kind": "408 卡组资料库收录 · 竞技",
     "category": "竞技",
     "title": "混沌控制",
-    "group": "竞技卡组"
+    "group": "竞技卡组",
+    "displayName": "2026-10-24_竞技卡组_混沌控制"
   },
   {
-    "file": "2026-10-24_竞技卡组_狒狒技抽.ydk",
+    "file": "env408_competitive_005.ydk",
     "counts": {
       "main": 40,
       "extra": 15,
@@ -272,10 +289,11 @@
     "kind": "408 卡组资料库收录 · 竞技",
     "category": "竞技",
     "title": "狒狒技抽.",
-    "group": "竞技卡组"
+    "group": "竞技卡组",
+    "displayName": "2026-10-24_竞技卡组_狒狒技抽"
   },
   {
-    "file": "2026-10-24_竞技卡组_硬币.ydk",
+    "file": "env408_competitive_006.ydk",
     "counts": {
       "main": 41,
       "extra": 15,
@@ -288,10 +306,11 @@
     "kind": "408 卡组资料库收录 · 竞技",
     "category": "竞技",
     "title": "硬币.",
-    "group": "竞技卡组"
+    "group": "竞技卡组",
+    "displayName": "2026-10-24_竞技卡组_硬币"
   },
   {
-    "file": "2026-10-24_竞技卡组_魔科混沌.ydk",
+    "file": "env408_competitive_007.ydk",
     "counts": {
       "main": 40,
       "extra": 15,
@@ -304,10 +323,11 @@
     "kind": "408 卡组资料库收录 · 竞技",
     "category": "竞技",
     "title": "魔科混沌",
-    "group": "竞技卡组"
+    "group": "竞技卡组",
+    "displayName": "2026-10-24_竞技卡组_魔科混沌"
   },
   {
-    "file": "2026-10-24_经典卡组_09 2006 0316 不死族 冠军.ydk",
+    "file": "env408_classic_001.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -320,10 +340,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "09_2006_0316_不死族_冠军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_09 2006 0316 不死族 冠军"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(32强) ZOMBIE★STARさん.ydk",
+    "file": "env408_classic_002.ydk",
     "counts": {
       "main": 52,
       "extra": 0,
@@ -336,10 +357,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(32强) ZOMBIE★STARさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(32强) ZOMBIE★STARさん"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(64强) Jさん.ydk",
+    "file": "env408_classic_003.ydk",
     "counts": {
       "main": 50,
       "extra": 0,
@@ -352,10 +374,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(64强) Jさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(64强) Jさん"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(64强) サファイロスさん.ydk",
+    "file": "env408_classic_004.ydk",
     "counts": {
       "main": 52,
       "extra": 8,
@@ -368,10 +391,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(64强) サファイロスさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(64强) サファイロスさん"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(99强) クララさん.ydk",
+    "file": "env408_classic_005.ydk",
     "counts": {
       "main": 51,
       "extra": 0,
@@ -384,10 +408,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(99强) クララさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(99强) クララさん"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(99强) ハデスさん.ydk",
+    "file": "env408_classic_006.ydk",
     "counts": {
       "main": 50,
       "extra": 0,
@@ -400,10 +425,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(99强) ハデスさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(99强) ハデスさん"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(亚军)2006.5.18 のんさん.ydk",
+    "file": "env408_classic_007.ydk",
     "counts": {
       "main": 49,
       "extra": 0,
@@ -416,10 +442,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(亚军)2006.5.18 のんさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(亚军)2006.5.18 のんさん"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(亚军)2006.5.25 キロス.ydk",
+    "file": "env408_classic_008.ydk",
     "counts": {
       "main": 52,
       "extra": 0,
@@ -432,10 +459,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(亚军)2006.5.25 キロス",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(亚军)2006.5.25 キロス"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(亚军4 20) キロス.ydk",
+    "file": "env408_classic_009.ydk",
     "counts": {
       "main": 50,
       "extra": 0,
@@ -448,10 +476,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(亚军4 20) キロス",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(亚军4 20) キロス"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(季军)2006.5.11 りっちーさん.ydk",
+    "file": "env408_classic_010.ydk",
     "counts": {
       "main": 49,
       "extra": 0,
@@ -464,10 +493,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(季军)2006.5.11 りっちーさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(季军)2006.5.11 りっちーさん"
   },
   {
-    "file": "2026-10-24_经典卡组_50零件(季军4 27) キロス.ydk",
+    "file": "env408_classic_011.ydk",
     "counts": {
       "main": 52,
       "extra": 0,
@@ -480,10 +510,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50零件(季军4 27) キロス",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50零件(季军4 27) キロス"
   },
   {
-    "file": "2026-10-24_经典卡组_50齿轮(季军)2006.5.4 ZOMBIE☆STAR.ydk",
+    "file": "env408_classic_012.ydk",
     "counts": {
       "main": 50,
       "extra": 0,
@@ -496,10 +527,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "50齿轮(季军)2006.5.4 ZOMBIE☆STAR",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_50齿轮(季军)2006.5.4 ZOMBIE☆STAR"
   },
   {
-    "file": "2026-10-24_经典卡组_Beat混沌(日本代表)2006.7.2 Talesさん.ydk",
+    "file": "env408_classic_013.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -512,10 +544,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Beat混沌(日本代表)2006.7.2 Talesさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Beat混沌(日本代表)2006.7.2 Talesさん"
   },
   {
-    "file": "2026-10-24_经典卡组_Burn kill(32强) yoshiさん.ydk",
+    "file": "env408_classic_014.ydk",
     "counts": {
       "main": 41,
       "extra": 0,
@@ -528,10 +561,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Burn kill(32强) yoshiさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Burn kill(32强) yoshiさん"
   },
   {
-    "file": "2026-10-24_经典卡组_Burn kill(32强) ももさん.ydk",
+    "file": "env408_classic_015.ydk",
     "counts": {
       "main": 42,
       "extra": 0,
@@ -544,10 +578,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Burn kill(32强) ももさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Burn kill(32强) ももさん"
   },
   {
-    "file": "2026-10-24_经典卡组_Burn kill(64强) K納弟さん.ydk",
+    "file": "env408_classic_016.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -560,10 +595,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Burn kill(64强) K納弟さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Burn kill(64强) K納弟さん"
   },
   {
-    "file": "2026-10-24_经典卡组_Burn kill(99强) ミナトさん.ydk",
+    "file": "env408_classic_017.ydk",
     "counts": {
       "main": 41,
       "extra": 10,
@@ -576,10 +612,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Burn kill(99强) ミナトさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Burn kill(99强) ミナトさん"
   },
   {
-    "file": "2026-10-24_经典卡组_Burn(冠军)2006.6.1 りるさん.ydk",
+    "file": "env408_classic_018.ydk",
     "counts": {
       "main": 42,
       "extra": 0,
@@ -592,10 +629,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Burn(冠军)2006.6.1 りるさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Burn(冠军)2006.6.1 りるさん"
   },
   {
-    "file": "2026-10-24_经典卡组_Burn(季军)2006.6.2 ワイバーンさん.ydk",
+    "file": "env408_classic_019.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -608,10 +646,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Burn(季军)2006.6.2 ワイバーンさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Burn(季军)2006.6.2 ワイバーンさん"
   },
   {
-    "file": "2026-10-24_经典卡组_Good Stuff(64强) エスさん.ydk",
+    "file": "env408_classic_020.ydk",
     "counts": {
       "main": 40,
       "extra": 12,
@@ -624,10 +663,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Good Stuff(64强) エスさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Good Stuff(64强) エスさん"
   },
   {
-    "file": "2026-10-24_经典卡组_Good Stuff(99强) DUNKさん.ydk",
+    "file": "env408_classic_021.ydk",
     "counts": {
       "main": 41,
       "extra": 10,
@@ -640,10 +680,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Good Stuff(99强) DUNKさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Good Stuff(99强) DUNKさん"
   },
   {
-    "file": "2026-10-24_经典卡组_Good Stuff(99强) ターボJさん.ydk",
+    "file": "env408_classic_022.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -656,10 +697,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Good Stuff(99强) ターボJさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Good Stuff(99强) ターボJさん"
   },
   {
-    "file": "2026-10-24_经典卡组_Good Stuff(99强) 黒帽子さん.ydk",
+    "file": "env408_classic_023.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -672,10 +714,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "Good Stuff(99强) 黒帽子さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_Good Stuff(99强) 黒帽子さん"
   },
   {
-    "file": "2026-10-24_经典卡组_turbo混沌(冠军)3 30 yoshiさん.ydk",
+    "file": "env408_classic_024.ydk",
     "counts": {
       "main": 42,
       "extra": 0,
@@ -688,10 +731,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "turbo混沌(冠军)3 30 yoshiさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_turbo混沌(冠军)3 30 yoshiさん"
   },
   {
-    "file": "2026-10-24_经典卡组_不死(冠军)3 16 Tさん.ydk",
+    "file": "env408_classic_025.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -704,10 +748,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "不死(冠军)3 16 Tさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_不死(冠军)3 16 Tさん"
   },
   {
-    "file": "2026-10-24_经典卡组_代偿帝零件(64强)2006.7.2 Hokutoさん.ydk",
+    "file": "env408_classic_026.ydk",
     "counts": {
       "main": 43,
       "extra": 13,
@@ -720,10 +765,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "代偿帝零件(64强)2006.7.2 Hokutoさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_代偿帝零件(64强)2006.7.2 Hokutoさん"
   },
   {
-    "file": "2026-10-24_经典卡组_代偿帝零件(99强) Kazeさん.ydk",
+    "file": "env408_classic_027.ydk",
     "counts": {
       "main": 48,
       "extra": 0,
@@ -736,10 +782,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "代偿帝零件(99强) Kazeさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_代偿帝零件(99强) Kazeさん"
   },
   {
-    "file": "2026-10-24_经典卡组_凤凰turbo(季军)3 30 ダークカイザーさん.ydk",
+    "file": "env408_classic_028.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -752,10 +799,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "凤凰turbo(季军)3 30 ダークカイザーさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_凤凰turbo(季军)3 30 ダークカイザーさん"
   },
   {
-    "file": "2026-10-24_经典卡组_凤凰加速 季军.ydk",
+    "file": "env408_classic_029.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -768,10 +816,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "凤凰加速_季军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_凤凰加速 季军"
   },
   {
-    "file": "2026-10-24_经典卡组_加速混沌 冠军.ydk",
+    "file": "env408_classic_030.ydk",
     "counts": {
       "main": 42,
       "extra": 0,
@@ -784,10 +833,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "加速混沌_冠军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_加速混沌 冠军"
   },
   {
-    "file": "2026-10-24_经典卡组_反击天使(64强) いちてるさん.ydk",
+    "file": "env408_classic_031.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -800,10 +850,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "反击天使(64强) いちてるさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_反击天使(64强) いちてるさん"
   },
   {
-    "file": "2026-10-24_经典卡组_召唤僧圣鸟(季军)2006.6.1 レンジさん.ydk",
+    "file": "env408_classic_032.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -816,10 +867,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "召唤僧圣鸟(季军)2006.6.1 レンジさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_召唤僧圣鸟(季军)2006.6.1 レンジさん"
   },
   {
-    "file": "2026-10-24_经典卡组_召唤僧混沌(冠军4 27) レンジさん.ydk",
+    "file": "env408_classic_033.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -832,10 +884,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "召唤僧混沌(冠军4 27) レンジさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_召唤僧混沌(冠军4 27) レンジさん"
   },
   {
-    "file": "2026-10-24_经典卡组_嵌合科学怪人(64强) 右京さん.ydk",
+    "file": "env408_classic_034.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -848,10 +901,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "嵌合科学怪人(64强) 右京さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_嵌合科学怪人(64强) 右京さん"
   },
   {
-    "file": "2026-10-24_经典卡组_弹压零件(冠军)2006.5.4 たかしさん.ydk",
+    "file": "env408_classic_035.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -864,10 +918,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "弹压零件(冠军)2006.5.4 たかしさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_弹压零件(冠军)2006.5.4 たかしさん"
   },
   {
-    "file": "2026-10-24_经典卡组_弹压零件(日本代表)2006.7.2 ぢさん.ydk",
+    "file": "env408_classic_036.ydk",
     "counts": {
       "main": 45,
       "extra": 13,
@@ -880,10 +935,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "弹压零件(日本代表)2006.7.2 ぢさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_弹压零件(日本代表)2006.7.2 ぢさん"
   },
   {
-    "file": "2026-10-24_经典卡组_战士Beat 亚军.ydk",
+    "file": "env408_classic_037.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -896,10 +952,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "战士Beat_亚军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_战士Beat 亚军"
   },
   {
-    "file": "2026-10-24_经典卡组_战士beat(亚军)3 5.ydk",
+    "file": "env408_classic_038.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -912,10 +969,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "战士beat(亚军)3 5",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_战士beat(亚军)3 5"
   },
   {
-    "file": "2026-10-24_经典卡组_技抽狒狒(32强) Faithさん.ydk",
+    "file": "env408_classic_039.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -928,10 +986,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "技抽狒狒(32强) Faithさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_技抽狒狒(32强) Faithさん"
   },
   {
-    "file": "2026-10-24_经典卡组_技抽狒狒(32强)2006.7.2 Tさん(2005年度日本代表).ydk",
+    "file": "env408_classic_040.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -944,10 +1003,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "技抽狒狒(32强)2006.7.2 Tさん(2005年度日本代表)",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_技抽狒狒(32强)2006.7.2 Tさん(2005年度日本代表)"
   },
   {
-    "file": "2026-10-24_经典卡组_技抽狒狒(32强)2006.7.2 カエルさん.ydk",
+    "file": "env408_classic_041.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -960,10 +1020,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "技抽狒狒(32强)2006.7.2 カエルさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_技抽狒狒(32强)2006.7.2 カエルさん"
   },
   {
-    "file": "2026-10-24_经典卡组_推理门(99强) Cocoaさん.ydk",
+    "file": "env408_classic_042.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -976,10 +1037,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "推理门(99强) Cocoaさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_推理门(99强) Cocoaさん"
   },
   {
-    "file": "2026-10-24_经典卡组_暗黑界混沌(64强) 志賀さん.ydk",
+    "file": "env408_classic_043.ydk",
     "counts": {
       "main": 43,
       "extra": 13,
@@ -992,10 +1054,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "暗黑界混沌(64强) 志賀さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_暗黑界混沌(64强) 志賀さん"
   },
   {
-    "file": "2026-10-24_经典卡组_暗黑界混沌(亚军)2006.5.4 カズさん.ydk",
+    "file": "env408_classic_044.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1008,10 +1071,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "暗黑界混沌(亚军)2006.5.4 カズさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_暗黑界混沌(亚军)2006.5.4 カズさん"
   },
   {
-    "file": "2026-10-24_经典卡组_暗黑界混沌(亚军4 27) Tさん.ydk",
+    "file": "env408_classic_045.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1024,10 +1088,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "暗黑界混沌(亚军4 27) Tさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_暗黑界混沌(亚军4 27) Tさん"
   },
   {
-    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军 4 6) りるさん.ydk",
+    "file": "env408_classic_046.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1040,10 +1105,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "暗黑界混沌(冠军 4 6) りるさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_暗黑界混沌(冠军 4 6) りるさん"
   },
   {
-    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军)2006.5.11 ぢさん.ydk",
+    "file": "env408_classic_047.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1056,10 +1122,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "暗黑界混沌(冠军)2006.5.11 ぢさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_暗黑界混沌(冠军)2006.5.11 ぢさん"
   },
   {
-    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军)2006.5.25 Faithさん.ydk",
+    "file": "env408_classic_048.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1072,10 +1139,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "暗黑界混沌(冠军)2006.5.25 Faithさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_暗黑界混沌(冠军)2006.5.25 Faithさん"
   },
   {
-    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军)2006.6.2 Faithさん.ydk",
+    "file": "env408_classic_049.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1088,10 +1156,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "暗黑界混沌(冠军)2006.6.2 Faithさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_暗黑界混沌(冠军)2006.6.2 Faithさん"
   },
   {
-    "file": "2026-10-24_经典卡组_暗黑界混沌(冠军4 20) Tさん.ydk",
+    "file": "env408_classic_050.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1104,10 +1173,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "暗黑界混沌(冠军4 20) Tさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_暗黑界混沌(冠军4 20) Tさん"
   },
   {
-    "file": "2026-10-24_经典卡组_暗黑界混沌(季军4 20) Faithさん.ydk",
+    "file": "env408_classic_051.ydk",
     "counts": {
       "main": 41,
       "extra": 0,
@@ -1120,10 +1190,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "暗黑界混沌(季军4 20) Faithさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_暗黑界混沌(季军4 20) Faithさん"
   },
   {
-    "file": "2026-10-24_经典卡组_次元帝 亚军.ydk",
+    "file": "env408_classic_052.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1136,10 +1207,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "次元帝_亚军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_次元帝 亚军"
   },
   {
-    "file": "2026-10-24_经典卡组_次元帝 冠军 原表有误.ydk",
+    "file": "env408_classic_053.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1152,10 +1224,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "次元帝_冠军_原表有误",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_次元帝 冠军 原表有误"
   },
   {
-    "file": "2026-10-24_经典卡组_次元帝(亚军)3 12.ydk",
+    "file": "env408_classic_054.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1168,10 +1241,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "次元帝(亚军)3 12",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_次元帝(亚军)3 12"
   },
   {
-    "file": "2026-10-24_经典卡组_次元帝(冠军)3 5.ydk",
+    "file": "env408_classic_055.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1184,10 +1258,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "次元帝(冠军)3 5",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_次元帝(冠军)3 5"
   },
   {
-    "file": "2026-10-24_经典卡组_死魔混沌(64强) たらこさん.ydk",
+    "file": "env408_classic_056.ydk",
     "counts": {
       "main": 41,
       "extra": 0,
@@ -1200,10 +1275,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "死魔混沌(64强) たらこさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_死魔混沌(64强) たらこさん"
   },
   {
-    "file": "2026-10-24_经典卡组_死魔混沌(99强) 時雨さん.ydk",
+    "file": "env408_classic_057.ydk",
     "counts": {
       "main": 41,
       "extra": 0,
@@ -1216,10 +1292,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "死魔混沌(99强) 時雨さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_死魔混沌(99强) 時雨さん"
   },
   {
-    "file": "2026-10-24_经典卡组_死魔混沌(亚军)2006.5.11 OHAさん.ydk",
+    "file": "env408_classic_058.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1232,10 +1309,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "死魔混沌(亚军)2006.5.11 OHAさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_死魔混沌(亚军)2006.5.11 OHAさん"
   },
   {
-    "file": "2026-10-24_经典卡组_死魔混沌(亚军)2006.6.1 サウスポーさん.ydk",
+    "file": "env408_classic_059.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1248,10 +1326,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "死魔混沌(亚军)2006.6.1 サウスポーさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_死魔混沌(亚军)2006.6.1 サウスポーさん"
   },
   {
-    "file": "2026-10-24_经典卡组_死魔混沌(殿军)2006.5.4 OHAさん.ydk",
+    "file": "env408_classic_060.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1264,10 +1343,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "死魔混沌(殿军)2006.5.4 OHAさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_死魔混沌(殿军)2006.5.4 OHAさん"
   },
   {
-    "file": "2026-10-24_经典卡组_海马零件(殿军)2006.6.1 海賊王さん.ydk",
+    "file": "env408_classic_061.ydk",
     "counts": {
       "main": 43,
       "extra": 0,
@@ -1280,10 +1360,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "海马零件(殿军)2006.6.1 海賊王さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_海马零件(殿军)2006.6.1 海賊王さん"
   },
   {
-    "file": "2026-10-24_经典卡组_混沌Beat 亚军.ydk",
+    "file": "env408_classic_062.ydk",
     "counts": {
       "main": 42,
       "extra": 0,
@@ -1296,10 +1377,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "混沌Beat_亚军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_混沌Beat 亚军"
   },
   {
-    "file": "2026-10-24_经典卡组_混沌Beat 季军.ydk",
+    "file": "env408_classic_063.ydk",
     "counts": {
       "main": 42,
       "extra": 0,
@@ -1312,10 +1394,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "混沌Beat_季军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_混沌Beat 季军"
   },
   {
-    "file": "2026-10-24_经典卡组_混沌beat(亚军)3 23 マイキーさん.ydk",
+    "file": "env408_classic_064.ydk",
     "counts": {
       "main": 42,
       "extra": 0,
@@ -1328,10 +1411,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "混沌beat(亚军)3 23 マイキーさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_混沌beat(亚军)3 23 マイキーさん"
   },
   {
-    "file": "2026-10-24_经典卡组_混沌beat(季军)2 12.ydk",
+    "file": "env408_classic_065.ydk",
     "counts": {
       "main": 42,
       "extra": 0,
@@ -1344,10 +1428,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "混沌beat(季军)2 12",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_混沌beat(季军)2 12"
   },
   {
-    "file": "2026-10-24_经典卡组_狒狒(亚军)2006.6.2 たかあきさん.ydk",
+    "file": "env408_classic_066.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1360,10 +1445,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "狒狒(亚军)2006.6.2 たかあきさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_狒狒(亚军)2006.6.2 たかあきさん"
   },
   {
-    "file": "2026-10-24_经典卡组_电子死灵(冠军)3 23 ダークカイザさん.ydk",
+    "file": "env408_classic_067.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1376,10 +1462,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "电子死灵(冠军)3 23 ダークカイザさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_电子死灵(冠军)3 23 ダークカイザさん"
   },
   {
-    "file": "2026-10-24_经典卡组_电子死灵零件(16强) 暇さん.ydk",
+    "file": "env408_classic_068.ydk",
     "counts": {
       "main": 46,
       "extra": 0,
@@ -1392,10 +1479,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "电子死灵零件(16强) 暇さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_电子死灵零件(16强) 暇さん"
   },
   {
-    "file": "2026-10-24_经典卡组_电子龙死灵骑士 冠军.ydk",
+    "file": "env408_classic_069.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1408,10 +1496,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "电子龙死灵骑士_冠军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_电子龙死灵骑士 冠军"
   },
   {
-    "file": "2026-10-24_经典卡组_番茄削手 季军.ydk",
+    "file": "env408_classic_070.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1424,10 +1513,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "番茄削手_季军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_番茄削手 季军"
   },
   {
-    "file": "2026-10-24_经典卡组_番茄手控(季军)3 23 Faithさん.ydk",
+    "file": "env408_classic_071.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1440,10 +1530,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "番茄手控(季军)3 23 Faithさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_番茄手控(季军)3 23 Faithさん"
   },
   {
-    "file": "2026-10-24_经典卡组_病毒控制 亚军.ydk",
+    "file": "env408_classic_072.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1456,10 +1547,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "病毒控制_亚军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_病毒控制 亚军"
   },
   {
-    "file": "2026-10-24_经典卡组_病毒控制(亚军)3 30 Faithさん.ydk",
+    "file": "env408_classic_073.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1472,10 +1564,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "病毒控制(亚军)3 30 Faithさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_病毒控制(亚军)3 30 Faithさん"
   },
   {
-    "file": "2026-10-24_经典卡组_真烧回血(1).ydk",
+    "file": "env408_classic_074.ydk",
     "counts": {
       "main": 43,
       "extra": 0,
@@ -1488,10 +1581,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "真烧回血(1)",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_真烧回血(1)"
   },
   {
-    "file": "2026-10-24_经典卡组_通告混沌beat(32强) OHAさん.ydk",
+    "file": "env408_classic_075.ydk",
     "counts": {
       "main": 40,
       "extra": 7,
@@ -1504,10 +1598,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "通告混沌beat(32强) OHAさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_通告混沌beat(32强) OHAさん"
   },
   {
-    "file": "2026-10-24_经典卡组_通告零件(16强) てっかめんさん.ydk",
+    "file": "env408_classic_076.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1520,10 +1615,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "通告零件(16强) てっかめんさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_通告零件(16强) てっかめんさん"
   },
   {
-    "file": "2026-10-24_经典卡组_通告零件(99强) 黒須太一さん.ydk",
+    "file": "env408_classic_077.ydk",
     "counts": {
       "main": 44,
       "extra": 0,
@@ -1536,10 +1632,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "通告零件(99强) 黒須太一さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_通告零件(99强) 黒須太一さん"
   },
   {
-    "file": "2026-10-24_经典卡组_遗言混沌 季军.ydk",
+    "file": "env408_classic_078.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1552,10 +1649,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "遗言混沌_季军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_遗言混沌 季军"
   },
   {
-    "file": "2026-10-24_经典卡组_遗言混沌(季军)3 16 青龍さん.ydk",
+    "file": "env408_classic_079.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1568,10 +1666,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "遗言混沌(季军)3 16 青龍さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_遗言混沌(季军)3 16 青龍さん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光弹压零件(32强) LACKさん.ydk",
+    "file": "env408_classic_080.ydk",
     "counts": {
       "main": 44,
       "extra": 4,
@@ -1584,10 +1683,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光弹压零件(32强) LACKさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光弹压零件(32强) LACKさん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(32强) スナフさん.ydk",
+    "file": "env408_classic_081.ydk",
     "counts": {
       "main": 43,
       "extra": 0,
@@ -1600,10 +1700,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(32强) スナフさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(32强) スナフさん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(64强) A氏さん.ydk",
+    "file": "env408_classic_082.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -1616,10 +1717,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(64强) A氏さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(64强) A氏さん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(64强) TEROさん.ydk",
+    "file": "env408_classic_083.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -1632,10 +1734,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(64强) TEROさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(64强) TEROさん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(64强) やすさん.ydk",
+    "file": "env408_classic_084.ydk",
     "counts": {
       "main": 43,
       "extra": 0,
@@ -1648,10 +1751,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(64强) やすさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(64强) やすさん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(64强) 海賊王さん.ydk",
+    "file": "env408_classic_085.ydk",
     "counts": {
       "main": 43,
       "extra": 0,
@@ -1664,10 +1768,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(64强) 海賊王さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(64强) 海賊王さん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(64强)2006.7.2 たかしさん.ydk",
+    "file": "env408_classic_086.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1680,10 +1785,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(64强)2006.7.2 たかしさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(64强)2006.7.2 たかしさん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(99强) 光さん.ydk",
+    "file": "env408_classic_087.ydk",
     "counts": {
       "main": 46,
       "extra": 0,
@@ -1696,10 +1802,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(99强) 光さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(99强) 光さん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(99强) 楓さん.ydk",
+    "file": "env408_classic_088.ydk",
     "counts": {
       "main": 44,
       "extra": 0,
@@ -1712,10 +1819,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(99强) 楓さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(99强) 楓さん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(99强) 翔太さん.ydk",
+    "file": "env408_classic_089.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -1728,10 +1836,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(99强) 翔太さん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(99强) 翔太さん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(日本代表) maroさん.ydk",
+    "file": "env408_classic_090.ydk",
     "counts": {
       "main": 44,
       "extra": 0,
@@ -1744,10 +1853,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(日本代表) maroさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(日本代表) maroさん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光零件(日本代表) もけもけさん.ydk",
+    "file": "env408_classic_091.ydk",
     "counts": {
       "main": 45,
       "extra": 0,
@@ -1760,10 +1870,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光零件(日本代表) もけもけさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光零件(日本代表) もけもけさん"
   },
   {
-    "file": "2026-10-24_经典卡组_闪光齿轮(亚军 4 6) suraraさん.ydk",
+    "file": "env408_classic_092.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1776,10 +1887,11 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "闪光齿轮(亚军 4 6) suraraさん",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_闪光齿轮(亚军 4 6) suraraさん"
   },
   {
-    "file": "2026-10-24_经典卡组_黄泉帝 亚军.ydk",
+    "file": "env408_classic_093.ydk",
     "counts": {
       "main": 40,
       "extra": 0,
@@ -1792,6 +1904,7 @@
     "kind": "408 卡组资料库收录 · 日本上位",
     "category": "日本上位",
     "title": "黄泉帝_亚军",
-    "group": "经典卡组"
+    "group": "经典卡组",
+    "displayName": "2026-10-24_经典卡组_黄泉帝 亚军"
   }
 ]
