@@ -12,6 +12,7 @@ abstract final class Routes {
   static const createRoom = '/create-room';
   static const duelRoom = '/duel-room';
   static const duelRoomPreview = '/duel-room-preview';
+  static const duelRoom2Preview = '/duel-room2-preview';
   static const duelRoom3Preview = '/duel-room3-preview';
   static const cardLive = '/card-live';
   static const deckHub = '/deck-hub';

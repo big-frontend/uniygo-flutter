@@ -31,6 +31,7 @@ class YgoSettingsPage extends StatelessWidget {
                   onOpenPreview ??
                   (preview) => router.pushReplacement(switch (preview) {
                     DuelScenePreview.room2d => Routes.duelRoomPreview,
+                    DuelScenePreview.riding => Routes.duelRoom2Preview,
                     DuelScenePreview.room3d => Routes.duelRoom3Preview,
                   }),
             ),

@@ -1,80 +1,104 @@
-# duel_room2
+# R2 骑行决斗 · 桌面试玩版
 
-duel_room1（Provider + ChangeNotifier）的 Riverpod 重实现：等待室 + 决斗场地，
-**不含 Flame 渲染**（场地固定为 Flutter 原型的 `PrototypePlaymatField`）。
+R2 将双方卡位固定在同一个 3D 跟车画面里。玩家可以操控红车、查阅卡片、发动效果和选择攻击目标。车速和驾驶操作只影响画面。当前提供两个离线单回合挑战，使用原创示例卡和简化规则。
 
-## 设计总览
+![满场开局，双车与两只伴骑怪兽居中，双方各五只怪兽、五张盖卡](docs/desktop/desktop.webp)
 
-### 作用域
+## 当前试玩版 · macOS 入口
 
-`DuelRoomPage` 每次进房创建独立的 `ProviderScope`，房间/对局/聊天状态随页面
-销毁自动回收，替代 duel_room1 的「全局单例 + 手动 reset 三件套」。
-宿主路由无需任何 provider 装配。
+在主应用打开 **设置 → 对局**，滚动到底部，选择位于「2D 场景预览」和「3D 场景预览」之间的 **R2 骑行决斗预览**。进入时关闭设置，点「菜单 → 退出预览」或结算页的「退出预览」返回原页面。预览不会更改正式对局的 2D／3D 偏好。
 
-房间 scope 以应用级容器 `duelRoomServiceContainer` 为 parent：服务 provider
-未在房间 scope override，解析上溯到应用级容器，保持单例；房间级 provider
-（`duelRoomProvider` / `duelChatProvider` / `duelFieldProvider` /
-`selectWindowProvider` / `cardConfirmProvider` / `fieldOverlayProvider` /
-`duelFieldControllerProvider`）在房间 scope 内 override，保证每次进房都是
-全新状态。
+也可以从 Debug Hub 选择「duel_room2 · 骑行决斗」，或从仓库根目录运行下列命令。
 
-### 状态划分（lib/pages/）
+```sh
+cd apps/debug
+flutter run -d macos --enable-flutter-gpu -t lib/main_duel2.dart
+```
 
-| Provider | 类型 | 职责 |
+按 **Control + Command + F** 切换 macOS 原生全屏。页面跟随窗口尺寸，以 1920 × 1080 为设计基准，建议至少 1600 × 900 的可用空间。宿主需启用 Impeller 和 Flutter GPU。本文四张桌面截图来自 macOS 上实际运行的 [RidingDuelPage](lib/src/riding_duel_page.dart)。
+
+## 满场挑战
+
+上方是对方的五列卡位，下方是我方的五列卡位。蓝色表示我方，橙色表示对方。箭头标注攻击力，盾牌标注守备力。怪兽离场后保留空位，其他列不移动。左右拖动道路可横移红车。右侧同时列出双方区域和决斗记录。
+
+### 查阅手牌、场上卡和卡堆
+
+![打开我方墓地并查看第 17 张赤焰骑士，场地和骑行画面仍然可见](docs/desktop/pile.webp)
+
+- **看详情**　悬停时，左侧显示卡图、来源、类型、等级、攻守和效果。移开鼠标后恢复先前的卡。右键可以固定详情，不改变准备打出的手牌或攻击目标。
+- **翻卡堆**　点右侧任一方的「墓地」「额外」「除外」，底部手牌区切换为横向卡列。通过鼠标滚轮、触控板或两侧箭头翻阅。墓地从最近入墓的卡开始显示，编号区分同名卡。切换区域后再回来可恢复滚动位置。
+- **返回**　点击「返回手牌」、关闭图标或按 Esc 收起卡列。正常骑行时按 Esc 打开菜单。
+- **隐藏信息**　对方的盖卡和里侧除外卡只显示卡背。对方未公开的额外卡组仅提供数量。
+
+### 发动盖卡与选择目标
+
+![第三列天穹脉冲龙强化至 3200 攻击力，瞄准第二列赤焰骑士](docs/desktop/battle.webp)
+
+1. 点击我方第三列的蓝色盖卡，再点「发动盖卡」。超速回路消耗 4 SPC，我方怪兽攻击力增加 600。魔陷区已满时无法直接从手牌发动魔法。
+2. 点击「进入战斗」。默认用第三列天穹脉冲龙攻击对方第二列赤焰骑士。点击双方怪兽可以更换攻击者和目标，右下角显示预计伤害。
+3. 点击「宣言攻击」。本例中 3200 − 1800 = 1400，骑士进入对方墓地。每只攻击表示怪兽只能攻击一次，击破守备表示怪兽不造成贯穿伤害。
+4. 选择我方第四列赤焰骑士攻击对方第一列疾风猎隼，再用第二列夜影猎豹攻击对方第三列夜影猎豹，即可完成挑战。
+
+![赤焰骑士离场，对方剩余 1400 LP，待选择下一目标](docs/desktop/result.webp)
+
+### 同调挑战
+
+点「菜单 → 切换到同调挑战」。选手牌中的赤焰骑士，点「同调召唤」，再点「继续决斗」。发动超速回路后进入战斗，点「全员攻击」可造成 3200 点直接伤害。也可重新挑战，先选择夜影猎豹体验特殊召唤。
+
+### 音效与动效
+
+主应用沿用全局音效设置。全局开启时，可在菜单中单独关闭预览音效，重新挑战后仍保留设置。独立调试入口默认开启音效。[音效控制](lib/src/ride_audio.dart)按选牌、召唤、发动效果、回复、进入战斗、攻击和胜利等事件播放[本地音效](assets/sounds/)。菜单另有动效开关。
+
+## 实现与边界
+
+| 模块 | 职责 |
+| --- | --- |
+| [挑战状态](lib/src/scenario.dart) | 记录每列的卡、表示形式、已攻击状态、区域和 LP。根据当前挑战校验动作并结算 |
+| [场上卡位](lib/src/field.dart) | 屏幕坐标固定五列，攻击光迹与卡位使用相同列距。右侧显示区域数量和最新记录 |
+| [卡片详情](lib/src/cards.dart) 和 [卡列](lib/src/pile_tray.dart) | 悬停、固定详情、不同区域的滚动位置和隐藏信息处理 |
+| [跟车镜头](lib/src/track/riding_game.dart) 和 [伴骑怪兽](lib/src/track/companions.dart) | Flame 3D 渲染赛道、车辆、龙和骑士。对应怪兽离场时撤去模型 |
+| [召唤演出](lib/src/circuit.dart) | 速度线、同调光环、粒子、透明立绘与卡面展示 |
+
+满场示例重复使用六张卡图，我方盖卡均为超速回路，额外卡组使用重复卡演示多卡浏览。场地、额外怪兽区和灵摆标记用于展示位置。这两个挑战没有实现完整卡库、连锁、灵摆召唤或联机规则。
+
+### 场景与资源预算
+
+- 世界坐标以米计，Y 向上，车辆朝 −Z。视场角为垂直 48°。跟车镜头随车辆横移，拖动有边界。车体、骑手、前后轮均为[程序化三维网格](lib/src/track/motorcycle.dart)。喷口的世界坐标投影到屏幕后再绘制尾焰。
+- [高架赛道](lib/src/track/highway.dart)使用 6 段 48 米的路面及路侧网格，复用几何与纹理。相机跟随我方车辆，移动路段并在车后循环。车轮转角由距离除以轮胎半径得到。单次时间步上限 60 ms，避免切回应用时跨越整段赛道。
+- 路面纹理只在场景加载时生成。近景楼体、护栏与路灯有独立几何，远景为弧形全景贴图。卡面与骑手头像各共享一张图集。伴骑怪兽使用分部件网格，翅膀单独运动。静态图没有烘焙到 UI，所有按钮与数字由 Flutter 绘制。
+- 页面内部运行独立的 Flame 实例，未引入 R3 源码依赖。GPU 初始化异常时显示重试入口。调试页退出时随页面销毁场景。
+
+## 召唤素材
+
+以下两条路径均从同调挑战的初始手牌开始。
+
+| 操作 | 展示方式 | 所需资源 |
 | --- | --- | --- |
-| `duelRoomProvider` | `NotifierProvider<DuelRoomNotifier, DuelRoomState>` | 房间阶段机：等待室/猜拳/先后攻/对局中，玩家列表、卡组选择与禁限校验、自动操作开关（SharedPreferences 持久化） |
-| `duelChatProvider` | `NotifierProvider<DuelChatNotifier, DuelChatState>` | 房间/对局聊天：订阅 STOC 聊天流、按房间玩家列表解析发送者名字 |
-| `duelFieldProvider` | `NotifierProvider<DuelFieldNotifier, DuelFieldState>` | 对局战场：服务器写入的对局事实（场面/手牌/LP/阶段/连锁） |
-| `selectWindowProvider` | `NotifierProvider<SelectWindowNotifier, SelectWindowState>` | 必须回包的选择窗口与响应编码 |
-| `cardConfirmProvider` | `NotifierProvider<CardConfirmNotifier, CardConfirmState>` | 只展示不回包的卡片确认状态 |
-| `fieldOverlayProvider` | `NotifierProvider<FieldOverlayNotifier, FieldOverlayState>` | 玩家自己打开的本地查看浮层 |
-| `duelFieldControllerProvider` | `Provider<DuelFieldController>` | 跨状态编排：MSG_* 分发、音效、确认消息与交互入口 |
+| 选「夜影猎豹」→「[特殊召唤](docs/panther.png)」 | 在赛道中央放大原卡面，显示名称、星级和攻守 | 复用 [cards.webp](assets/cards.webp) 的卡图和手牌组件 |
+| 点「[同调召唤](docs/summon.webp)」 | 左侧显示同调光环，右侧出现天穹脉冲龙 | [dragon.webp](assets/dragon.webp) 为 1188 × 792 透明立绘。光环、粒子与文字由程序绘制 |
 
-服务层（`duelServiceProvider` / `dataServiceProvider` /
-`ygoSoundServiceProvider`，以及中间层 `cardServiceProvider` /
-`aiDuelServiceProvider`）定义在 `packages/biz` 的 `service_providers.dart`
-（`duelRoomServiceContainer` 为应用级容器），不再依赖 `ServiceSingleton`：
-dataService 的卡片缓存、ygoSoundService 的 AudioPlayer 池都是应用级单例，
-不随进出房间反复重建。与 duel_room1 相同，宿主需先调用
-`registerAllServices()`（service_loader 的 `ServiceFactory` 依赖此注册）。
+[SummonArt](lib/src/cards.dart) 优先加载卡片指定的透明 WebP。未指定立绘、文件丢失或解码失败时，自动用这张卡的卡面完成演出。可以只为重点怪兽准备立绘，保留完整轮廓，背景透明，无需包含卡框、文字或光效。当前原型用 `RideCard.summonArt` 指定本地文件名（不含扩展名）。
 
-### 关键取舍
+后续接入真实卡库时，建议以卡号关联立绘，普通卡用现有 `CardImageLoader`。若希望怪兽能随相机转动、被场景遮挡，需要三维模型。可以先按卡号查询 `resource_model` 中已有的 GLB，再为缺少模型的重点怪兽补充资源。当前召唤特写使用二维素材，伴骑使用实时三维模型。
 
-- **对局状态已 Notifier 化**：`DuelFieldNotifier` / `SelectWindowNotifier` /
-  `CardConfirmNotifier` / `FieldOverlayNotifier` 各自维护不可变快照，
-  `DuelFieldController` 只做跨状态编排，不再保留 `DuelFieldStore` 门面。
-- **控制器不持有 BuildContext**：导航由页面 `ref.listen(stage)` 负责；
-  l10n 文案（阶段名）以闭包 `phaseLabel` 注入 store；准备失败原因经
-  `toggleReady()` 返回值交给页面弹 SnackBar。
-- **流订阅生命周期**：`connect()` 完成后由页面调用各 controller 的 `start()`
-  （过早订阅会被路由到默认 WebSocket 服务）；取消收敛在 `ref.onDispose` /
-  store 的 `dispose()`。
-- **Flame 不实现**：`duel_flame_game` / `flame_playmat_field` /
-  `field/components/*` / `render_mode_toggle` 均未移植，页面固定走
-  `PrototypePlaymatField` 分支。
+## 正式对局接入方案
 
-### 退出与结算
+服务端无法识别骑行模式。未来若接入联机，R2 作为本机可选的骑行视角，双方可各自选择画面。当前仅开放离线预览，没有改动正式房间入口、建房参数或网络协议。
 
-`backHome`：取出 `duelResult` → `context.go('/')`（房间 ProviderScope 随之销毁，
-各订阅自动清理）→ 有结算则跳 `/duel-result`。
-结算页（`DuelResultPage`）此时已脱离房间作用域，不读写任何房间 provider；
-「返回首页」走 `backHomeAfterDuel`（全局单例兜底 + 导航）。
+1. **连接与规则**　复用现有房间流程、消息分发和重连机制。客户端不发送骑行标记、车辆位置或时速。房间的对局规则和胜负结算保持原样。
+2. **数据与操作**　接入时用现有房间状态替代 `RidingScenario`。用 `duelStatusProvider`、`duelLpProvider`、`duelBoardProvider`、`duelLogProvider` 读取阶段、生命值、区域和记录。根据 `selectProvider` 提供的合法选项响应操作，等待引擎确认。未知卡仅显示卡背或数量。
+3. **骑行表现**　时速、车距、倾斜与镜头由本地驱动，可以随已确认的召唤和攻击变化。车速不影响抽卡、攻击力或行动次数。预览中的 SPC、消耗和加成只用于本地挑战。普通房间默认隐藏 SPC，仅当已有卡片效果提供明确对应的指示物时才展示引擎同步的计数。
+4. **演出与中断**　按 `SummonEffectEvent.id` 去重。收到强制选择或连锁提示时立即让出操作权，优先响应对局。重连从现有对局状态恢复，丢弃未播完的演出。观战与回放禁用出牌操作。
+5. **后续验收**　覆盖双方使用不同视角、同名卡、隐藏信息、连锁打断、重连和回放。用 macOS Profile 模式记录帧耗时、纹理占用及多次进出的资源回收情况。60 fps 是优化目标，尚未进行正式性能测量。
 
-## 目录
+## 验证
 
-```
-lib/
-  constants.dart            # 常量 + getDuelPhaseText 等 l10n 文案
-  debug/                    # ocgcore Web 调试探测
-  l10n/                     # 本地化文案
-  pages/field/               # 对局特征：四子状态/协调器、模型、场地/HUD/弹窗组件
-  pages/waiting/            # 等待室特征：聊天状态、模型、等待室组件
-  pages/duel_room_page.dart # 房间入口 + 房间级 ProviderScope 装配
-  pages/duel_room_state.dart # 房间阶段机状态
-  pages/duel_result_page.dart # 结算页
-  pages/duel_room_exit.dart  # 退出与结算导航
+```sh
+cd modules/duel_room2
+dart analyze
+flutter test
+cd ../../apps/uniygopro
+flutter test test/settings_preview_nav_test.dart test/duel_viewport_test.dart
 ```
 
-全局服务 provider 不在本包内：`duelServiceProvider` / `dataServiceProvider` /
-`ygoSoundServiceProvider` 等定义在 `packages/biz/lib/service_providers.dart`，
-房间 scope 以 `duelRoomServiceContainer` 为 parent 上溯解析。
+单元测试覆盖赛道接缝、车轮几何、同调素材、资源校验、阶段限制和重复结算。Widget 测试覆盖16∶9、16∶10、21∶9 三种桌面比例、满场选卡与战斗、两种召唤、立绘读取失败、预览跳转与渲染偏好保留。Flutter 测试进程没有 Metal 上下文，GPU 画面需在 macOS 应用中另行验证。

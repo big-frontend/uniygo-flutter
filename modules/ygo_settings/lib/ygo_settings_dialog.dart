@@ -16,6 +16,7 @@ import 'theme/duel_theme.dart';
 /// 预览入口独立于正式对局的渲染偏好。
 enum DuelScenePreview {
   room2d('2D 场景预览'),
+  riding('R2 骑行决斗预览'),
   room3d('3D 场景预览');
 
   const DuelScenePreview(this.label);

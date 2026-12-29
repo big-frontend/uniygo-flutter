@@ -266,6 +266,7 @@ class _AppViewportState extends State<AppViewport> {
       return path == Routes.deckHub ||
           path == Routes.deckEditor ||
           path == Routes.duelRoomPreview ||
+          path == Routes.duelRoom2Preview ||
           path == Routes.duelRoom3Preview ||
           path == Routes.replay ||
           path == Routes.duelRoom;

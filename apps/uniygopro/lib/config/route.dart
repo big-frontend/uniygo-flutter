@@ -9,6 +9,7 @@ import 'package:biz/settings/system_ui.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duel_room1/duel_room_page.dart';
 import 'package:duel_room1/replay/replay_page.dart';
+import 'package:duel_room2/duel_room2.dart';
 import 'package:duel_room3/duel_room_page.dart';
 import 'package:debug/duel_3d_preview_page.dart';
 import 'package:debug/duel_1_preview_page.dart';
@@ -79,6 +80,10 @@ final router = GoRouter(
     GoRoute(
       path: Routes.duelRoomPreview,
       builder: (_, _) => const Duel1PreviewPage(),
+    ),
+    GoRoute(
+      path: Routes.duelRoom2Preview,
+      builder: (_, _) => RidingDuelPage(soundEnabled: YgoSoundService.enabled),
     ),
     GoRoute(
       path: Routes.duelRoom3Preview,

@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uniygopro/app.dart';
 
 void main() {
-  testWidgets('决斗、两种预览和回放跟随窗口，设置继承底页，离开后恢复原画布', (tester) async {
+  testWidgets('决斗、三种预览和回放跟随窗口，设置继承底页，离开后恢复原画布', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(844, 390);
     tester.view.padding = const FakeViewPadding(left: 32);
@@ -16,6 +16,7 @@ void main() {
           '/',
           Routes.duelRoom,
           Routes.duelRoomPreview,
+          Routes.duelRoom2Preview,
           Routes.duelRoom3Preview,
           Routes.replay,
           Routes.settings,
@@ -39,6 +40,7 @@ void main() {
     for (final path in [
       Routes.duelRoom,
       Routes.duelRoomPreview,
+      Routes.duelRoom2Preview,
       Routes.duelRoom3Preview,
       Routes.replay,
     ]) {
@@ -54,9 +56,11 @@ void main() {
     tester.view.physicalSize = const Size(1640, 900);
     await tester.pumpAndSettle();
     expect(media(Routes.replay).size, const Size(1640, 900));
-    router.go(Routes.duelRoom3Preview);
-    await tester.pumpAndSettle();
-    expect(media(Routes.duelRoom3Preview).size, const Size(1640, 900));
+    for (final path in [Routes.duelRoom2Preview, Routes.duelRoom3Preview]) {
+      router.go(path);
+      await tester.pumpAndSettle();
+      expect(media(path).size, const Size(1640, 900));
+    }
     router.push(Routes.settings);
     await tester.pumpAndSettle();
     expect(media(Routes.settings).size, const Size(1640, 900));
