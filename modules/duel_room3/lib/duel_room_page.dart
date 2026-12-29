@@ -1,3 +1,4 @@
+import 'package:biz/widgets/duel_session.dart';
 import 'dart:async';
 import 'dart:developer' as console;
 
@@ -60,34 +61,37 @@ class DuelRoomPage3D extends StatelessWidget {
     // UncontrolledProviderScope 把应用级容器暴露到 widget 树，内层
     // ProviderScope 自动沿树向上链接它作为 parent——服务 provider
     // 保持应用级单例，房间/对局状态仍在房间 scope 内重建。
-    return UncontrolledProviderScope(
-      container: duelRoomServiceContainer,
-      child: ProviderScope(
-        overrides: [
-          duelRoomProvider.overrideWith(DuelRoomNotifier.new),
-          duelChatProvider.overrideWith(DuelChatNotifier.new),
-          // 战场四个子状态在房间 scope 内重建（不 override 会解析到
-          // parent 容器变成跨房间单例）。
-          duelBoardProvider.overrideWith(DuelBoardNotifier.new),
-          duelAttackProvider.overrideWith(DuelAttackNotifier.new),
-          duelStatusProvider.overrideWith(DuelStatusNotifier.new),
-          duelLpProvider.overrideWith(DuelLpNotifier.new),
-          duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
-          duelChainProvider.overrideWith(DuelChainNotifier.new),
-          duelLogProvider.overrideWith(DuelLogNotifier.new),
-          selectProvider.overrideWith(SelectNotifier.new),
-          cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
-          inspectorProvider.overrideWith(InspectorNotifier.new),
-          actionMenuProvider.overrideWith(ActionMenuNotifier.new),
-          duelCardInfoProvider.overrideWith(DuelCardInfoNotifier.new),
-          randomEventProvider.overrideWith(RandomEventNotifier.new),
-          duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
-          // 连接生命周期钩子必须在房间 scope 内实例化：它只 watch 应用级
-          // duelServiceProvider，不 override 会解析到根容器，onDispose 只在
-          // 应用退出时触发，房间 scope 销毁时断连兜底失效。
-          roomConnectionLifetimeProvider.overrideWith(roomConnectionLifetime),
-        ],
-        child: _DuelRoomView(args: args),
+    return DuelSession(
+      args: args,
+      builder: (lifetime) => UncontrolledProviderScope(
+        container: duelRoomServiceContainer,
+        child: ProviderScope(
+          overrides: [
+            duelRoomProvider.overrideWith(DuelRoomNotifier.new),
+            duelChatProvider.overrideWith(DuelChatNotifier.new),
+            // 战场四个子状态在房间 scope 内重建（不 override 会解析到
+            // parent 容器变成跨房间单例）。
+            duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+            duelAttackProvider.overrideWith(DuelAttackNotifier.new),
+            duelStatusProvider.overrideWith(DuelStatusNotifier.new),
+            duelLpProvider.overrideWith(DuelLpNotifier.new),
+            duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
+            duelChainProvider.overrideWith(DuelChainNotifier.new),
+            duelLogProvider.overrideWith(DuelLogNotifier.new),
+            selectProvider.overrideWith(SelectNotifier.new),
+            cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
+            inspectorProvider.overrideWith(InspectorNotifier.new),
+            actionMenuProvider.overrideWith(ActionMenuNotifier.new),
+            duelCardInfoProvider.overrideWith(DuelCardInfoNotifier.new),
+            randomEventProvider.overrideWith(RandomEventNotifier.new),
+            duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
+            // 连接生命周期钩子必须在房间 scope 内实例化：它只 watch 应用级
+            // duelServiceProvider，不 override 会解析到根容器，onDispose 只在
+            // 应用退出时触发，房间 scope 销毁时断连兜底失效。
+            roomConnectionLifetimeProvider.overrideWith(lifetime),
+          ],
+          child: _DuelRoomView(args: args),
+        ),
       ),
     );
   }

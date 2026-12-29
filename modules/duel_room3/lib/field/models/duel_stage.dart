@@ -115,9 +115,9 @@ class DuelStage {
   }
 
   Rect get tools => Rect.fromLTWH(
-    play.right - 88 * toolsScale - gap,
+    play.right - 176 * toolsScale - gap,
     gap,
-    88 * toolsScale,
+    176 * toolsScale,
     44 * toolsScale,
   );
   Rect get communication => Rect.fromLTWH(

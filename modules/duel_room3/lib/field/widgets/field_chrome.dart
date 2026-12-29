@@ -1,3 +1,5 @@
+import 'package:biz/widgets/duel_session.dart';
+import '../../lobby/widgets/invite_dialog.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_lp_provider.dart';
@@ -398,6 +400,14 @@ class FieldTools extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox.square(dimension: 44, child: ObserverButton()),
+            const SizedBox.square(
+              dimension: 44,
+              child: FieldShareButton(
+                color: HudTheme.textPrimary,
+                open: showInviteDialog,
+              ),
+            ),
             SizedBox.square(
               dimension: 44,
               child: IconButton(

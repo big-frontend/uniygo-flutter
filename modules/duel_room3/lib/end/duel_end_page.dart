@@ -1,3 +1,4 @@
+import 'package:biz/widgets/duel_session.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -73,6 +74,7 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
       return const ColoredBox(color: HudTheme.bgDeep);
     }
     final room = ref.watch(duelRoomProvider);
+    final session = DuelSession.of(context);
     final isDuelist = room.selfType.isDuelist;
     final didWin = result['didWin'] as bool? ?? false;
     final winPlayer = result['winPlayer'] as int?;
@@ -199,7 +201,9 @@ class _DuelEndPageState extends ConsumerState<DuelEndPage> {
                           setState(() => _dismissed = result);
                           widget.onEnterSideDecking?.call();
                         }
-                      : () => _unavailable('再战'),
+                      : room.selfType.isDuelist && session?.server != null
+                      ? session!.restart
+                      : null,
                   onLeave: () =>
                       unawaited(leaveRoomAfterNotJoined(context, ref)),
                 ),
@@ -592,7 +596,8 @@ class _BottomBar extends StatelessWidget {
     required this.onLeave,
   });
   final bool isSideDecking;
-  final VoidCallback onReplay, onRematch, onLeave;
+  final VoidCallback onReplay, onLeave;
+  final VoidCallback? onRematch;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -608,15 +613,16 @@ class _BottomBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           Flexible(child: _FooterButton('看回放', onReplay, 96)),
-          Flexible(
-            flex: 2,
-            child: _FooterButton(
-              isSideDecking ? '进入换备阶段' : '再战一局',
-              onRematch,
-              142,
-              primary: true,
+          if (onRematch != null)
+            Flexible(
+              flex: 2,
+              child: _FooterButton(
+                isSideDecking ? '进入换备阶段' : '再来一局',
+                onRematch!,
+                142,
+                primary: true,
+              ),
             ),
-          ),
           Flexible(child: _FooterButton('返回大厅', onLeave, 96)),
         ],
       ),

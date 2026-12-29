@@ -1,3 +1,5 @@
+import 'package:biz/duel/room/duel_room_provider.dart';
+import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
@@ -9,6 +11,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _Room extends DuelRoomNotifier {
+  @override
+  DuelRoomState build() => const DuelRoomState();
+}
 
 class _Select extends SelectNotifier {
   @override
@@ -58,6 +65,7 @@ void main() {
       await t.pumpWidget(
         ProviderScope(
           overrides: [
+            duelRoomProvider.overrideWith(_Room.new),
             selectProvider.overrideWith(_Select.new),
             duelBoardProvider.overrideWith(_Board.new),
             duelLogProvider.overrideWith(_Log.new),
@@ -94,6 +102,7 @@ void main() {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
+          duelRoomProvider.overrideWith(_Room.new),
           selectProvider.overrideWith(_Select.new),
           duelBoardProvider.overrideWith(_Board.new),
           duelLogProvider.overrideWith(_Log.new),
@@ -173,6 +182,7 @@ void main() {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
+          duelRoomProvider.overrideWith(_Room.new),
           selectProvider.overrideWith(_Select.new),
           duelBoardProvider.overrideWith(_Board.new),
           duelLogProvider.overrideWith(_Log.new),
@@ -196,6 +206,10 @@ void main() {
     final settings = t.getRect(find.byTooltip('设置'));
     expect(settings.right, closeTo(1280 - 12, .01));
     expect(settings.top, closeTo(8, .01));
+    for (final tip in ['观众数', '分享房间']) {
+      final entry = find.byTooltip(tip).hitTestable();
+      expect(t.getCenter(entry).dy, closeTo(settings.center.dy, 1));
+    }
     // 沟通组：聊天与决斗日志在轨道右侧水平并排、垂直居中于轨道。
     final logRect = t.getRect(find.byTooltip('决斗日志'));
     final chatRect = t.getRect(find.byTooltip('聊天'));
@@ -233,6 +247,7 @@ void main() {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
+          duelRoomProvider.overrideWith(_Room.new),
           selectProvider.overrideWith(_Select.new),
           duelBoardProvider.overrideWith(_Board.new),
           duelLogProvider.overrideWith(_Log.new),
@@ -272,6 +287,7 @@ void main() {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
+          duelRoomProvider.overrideWith(_Room.new),
           selectProvider.overrideWith(_Select.new),
           duelBoardProvider.overrideWith(_Board.new),
           duelLogProvider.overrideWith(_Log.new),
@@ -312,6 +328,7 @@ void main() {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
+          duelRoomProvider.overrideWith(_Room.new),
           selectProvider.overrideWith(_Select.new),
           duelBoardProvider.overrideWith(_Board.new),
           duelLogProvider.overrideWith(_Log.new),
@@ -356,6 +373,7 @@ void main() {
       await t.pumpWidget(
         ProviderScope(
           overrides: [
+            duelRoomProvider.overrideWith(_Room.new),
             selectProvider.overrideWith(_Select.new),
             duelBoardProvider.overrideWith(_Board.new),
             duelLogProvider.overrideWith(_Log.new),

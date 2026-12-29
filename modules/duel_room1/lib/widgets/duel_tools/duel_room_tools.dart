@@ -1,3 +1,5 @@
+import 'package:biz/widgets/duel_session.dart';
+import '../../lobby/widgets/invite_dialog.dart';
 import 'dart:math' as math;
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
@@ -245,6 +247,23 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
       id: 'system',
       layout: DuelToolGroupLayout.horizontal,
       tools: [
+        if (widget.playing && !widget.replay) ...[
+          DuelTool(
+            id: 'observers',
+            icon: Icons.visibility_outlined,
+            color: ToolsTheme.gold,
+            builder: (_) => const ObserverButton(),
+          ),
+          DuelTool(
+            id: 'share',
+            icon: Icons.share_outlined,
+            color: ToolsTheme.gold,
+            builder: (_) => const FieldShareButton(
+              color: ToolsTheme.gold,
+              open: showInviteFriendDialog,
+            ),
+          ),
+        ],
         if (widget.playing)
           DuelTool(
             id: 'settings',
@@ -531,7 +550,7 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
     required DuelToolGroup chain,
     required ChainResponseMode? mode,
   }) {
-    final allTools = [...system.tools, ...communication.tools, ...chain.tools];
+    final allTools = [...communication.tools, ...chain.tools];
     return Material(
       color: ToolsTheme.panelGlass,
       shape: RoundedRectangleBorder(
@@ -554,6 +573,9 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
               children: [
                 Flex(
                   direction: vertical ? Axis.vertical : Axis.horizontal,
+                  crossAxisAlignment: vertical
+                      ? CrossAxisAlignment.end
+                      : CrossAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (compact)
@@ -561,6 +583,11 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
                         tooltip: '收起工具',
                         onPressed: () => setState(() => expanded = false),
                         icon: const Icon(Icons.close, color: ToolsTheme.ivory),
+                      ),
+                    if (system.tools.isNotEmpty)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: system.tools.map(duelToolButton).toList(),
                       ),
                     for (final tool in allTools)
                       if (tool.id == 'chain-response' && mode != null)

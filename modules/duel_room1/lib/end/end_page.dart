@@ -1,3 +1,4 @@
+import 'package:biz/widgets/duel_session.dart';
 import 'package:biz/duel/duel_end_reason.dart';
 import 'dart:async';
 
@@ -87,6 +88,7 @@ class _DuelResultPageState extends ConsumerState<DuelResultPage> {
     final isSideDecking = ref.watch(
       duelRoomProvider.select((s) => s.stage is RoomSideDecking),
     );
+    final session = DuelSession.of(context);
     final actionLabel = isSideDecking ? '进入换备阶段' : '返回首页';
     final VoidCallback onAction = isSideDecking
         ? widget.onDismissed ?? () {}
@@ -178,6 +180,18 @@ class _DuelResultPageState extends ConsumerState<DuelResultPage> {
                     spacing: 12,
                     runSpacing: 8,
                     children: [
+                      if (!isSideDecking &&
+                          isDuelist &&
+                          widget.onReplay != null &&
+                          session?.server != null)
+                        SizedBox(
+                          width: 176,
+                          child: ArenaAction(
+                            label: '再来一局',
+                            icon: Icons.refresh,
+                            onPressed: session!.restart,
+                          ),
+                        ),
                       if (widget.onReplay != null) ...[
                         SizedBox(
                           width: 176,

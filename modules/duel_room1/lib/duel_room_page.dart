@@ -1,3 +1,4 @@
+import 'package:biz/widgets/duel_session.dart';
 import 'dart:async';
 import 'dart:developer' as console;
 
@@ -84,42 +85,45 @@ class DuelRoomPage extends StatelessWidget {
     // UncontrolledProviderScope 把应用级容器暴露到 widget 树，内层
     // ProviderScope 自动沿树向上链接它作为 parent——服务 provider
     // 保持应用级单例，房间/对局状态仍在房间 scope 内重建。
-    return UncontrolledProviderScope(
-      container: duelRoomServiceContainer,
-      child: ProviderScope(
-        overrides: [
-          if (replayService != null)
-            duelServiceProvider.overrideWithValue(replayService!),
-          duelRoomProvider.overrideWith(DuelRoomNotifier.new),
-          duelChatProvider.overrideWith(DuelChatNotifier.new),
-          // 战场四个子状态在房间 scope 内重建（不 override 会解析到 parent
-          // 容器变成跨房间单例）；协调器读取子状态并负责流订阅回收。
-          // 四个子 provider 都是 keepAlive 手写 Notifier，各自按房间
-          // scope 覆盖，等价原单体 duelFieldProvider 的一次覆盖。
-          duelBoardProvider.overrideWith(DuelBoardNotifier.new),
-          duelAttackProvider.overrideWith(DuelAttackNotifier.new),
-          duelStatusProvider.overrideWith(DuelStatusNotifier.new),
-          duelLpProvider.overrideWith(DuelLpNotifier.new),
-          duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
-          duelChainProvider.overrideWith(DuelChainNotifier.new),
-          // 战报是独立的纯展示状态，同样按房间 scope 重建。
-          duelLogProvider.overrideWith(DuelLogNotifier.new),
-          selectProvider.overrideWith(SelectNotifier.new),
-          cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
-          inspectorProvider.overrideWith(InspectorNotifier.new),
-          duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
-          // 连接生命周期钩子必须在房间 scope 内实例化：它只 watch 应用级
-          // duelServiceProvider，不 override 会解析到根容器，onDispose 只在
-          // 应用退出时触发，房间 scope 销毁时断连兜底失效。
-          roomConnectionLifetimeProvider.overrideWith(roomConnectionLifetime),
-        ],
-        child: Theme(
-          data: DuelTheme.roomTheme(Theme.of(context)),
-          child: _DuelRoomView(
-            args: args,
-            replayPlayback: replayPlayback,
-            replayService: replayService,
-            onRestartReplay: onRestartReplay,
+    return DuelSession(
+      args: args,
+      builder: (lifetime) => UncontrolledProviderScope(
+        container: duelRoomServiceContainer,
+        child: ProviderScope(
+          overrides: [
+            if (replayService != null)
+              duelServiceProvider.overrideWithValue(replayService!),
+            duelRoomProvider.overrideWith(DuelRoomNotifier.new),
+            duelChatProvider.overrideWith(DuelChatNotifier.new),
+            // 战场四个子状态在房间 scope 内重建（不 override 会解析到 parent
+            // 容器变成跨房间单例）；协调器读取子状态并负责流订阅回收。
+            // 四个子 provider 都是 keepAlive 手写 Notifier，各自按房间
+            // scope 覆盖，等价原单体 duelFieldProvider 的一次覆盖。
+            duelBoardProvider.overrideWith(DuelBoardNotifier.new),
+            duelAttackProvider.overrideWith(DuelAttackNotifier.new),
+            duelStatusProvider.overrideWith(DuelStatusNotifier.new),
+            duelLpProvider.overrideWith(DuelLpNotifier.new),
+            duelShuffleProvider.overrideWith(DuelShuffleNotifier.new),
+            duelChainProvider.overrideWith(DuelChainNotifier.new),
+            // 战报是独立的纯展示状态，同样按房间 scope 重建。
+            duelLogProvider.overrideWith(DuelLogNotifier.new),
+            selectProvider.overrideWith(SelectNotifier.new),
+            cardConfirmProvider.overrideWith(CardConfirmNotifier.new),
+            inspectorProvider.overrideWith(InspectorNotifier.new),
+            duelMessageRouterProvider.overrideWith(DuelMessageRouter.new),
+            // 连接生命周期钩子必须在房间 scope 内实例化：它只 watch 应用级
+            // duelServiceProvider，不 override 会解析到根容器，onDispose 只在
+            // 应用退出时触发，房间 scope 销毁时断连兜底失效。
+            roomConnectionLifetimeProvider.overrideWith(lifetime),
+          ],
+          child: Theme(
+            data: DuelTheme.roomTheme(Theme.of(context)),
+            child: _DuelRoomView(
+              args: args,
+              replayPlayback: replayPlayback,
+              replayService: replayService,
+              onRestartReplay: onRestartReplay,
+            ),
           ),
         ),
       ),
