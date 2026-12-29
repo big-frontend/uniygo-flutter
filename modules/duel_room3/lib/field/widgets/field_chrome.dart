@@ -257,25 +257,37 @@ class FieldRail extends ConsumerWidget {
                 child: Center(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    child: Stack(
+                      alignment: Alignment.center,
                       children: [
-                        if (current || available)
-                          Icon(
-                            current ? Icons.diamond : Icons.play_arrow,
-                            size: 12,
-                            color: color,
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: current || available ? 14 : 0,
                           ),
-                        Text(
-                          phase.name.toUpperCase(),
-                          style: HudTheme.title.copyWith(
-                            fontSize: 17,
-                            fontStyle: FontStyle.italic,
-                            color: current || available
-                                ? color
-                                : HudTheme.textSecondary,
+                          child: Text(
+                            phase.name.toUpperCase(),
+                            style: HudTheme.title.copyWith(
+                              fontSize: 17,
+                              fontStyle: FontStyle.italic,
+                              color: current || available
+                                  ? color
+                                  : HudTheme.textSecondary,
+                            ),
                           ),
                         ),
+                        if (current || available)
+                          Positioned(
+                            left: 2,
+                            top: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: Icon(
+                                current ? Icons.diamond : Icons.play_arrow,
+                                size: 12,
+                                color: color,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),

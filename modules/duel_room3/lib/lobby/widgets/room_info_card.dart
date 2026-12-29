@@ -15,10 +15,7 @@ class RoomInfoCard extends StatelessWidget {
     required this.onOpenBanlist,
     this.onDownload,
     this.downloadStatus,
-    required this.onShowDeckCheck,
   });
-
-  final VoidCallback onShowDeckCheck;
 
   final DuelRoomState room;
 
@@ -134,8 +131,6 @@ class RoomInfoCard extends StatelessWidget {
                   ),
                   row('检查卡组', o?.noCheckDeck == true ? '否' : '是'),
                   row('切洗卡组', o?.noShuffleDeck == true ? '否' : '是'),
-                  if (room.selfType.isDuelist)
-                    row('卡组校验', '查看校验明细', onTap: onShowDeckCheck),
                 ],
               ),
             ),

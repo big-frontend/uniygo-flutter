@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:biz/widgets/share_invite_button.dart';
 import '../../widgets/room_dialog.dart';
 import 'package:flutter/services.dart';
 
@@ -6,7 +7,7 @@ import '../../theme/hud_theme.dart';
 import 'package:biz/util/duel_invite.dart';
 import 'package:biz/widgets/qr_code_view.dart';
 
-/// 选手卡：头像 / 昵称 / 段位 / 出战卡组（可切换）/ 卡组校验 / LP / 准备态。
+/// 选手卡：头像 / 昵称 / 段位 / 出战卡组（可切换/编辑）/ LP / 准备态。
 
 /// 05a4 房间邀请：房间号 + 二维码 + 复制房间号/分享链接。
 void showInviteDialog(
@@ -68,6 +69,7 @@ void showInviteDialog(
         ),
       ),
       actions: [
+        ShareInviteButton(link: link),
         TextButton(
           onPressed: () => copy(roomId, '房间号已复制'),
           child: const Text('复制房间号'),

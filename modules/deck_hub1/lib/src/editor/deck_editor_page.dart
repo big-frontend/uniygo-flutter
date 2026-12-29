@@ -331,11 +331,21 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
       controller.newDeck();
     }
     // 加载禁限卡表（默认 OCG 环境，可在顶栏切换 408）。
+    // 卡表在启动 splash 阶段已预加载，这里直接读取缓存。
     await controller.loadBanlists();
     if (!mounted) return;
-    final noCheck = _args?['noCheckDeck'];
     final lfHash = _args?['lfTableHash'];
-    if (noCheck != null && lfHash is int) {
+    if (lfHash is int) {
+      // 等待室传入的是当前房间环境卡表：若不在默认 OCG 列表中，
+      // 继续加载 408 环境卡表，再选中房间实际使用的禁限表。
+      if (lfHash != 0 &&
+          !ref
+              .read(editorControllerProvider)
+              .availableBanlists
+              .any((t) => t.hash == lfHash)) {
+        await controller.loadBanlists(1);
+        if (!mounted) return;
+      }
       controller.selectBanlist(lfHash);
     }
     // 默认选中「怪兽」大类，初始即展示怪兽卡池。
@@ -979,7 +989,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
     EditorState state,
     EditorController controller,
   ) {
-    final errors = [...state.structuralErrors, ...state.banlistErrors];
+    final errors = state.validationErrors;
     final count = state.deck.zoneCount(DeckZone.main);
     final color = errors.isEmpty ? DeckCenterTheme.green : DuelColors.gold;
     final mode = _EditorMode.of(panelContext);
@@ -1237,7 +1247,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
       if (_args?['noCheckDeck'] != true &&
           controller.resolveBanlist() != null) {
         final state = ref.read(editorControllerProvider);
-        validationErrors = [...state.structuralErrors, ...state.banlistErrors];
+        validationErrors = state.validationErrors;
       }
     }
     _lastSaveResult = buildDeckEditorSaveResult(

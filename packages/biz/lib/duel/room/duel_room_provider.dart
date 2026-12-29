@@ -9,7 +9,6 @@ import 'package:biz/card_image_loader.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:resource_data/ygo_data.dart';
-import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
 import 'package:biz/util/ygo_data_util.dart';
@@ -69,6 +68,9 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
   Timer? _autoHandTimer;
   Timer? _autoTurnTimer;
   bool _disposed = false;
+
+  /// 已自动校验过的「房间禁限表 hash + 是否检查 + 卡组名」，避免同房重复校验。
+  String? _autoValidatedKey;
 
   /// 猜拳结果（RoomHandResult）的最短展示时长。
   ///
@@ -189,7 +191,22 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
     _duelService.startDuel();
   }
 
-  Future<void> loadDecks() async {
+  Future<void>? _loadDecksFuture;
+
+  /// 加载等待房可选卡组；并发调用复用同一个请求，避免重复读取内置/云卡组。
+  Future<void> loadDecks() {
+    final pending = _loadDecksFuture;
+    if (pending != null) return pending;
+    final future = _loadDecks();
+    _loadDecksFuture = future;
+    return future.whenComplete(() {
+      if (identical(_loadDecksFuture, future)) {
+        _loadDecksFuture = null;
+      }
+    });
+  }
+
+  Future<void> _loadDecks() async {
     try {
       final all = await _dataService.loadDeckList();
       if (_disposed) return;
@@ -222,6 +239,8 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
           for (final card in selected.sideDeck) card.code,
         ]);
       }
+      // 房间选项已就绪时（如重新加载卡组列表/从编辑页返回），补做自动校验。
+      unawaited(_autoValidateSelectedDeck());
     } catch (e) {
       if (_disposed) return;
       state = state.copyWith(errorMessage: '卡组列表加载失败: $e');
@@ -304,6 +323,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
     state = state.copyWith(
       selectedDeckName: deckName,
       invalidationDeckResult: null,
+      invalidationCardCount: null,
     );
     DeckInfo? deckInfo;
     final listed = state.availableDecks
@@ -356,14 +376,18 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
     }
 
     // ── 禁限卡表校验 ──
-    final result = await _validateDeckLegality(main, extra, side);
+    final legality = await _validateDeckLegality(main, extra, side);
     if (_disposed) return (deck: null, error: null);
     // 竞态防护：校验往返期间玩家可能已切到别的卡组，后返回的旧请求
     // 不得覆盖新选择的校验结果（旧结果直接丢弃，新选择的请求会写入）。
     if (state.selectedDeckName != deckName) {
       return (deck: null, error: null);
     }
-    state = state.copyWith(invalidationDeckResult: result);
+    final result = legality?.errors;
+    state = state.copyWith(
+      invalidationDeckResult: result,
+      invalidationCardCount: legality?.invalidCards,
+    );
     if (result != null && result.isNotEmpty) {
       return (deck: null, error: '卡组不合规: ${result.first}');
     }
@@ -386,28 +410,22 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
 
   /// 对任意卡组构成执行与 [selectDeck] 相同的禁限卡表校验。
   ///
-  /// 返回违规项列表；空列表 = 通过；null = 未校验（房间未开启卡组检查、
-  /// 禁限表不可用或加载失败），此时由服务器在提交卡组时兜底校验。
+  /// 返回违规项列表与不合规张数；空列表 = 通过；null = 未做本地校验（房间
+  /// 未开启卡组检查、资料缺失或禁限表加载异常），此时由服务器在提交卡组时
+  /// 兜底校验。禁限表是否可用由 `validateDeck` 内部判断。
   ///
   /// 换备确认（[confirmSiding]）复用本方法：换备只交换卡位，
   /// 不改变全卡池总量，合法性与提交时一致；此校验兜底禁限表在局间
   /// 变化等极端情况。
-  Future<List<String>?> _validateDeckLegality(
+  Future<({List<String> errors, int invalidCards})?> _validateDeckLegality(
     List<CardInfo> main,
     List<CardInfo> extra,
     List<CardInfo> side,
   ) async {
     final options = state.roomOptions;
     if (options == null || options.noCheckDeck) return null;
-    // 资料缺失时无法可靠判断别名等规则，保留完整卡号交由服务器校验。
-    if ([...main, ...extra, ...side].any((card) => card.type == 0)) {
-      return null;
-    }
     try {
-      final lfTable = _dataService.getLfTable(options.lfTableHash);
-      if (lfTable == null) return null;
-      final validator = DeckValidator(lfInfos: lfTable.lfInfos);
-      return validator.validate(main, extra, side);
+      return _dataService.validateDeck(main, extra, side, options.lfTableHash);
     } catch (e) {
       // 禁限卡表未加载/加载失败时无法本地校验：跳过本地校验，
       // 由服务器在提交卡组时兜底校验。
@@ -417,11 +435,12 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
   }
 
   /// 重新拉取与启动预加载相同的禁限表，不切换卡组、不自动准备。
+  ///
+  /// 先查正式环境卡表；仍找不到时再拉取 408 环境专用卡表。
   Future<bool> downloadRoomBanlist(int hash) async {
-    final tables = await _dataService
-        .fetchBanlists(EnvConfig.production)
-        .timeout(const Duration(seconds: 15));
-    if (tables.isEmpty || (hash != 0 && !tables.containsKey(hash))) {
+    final found = await _ensureRoomBanlist(hash);
+    if (!found) {
+      console.log('Room banlist hash not found: $hash');
       return false;
     }
     if (_disposed || state.roomOptions?.lfTableHash != hash) return true;
@@ -430,6 +449,65 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
       await selectDeck(deck);
     }
     return true;
+  }
+
+  /// 确保指定 hash 的卡表已缓存：正式环境 → 408 环境。
+  Future<bool> _ensureRoomBanlist(int hash) async {
+    if (hash == 0) return true;
+    if (_safeGetLfTable(hash) != null) return true;
+    final production = await _dataService
+        .fetchBanlists(EnvConfig.production)
+        .timeout(const Duration(seconds: 15));
+    if (production.containsKey(hash)) return true;
+    final env408 = await _dataService
+        .fetchBanlists(EnvConfig.env408)
+        .timeout(const Duration(seconds: 15));
+    return env408.containsKey(hash);
+  }
+
+  LfTable? _safeGetLfTable(int hash) {
+    try {
+      return _dataService.getLfTable(hash);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 进入等待大厅/卡组列表就绪后自动校验一次当前卡组。
+  ///
+  /// 只刷新校验结果，不提交卡组、不自动准备；同一房间表与卡组只跑一次。
+  Future<void> _autoValidateSelectedDeck() async {
+    final options = state.roomOptions;
+    final deckName = state.selectedDeckName;
+    if (options == null || deckName == null) return;
+    final key = '${options.lfTableHash}|${options.noCheckDeck}|$deckName';
+    if (_autoValidatedKey == key) return;
+    _autoValidatedKey = key;
+    if (options.noCheckDeck) {
+      if (state.invalidationDeckResult != null) {
+        state = state.copyWith(
+          invalidationDeckResult: null,
+          invalidationCardCount: null,
+        );
+      }
+      return;
+    }
+    if (options.lfTableHash != 0 &&
+        _safeGetLfTable(options.lfTableHash) == null) {
+      try {
+        final found = await _ensureRoomBanlist(options.lfTableHash);
+        if (_disposed || !found) return;
+      } catch (e) {
+        console.log('Auto deck validation skipped (banlist unavailable): $e');
+        return;
+      }
+    }
+    if (_disposed ||
+        state.selectedDeckName != deckName ||
+        state.roomOptions?.lfTableHash != options.lfTableHash) {
+      return;
+    }
+    await selectDeck(deckName);
   }
 
   Future<void> refreshSelectedDeckValidation() async {
@@ -494,8 +572,16 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
     return null;
   }
 
-  void setError(int type, int code) {
-    state = state.copyWith(errorMessage: _errorMessage(type, code));
+  /// 展示服务器 `STOC_ERROR_MSG` 错误。
+  ///
+  /// 枚举解析与文案模板统一由 duelink 的 [StocErrorMsg.describe] 提供；
+  /// 卡组错误会优先使用已缓存的卡名，未缓存时回退为卡号。
+  void setError(StocErrorMsg error) {
+    state = state.copyWith(
+      errorMessage: error.describe(
+        cardName: (code) => _dataService.getCardCached(code)?.name,
+      ),
+    );
   }
 
   /// 直接设置错误文案（连接失败等非服务器错误），
@@ -548,31 +634,6 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
   /// 已计过分的 `duelResult` 实例（见 [recordMatchResult] 的幂等说明）。
   Object? _lastScoredResult;
 
-  String _errorMessage(int type, int code) {
-    switch (type) {
-      case 1:
-        return '连接已断开';
-      case 2:
-        return '你已经被踢出房间';
-      case 3:
-        return '错误: $code';
-      case 4:
-        return '卡组无效 (错误码: $code)';
-      case 5:
-        return '卡组数量不正确 (错误码: $code)';
-      case 6:
-        return '主卡组需要至少40张';
-      case 7:
-        return '额外卡组不能超过15张';
-      case 8:
-        return '副卡组不能超过15张';
-      case 9:
-        return '禁限卡表不匹配';
-      default:
-        return '服务器错误: type=$type code=$code';
-    }
-  }
-
   /// 断线重连：用同一服务器地址与房间口令重新连接并重新进房。
   ///
   /// ygopro 没有会话 token（STOC_JOIN_GAME 也不下发 gameId），所以这是
@@ -586,6 +647,13 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
     await service.rejoin();
   }
 
+  Future<void> waitForLobbyRecovery() async {
+    if (_disposed || state.stage is! RoomDisconnected) return;
+    await _duelService.onRoomStageChange
+        .firstWhere((stage) => stage is! RoomDisconnected)
+        .timeout(const Duration(seconds: 6));
+  }
+
   void clearError() {
     state = state.copyWith(errorMessage: null);
   }
@@ -595,8 +663,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
   void start() {
     _msgSub = _duelService.onServerMessage.listen((msg) {
       if (msg.errorMsg != null) {
-        final err = msg.errorMsg!;
-        setError(err.errorType, err.errorCode);
+        setError(msg.errorMsg!);
       }
     });
     _roomStageSub = _duelService.onRoomStageChange.listen((roomStage) {
@@ -681,6 +748,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
         sidingStartedAt: null,
       );
     }
+    var autoValidateDeck = false;
     switch (roomStage) {
       case RoomNotJoined():
         break;
@@ -692,6 +760,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
           isHost: roomStage.isHost,
           roomOptions: roomStage.options,
         );
+        autoValidateDeck = true;
         // 自动加入决斗：双方准备后由房主自动 startDuel。
         if (next.isHost && next.isAllReady) {
           console.log('Auto duel enabled and all ready, starting duel...');
@@ -786,6 +855,7 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
         break;
     }
     state = next;
+    if (autoValidateDeck) unawaited(_autoValidateSelectedDeck());
   }
 
   // ─── 换备（match 模式局间换 Side Deck）───────────────
@@ -1031,8 +1101,8 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
     // 校验往返期间服务器可能已推进阶段（如对手超时判负直接结束），
     // 此时不应再向旧阶段提交卡组。
     if (state.stage is! RoomSideDecking) return '换备阶段已结束';
-    if (legality != null && legality.isNotEmpty) {
-      return '卡组不合规: ${legality.first}';
+    if (legality != null && legality.errors.isNotEmpty) {
+      return '卡组不合规: ${legality.errors.first}';
     }
     final mainCodes = siding.main.map((c) => c.code).toList();
     final extraCodes = siding.extra.map((c) => c.code).toList();

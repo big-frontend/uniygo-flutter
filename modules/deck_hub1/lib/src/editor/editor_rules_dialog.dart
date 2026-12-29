@@ -32,7 +32,7 @@ class EditorRulesDialog extends ConsumerWidget {
     final state = ref.watch(editorControllerProvider);
     final controller = ref.read(editorControllerProvider.notifier);
     final table = controller.resolveBanlist();
-    final errors = [...state.structuralErrors, ...state.banlistErrors];
+    final errors = state.validationErrors;
     return Dialog(
       insetPadding: const EdgeInsets.all(12),
       constraints: const BoxConstraints(maxWidth: 490),

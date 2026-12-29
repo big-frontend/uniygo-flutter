@@ -34,6 +34,8 @@ Widget _app(Widget page, {ProviderContainer? container}) {
   return ProviderScope(child: app);
 }
 
+Future<void> _noopPreload() async {}
+
 void main() {
   setUp(() {
     YgoSoundService.enabled = false;
@@ -41,7 +43,9 @@ void main() {
 
   testWidgets('开屏：品牌字标与资源校验进度', (tester) async {
     _useDesktopSurface(tester);
-    await tester.pumpWidget(_app(const SplashPage()));
+    await tester.pumpWidget(
+      _app(const SplashPage(preloadDatabase: _noopPreload)),
+    );
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('uniy'), findsOneWidget);

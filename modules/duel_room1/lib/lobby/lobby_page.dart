@@ -226,16 +226,16 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
                   ],
                   if (room.selfType.isDuelist) ...[
                     SizedBox(height: 24 * s),
-                    Theme(
-                      data: Theme.of(context).copyWith(
-                        listTileTheme: const ListTileThemeData(
-                          textColor: DuelTheme.textBody,
-                        ),
-                      ),
-                      child: DuelRecordingToggle(scale: s),
-                    ),
                     DeckSelector(
                       enabled: !room.isSelfReady,
+                      recordingToggle: Theme(
+                        data: Theme.of(context).copyWith(
+                          listTileTheme: const ListTileThemeData(
+                            textColor: DuelTheme.textBody,
+                          ),
+                        ),
+                        child: DuelRecordingToggle(scale: s),
+                      ),
                       decks: room.availableDecks,
                       deckListLoading: !_deckListLoadFinished,
                       selectedDeckName: room.selectedDeckName,
@@ -249,6 +249,7 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
                       },
                       onEditDeck: () => _onEditDeck(context, ref),
                       invalidationResult: room.invalidationDeckResult,
+                      invalidationCardCount: room.invalidationCardCount,
                     ),
                   ],
                 ],

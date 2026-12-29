@@ -1,6 +1,8 @@
 import 'package:deck_hub1/src/editor/editor_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart';
 import 'package:resource_data/card_info.dart';
+import 'package:resource_data/deck_info.dart';
 
 CardInfo monster({int code = 1}) => CardInfo(
   code: code,
@@ -99,14 +101,24 @@ void main() {
     });
   });
 
-  group('structuralErrors', () {
+  group('validateDeck 结构校验', () {
     test('主卡组 40 张下限', () {
       final state = DeckEditState();
-      expect(structuralErrors(state), isNotEmpty);
+      List<CardInfo> expand(List<DeckCard> cards) => [
+        for (final c in cards)
+          for (var i = 0; i < c.count; i++)
+            CardInfo(code: c.code, type: 1, name: '${c.code}'),
+      ];
+      List<String> validate(DeckEditState s) =>
+          BanlistService()
+              .validateDeck(expand(s.main), expand(s.extra), expand(s.side), 0)
+              ?.errors ??
+          const [];
+      expect(validate(state), isNotEmpty);
       for (var i = 0; i < 40; i++) {
         tryAddCard(state, monster(code: 1000 + i), DeckZone.main);
       }
-      expect(structuralErrors(state), isEmpty);
+      expect(validate(state), isEmpty);
     });
   });
 

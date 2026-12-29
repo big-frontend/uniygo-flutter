@@ -15,14 +15,14 @@ class PlayerCard extends StatelessWidget {
     required this.seats,
     required this.isAlly,
     this.onChangeDeck,
-    this.onShowDeckCheck,
+    this.onEditDeck,
     this.onInvite,
     this.lobby = false,
   });
   final DuelRoomState room;
   final List<PlayerInfo> seats;
   final bool isAlly, lobby;
-  final VoidCallback? onChangeDeck, onShowDeckCheck, onInvite;
+  final VoidCallback? onChangeDeck, onEditDeck, onInvite;
 
   @override
   Widget build(BuildContext context) {
@@ -180,69 +180,64 @@ class PlayerCard extends StatelessWidget {
     final deck = room.availableDecks
         .where((d) => d.deckName == room.selectedDeckName)
         .firstOrNull;
-    final errors = room.invalidationDeckResult;
-    final invalid = errors?.isNotEmpty ?? false;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          key: const ValueKey('waiting-deck-change'),
-          onTap: onChangeDeck,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        room.selectedDeckName ?? '未选择卡组',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: HudTheme.body,
-                      ),
-                      Text(
-                        deck == null
-                            ? '选择出战卡组'
-                            : '主 ${deck.mainCount} · 额 ${deck.extraCount} · 副 ${deck.sideCount}',
-                        style: HudTheme.caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              key: const ValueKey('waiting-deck-change'),
+              onTap: onChangeDeck,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          room.selectedDeckName ?? '未选择卡组',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: HudTheme.body,
+                        ),
+                        Text(
+                          deck == null
+                              ? '选择出战卡组'
+                              : '主 ${deck.mainCount} · 额 ${deck.extraCount} · 副 ${deck.sideCount}',
+                          style: HudTheme.caption,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                const Text(
-                  '更换',
-                  style: TextStyle(color: duelCyan, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-        ),
-        InkWell(
-          onTap: invalid ? onShowDeckCheck : null,
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: invalid ? 14 : 4),
-            child: Text(
-              errors == null
-                  ? '卡组未校验'
-                  : invalid
-                  ? '卡组不合法 ${errors.length} 项'
-                  : '禁限表校验通过',
-              style: HudTheme.caption.copyWith(
-                color: errors == null
-                    ? duelMuted
-                    : invalid
-                    ? duelDanger
-                    : duelHeal,
+                  const SizedBox(width: 4),
+                  const Text(
+                    '更换',
+                    style: TextStyle(color: duelCyan, fontSize: 13),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 10),
+          InkWell(
+            key: const ValueKey('waiting-deck-edit'),
+            onTap: onEditDeck,
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              child: Text(
+                '编辑',
+                style: TextStyle(
+                  color: onEditDeck == null ? duelMuted : duelCyan,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

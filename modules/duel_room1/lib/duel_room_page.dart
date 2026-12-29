@@ -9,6 +9,7 @@ import 'package:biz/replay/duel_recording_store.dart';
 import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/room/duel_wakelock.dart';
+import 'package:biz/duel/room/lobby_resume.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/replay/replay_duel_service.dart';
 import 'package:biz/replay/replay_playback.dart';
@@ -185,6 +186,8 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
   /// 需要关掉断连弹窗让结算弹窗展示。
   bool _disconnectDialogOpen = false;
 
+  final _lobbyResume = LobbyResume();
+
   @override
   void initState() {
     super.initState();
@@ -196,6 +199,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
 
   @override
   void dispose() {
+    _lobbyResume.dispose();
     _loadingFallbackTimer?.cancel();
     _tabController.dispose();
     super.dispose();
@@ -406,9 +410,29 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
           isLeaving: ref.read(duelRoomProvider.notifier).isLeaving,
           hasDuelResult: hasResult,
         )) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
             if (!context.mounted || _disconnectDialogOpen) return;
+            final notifier = ref.read(duelRoomProvider.notifier);
+            if (notifier.isLeaving) return;
             _disconnectDialogOpen = true;
+            if (next is RoomDisconnected &&
+                next.lastStage is RoomInLobby &&
+                widget.args['aiRoom'] != true &&
+                (widget.args['roomId'] as String?)?.isNotEmpty == true &&
+                _lobbyResume.consume()) {
+              try {
+                await notifier.reconnect();
+                if (!context.mounted) return;
+                await ref.read(duelRoomProvider.notifier).waitForLobbyRecovery();
+              } catch (error) {
+                console.log('后台返回重进房间失败: $error');
+              }
+              if (!context.mounted) return;
+              if (notifier.isLeaving || ref.read(duelRoomProvider).stage is! RoomDisconnected) {
+                _disconnectDialogOpen = false;
+                return;
+              }
+            }
             showDisconnectDialog(
               context: context,
               ref: ref,
@@ -605,6 +629,8 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
             if (shouldShowDuelRoomBackButton(
               inMatch: backButtonHiddenForStage(stage),
               hasResult: showResult,
+              // 观众不参与对局流程，任何进行中都保留退出房间的回退键。
+              isSpectator: room.selfType == PlayerType.observer && !showResult,
             ))
               DuelRoomBackButton(onPressed: onBack),
           ],
@@ -639,7 +665,8 @@ bool shouldShowDuelRoomTools({
 bool shouldShowDuelRoomBackButton({
   required bool inMatch,
   required bool hasResult,
-}) => !inMatch && !hasResult;
+  bool isSpectator = false,
+}) => isSpectator || (!inMatch && !hasResult);
 
 class DuelRoomBackButton extends StatelessWidget {
   const DuelRoomBackButton({super.key, required this.onPressed});

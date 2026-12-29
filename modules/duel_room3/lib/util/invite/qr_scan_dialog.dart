@@ -70,7 +70,9 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
     if (_session != null) return;
     final session = _scanner.createSession();
     _session = session;
-    _payloadSub = session.payloads.listen(_finish);
+    _payloadSub = session.payloads.listen((raw) {
+      if (!_picking && mounted) _finish(raw);
+    });
   }
 
   Future<void> _disposeSession() async {
@@ -96,9 +98,34 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
 
   void _finish(String raw) {
     final value = raw.trim();
-    if (_finished || value.isEmpty) return;
+    if (_finished ||
+        !mounted ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        value.isEmpty) {
+      return;
+    }
     _finished = true;
     Navigator.of(context).pop(value);
+  }
+
+  bool _picking = false;
+  String? _error;
+
+  Future<void> _gallery() async {
+    setState(() {
+      _picking = true;
+      _error = null;
+    });
+    try {
+      final raw = await pickQrFromGallery();
+      if (mounted && raw != null) _finish(raw);
+    } on FormatException {
+      _error = '未识别到二维码，请换一张图片';
+    } catch (_) {
+      _error = '无法读取图片，请重试或手动输入';
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
   }
 
   void _toCamera() {
@@ -163,10 +190,31 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
                 style: const TextStyle(color: Colors.white54, fontSize: 11),
               ),
               const SizedBox(height: 4),
-              TextButton(
-                key: const ValueKey('qr-scan-toggle-mode'),
-                onPressed: _camera ? _toManual : _toCamera,
-                child: Text(_camera ? '没有相机权限？手动输入' : '改用相机扫码'),
+              if (_error != null)
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.amber),
+                ),
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  if (_scanner.isCameraSupported)
+                    TextButton.icon(
+                      onPressed: _picking ? null : _gallery,
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: Text(_picking ? '识别中…' : '从相册识别'),
+                    ),
+                  if (_camera ||
+                      (widget.cameraSupported ?? _scanner.isCameraSupported))
+                    TextButton(
+                      key: const ValueKey('qr-scan-toggle-mode'),
+                      onPressed: _picking
+                          ? null
+                          : (_camera ? _toManual : _toCamera),
+                      child: Text(_camera ? '手动输入' : '改用相机扫码'),
+                    ),
+                ],
               ),
             ],
           ),

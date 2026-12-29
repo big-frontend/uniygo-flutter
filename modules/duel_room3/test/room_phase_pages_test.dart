@@ -69,12 +69,7 @@ class _FakeRoomNotifier extends DuelRoomNotifier {
 }
 
 Future<List<AiBotInfo>> _fakeBots() async => const [
-  AiBotInfo(
-    name: '测试角色',
-    deck: 'Blue-Eyes',
-    label: '青眼',
-    main: [89631139],
-  ),
+  AiBotInfo(name: '测试角色', deck: 'Blue-Eyes', label: '青眼', main: [89631139]),
 ];
 
 void main() {
@@ -88,6 +83,7 @@ void main() {
     bool? firstTurn,
     List<PlayerInfo>? players,
     List<String>? invalidation,
+    int? invalidationCardCount,
     String? roomId,
     int observerCount = 0,
     PlayerType selfType = PlayerType.player1,
@@ -109,6 +105,7 @@ void main() {
           const [PlayerInfo(name: '海马濑人', pos: 0, ready: true, host: true)],
       roomOptions: RoomOptions(mode: mode),
       invalidationDeckResult: invalidation,
+      invalidationCardCount: invalidationCardCount,
       roomId: roomId,
       isFirstTurn: firstTurn,
     );
@@ -120,6 +117,7 @@ void main() {
     bool? firstTurn,
     List<PlayerInfo>? players,
     List<String>? invalidation,
+    int? invalidationCardCount,
     String? roomId,
     int observerCount = 0,
     PlayerType selfType = PlayerType.player1,
@@ -135,6 +133,7 @@ void main() {
       firstTurn: firstTurn,
       players: players,
       invalidation: invalidation,
+      invalidationCardCount: invalidationCardCount,
       roomId: roomId,
       observerCount: observerCount,
       selfType: selfType,
@@ -582,23 +581,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('05a7 卡组校验：点校验行弹出明细', (tester) async {
+  testWidgets('05a7 等待室不展示卡组校验，编辑卡组入口在大厅外露', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      subject(invalidation: const ['禁卡：灰流丽 超出数量', '主卡组 39 张']),
+      subject(
+        players: const [
+          PlayerInfo(name: '海马濑人', pos: 0, ready: false, host: true),
+        ],
+        invalidation: const ['禁卡：灰流丽 超出数量', '主卡组 39 张'],
+        invalidationCardCount: 2,
+      ),
     );
     await tester.pump();
 
-    expect(find.text('卡组不合法 2 项'), findsOneWidget);
-    await tester.tap(find.text('卡组不合法 2 项'));
-    await tester.pumpAndSettle();
+    expect(find.textContaining('卡组不合法'), findsNothing);
+    expect(find.text('卡组未校验'), findsNothing);
+    expect(find.text('查看校验明细'), findsNothing);
+    expect(find.byKey(const ValueKey('waiting-deck-edit')), findsOneWidget);
+    expect(find.text('编辑'), findsOneWidget);
 
-    expect(find.text('卡组校验明细'), findsOneWidget);
-    expect(find.text('2 项未通过'), findsOneWidget);
-    expect(find.text('禁卡：灰流丽 超出数量'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('waiting-deck-change')));
+    await tester.pumpAndSettle();
+    expect(find.text('编辑卡组'), findsNothing);
+    expect(find.text('关闭'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

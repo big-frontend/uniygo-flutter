@@ -18,6 +18,14 @@ void main() {
       shouldShowDuelRoomBackButton(inMatch: false, hasResult: true),
       isFalse,
     );
+    expect(
+      shouldShowDuelRoomBackButton(
+        inMatch: true,
+        hasResult: false,
+        isSpectator: true,
+      ),
+      isTrue,
+    );
   });
 
   test('猜拳开始后隐藏回退按钮，等候室/开局读条/换备仍显示', () {
@@ -62,11 +70,17 @@ void main() {
     expect(tools(const RoomSideDecking()), isTrue);
     expect(tools(const RoomSelectingHand(), result: true), isFalse);
     expect(tools(const RoomInDuel(isFirstTurn: true), result: true), isFalse);
-    expect(tools(const RoomInLobby(
-      selfType: PlayerType.player1,
-      isHost: true,
-      options: RoomOptions(),
-    ), lobby: true), isFalse);
+    expect(
+      tools(
+        const RoomInLobby(
+          selfType: PlayerType.player1,
+          isHost: true,
+          options: RoomOptions(),
+        ),
+        lobby: true,
+      ),
+      isFalse,
+    );
   });
 
   testWidgets('room back button uses safe padding and opens exit action', (

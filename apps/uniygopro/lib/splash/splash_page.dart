@@ -7,7 +7,11 @@ library;
 
 import 'package:account_mycard/mycard_account_provider.dart';
 import 'package:biz/route.dart';
+import 'package:biz/service_singleton.dart';
 import 'package:flutter/material.dart';
+import 'package:resource_card_mycard/ygo_card_mycard.dart'
+    show preDownloadDatabase;
+import 'package:resource_data/env_config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -23,7 +27,10 @@ const String kClientVersion = 'v2.4.1 · CN-1';
 const int kResourceTotal = 20114;
 
 class SplashPage extends ConsumerStatefulWidget {
-  const SplashPage({super.key});
+  const SplashPage({super.key, this.preloadDatabase = preDownloadDatabase});
+
+  /// 卡表数据库预加载函数，默认调用真实实现；组件测试可注入空实现。
+  final Future<void> Function() preloadDatabase;
 
   @override
   ConsumerState<SplashPage> createState() => _SplashPageState();
@@ -32,11 +39,15 @@ class SplashPage extends ConsumerStatefulWidget {
 class _SplashPageState extends ConsumerState<SplashPage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+
+  /// 启动资源预加载（卡表数据库 + 禁限卡表），与开屏动画并行。
+  late final Future<void> _resourcePreload;
   bool _leaving = false;
 
   @override
   void initState() {
     super.initState();
+    _resourcePreload = _preloadResources();
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1900),
@@ -46,6 +57,33 @@ class _SplashPageState extends ConsumerState<SplashPage>
         _leave(after: const Duration(milliseconds: 320));
       }
     });
+  }
+
+  Future<void> _preloadResources() async {
+    await Future.wait([
+      _ignoreError(widget.preloadDatabase()),
+      _preloadBanlists(),
+    ]);
+  }
+
+  Future<void> _preloadBanlists() async {
+    try {
+      final data = ServiceSingleton.instance.dataService;
+      await Future.wait([
+        _ignoreError(data.fetchBanlists(EnvConfig.production)),
+        _ignoreError(data.fetchBanlists(EnvConfig.env408)),
+      ]);
+    } catch (_) {
+      // 组件测试未注册服务或服务异常：首页读取空卡表兜底，不阻塞开屏。
+    }
+  }
+
+  static Future<void> _ignoreError(Future<Object?> future) async {
+    try {
+      await future;
+    } catch (_) {
+      // BanlistService 内部已记录失败日志，失败时继续进入首页，读取空卡表。
+    }
   }
 
   @override
@@ -60,6 +98,9 @@ class _SplashPageState extends ConsumerState<SplashPage>
     if (after > Duration.zero) {
       await Future<void>.delayed(after);
     }
+    if (!mounted) return;
+    // 必须等卡表数据库与禁限卡表都加载完成后再进入大厅。
+    await _resourcePreload;
     if (!mounted) return;
     final account = ref.read(myCardAccountProvider.notifier);
     await account.ensureLoaded();

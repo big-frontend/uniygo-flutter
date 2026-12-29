@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -12,8 +13,9 @@ class MobileQrCodeScanner implements QrCodeScanner {
 
   @override
   bool get isCameraSupported =>
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   @override
   QrScanSession createSession() => _MobileQrScanSession();
@@ -108,4 +110,22 @@ class _MobileQrScanSession implements QrScanSession {
     _state.dispose();
     await _controller.dispose();
   }
+}
+
+/// 取消选择返回 null，图片中没有二维码则抛出 FormatException。
+Future<String?> pickQrFromGallery() async {
+  final image = await ImagePicker().pickImage(
+    source: ImageSource.gallery,
+    requestFullMetadata: false,
+  );
+  if (image == null) return null;
+  final result = await MobileScannerPlatform.instance.analyzeImage(
+    image.path,
+    formats: const [BarcodeFormat.qrCode],
+  );
+  for (final barcode in result?.barcodes ?? const <Barcode>[]) {
+    final value = barcode.rawValue?.trim();
+    if (value != null && value.isNotEmpty) return value;
+  }
+  throw const FormatException('未识别到二维码');
 }

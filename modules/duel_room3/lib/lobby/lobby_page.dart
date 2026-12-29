@@ -16,7 +16,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'widgets/invite_dialog.dart';
-import 'widgets/deck_check_dialog.dart';
 import '../widgets/duel_backdrop.dart';
 import '../theme/duel_style.dart';
 import 'widgets/room_actions.dart';
@@ -203,7 +202,6 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
             host: widget.serverHost,
             port: widget.serverPort,
           );
-    void checkDeck() => showDeckCheckDialog(context, room);
     return DuelRoomBackdrop(
       child: SafeArea(
         child: LayoutBuilder(
@@ -288,7 +286,9 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
                         onChangeDeck: _pending || room.isSelfReady
                             ? null
                             : () => _showDeckPicker(context, ref, room),
-                        onShowDeckCheck: checkDeck,
+                        onEditDeck: _pending || room.isSelfReady
+                            ? null
+                            : () => _onEditDeck(context, ref),
                         child: RoomBanlist(
                           hash: room.roomOptions?.lfTableHash ?? 0,
                           builder: (table, status, retry) => RoomInfoCard(
@@ -301,7 +301,6 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
                             onOpenBanlist: table == null
                                 ? null
                                 : () => _openBanlist(table),
-                            onShowDeckCheck: checkDeck,
                           ),
                         ),
                       ),
@@ -393,13 +392,6 @@ Future<void> _showDeckPicker(
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            _onEditDeck(context, ref);
-          },
-          child: const Text('编辑卡组'),
-        ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(),
           child: const Text('关闭'),

@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uniygopro/splash/splash_page.dart';
 
+Future<void> _noopPreload() async {}
+
 void main() {
   for (final skip in [false, true]) {
     testWidgets('已登录启动${skip ? '跳过开屏' : '自动离开开屏'}直接进入主页', (tester) async {
@@ -23,7 +25,10 @@ void main() {
       final router = GoRouter(
         initialLocation: '/splash',
         routes: [
-          GoRoute(path: '/splash', builder: (_, _) => const SplashPage()),
+          GoRoute(
+            path: '/splash',
+            builder: (_, _) => const SplashPage(preloadDatabase: _noopPreload),
+          ),
           GoRoute(
             path: '/home',
             builder: (_, _) => const Text('restored-home'),

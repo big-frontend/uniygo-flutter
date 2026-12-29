@@ -5,7 +5,9 @@ import 'package:deck_hub1/src/editor/editor_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart';
 import 'package:resource_data/card_info.dart';
+import 'package:resource_data/deck_info.dart';
 import 'package:deck_hub1/src/editor/editor_rules.dart';
 
 class _OfflineEditor extends EditorController {
@@ -17,6 +19,24 @@ class _OfflineEditor extends EditorController {
     state = state.copyWith(
       searchResults: const [CardInfo(code: 123, type: 1, name: '测试怪兽')],
     );
+  }
+
+  @override
+  List<String> validationErrorsFor(DeckEditState deck) {
+    List<CardInfo> expand(List<DeckCard> cards) => [
+      for (final c in cards)
+        for (var i = 0; i < c.count; i++)
+          CardInfo(code: c.code, type: 1, name: '${c.code}'),
+    ];
+    return BanlistService()
+            .validateDeck(
+              expand(deck.main),
+              expand(deck.extra),
+              expand(deck.side),
+              0,
+            )
+            ?.errors ??
+        const [];
   }
 }
 
@@ -208,7 +228,9 @@ void main() {
   });
 
   test('失败的加卡不写入历史，切换卡组清空历史', () {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [editorControllerProvider.overrideWith(_OfflineEditor.new)],
+    );
     addTearDown(container.dispose);
     final editor = container.read(editorControllerProvider.notifier);
     const info = CardInfo(code: 123, type: 1, name: '怪兽');

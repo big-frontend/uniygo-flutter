@@ -63,29 +63,39 @@ abstract class IDeckService implements IService {
 }
 
 abstract class IBanlistService implements IService {
-  List<String> validateDeck(
+  /// 校验卡组合法性（结构、同名卡、禁限卡表），返回违规文案与不合规卡张数。
+  ///
+  /// [lfTableHash] 指定禁限卡表；为 0 或卡表不可用时只校验结构/同名卡。
+  /// 卡牌资料缺失（type == 0 占位）时无法可靠校验，返回 null。
+  ({List<String> errors, int invalidCards})? validateDeck(
     List<CardInfo> main,
     List<CardInfo> extra,
     List<CardInfo> side,
+    int lfTableHash,
   ) {
     throw UnimplementedError(
       'validateDeck is not implemented in IBanlistService',
     );
   }
 
-  Map<int, LfTable> getAllLfTable()  {
+  /// 获取已加载的指定环境禁限卡表（默认正式环境）。
+  ///
+  /// 卡表在启动 splash 阶段完成预加载，调用方无需再触发拉取。
+  Map<int, LfTable> getAllLfTable({EnvType type = EnvType.production}) {
     throw UnimplementedError(
       'getAllLfTable is not implemented in IBanlistService',
     );
   }
 
-  LfTable? getLfTable(int hash)  {
+  LfTable? getLfTable(int hash) {
     throw UnimplementedError(
       'getLfTable is not implemented in IBanlistService',
     );
   }
 
-  /// 加载指定环境的禁限卡表（lflist.conf），返回 hash → LfTable。
+  /// 拉取指定环境的禁限卡表（lflist.conf），返回 hash → LfTable。
+  ///
+  /// 已加载过的环境应直接返回缓存，不重复发起网络请求。
   Future<Map<int, LfTable>> fetchBanlists(EnvConfig config) async {
     throw UnimplementedError(
       'fetchBanlists is not implemented in IBanlistService',

@@ -13,13 +13,13 @@ class Matchup extends StatelessWidget {
     required this.child,
     this.lobby = false,
     this.onChangeDeck,
-    this.onShowDeckCheck,
+    this.onEditDeck,
     this.onInvite,
   });
   final DuelRoomState room;
   final Widget child;
   final bool lobby;
-  final VoidCallback? onChangeDeck, onShowDeckCheck, onInvite;
+  final VoidCallback? onChangeDeck, onEditDeck, onInvite;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +41,7 @@ class Matchup extends StatelessWidget {
                 seats: ally ? seats.left : seats.right,
                 lobby: lobby,
                 onChangeDeck: onChangeDeck,
-                onShowDeckCheck: onShowDeckCheck,
+                onEditDeck: onEditDeck,
                 onInvite: onInvite,
               ),
             );

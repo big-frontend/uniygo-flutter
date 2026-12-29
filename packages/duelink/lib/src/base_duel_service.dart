@@ -58,7 +58,11 @@ abstract class BaseDuelService implements IDuelService {
       _connState = state;
       switch (state) {
         case ConnectionDisconnected():
-          if (_leaveRequested || _roomStage is RoomNotJoined) {
+          if (_roomStage is RoomNotJoined) {
+            // 主动离房时 onDone 与 disconnect 可能各发一次断线事件，已归位则忽略。
+            break;
+          }
+          if (_leaveRequested) {
             console.log('RoomStage: Disconnected → RoomNotJoined（主动离房）');
             _roomStage = const RoomNotJoined();
           } else if (_roomStage is RoomDisconnected) {
@@ -67,7 +71,9 @@ abstract class BaseDuelService implements IDuelService {
           } else {
             // 非预期断开：保留断线前的阶段，交给页面决定「重连 / 返回首页」。
             final last = _roomStage;
-            console.log('RoomStage: Disconnected → RoomDisconnected（was: $last）');
+            console.log(
+              'RoomStage: Disconnected → RoomDisconnected（was: $last）',
+            );
             _roomStage = RoomDisconnected(
               reason: '连接已断开',
               lastStage: last,
@@ -458,7 +464,11 @@ abstract class BaseDuelService implements IDuelService {
 
   RoomStage _withPlayers(List<PlayerInfo> players) {
     return switch (_roomStage) {
-      RoomError() => RoomError( players: players, observerCount: _obsOf(_roomStage),message: ""),
+      RoomError() => RoomError(
+        players: players,
+        observerCount: _obsOf(_roomStage),
+        message: "",
+      ),
       RoomNotJoined() => RoomNotJoined(),
       RoomJoined() => RoomJoined(players: players),
       RoomInLobby(:final selfType, :final isHost, :final options) =>
@@ -513,7 +523,11 @@ abstract class BaseDuelService implements IDuelService {
 
   RoomStage _withObs(int count) {
     return switch (_roomStage) {
-      RoomError() => RoomError( players: _playersOf(_roomStage), observerCount: count,message: ""),
+      RoomError() => RoomError(
+        players: _playersOf(_roomStage),
+        observerCount: count,
+        message: "",
+      ),
       RoomNotJoined() => RoomNotJoined(),
       RoomJoined() => RoomJoined(players: _playersOf(_roomStage)),
       RoomInLobby(:final selfType, :final isHost, :final options) =>

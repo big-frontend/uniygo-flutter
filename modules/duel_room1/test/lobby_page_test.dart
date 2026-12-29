@@ -9,6 +9,7 @@ import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:biz/widgets/qr_code_view.dart';
 import 'package:duel_room1/lobby/lobby_page.dart';
+import 'package:duel_room1/lobby/widgets/deck_selector.dart';
 import 'package:duel_room1/lobby/widgets/room_info_panel.dart';
 import 'package:duel_room1/lobby/widgets/playerslot.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
@@ -111,12 +112,7 @@ Future<List<AiBotInfo>> _fakeBots() async => const [
     main: [89631139, 89631139, 46986414],
     extra: [38517737],
   ),
-  AiBotInfo(
-    name: '另一角色',
-    deck: 'Exosister',
-    label: '驱魔姐妹',
-    main: [16889317],
-  ),
+  AiBotInfo(name: '另一角色', deck: 'Exosister', label: '驱魔姐妹', main: [16889317]),
 ];
 
 void main() {
@@ -192,6 +188,32 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   }
+
+  testWidgets('卡组不合规不在大厅内展开错误，点击状态进入编辑', (tester) async {
+    setSize(tester, const Size(844, 390));
+    var edited = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DeckSelector(
+            decks: [DeckInfo(deckName: '电子龙')],
+            selectedDeckName: '电子龙',
+            selfType: PlayerType.player1,
+            onSelectDeck: (_) {},
+            onEditDeck: () => edited = true,
+            invalidationResult: const ['禁卡：电子龙 超出数量', '主卡组 39 张'],
+            invalidationCardCount: 3,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('卡组不合规（3 张卡）'), findsOneWidget);
+    expect(find.textContaining('禁卡：电子龙'), findsNothing);
+    expect(find.textContaining('主卡组 39 张'), findsNothing);
+    await tester.tap(find.text('卡组不合规（3 张卡）'));
+    expect(edited, isTrue);
+  });
 
   testWidgets('玩家/观战行尾有全局设置入口，点击打开设置弹窗', (tester) async {
     var opened = false;

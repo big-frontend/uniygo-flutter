@@ -1,9 +1,6 @@
-
 import 'package:resource_data/ygo_data.dart';
 
 import 'package:duelink/duelink.dart' hide CardInfo;
-
-
 
 /// 卡组解析结果：主卡/额外/副卡的卡信息列表。
 typedef ResolvedDeck = ({
@@ -88,6 +85,7 @@ class DuelRoomState {
     this.selectedDeckName,
     this.availableDecks = const [],
     this.invalidationDeckResult,
+    this.invalidationCardCount,
     this.submittedDeck,
     this.sidingDeck,
     this.sidingBaseline,
@@ -123,6 +121,9 @@ class DuelRoomState {
 
   /// 卡组校验结果（null=未校验/不校验，空列表=通过）。
   final List<String>? invalidationDeckResult;
+
+  /// 禁限/同名规则下需要移除的不合规卡牌张数（null=未校验/不校验）。
+  final int? invalidationCardCount;
 
   /// 最近一次提交的卡组构成（准备时提交，换备确认后用新构成替换）。
   ///
@@ -203,6 +204,7 @@ class DuelRoomState {
     Object? selectedDeckName = _sentinel,
     List<DeckInfo>? availableDecks,
     Object? invalidationDeckResult = _sentinel,
+    Object? invalidationCardCount = _sentinel,
     Object? submittedDeck = _sentinel,
     Object? sidingDeck = _sentinel,
     Object? sidingBaseline = _sentinel,
@@ -240,6 +242,9 @@ class DuelRoomState {
       invalidationDeckResult: identical(invalidationDeckResult, _sentinel)
           ? this.invalidationDeckResult
           : invalidationDeckResult as List<String>?,
+      invalidationCardCount: identical(invalidationCardCount, _sentinel)
+          ? this.invalidationCardCount
+          : invalidationCardCount as int?,
       submittedDeck: identical(submittedDeck, _sentinel)
           ? this.submittedDeck
           : submittedDeck as SubmittedDeck?,
@@ -336,7 +341,10 @@ class DuelRoomState {
   ///
   /// 顺序稳定：换入按当前副卡组出现顺序，换出按基准主卡组 → 额外卡组
   /// 顺序——跟「你从副卡组拿了什么、又把什么放回去」的思考顺序一致。
-  ({List<({int code, int count})> inCards, List<({int code, int count})> outCards})
+  ({
+    List<({int code, int count})> inCards,
+    List<({int code, int count})> outCards,
+  })
   get sidingSwapList {
     final current = sidingDeck;
     final baseline = sidingBaseline;
@@ -413,8 +421,8 @@ class DuelRoomState {
   /// 自己是否已提交换备。
   bool get isSidingSubmitted => sidingSubmitted;
 
-  bool get sidingAccepted => stage is RoomSideDecking &&
-      (stage as RoomSideDecking).submissionAccepted;
+  bool get sidingAccepted =>
+      stage is RoomSideDecking && (stage as RoomSideDecking).submissionAccepted;
 
   /// 对手（另一侧决斗位）是否已就绪。
   ///

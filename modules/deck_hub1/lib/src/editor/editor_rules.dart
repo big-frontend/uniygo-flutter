@@ -128,13 +128,4 @@ bool tryRemoveCard(DeckEditState state, int code, DeckZone zone) {
   return true;
 }
 
-/// 结构校验错误（禁限表之外的规则）。
-List<String> structuralErrors(DeckEditState state) {
-  final errors = <String>[];
-  final main = state.zoneCount(DeckZone.main);
-  if (main < 40) errors.add('主卡组不足 40 张（当前 $main 张）');
-  if (main > 60) errors.add('主卡组超过 60 张（当前 $main 张）');
-  if (state.zoneCount(DeckZone.extra) > 15) errors.add('额外卡组超过 15 张');
-  if (state.zoneCount(DeckZone.side) > 15) errors.add('副卡组超过 15 张');
-  return errors;
-}
+// 卡组合法性校验统一由 IBanlistService.validateDeck 提供。

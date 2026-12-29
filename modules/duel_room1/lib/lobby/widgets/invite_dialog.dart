@@ -1,6 +1,7 @@
 import 'package:biz/util/duel_invite.dart';
 import 'package:biz/widgets/qr_code_view.dart';
 import 'package:flutter/material.dart';
+import 'package:biz/widgets/share_invite_button.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/duel_theme.dart';
@@ -117,12 +118,10 @@ Future<void> showInviteFriendDialog(
                 SelectableText(
                   link,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: DuelTheme.accent,
-                    fontSize: 10,
-                  ),
+                  style: const TextStyle(color: DuelTheme.accent, fontSize: 10),
                 ),
                 SizedBox(height: compact ? 8 : 16),
+                ShareInviteButton(link: link),
                 Row(
                   children: [
                     Expanded(
@@ -130,14 +129,10 @@ Future<void> showInviteFriendDialog(
                         key: const ValueKey('invite-copy-room'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: DuelTheme.textBody,
-                          side: const BorderSide(
-                            color: DuelTheme.panelBorder,
-                          ),
+                          side: const BorderSide(color: DuelTheme.panelBorder),
                           minimumSize: const Size(0, 44),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
-                          textStyle: TextStyle(
-                            fontSize: compact ? 13 : 14,
-                          ),
+                          textStyle: TextStyle(fontSize: compact ? 13 : 14),
                         ),
                         onPressed: () => copy(roomId, '房间号已复制'),
                         child: const Text('复制房间号'),
@@ -152,9 +147,7 @@ Future<void> showInviteFriendDialog(
                           foregroundColor: DuelTheme.background,
                           minimumSize: const Size(0, 44),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
-                          textStyle: TextStyle(
-                            fontSize: compact ? 13 : 14,
-                          ),
+                          textStyle: TextStyle(fontSize: compact ? 13 : 14),
                         ),
                         onPressed: () => copy(link, '分享链接已复制'),
                         child: const Text('复制分享链接'),

@@ -21,6 +21,12 @@ class DeckSelector extends StatelessWidget {
   final VoidCallback? onEditDeck;
   final List<String>? invalidationResult;
 
+  /// 禁限/同名规则下需要移除的不合规卡牌张数。
+  final int? invalidationCardCount;
+
+  /// 录制按钮（与编辑按钮水平排列）。
+  final Widget? recordingToggle;
+
   const DeckSelector({
     super.key,
     this.enabled = true,
@@ -31,6 +37,8 @@ class DeckSelector extends StatelessWidget {
     required this.onSelectDeck,
     this.onEditDeck,
     this.invalidationResult,
+    this.invalidationCardCount,
+    this.recordingToggle,
   });
 
   @override
@@ -46,6 +54,18 @@ class DeckSelector extends StatelessWidget {
         : invalidationResult == null
         ? DuelTheme.textSecondary
         : DuelTheme.ready;
+    final invalidCards =
+        invalidationCardCount ?? invalidationResult?.length ?? 0;
+    final checkLabel = Text(
+      invalid
+          ? invalidCards > 0
+                ? '卡组不合规（$invalidCards 张卡）'
+                : '卡组不合规（${invalidationResult!.length} 项）'
+          : invalidationResult == null
+          ? '卡组未校验'
+          : '卡组合规',
+      style: TextStyle(color: checkColor, fontSize: 13 * s),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -54,23 +74,25 @@ class DeckSelector extends StatelessWidget {
           '出战卡组',
           trailing: deck == null
               ? null
-              : Text(
-                  invalid
-                      ? '卡组不合规'
-                      : invalidationResult == null
-                      ? '卡组未校验'
-                      : '卡组合规',
-                  style: TextStyle(color: checkColor, fontSize: 13 * s),
-                ),
+              : invalid
+              ? InkWell(
+                  onTap: enabled ? onEditDeck : null,
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 6,
+                    ),
+                    child: checkLabel,
+                  ),
+                )
+              : checkLabel,
         ),
         SizedBox(height: 12 * s),
         if (decks.isEmpty)
           Text(
             deckListLoading ? '卡组加载中…' : '没有可用卡组，请先在主页创建卡组',
-            style: TextStyle(
-              color: DuelTheme.textSecondary,
-              fontSize: 14 * s,
-            ),
+            style: TextStyle(color: DuelTheme.textSecondary, fontSize: 14 * s),
           )
         else ...[
           Row(
@@ -120,8 +142,12 @@ class DeckSelector extends StatelessWidget {
                   ),
                 ),
               ),
+              if (recordingToggle != null) ...[
+                SizedBox(width: 6 * s),
+                recordingToggle!,
+              ],
               if (deck != null) ...[
-                SizedBox(width: 8 * s),
+                SizedBox(width: 4 * s),
                 IconButton(
                   tooltip: '编辑当前卡组',
                   onPressed: enabled ? onEditDeck : null,
@@ -147,18 +173,6 @@ class DeckSelector extends StatelessWidget {
               ],
             ),
           ],
-          if (invalid)
-            for (final error in invalidationResult!)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  '• $error',
-                  style: TextStyle(
-                    color: DuelTheme.danger,
-                    fontSize: 13 * s,
-                  ),
-                ),
-              ),
         ],
       ],
     );

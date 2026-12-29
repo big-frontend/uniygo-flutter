@@ -10,6 +10,8 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<!-- 扫码加入房间：相机取景读取好友的邀请二维码 -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>选择好友分享的房间二维码图片</string>
 	<key>NSCameraUsageDescription</key>
 	<string>扫描好友邀请二维码以加入对战房间</string>
 	<key>CFBundleDevelopmentRegion</key>

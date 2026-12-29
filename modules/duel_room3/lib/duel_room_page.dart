@@ -15,6 +15,7 @@ import 'package:biz/duel/field/inspector_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/room/duel_wakelock.dart';
+import 'package:biz/duel/room/lobby_resume.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
 import 'package:biz/duel/field/duel_card_info_provider.dart';
@@ -29,6 +30,8 @@ import 'widgets/room_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'util/duel_room_exit.dart';
+import 'theme/duel_style.dart';
+import 'theme/hud_theme.dart';
 import 'end/duel_end_page.dart';
 import 'field/duel_field_page.dart';
 import 'loading/duel_field_loading_page.dart';
@@ -124,6 +127,8 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
   /// 演出只有 2.7 秒），生命周期比加载页长（见 DuelIntroAudio 的注释）。
   DuelIntroAudio? _introAudio;
 
+  final _lobbyResume = LobbyResume();
+
   @override
   void initState() {
     super.initState();
@@ -132,6 +137,7 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
 
   @override
   void dispose() {
+    _lobbyResume.dispose();
     _resumeFallbackTimer?.cancel();
     _introAudio?.dispose();
 
@@ -361,9 +367,29 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
           isLeaving: ref.read(duelRoomProvider.notifier).isLeaving,
           hasDuelResult: hasResult,
         )) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
             if (!context.mounted || _disconnectDialogOpen) return;
+            final notifier = ref.read(duelRoomProvider.notifier);
+            if (notifier.isLeaving) return;
             _disconnectDialogOpen = true;
+            if (next is RoomDisconnected &&
+                next.lastStage is RoomInLobby &&
+                widget.args['aiRoom'] != true &&
+                (widget.args['roomId'] as String?)?.isNotEmpty == true &&
+                _lobbyResume.consume()) {
+              try {
+                await notifier.reconnect();
+                if (!context.mounted) return;
+                await ref.read(duelRoomProvider.notifier).waitForLobbyRecovery();
+              } catch (error) {
+                console.log('后台返回重进房间失败: $error');
+              }
+              if (!context.mounted) return;
+              if (notifier.isLeaving || ref.read(duelRoomProvider).stage is! RoomDisconnected) {
+                _disconnectDialogOpen = false;
+                return;
+              }
+            }
             showDisconnectDialog(
               context: context,
               ref: ref,
@@ -480,36 +506,82 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView> {
             key: const ValueKey('duel-room3-page'),
             backgroundColor: const Color(0xFF05070F),
             resizeToAvoidBottomInset: false,
-            body: switch (tab) {
-              DuelRoomTab.lobby => LobbyPage3D(
-                key: const PageStorageKey('duel-room3-waiting-lobby'),
-                roomId: widget.args['roomId'] as String?,
-                roomName: widget.args['roomName'] as String?,
-                isAiRoom: widget.args['aiRoom'] == true,
-                serverHost: (widget.args['uri'] as Uri?)?.host,
-                serverPort: (widget.args['uri'] as Uri?)?.port,
-              ),
-              DuelRoomTab.hand => const HandPage3D(
-                key: PageStorageKey('duel-room3-waiting-hand'),
-              ),
-              DuelRoomTab.turn => const TurnPage3D(
-                key: PageStorageKey('duel-room3-waiting-turn'),
-              ),
-              DuelRoomTab.loading => DuelFieldLoadingPage(
-                data: _buildIntroData(ref, room),
-                bgm: _ensureIntroAudio(),
-                onFinished: _onIntroFinished,
-              ),
-              DuelRoomTab.field => DuelFieldPage3D(players: room.players),
-              DuelRoomTab.sideDecking => const SideDeckingPage3D(),
-              DuelRoomTab.end => DuelEndPage(
-                onEnterSideDecking: () =>
-                    setState(() => _sideDeckingOpen = true),
-              ),
-            },
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                switch (tab) {
+                  DuelRoomTab.lobby => LobbyPage3D(
+                    key: const PageStorageKey('duel-room3-waiting-lobby'),
+                    roomId: widget.args['roomId'] as String?,
+                    roomName: widget.args['roomName'] as String?,
+                    isAiRoom: widget.args['aiRoom'] == true,
+                    serverHost: (widget.args['uri'] as Uri?)?.host,
+                    serverPort: (widget.args['uri'] as Uri?)?.port,
+                  ),
+                  DuelRoomTab.hand => const HandPage3D(
+                    key: PageStorageKey('duel-room3-waiting-hand'),
+                  ),
+                  DuelRoomTab.turn => const TurnPage3D(
+                    key: PageStorageKey('duel-room3-waiting-turn'),
+                  ),
+                  DuelRoomTab.loading => DuelFieldLoadingPage(
+                    data: _buildIntroData(ref, room),
+                    bgm: _ensureIntroAudio(),
+                    onFinished: _onIntroFinished,
+                  ),
+                  DuelRoomTab.field => DuelFieldPage3D(players: room.players),
+                  DuelRoomTab.sideDecking => const SideDeckingPage3D(),
+                  DuelRoomTab.end => DuelEndPage(
+                    onEnterSideDecking: () =>
+                        setState(() => _sideDeckingOpen = true),
+                  ),
+                },
+                if (_showSpectatorBackButton(tab, room))
+                  Positioned(
+                    left: MediaQuery.paddingOf(context).left + 8,
+                    top:
+                        MediaQuery.paddingOf(context).top +
+                        (tab == DuelRoomTab.loading ? 52 : 8),
+                    child: _SpectatorBackButton(
+                      onPressed: () => backHomeDialog(
+                        context: context,
+                        ref: ref,
+                        title: '退出房间',
+                        content: '是否确认退出当前房间？',
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// 观众在对局/开局/换备等阶段也提供退出房间的回退键。
+/// 等候室已有自身退出按钮，结算页已有底部离房按钮，不重复显示。
+bool _showSpectatorBackButton(DuelRoomTab tab, DuelRoomState room) =>
+    room.selfType == PlayerType.observer &&
+    tab != DuelRoomTab.lobby &&
+    tab != DuelRoomTab.end;
+
+class _SpectatorBackButton extends StatelessWidget {
+  const _SpectatorBackButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: HudTheme.panelBg.withValues(alpha: .82),
+    shape: const CircleBorder(side: BorderSide(color: duelBtnLine)),
+    clipBehavior: Clip.antiAlias,
+    child: IconButton(
+      key: const ValueKey('duel-room-back-button'),
+      tooltip: '退出房间',
+      onPressed: onPressed,
+      icon: const Icon(Icons.arrow_back, color: duelTextColor),
+    ),
+  );
 }

@@ -1,5 +1,5 @@
 import 'package:biz/service_singleton.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, protected;
 import 'package:biz/ygo_data_service.dart';
 import 'package:resource_data/env_config.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -19,8 +19,7 @@ const Object _unset = Object();
 class EditorState {
   const EditorState({
     required this.deck,
-    this.structuralErrors = const [],
-    this.banlistErrors = const [],
+    this.validationErrors = const [],
     this.searchResults = const [],
     this.searching = false,
     this.searchFailed = false,
@@ -35,8 +34,7 @@ class EditorState {
   });
 
   final DeckEditState deck;
-  final List<String> structuralErrors;
-  final List<String> banlistErrors;
+  final List<String> validationErrors;
   final List<CardInfo> searchResults;
   final bool searching;
   final bool searchFailed;
@@ -61,12 +59,11 @@ class EditorState {
   /// 卡池搜索的类别/子类筛选。
   final CardSearchFilter filter;
 
-  bool get hasErrors => structuralErrors.isNotEmpty || banlistErrors.isNotEmpty;
+  bool get hasErrors => validationErrors.isNotEmpty;
 
   EditorState copyWith({
     DeckEditState? deck,
-    List<String>? structuralErrors,
-    List<String>? banlistErrors,
+    List<String>? validationErrors,
     List<CardInfo>? searchResults,
     bool? searching,
     bool? searchFailed,
@@ -81,8 +78,7 @@ class EditorState {
   }) {
     return EditorState(
       deck: deck ?? this.deck,
-      structuralErrors: structuralErrors ?? this.structuralErrors,
-      banlistErrors: banlistErrors ?? this.banlistErrors,
+      validationErrors: validationErrors ?? this.validationErrors,
       searchResults: searchResults ?? this.searchResults,
       searching: searching ?? this.searching,
       searchFailed: searchFailed ?? this.searchFailed,
@@ -281,12 +277,15 @@ class EditorController extends _$EditorController {
   }
 
   /// 加载指定环境的禁限卡表（0 = OCG，1 = 408）。
+  ///
+  /// 卡表已在启动 splash 阶段预加载，这里直接读取缓存，不再重复拉取。
   Future<void> loadBanlists([int? environment]) async {
     final env = environment ?? state.environment;
     state = state.copyWith(environment: env, loadingBanlists: true);
     try {
-      final config = env == 1 ? EnvConfig.env408 : EnvConfig.production;
-      final tables = await _data.fetchBanlists(config);
+      final tables = _data.getAllLfTable(
+        type: env == 1 ? EnvType.env408 : EnvType.production,
+      );
       final list = tables.values.toList()
         ..sort((a, b) => b.name.compareTo(a.name));
       final current = state.selectedBanlistHash;
@@ -336,17 +335,36 @@ class EditorController extends _$EditorController {
     _revalidate();
   }
 
-  void _revalidate() {
-    final errors = structuralErrors(state.deck);
-    final table = resolveBanlist();
-    var banlistErrors = const <String>[];
-    if (table != null && _allCardsLoaded) {
-      banlistErrors = _banlistErrorsFor(state.deck, table);
-    }
-    state = state.copyWith(
-      structuralErrors: errors,
-      banlistErrors: banlistErrors,
+  /// 计算卡组合规错误：统一委托数据服务的 `validateDeck`。
+  /// 离线组件测试可覆盖此方法，避免依赖全局服务注册。
+  @protected
+  List<String> validationErrorsFor(DeckEditState deck) {
+    // 卡牌资料未加载完时不套用禁限表，只做结构/同名卡校验。
+    final hash = _allCardsLoaded ? (state.selectedBanlistHash ?? 0) : 0;
+    final result = _data.validateDeck(
+      _expandCards(deck.main),
+      _expandCards(deck.extra),
+      _expandCards(deck.side),
+      hash,
     );
+    return result?.errors ?? const [];
+  }
+
+  void _revalidate() {
+    state = state.copyWith(validationErrors: validationErrorsFor(state.deck));
+  }
+
+  List<CardInfo> _expandCards(List<DeckCard> cards) {
+    final result = <CardInfo>[];
+    for (final c in cards) {
+      final info =
+          _data.getCardCached(c.code) ??
+          CardInfo(code: c.code, type: 1, name: '${c.code}');
+      for (var i = 0; i < c.count; i++) {
+        result.add(info);
+      }
+    }
+    return result;
   }
 
   bool get _allCardsLoaded {
@@ -358,40 +376,5 @@ class EditorController extends _$EditorController {
       if (_data.getCardCached(c.code) == null) return false;
     }
     return true;
-  }
-
-  /// 禁限卡校验（含同名卡 ≤3 张，别名归一）。仅返回禁限/同名卡错误。
-  List<String> _banlistErrorsFor(DeckEditState deck, LfTable table) {
-    final errors = <String>[];
-    final counts = <int, int>{};
-    final names = <int, String>{};
-    for (final c in [...deck.main, ...deck.extra, ...deck.side]) {
-      final info = _data.getCardCached(c.code);
-      final canonical = (info != null && info.alias != 0) ? info.alias : c.code;
-      counts[canonical] = (counts[canonical] ?? 0) + c.count;
-      names[canonical] = info?.name ?? names[canonical] ?? '${c.code}';
-    }
-    for (final e in counts.entries) {
-      final label = names[e.key] ?? '${e.key}';
-      if (e.value > 3) {
-        errors.add('$label 超过 3 张（当前${e.value}张）');
-        continue;
-      }
-      switch (table.getLimit(e.key)) {
-        case LfType.forbidden:
-          errors.add('$label 是禁止卡');
-        case LfType.limited:
-          if (e.value > 1) {
-            errors.add('$label 是限制卡（最多1张，当前${e.value}张）');
-          }
-        case LfType.semiLimited:
-          if (e.value > 2) {
-            errors.add('$label 是准限制卡（最多2张，当前${e.value}张）');
-          }
-        case LfType.unlimited:
-          break;
-      }
-    }
-    return errors;
   }
 }

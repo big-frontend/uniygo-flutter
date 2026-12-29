@@ -1,12 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:resource_card_mycard/ygo_card_mycard.dart';
 import 'package:resource_data/env_config.dart';
 import 'package:service_loader/service_loader.dart';
 import 'package:resource_data/ygo_data.dart';
 
-
-class YgoDataService implements IService,IDeckService, ICardService, IBanlistService {
+class YgoDataService
+    implements IService, IDeckService, ICardService, IBanlistService {
   final ICardService _cardService;
   final IDeckService _deckService;
   final IBanlistService _banlistService;
@@ -29,8 +28,8 @@ class YgoDataService implements IService,IDeckService, ICardService, IBanlistSer
   }
 
   @override
-  Map<int, LfTable> getAllLfTable()  {
-    return _banlistService.getAllLfTable();
+  Map<int, LfTable> getAllLfTable({EnvType type = EnvType.production}) {
+    return _banlistService.getAllLfTable(type: type);
   }
 
   @override
@@ -44,12 +43,13 @@ class YgoDataService implements IService,IDeckService, ICardService, IBanlistSer
   }
 
   @override
-  List<String> validateDeck(
+  ({List<String> errors, int invalidCards})? validateDeck(
     List<CardInfo> main,
     List<CardInfo> extra,
     List<CardInfo> side,
+    int lfTableHash,
   ) {
-    return _banlistService.validateDeck(main, extra, side);
+    return _banlistService.validateDeck(main, extra, side, lfTableHash);
   }
 
   @override

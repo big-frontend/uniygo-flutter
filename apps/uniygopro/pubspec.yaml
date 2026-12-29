@@ -48,6 +48,8 @@ dependencies:
     path: ../../packages/duelink
   resource_data:
     path: ../../packages/resource_data
+  resource_card_mycard:
+    path: ../../packages/resource_card_mycard
   go_router: ^14.0.0
   http: ^1.2.1
   flutter_portal: ^1.1.4

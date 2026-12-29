@@ -37,7 +37,9 @@ Future<List<CardInfo>> _defaultSearch({
 );
 
 Future<Map<int, LfTable>> _defaultBanlistLoader(EnvConfig config) =>
-    ServiceSingleton.instance.dataService.fetchBanlists(config);
+    Future.value(
+      ServiceSingleton.instance.dataService.getAllLfTable(type: config.type),
+    );
 
 /// 卡池环境：决定禁限卡表来源与卡池范围。
 ///
