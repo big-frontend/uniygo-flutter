@@ -16,7 +16,7 @@ HistoricalDeck _champion(int year) => HistoricalDeck(
 HistoricalDeck _deck408(String title, String name) => HistoricalDeck(
   category: HistoricalDeckCategory.environment408,
   fileName: '2026-10-24_$title',
-  group: Environment408Group.values.firstWhere(
+  group: EnvironmentDeckGroup.values.firstWhere(
     (g) => title.startsWith(g.label),
   ),
   deck: DeckInfo(deckName: name, isBuiltin: true),
@@ -249,7 +249,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('资源清单加载历年冠亚季军卡组与 408 环境卡组', () async {
+  test('资源清单加载历年冠亚季军和三个环境的分组卡组', () async {
     final decks = await HistoricalDeckArchive.load();
     final champion = decks
         .where((d) => d.category == HistoricalDeckCategory.champion)
@@ -260,6 +260,32 @@ void main() {
 
     expect(champion, hasLength(47));
     expect(environment, hasLength(113));
+    for (final category in [
+      HistoricalDeckCategory.environment1103,
+      HistoricalDeckCategory.environment1209,
+    ]) {
+      final archive = decks.where((d) => d.category == category);
+      for (final group in EnvironmentDeckGroup.values) {
+        final decksInGroup = archive.where((d) => d.group == group);
+        final minimum =
+            category == HistoricalDeckCategory.environment1103 ||
+                group == EnvironmentDeckGroup.competitive
+            ? 9
+            : 7;
+        expect(decksInGroup.length, greaterThanOrEqualTo(minimum));
+        expect(
+          decksInGroup.every((d) => d.name.startsWith('${group.label} · ')),
+          isTrue,
+        );
+      }
+      expect(archive.map((d) => d.name).toSet(), hasLength(archive.length));
+      for (final item in archive) {
+        expect(item.deck.mainCount, inInclusiveRange(40, 60));
+        expect(item.deck.extraCount, inInclusiveRange(1, 15));
+        expect(item.deck.sideCount, inInclusiveRange(0, 15));
+      }
+      expect(archive.any((d) => d.deck.sideCount == 15), isTrue);
+    }
     expect(champion.first.name, '2003 世界冠军');
     expect(champion.last.name, '2026 世界季军 · Tsang Hin Fung');
     expect(champion.first.deck.mainCount, 41);
@@ -318,15 +344,15 @@ void main() {
     );
     expect(environment.every((d) => d.group != null), isTrue);
     expect(
-      environment.where((d) => d.group == Environment408Group.popular),
+      environment.where((d) => d.group == EnvironmentDeckGroup.popular),
       hasLength(13),
     );
     expect(
-      environment.where((d) => d.group == Environment408Group.classic),
+      environment.where((d) => d.group == EnvironmentDeckGroup.classic),
       hasLength(93),
     );
     expect(
-      environment.where((d) => d.group == Environment408Group.competitive),
+      environment.where((d) => d.group == EnvironmentDeckGroup.competitive),
       hasLength(7),
     );
     expect(environment.first.readOnlyLabel, '408 环境 · 只读');

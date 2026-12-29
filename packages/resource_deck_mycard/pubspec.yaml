@@ -30,4 +30,6 @@ flutter:
   assets:
     - assets/decks/
     - assets/env408/
+    - assets/env1103/
+    - assets/env1209/
     - assets/champions/

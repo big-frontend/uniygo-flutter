@@ -1,0 +1,316 @@
+[
+  {
+    "file": "env1209_popular_001.ydk",
+    "displayName": "人气卡组_暗黑界",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 6,
+      "side": 0
+    },
+    "sha256": "f9fb0ef1fdc4769384fbd06da1aa25b1d3e17d577f3291edb8b9d088b93a9f7d",
+    "kind": "本地示例"
+  },
+  {
+    "file": "env1209_popular_002.ydk",
+    "displayName": "人气卡组_混沌光道",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "aa3c5b293e3963ce6b16c5170874dc9e635ab21c64aa5032b15e654c90c10302",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=0c4b4a5bf3fbfadd3e1597e158962a2d&dno=4&request_locale=ja",
+    "sourceTitle": "カオスライトロード（1209環境）"
+  },
+  {
+    "file": "env1209_popular_003.ydk",
+    "displayName": "人气卡组_混沌龙",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "f15d4624abf0cc4c15a6175480bbffcdb09b890165f2ca6b78779eb15d250852",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=b1ee8b9a5c9fd2a54e5e5c1f0b5be61f&dno=17&request_locale=ja",
+    "sourceTitle": "カオスドラゴン(1209)(2012年12月21日迄)"
+  },
+  {
+    "file": "env1209_popular_004.ydk",
+    "displayName": "人气卡组_圣刻",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "b19d3025e66aef7865e4497eeb953bc55c0939beb4ff0f6c9d7c0a9763817324",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=a66e1eae62eb7a551cf92a7ff3e1bdbe&dno=89&request_locale=ja",
+    "sourceTitle": "1209聖刻"
+  },
+  {
+    "file": "env1209_popular_005.ydk",
+    "displayName": "人气卡组_忍者混沌龙",
+    "group": "人气卡组",
+    "counts": {
+      "main": 44,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "cbfac089c8e117c0f9d901337d76d4124bf8a78e3a7298c71df0799b804462fc",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=a66e1eae62eb7a551cf92a7ff3e1bdbe&dno=103&request_locale=ja",
+    "sourceTitle": "1209カオス忍者ドラゴン"
+  },
+  {
+    "file": "env1209_popular_006.ydk",
+    "displayName": "人气卡组_魔偶甜点",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "4563871615b8c8ed01227c660fa80ee9b2efc9457ee4d832f2dc6dfd9f5cab40",
+    "kind": "本地构筑"
+  },
+  {
+    "file": "env1209_popular_007.ydk",
+    "displayName": "人气卡组_朱诺魔导书",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "d3c88634d052eb819825d760cc13e101216bb9f1c015c1c6e6d7169dc7353ba6",
+    "kind": "本地构筑"
+  },
+  {
+    "file": "env1209_classic_001.ydk",
+    "displayName": "经典卡组_元素英雄",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 12,
+      "side": 0
+    },
+    "sha256": "4b3a806f730af6d67a7067731346ff6d1e261bdc01d4ed42458b3041f6edc49a",
+    "kind": "本地示例"
+  },
+  {
+    "file": "env1209_classic_002.ydk",
+    "displayName": "经典卡组_星圣",
+    "group": "经典卡组",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "09b9bf943650a08a2af209624f662dd0090c7d5cb1ca5ca7d742739fe89d5b7f",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=b933d08061d8d2d652b0def4f232f697&dno=295&request_locale=ja",
+    "sourceTitle": "【1209】セイクリッド"
+  },
+  {
+    "file": "env1209_classic_003.ydk",
+    "displayName": "经典卡组_X剑士",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "ef6b6aff2472e03f1620bc4789f47aa9e6672e2b586e98306476aec417592915",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=1f3e683d28036f0c523b0181e38ea342&dno=132&request_locale=ja",
+    "sourceTitle": "1209ゲートボールセイバー"
+  },
+  {
+    "file": "env1209_classic_004.ydk",
+    "displayName": "经典卡组_技抽罪守墓",
+    "group": "经典卡组",
+    "counts": {
+      "main": 42,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "5ebb52ca6b0b9b112e21ee2c356b390e2a2cc2eda5fcb0393cf46f0b7a8c6de5",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=84c1bd903189eb513a0659315ff9af1d&dno=33&request_locale=ja",
+    "sourceTitle": "Sinスキドレギアバレー1209",
+    "listedDate": "2026-02-07"
+  },
+  {
+    "file": "env1209_classic_005.ydk",
+    "displayName": "经典卡组_三轴炎星（含董鸡，扩展卡池）",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 14
+    },
+    "sha256": "99616eeca2b3ea4777f98caa432e760b7156e785cb163a9c8241c5437eb6fcaa",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=189c29dec3fee873adfe9a42732cef0f&dno=134&request_locale=ja",
+    "sourceTitle": "1209 炎星",
+    "listedDate": "2023-08-13"
+  },
+  {
+    "file": "env1209_classic_006.ydk",
+    "displayName": "经典卡组_长莲炎狱",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 13,
+      "side": 0
+    },
+    "sha256": "9a31930667d49702b32d7d50f8c8bdb6effd06489c27b278e2160b651024fd6d",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=08bd21a9bbd48d4f85e8aa9b94759b26&dno=240&request_locale=ja",
+    "sourceTitle": "1209チョウレンビート"
+  },
+  {
+    "file": "env1209_classic_007.ydk",
+    "displayName": "经典卡组_机甲齿轮齿轮",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "27542f7fe811817d47d64615568b8ce68fa44663e2042f64b15690946cba50fc",
+    "kind": "本地构筑"
+  },
+  {
+    "file": "env1209_competitive_001.ydk",
+    "displayName": "竞技卡组_海皇水精鳞",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 9,
+      "side": 0
+    },
+    "sha256": "8e73d486f08f9f55f1f449edd0afd35c74241a78282805cf5b31d254f158dc08",
+    "kind": "本地示例"
+  },
+  {
+    "file": "env1209_competitive_002.ydk",
+    "displayName": "竞技卡组_入魔",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "67f074cf8afc27fff074faf7d37f0d74819c3557ecb073536ff6c8d68a040485",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=4db185d4dbd612ac54296cef96e021f1&dno=89&request_locale=ja",
+    "sourceTitle": "【201209GB】ヴェルズ",
+    "listedDate": "2026-07-04"
+  },
+  {
+    "file": "env1209_competitive_003.ydk",
+    "displayName": "竞技卡组_四轴炎星",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "1befe17cbfe22d8ae5aa54401d602cc0091fc4dac6c696c6bdc4891eb4d57d41",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=4db185d4dbd612ac54296cef96e021f1&dno=85&request_locale=ja",
+    "sourceTitle": "【201209GB】4軸炎星",
+    "listedDate": "2026-07-04"
+  },
+  {
+    "file": "env1209_competitive_004.ydk",
+    "displayName": "竞技卡组_甲虫装机",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "e4dfbcfbf57db32937e75377e7c590b0f985a51d817998dec9cae96983666fcd",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=4db185d4dbd612ac54296cef96e021f1&dno=87&request_locale=ja",
+    "sourceTitle": "【201209GB】甲虫装機",
+    "listedDate": "2026-07-04"
+  },
+  {
+    "file": "env1209_competitive_005.ydk",
+    "displayName": "竞技卡组_次世代海皇水精鳞",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "1ac5402a3b25f1b635db418c721109e382a003a22b25296141682494cc482fa4",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=4db185d4dbd612ac54296cef96e021f1&dno=86&request_locale=ja",
+    "sourceTitle": "【201209GB】ジェネクス海皇水精鱗",
+    "listedDate": "2026-07-25"
+  },
+  {
+    "file": "env1209_competitive_006.ydk",
+    "displayName": "竞技卡组_导游恐龙兔",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "56c361532d336a4140ede9c40b6647130c4682274733b7cd742862064117fce3",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=84c1bd903189eb513a0659315ff9af1d&dno=40&request_locale=ja",
+    "sourceTitle": "Cy@nスペシャル(ガイドラビット)1209",
+    "listedDate": "2026-07-21"
+  },
+  {
+    "file": "env1209_competitive_007.ydk",
+    "displayName": "竞技卡组_连锁强攻",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "3110286bb6f088d0ef3ad2db0124f6ab4393969584178a9c1ba4291e4b028e5c",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=84c1bd903189eb513a0659315ff9af1d&dno=36&request_locale=ja",
+    "sourceTitle": "チェーンビート1209",
+    "listedDate": "2026-07-22"
+  },
+  {
+    "file": "env1209_competitive_008.ydk",
+    "displayName": "竞技卡组_导游发条",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "05b3ac7a2b9032e37491b9046b29e3cec032ffc0d0d5647cf20003a03535b720",
+    "kind": "本地构筑"
+  },
+  {
+    "file": "env1209_competitive_009.ydk",
+    "displayName": "竞技卡组_荒行六武众",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "9bc67f8e37f931b76e735fa70362e7d03dc27506f5df311507ea45cf718e2a19",
+    "kind": "本地构筑"
+  }
+]

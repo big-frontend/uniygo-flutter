@@ -8,8 +8,8 @@ import '../widgets/deck_tile.dart';
 import '../widgets/deck_toolbar.dart';
 import 'historical_deck.dart';
 
-/// 历代卡组页：只读展示单个归档分类（历年冠亚季军卡组 / 408 环境卡组），可保存到本地。
-/// 408 环境按子分组（人气 / 经典 / 竞技）再筛选。
+/// 历代卡组页：只读展示单个归档分类（历年冠亚季军卡组 / 环境卡组），可保存到本地。
+/// 环境按子分组（人气 / 经典 / 竞技）再筛选。
 class HistoricalDecksPage extends StatefulWidget {
   const HistoricalDecksPage({
     super.key,
@@ -23,7 +23,9 @@ class HistoricalDecksPage extends StatefulWidget {
 }
 
 class _HistoricalDecksPageState extends State<HistoricalDecksPage> {
-  late Future<List<HistoricalDeck>> _decks = HistoricalDeckArchive.load();
+  late Future<List<HistoricalDeck>> _decks = HistoricalDeckArchive.load(
+    only: widget.category,
+  );
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<HistoricalDeck>>(
@@ -44,7 +46,7 @@ class _HistoricalDecksPageState extends State<HistoricalDecksPage> {
               TextButton(
                 key: const ValueKey('historical-retry'),
                 onPressed: () => setState(() {
-                  _decks = HistoricalDeckArchive.load();
+                  _decks = HistoricalDeckArchive.load(only: widget.category);
                 }),
                 child: const Text('重试'),
               ),
@@ -63,8 +65,8 @@ class _HistoricalDecksPageState extends State<HistoricalDecksPage> {
       }
       final category = widget.category;
       return HistoricalDecksContent(
-        decks: decks.where((d) => d.category == category).toList(),
-        showGroups: category == HistoricalDeckCategory.environment408,
+        decks: decks,
+        showGroups: category != HistoricalDeckCategory.champion,
         showRanks: category == HistoricalDeckCategory.champion,
       );
     },
@@ -81,7 +83,7 @@ class HistoricalDecksContent extends StatefulWidget {
 
   final List<HistoricalDeck> decks;
 
-  /// 是否展示 408 子分组筛选（人气 / 经典 / 竞技）。
+  /// 是否展示 环境子分组筛选（人气 / 经典 / 竞技）。
   final bool showGroups;
 
   /// 是否展示冠亚季军名次筛选（全部 / 冠军 / 亚军 / 季军）。
@@ -93,7 +95,7 @@ class HistoricalDecksContent extends StatefulWidget {
 
 class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
   final _search = TextEditingController();
-  Environment408Group? _group;
+  EnvironmentDeckGroup? _group;
   HistoricalDeckRank? _rank;
 
   @override
@@ -116,11 +118,11 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
         )
         .toList();
     final empty = widget.decks.isEmpty;
-    int count(Environment408Group? group) =>
+    int count(EnvironmentDeckGroup? group) =>
         widget.decks.where((d) => group == null || d.group == group).length;
     int rankCount(HistoricalDeckRank? rank) =>
         widget.decks.where((d) => rank == null || rankOf(d) == rank).length;
-    Widget filter(Environment408Group? group, String label, int total) =>
+    Widget filter(EnvironmentDeckGroup? group, String label, int total) =>
         DeckFilter(
           key: Key('historical-filter-${group?.name ?? 'all'}'),
           label: '$label  $total',
@@ -170,7 +172,7 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
                         ? Row(
                             children: [
                               filter(null, '全部', count(null)),
-                              for (final group in Environment408Group.values)
+                              for (final group in EnvironmentDeckGroup.values)
                                 filter(group, group.label, count(group)),
                             ],
                           )

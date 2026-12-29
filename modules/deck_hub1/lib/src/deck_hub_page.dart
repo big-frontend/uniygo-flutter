@@ -16,6 +16,8 @@ class DeckHubPage extends StatelessWidget {
     this.marketPage,
     this.championPage,
     this.environment408Page,
+    this.environment1103Page,
+    this.environment1209Page,
     this.onNewDeck,
   });
 
@@ -23,6 +25,8 @@ class DeckHubPage extends StatelessWidget {
   final Widget? marketPage;
   final Widget? championPage;
   final Widget? environment408Page;
+  final Widget? environment1103Page;
+  final Widget? environment1209Page;
   final VoidCallback? onNewDeck;
 
   @override
@@ -105,6 +109,22 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
                               )
                         else
                           const SizedBox.shrink(),
+                        if (_opened.contains(4))
+                          widget.pages.environment1103Page ??
+                              const HistoricalDecksPage(
+                                category:
+                                    HistoricalDeckCategory.environment1103,
+                              )
+                        else
+                          const SizedBox.shrink(),
+                        if (_opened.contains(5))
+                          widget.pages.environment1209Page ??
+                              const HistoricalDecksPage(
+                                category:
+                                    HistoricalDeckCategory.environment1209,
+                              )
+                        else
+                          const SizedBox.shrink(),
                       ],
                     ),
                   ),
@@ -121,9 +141,9 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
     final compact =
         layout.narrow ||
         layout.bounds.maxWidth <
-            380 + MediaQuery.textScalerOf(context).scale(280);
+            380 + MediaQuery.textScalerOf(context).scale(430);
     // 页签较多，窄一些的顶栏放不下图标，改用纯文字页签避免溢出。
-    final tabIcons = !compact && layout.bounds.maxWidth >= 900;
+    final tabIcons = !compact && layout.bounds.maxWidth >= 1160;
     final create = Tooltip(
       message: '新建卡组',
       child: FilledButton(
@@ -270,10 +290,17 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
         ),
         child: Row(
           children: [
-            if (compact) back else ...[brand, const Spacer()],
+            if (compact) back else brand,
             for (var i = 0; i < tabs.length; i++) ...[
               if (i > 0) const SizedBox(width: 4),
-              if (compact) Expanded(child: tabs[i]) else tabs[i],
+              if (compact)
+                Expanded(child: tabs[i])
+              else
+                Flexible(
+                  fit: FlexFit.loose,
+                  flex: deckHubTabs[i].title.length,
+                  child: tabs[i],
+                ),
             ],
             if (!compact) const Spacer(),
             const SizedBox(width: 6),

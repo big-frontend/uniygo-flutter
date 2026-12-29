@@ -7,7 +7,9 @@ import 'package:resource_deck_mycard/ygo_deck_mycard.dart' show parseYdk;
 /// 历代卡组归档，目录位于 resource_deck_mycard 包的 assets 下。
 enum HistoricalDeckCategory {
   champion('champions', '冠亚季军卡组', '冠军'),
-  environment408('env408', '408 环境', '408');
+  environment408('env408', '408 环境', '408'),
+  environment1103('env1103', '1103 环境', '1103'),
+  environment1209('env1209', '1209 环境', '1209');
 
   const HistoricalDeckCategory(this.directory, this.label, this.badge);
 
@@ -39,17 +41,17 @@ final championFilePattern = RegExp(
   r'^(\d{4})_WCS(?:_(1st|2nd|3rd)(?:_(.+))?)?$',
 );
 
-/// 408 环境归档的子分组，按文件名 `日期_分组_标题` 的第二段识别。
-enum Environment408Group {
+/// 环境归档的子分组，按文件名 `日期_分组_标题` 的第二段识别。
+enum EnvironmentDeckGroup {
   popular('人气卡组'),
   classic('经典卡组'),
   competitive('竞技卡组');
 
-  const Environment408Group(this.label);
+  const EnvironmentDeckGroup(this.label);
 
   final String label;
 
-  static Environment408Group? fromFileName(String fileName) {
+  static EnvironmentDeckGroup? fromFileName(String fileName) {
     final base = fileName.replaceFirst(RegExp(r'^\d{4}-\d{2}-\d{2}_'), '');
     for (final group in values) {
       if (base.startsWith('${group.label}_')) return group;
@@ -71,8 +73,8 @@ class HistoricalDeck {
   final String fileName;
   final DeckInfo deck;
 
-  /// 仅 408 环境分类有值；文件名前缀不匹配时为空。
-  final Environment408Group? group;
+  /// 仅环境分类有值；文件名前缀不匹配时为空。
+  final EnvironmentDeckGroup? group;
 
   /// 仅冠亚季军分类有值；未标注名次时为冠军。
   final HistoricalDeckRank? rank;
@@ -80,7 +82,7 @@ class HistoricalDeck {
   String get name => deck.deckName;
   String get readOnlyLabel => '${category.label} · 只读';
 
-  /// 卡片角标文案：冠亚季军用名次，408 卡组用子分组名，兜底用分类角标。
+  /// 卡片角标文案：冠亚季军用名次，环境卡组用子分组名，兜底用分类角标。
   String get badge => category == HistoricalDeckCategory.champion
       ? (rank ?? HistoricalDeckRank.champion).label
       : group?.label ?? category.badge;
@@ -100,6 +102,8 @@ String historicalDeckName(HistoricalDeckCategory category, String fileName) {
       final player = match.group(3)?.replaceAll('_', ' ');
       return player == null ? '$year 世界$label' : '$year 世界$label · $player';
     case HistoricalDeckCategory.environment408:
+    case HistoricalDeckCategory.environment1103:
+    case HistoricalDeckCategory.environment1209:
       final base = fileName.replaceFirst(RegExp(r'^\d{4}-\d{2}-\d{2}_'), '');
       return base.replaceAll('_', ' · ');
   }
@@ -109,13 +113,18 @@ String historicalDeckName(HistoricalDeckCategory category, String fileName) {
 class HistoricalDeckArchive {
   static const _root = 'packages/resource_deck_mycard/assets';
 
-  static Future<List<HistoricalDeck>> load() async {
+  static Future<List<HistoricalDeck>> load({
+    HistoricalDeckCategory? only,
+  }) async {
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     final assets = manifest.listAssets();
-    final env408Names = await _loadEnv408DisplayNames();
     final decks = <HistoricalDeck>[];
     for (final category in HistoricalDeckCategory.values) {
+      if (only != null && category != only) continue;
       final prefix = '$_root/${category.directory}/';
+      final names = category == HistoricalDeckCategory.champion
+          ? const <String, String>{}
+          : await _loadDisplayNames(prefix);
       final entries =
           assets.where((a) => a.startsWith(prefix) && a.endsWith('.ydk')).map((
             path,
@@ -124,9 +133,7 @@ class HistoricalDeckArchive {
               prefix.length,
               path.length - '.ydk'.length,
             );
-            final fileName = category == HistoricalDeckCategory.environment408
-                ? (env408Names[physical] ?? physical)
-                : physical;
+            final fileName = names[physical] ?? physical;
             return (path: path, fileName: fileName);
           }).toList()..sort((a, b) => a.fileName.compareTo(b.fileName));
       for (final entry in entries) {
@@ -140,8 +147,8 @@ class HistoricalDeckArchive {
             category: category,
             fileName: fileName,
             deck: deck,
-            group: category == HistoricalDeckCategory.environment408
-                ? Environment408Group.fromFileName(fileName)
+            group: category != HistoricalDeckCategory.champion
+                ? EnvironmentDeckGroup.fromFileName(fileName)
                 : null,
             rank: category == HistoricalDeckCategory.champion
                 ? HistoricalDeckRank.fromFileName(fileName)
@@ -153,21 +160,14 @@ class HistoricalDeckArchive {
     return decks;
   }
 
-  /// env408 物理文件已改名为短英文 ID，展示标题记录在 sources.json 的 displayName。
-  static Future<Map<String, String>> _loadEnv408DisplayNames() async {
-    try {
-      final raw = await rootBundle.loadString(
-        '$_root/${HistoricalDeckCategory.environment408.directory}/sources.json',
-      );
-      final entries = jsonDecode(raw) as List<dynamic>;
-      return {
-        for (final entry in entries.cast<Map<String, dynamic>>())
-          if (entry['file'] is String && entry['displayName'] is String)
-            (entry['file'] as String).replaceFirst(RegExp(r'\.ydk$'), ''):
-                entry['displayName'] as String,
-      };
-    } catch (_) {
-      return const {};
-    }
+  /// 英文文件名对应的中文标题由各环境的资源清单提供。
+  static Future<Map<String, String>> _loadDisplayNames(String prefix) async {
+    final raw = await rootBundle.loadString('${prefix}sources.json');
+    final entries = jsonDecode(raw) as List<dynamic>;
+    return {
+      for (final entry in entries.cast<Map<String, dynamic>>())
+        (entry['file'] as String).replaceFirst(RegExp(r'\.ydk$'), ''):
+            entry['displayName'] as String,
+    };
   }
 }

@@ -28,12 +28,22 @@ const deckHubTabs = <DeckHubTab>[
   ),
   DeckHubTab(
     key: Key('deck-champion-tab'),
-    title: '历年冠亚季军卡组',
+    title: '历年冠亚季军',
     icon: Icons.emoji_events_outlined,
   ),
   DeckHubTab(
     key: Key('deck-env408-tab'),
-    title: '408 环境卡组',
+    title: '408环境',
+    icon: Icons.history_edu_outlined,
+  ),
+  DeckHubTab(
+    key: Key('deck-env1103-tab'),
+    title: '1103环境',
+    icon: Icons.history_edu_outlined,
+  ),
+  DeckHubTab(
+    key: Key('deck-env1209-tab'),
+    title: '1209环境',
     icon: Icons.history_edu_outlined,
   ),
 ];
@@ -189,11 +199,19 @@ class DeckRail extends StatelessWidget {
             ),
           ),
           const Divider(height: 34, color: DeckCenterTheme.border),
-          for (var i = 0; i < deckHubTabs.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
-            item(i, deckHubTabs[i]),
-          ],
-          const Spacer(),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < deckHubTabs.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    item(i, deckHubTabs[i]),
+                  ],
+                ],
+              ),
+            ),
+          ),
           if (onBack != null) ...[
             const Divider(height: 24, color: DeckCenterTheme.border),
             if (expanded)

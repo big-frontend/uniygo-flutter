@@ -1,0 +1,399 @@
+[
+  {
+    "file": "env1103_popular_001.ydk",
+    "displayName": "人气卡组_旋风黑羽",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 11,
+      "side": 0
+    },
+    "sha256": "3d7bfa6c6a970cb0cc78abf1d00b37a5879ab9423ac2295f38f7fd605bd76f42",
+    "kind": "本地示例"
+  },
+  {
+    "file": "env1103_popular_002.ydk",
+    "displayName": "人气卡组_魔轰神",
+    "group": "人气卡组",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "fc096038abbdc355445e5a14bf7d0e7e8313e0235dc9a189e0c59cf265495cbe",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=f307fe2384c69725fab6be6a43478b90&dno=3&request_locale=ja",
+    "sourceTitle": "1103魔轟神",
+    "listedDate": "2023-12-29"
+  },
+  {
+    "file": "env1103_popular_003.ydk",
+    "displayName": "人气卡组_英雄强攻",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "c7a1b91b374d8b506cb9edeff17a3fb29c510002177274218e8c727becb6d92a",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=387961cfac552cb6e01af330d23b0b47&dno=4&request_locale=ja",
+    "sourceTitle": "【1103】HEROビート【ゲートボール】(コピー)",
+    "listedDate": "2023-06-09"
+  },
+  {
+    "file": "env1103_popular_004.ydk",
+    "displayName": "人气卡组_光道速攻",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "fc57bcc73be1abcc3ea858be37ccef98c855fd34dce6bebfe8b4354f19bb68d9",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=ecb9c8f164d2e1de918089150b0dd269&dno=1102&request_locale=ja",
+    "sourceTitle": "1103環境ライロクイック",
+    "listedDate": "2026-11-20"
+  },
+  {
+    "file": "env1103_popular_005.ydk",
+    "displayName": "人气卡组_龙骑兵团",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "752a83205c6e668206a3a8f770b0ff3383282cb41ef23fc3a56e212e7a83555e",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=bb845b9611b132069d32bcdc500deb5e&dno=75&request_locale=ja",
+    "sourceTitle": "ドラグニティ 1103",
+    "listedDate": "2026-11-02"
+  },
+  {
+    "file": "env1103_popular_006.ydk",
+    "displayName": "人气卡组_暗黑界",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "74a1d4178346748aa9d9a8238b53e06e287f1e79d70b9dfb09dd205e70a20b62",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=41a2077d8384883c9624d8f5b3899239&dno=134&request_locale=ja",
+    "sourceTitle": "1103 暗黒界",
+    "listedDate": "2023-07-17"
+  },
+  {
+    "file": "env1103_popular_007.ydk",
+    "displayName": "人气卡组_未来融合龙",
+    "group": "人气卡组",
+    "counts": {
+      "main": 42,
+      "extra": 11,
+      "side": 9
+    },
+    "sha256": "c5b520dd4db3feeb3a77ee7b7631c898dcd8d037e0c7e5271ab7c3be630df6be",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=49dee0a81c05812241c361bb5012b49c&dno=246&request_locale=ja",
+    "sourceTitle": "201103未来竜",
+    "listedDate": "2026-12-20"
+  },
+  {
+    "file": "env1103_popular_008.ydk",
+    "displayName": "人气卡组_英雄到来融合",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "ef30eff3942131f8242620c0b71cb976f3e37ff1e051133281fdc14e5b647802",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=ed28e8ff973841fb3885543a19d14547&dno=56&request_locale=ja",
+    "sourceTitle": "アライブHERO(1103)",
+    "listedDate": "2026-12-05"
+  },
+  {
+    "file": "env1103_popular_009.ydk",
+    "displayName": "人气卡组_罪电子终结龙",
+    "group": "人气卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "1c39e402808a807cff7b60b5641980b8b9f998f195e8b86d0829a97d43b9c4eb",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=8075ba45614656090790dd0f30b94b0f&dno=146&request_locale=ja",
+    "sourceTitle": "1103 スキドレsinビート",
+    "listedDate": "2026-10-22"
+  },
+  {
+    "file": "env1103_classic_001.ydk",
+    "displayName": "经典卡组_剑斗兽",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 5,
+      "side": 0
+    },
+    "sha256": "4a845cff7dd0b8fa781c5f5c6bf4e450f87fa59c46b4480270cd70d7388376b1",
+    "kind": "本地示例"
+  },
+  {
+    "file": "env1103_classic_002.ydk",
+    "displayName": "经典卡组_英雄到来剑斗兽",
+    "group": "经典卡组",
+    "counts": {
+      "main": 47,
+      "extra": 15,
+      "side": 13
+    },
+    "sha256": "376ad7171a5ec1a4efd67c8eb3bdbb0fecf08254d0b0d8db33a5c0e1e54d7751",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=f0cedfb688e672bb641f9f016d68aa0f&dno=18&request_locale=ja",
+    "sourceTitle": "201103アライブ剣闘",
+    "listedDate": "2021-03-18"
+  },
+  {
+    "file": "env1103_classic_003.ydk",
+    "displayName": "经典卡组_异虫",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "5c5ff97edc2c7097946a7f8e3664bb7ed3f609221feb913c7d61190677548608",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=969ea2ef78e42f5cd7cf425828b09d15&dno=5&request_locale=ja",
+    "sourceTitle": "【1103】ワーム【ゲートボール】",
+    "listedDate": "2023-05-06"
+  },
+  {
+    "file": "env1103_classic_004.ydk",
+    "displayName": "经典卡组_机巧",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "1a782a7d2628b4cb0ff392fb1cabdbb4cb38f65322ba72b8cda3b625fb374568",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=969ea2ef78e42f5cd7cf425828b09d15&dno=4&request_locale=ja",
+    "sourceTitle": "【1103】カラクリ【ゲートボール】",
+    "listedDate": "2023-05-06"
+  },
+  {
+    "file": "env1103_classic_005.ydk",
+    "displayName": "经典卡组_黄泉帝",
+    "group": "经典卡组",
+    "counts": {
+      "main": 41,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "da4b8f0f1bdb5a6fd70eaaacb6d0ebe6293ca3aecadc68414c3ba735b74f3643",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=62a3bfd19a6c122830f1c8fb712a431a&dno=56&request_locale=ja",
+    "sourceTitle": "1103 黄泉帝",
+    "listedDate": "2023-04-23"
+  },
+  {
+    "file": "env1103_classic_006.ydk",
+    "displayName": "经典卡组_科技属全怪兽",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "810fe58dfeb283f2be78bf190ebab56613bd7abab389cd616d1814ce2e2f1f62",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=969ea2ef78e42f5cd7cf425828b09d15&dno=12&request_locale=ja",
+    "sourceTitle": "【1103】TGフルモン【ゲートボール】",
+    "listedDate": "2023-05-06"
+  },
+  {
+    "file": "env1103_classic_007.ydk",
+    "displayName": "经典卡组_墓地黑羽",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "b6627b3719ad23425e824916daf3cc3872b0a3ae2675c8ea5060d38ca1aaa1ee",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=62a3bfd19a6c122830f1c8fb712a431a&dno=49&request_locale=ja",
+    "sourceTitle": "1103 墓地BF",
+    "listedDate": "2023-03-24"
+  },
+  {
+    "file": "env1103_classic_008.ydk",
+    "displayName": "经典卡组_一族团结机甲齿轮",
+    "group": "经典卡组",
+    "counts": {
+      "main": 42,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "3a42a77184200b7a45cad23c9e313c330d754fbeb2b84781c90d0ada1f121e9c",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=b10fc95a498f07473ac0459014b339c8&dno=41&request_locale=ja",
+    "sourceTitle": "結束マシンガジェ 1103 サイド有",
+    "listedDate": "2026-12-29"
+  },
+  {
+    "file": "env1103_classic_009.ydk",
+    "displayName": "经典卡组_次世代青蛙帝",
+    "group": "经典卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 0
+    },
+    "sha256": "4b9cefa09b50775c932a7b8fdda50c1deaf57094bacf1fa8617a4b8e665980ab",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=b3e6b06fa5c544220d4ea3728eeb5f86&dno=182&request_locale=ja",
+    "sourceTitle": "われら帝王(1103)",
+    "listedDate": "2026-10-23"
+  },
+  {
+    "file": "env1103_competitive_001.ydk",
+    "displayName": "竞技卡组_真六武众",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 10,
+      "side": 0
+    },
+    "sha256": "63efd46053e80a48099e5be32345ab8ede5aff7c5b735bf655c8514c9faa9ccd",
+    "kind": "本地示例"
+  },
+  {
+    "file": "env1103_competitive_002.ydk",
+    "displayName": "竞技卡组_救援兔恐龙",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "a9252f5a04d10094f2a1398e627c468f5342b665775bf6ba9a006f92d4d053be",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=969ea2ef78e42f5cd7cf425828b09d15&dno=11&request_locale=ja",
+    "sourceTitle": "【1103】兎ラギア【ゲートボール】",
+    "listedDate": "2023-05-06"
+  },
+  {
+    "file": "env1103_competitive_003.ydk",
+    "displayName": "竞技卡组_科技属代行天使",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "de6e18f49f155c25928199167a50b60f9a52709d637bddd5846bc8754030b01e",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=969ea2ef78e42f5cd7cf425828b09d15&dno=7&request_locale=ja",
+    "sourceTitle": "【1103】TG代行者【ゲートボール】",
+    "listedDate": "2023-05-06"
+  },
+  {
+    "file": "env1103_competitive_004.ydk",
+    "displayName": "竞技卡组_星骸植物同调",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "31e51ffa731b3a7d03a0f7fba64ec8ef5303805a1c69563be1af5194e8e47b36",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=969ea2ef78e42f5cd7cf425828b09d15&dno=3&request_locale=ja",
+    "sourceTitle": "【1103】**リダンディ【ゲートボール】",
+    "listedDate": "2023-05-06"
+  },
+  {
+    "file": "env1103_competitive_005.ydk",
+    "displayName": "竞技卡组_速攻废二",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "c815d6c4075ad34d591f16fd271292089a6f6d9b2cf19b9567bedea16f369376",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=ecb9c8f164d2e1de918089150b0dd269&dno=932&request_locale=ja",
+    "sourceTitle": "1103環境クイックジャンド",
+    "listedDate": "2026-11-14"
+  },
+  {
+    "file": "env1103_competitive_006.ydk",
+    "displayName": "竞技卡组_科技属代偿机甲齿轮",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 47,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "6a1aeca097f94484f81b42e1d7bdb78e988ae484891ac5f9ebf6f212d736e71f",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=b10fc95a498f07473ac0459014b339c8&dno=23&request_locale=ja",
+    "sourceTitle": "TG代償マシンガジェ1103 サイド有",
+    "listedDate": "2026-12-27"
+  },
+  {
+    "file": "env1103_competitive_007.ydk",
+    "displayName": "竞技卡组_旋风墓地黑羽",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "d9af9d719194087cbe307340ccd332e51906fbedd935ff87e5941faa0fb2b091",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=68aafdc66605b31d6cdece5d51783df2&dno=2&request_locale=ja",
+    "sourceTitle": "旋風墓地BF1103",
+    "listedDate": "2026-10-09"
+  },
+  {
+    "file": "env1103_competitive_008.ydk",
+    "displayName": "竞技卡组_荒行六武众",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 40,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "089927925e5350765280850e03c45cdf69df3b62ebdee71077ad5e4dcd3ad0a6",
+    "kind": "Neuron 社区投稿",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=67afd95f5896782aa3b8557f01f6dfe6&dno=223&request_locale=ja",
+    "sourceTitle": "六武衆[1103]",
+    "listedDate": "2026-11-28"
+  },
+  {
+    "file": "env1103_competitive_009.ydk",
+    "displayName": "竞技卡组_混沌星骸苏生",
+    "group": "竞技卡组",
+    "counts": {
+      "main": 42,
+      "extra": 15,
+      "side": 15
+    },
+    "sha256": "8d4d2a0b8265dd0701d75d5f562a9f6e68bc7fb53e29e2a54e9bd2cb03b031bc",
+    "kind": "Neuron 社区投稿改编",
+    "source": "https://www.db.yugioh-card.com/yugiohdb/member_deck.action?ope=1&cgid=6616055272aadab3268273fb1725a1d6&dno=20&request_locale=ja",
+    "sourceTitle": "201103デプリ(コピー)",
+    "listedDate": "2026-12-12",
+    "note": "副卡组补入 1 张 D.D.乌鸦"
+  }
+]
