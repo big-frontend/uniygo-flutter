@@ -14,7 +14,7 @@ import 'package:service_loader/service_loader.dart';
 /// | `ws://` / `wss://` | [WebSocketDuelService] |
 /// | `tcp://`   | [SocketDuelService]  |
 /// | (无 scheme) | 默认 WebSocket       |
-class DuelService implements IDuelService {
+class DuelService implements RejoinableDuelService {
   final IDuelService _wsDuelService;
   final IDuelService _socketDuelService;
   final IDuelService _aiDuelService;
@@ -61,6 +61,21 @@ class DuelService implements IDuelService {
     }
 
     await _activeService!.connect(address);
+  }
+
+  @override
+  bool get canRejoin {
+    final service = _activeService;
+    return service is RejoinableDuelService && service.canRejoin;
+  }
+
+  @override
+  Future<void> rejoin() {
+    final service = _activeService;
+    if (service is! RejoinableDuelService || !service.canRejoin) {
+      throw StateError('当前连接无法重进房间');
+    }
+    return service.rejoin();
   }
 
   @override

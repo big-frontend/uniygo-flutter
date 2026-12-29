@@ -29,8 +29,6 @@ dependencies:
     path: ../../packages/resource_deck_mycard
   resource_deck_mdpro3:
     path: ../../packages/resource_deck_mdpro3
-  resource_banlist_mycard:
-    path: ../../packages/resource_banlist_mycard
   service_loader:
     path: ../../packages/service_loader
   riverpod_annotation: ^4.0.6

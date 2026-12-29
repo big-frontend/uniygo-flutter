@@ -634,24 +634,22 @@ class DuelRoomNotifier extends _$DuelRoomNotifier {
   /// 已计过分的 `duelResult` 实例（见 [recordMatchResult] 的幂等说明）。
   Object? _lastScoredResult;
 
-  /// 断线重连：用同一服务器地址与房间口令重新连接并重新进房。
-  ///
-  /// ygopro 没有会话 token（STOC_JOIN_GAME 也不下发 gameId），所以这是
-  /// 「用同一口令重新进房」：233 的 AI 房会新开一局，大厅房若服务端还
-  /// 保留座位则原座位回归。失败时抛 [StateError]，由调用方决定是否退房。
+  /// 以原身份重进房间。能否继续未完成的对局由服务器决定。
   Future<void> reconnect() async {
     final service = _duelService;
-    if (service is! BaseDuelService || !service.canRejoin) {
+    if (service is! RejoinableDuelService || !service.canRejoin) {
       throw StateError('无法重连：缺少服务器地址或房间口令');
     }
     await service.rejoin();
   }
 
-  Future<void> waitForLobbyRecovery() async {
+  Future<void> recoverRoom() async {
+    if (_disposed || isLeaving || state.stage is! RoomDisconnected) return;
+    await reconnect();
     if (_disposed || state.stage is! RoomDisconnected) return;
     await _duelService.onRoomStageChange
-        .firstWhere((stage) => stage is! RoomDisconnected)
-        .timeout(const Duration(seconds: 6));
+        .timeout(const Duration(seconds: 6))
+        .firstWhere((stage) => stage is! RoomDisconnected);
   }
 
   void clearError() {

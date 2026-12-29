@@ -1,9 +1,28 @@
 import 'package:biz/util/duel_invite.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uniygopro/config/servers.dart';
+import 'package:uniygopro/create_room/util/room_launch.dart';
+import 'package:uniygopro/create_room/util/room_rules.dart';
 import 'package:uniygopro/create_room/widgets/join_room_button.dart';
 
 void main() {
+  test('1209 通过卡表 hash 定位社区服序号，缺表时不创建默认房', () {
+    expect(classic1209Config([1, 2], 1209), isNull);
+    final config = classic1209Config([
+      ...List.generate(102, (i) => i),
+      1209,
+    ], 1209)!;
+    expect(
+      communityRoomPassword(
+        DuelEnvironment.koishi,
+        config,
+        roomName: '012345',
+        lfTableIndex: config.banlist + 1,
+      ),
+      'MR2,TM5,LF103#012345',
+    );
+  });
+
   group('resolveJoinEnvironment', () {
     test('Koishi 房间串和带地址二维码优先使用 Koishi', () {
       const raw = DuelInvite(roomId: 'MR5#room');
@@ -109,6 +128,45 @@ void main() {
           DuelEnvironment.env408,
         ),
         DuelEnvironment.env408,
+      );
+    });
+
+    test('1103 原生 TCP 和 Web 网关对应同一环境，官网链接不含密码', () {
+      const env = DuelEnvironment.env1103;
+      final native = env.connectionUri(isWeb: false);
+      expect(native.toString(), 'tcp://121.4.34.71:7911');
+      final invite = DuelInvite(
+        roomId: '012345',
+        host: native.host,
+        port: native.port,
+      );
+      expect(
+        resolveJoinEnvironment(invite, DuelEnvironment.koishi, isWeb: true),
+        env,
+      );
+      expect(env.connectionUri(isWeb: true).path, '/neos');
+      expect(nexusRoomLink(r'M#012345$secret').queryParameters, {
+        'room': 'M#012345',
+        'autojoin': '0',
+      });
+    });
+
+    test('1103 邀请和裸房号均保留 WSS 路径', () {
+      const env = DuelEnvironment.env1103;
+      final link = DuelInvite.buildLink(
+        '012345',
+        host: env.uri.host,
+        port: env.uri.port,
+      );
+      final resolved = resolveJoinEnvironment(
+        DuelInvite.tryParse(link)!,
+        DuelEnvironment.env408,
+        isWeb: true,
+      );
+      expect(resolved?.uri, Uri.parse('wss://ws.ocg1103nexus.com:443/neos'));
+      expect(
+        resolveJoinEnvironment(const DuelInvite(roomId: '012345'), env),
+        env,
       );
     });
 

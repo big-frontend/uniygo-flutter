@@ -1,7 +1,7 @@
 import 'package:biz/service_singleton.dart';
 import 'package:flutter/foundation.dart' show debugPrint, protected;
 import 'package:biz/ygo_data_service.dart';
-import 'package:resource_data/env_config.dart';
+import '../card_pool/card_pool_env.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:resource_data/card_info.dart';
 import 'package:resource_data/deck_info.dart';
@@ -25,7 +25,7 @@ class EditorState {
     this.searchFailed = false,
     this.lastAddResult,
     this.dirty = false,
-    this.environment = 0,
+    this.environment = CardPoolEnv.ocg,
     this.availableBanlists = const [],
     this.selectedBanlistHash,
     this.loadingBanlists = false,
@@ -41,8 +41,7 @@ class EditorState {
   final AddCardResult? lastAddResult;
   final bool dirty;
 
-  /// 禁限卡环境：0 = OCG（正式），1 = 408（408 环境）。
-  final int environment;
+  final CardPoolEnv environment;
 
   /// 当前环境已加载的禁限卡表（按日期倒序）。
   final List<LfTable> availableBanlists;
@@ -69,7 +68,7 @@ class EditorState {
     bool? searchFailed,
     AddCardResult? lastAddResult,
     bool? dirty,
-    int? environment,
+    CardPoolEnv? environment,
     List<LfTable>? availableBanlists,
     Object? selectedBanlistHash = _unset,
     bool? loadingBanlists,
@@ -276,19 +275,41 @@ class EditorController extends _$EditorController {
     return status == '无限制' ? null : status;
   }
 
-  /// 加载指定环境的禁限卡表（0 = OCG，1 = 408）。
-  ///
-  /// 卡表已在启动 splash 阶段预加载，这里直接读取缓存，不再重复拉取。
-  Future<void> loadBanlists([int? environment]) async {
+  @protected
+  Map<int, LfTable> cachedBanlists(CardPoolEnv env) =>
+      _data.getAllLfTable(type: env.config.type);
+
+  /// 等待室指定的表优先于默认环境，保留房间使用的历史版本。
+  Future<void> loadRoomBanlist(int hash) async {
+    if (hash != 0) {
+      for (final env in const [
+        CardPoolEnv.env1103,
+        CardPoolEnv.env1209,
+        CardPoolEnv.ocg,
+        CardPoolEnv.tcg,
+        CardPoolEnv.env408,
+      ]) {
+        if (_tablesFor(env).any((table) => table.hash == hash)) {
+          await loadBanlists(env);
+          break;
+        }
+      }
+    }
+    selectBanlist(hash);
+  }
+
+  List<LfTable> _tablesFor(CardPoolEnv env) {
+    return env.tablesFor(cachedBanlists(env).values);
+  }
+
+  /// 启动时已预加载卡表，切换环境时直接读取缓存。
+  Future<void> loadBanlists([CardPoolEnv? environment]) async {
     final env = environment ?? state.environment;
+    // 1209 也可能在正式表里，切回 OCG 时应重新选择最新表。
+    final current = env == state.environment ? state.selectedBanlistHash : null;
     state = state.copyWith(environment: env, loadingBanlists: true);
     try {
-      final tables = _data.getAllLfTable(
-        type: env == 1 ? EnvType.env408 : EnvType.production,
-      );
-      final list = tables.values.toList()
-        ..sort((a, b) => b.name.compareTo(a.name));
-      final current = state.selectedBanlistHash;
+      final list = _tablesFor(env);
       final selected = (current != null && list.any((t) => t.hash == current))
           ? current
           : (list.isEmpty ? null : list.first.hash);
@@ -315,8 +336,7 @@ class EditorController extends _$EditorController {
     _revalidate();
   }
 
-  /// 切换禁限卡环境（0 = OCG，1 = 408），并重载禁限卡表。
-  void setEnvironment(int env) {
+  void setEnvironment(CardPoolEnv env) {
     if (env == state.environment) return;
     loadBanlists(env);
   }

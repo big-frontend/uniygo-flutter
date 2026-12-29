@@ -1,3 +1,4 @@
+import 'package:deck_hub1/src/card_pool/card_pool_env.dart';
 import 'package:deck_hub1/src/deck_hub_page.dart';
 import 'package:deck_hub1/src/widgets/deck_navigation.dart';
 import 'package:deck_hub1/src/editor/deck_editor_page.dart';
@@ -5,14 +6,38 @@ import 'package:deck_hub1/src/editor/editor_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart';
+import 'package:biz/service_loader.registrations.g.dart'
+    show registerAllServices;
+import 'package:service_loader/service_loader.dart';
 import 'package:resource_data/card_info.dart';
+import 'package:resource_data/ygo_data.dart' show IBanlistService;
 import 'package:resource_data/deck_info.dart';
+import 'package:resource_data/lf_table.dart';
 import 'package:deck_hub1/src/editor/editor_rules.dart';
 
 class _OfflineEditor extends EditorController {
   @override
-  Future<void> loadBanlists([int? environment]) async {}
+  Map<int, LfTable> cachedBanlists(CardPoolEnv env) {
+    final service = ServiceFactory.create<IBanlistService>();
+    if (env == CardPoolEnv.env1103 || env == CardPoolEnv.env1209) {
+      return service.getAllLfTable(type: env.config.type);
+    }
+    final names = env == CardPoolEnv.env408
+        ? ['2006.3.1']
+        : ['2026.9 TCG', '2026.9', '2026.10', '2026.7 TCG'];
+    final tables = [
+      if (env != CardPoolEnv.env408)
+        ...service.getAllLfTable(type: CardPoolEnv.env1209.config.type).values,
+      for (final (i, name) in names.indexed)
+        LfTable(
+          name: name,
+          lfInfos: {
+            i + 1: LfInfo(code: i + 1, limit: LfType.limited, name: name),
+          },
+        ),
+    ];
+    return {for (final table in tables) table.hash: table};
+  }
 
   @override
   Future<void> search(String keyword) async {
@@ -28,7 +53,7 @@ class _OfflineEditor extends EditorController {
         for (var i = 0; i < c.count; i++)
           CardInfo(code: c.code, type: 1, name: '${c.code}'),
     ];
-    return BanlistService()
+    return ServiceFactory.create<IBanlistService>()
             .validateDeck(
               expand(deck.main),
               expand(deck.extra),
@@ -41,6 +66,7 @@ class _OfflineEditor extends EditorController {
 }
 
 void main() {
+  setUpAll(registerAllServices);
   testWidgets('编辑器在窄窗口切换面板、平板双栏、桌面三栏，跨断点保留搜索和焦点', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(320, 640));
@@ -217,6 +243,24 @@ void main() {
     );
     await tap('deck-editor-validation');
     expect(find.text('规则与校验'), findsOneWidget);
+    expect(find.text('最新环境 OCG'), findsOneWidget);
+    expect(find.text('2026.10'), findsWidgets);
+    await tester.tap(find.text('最新环境 TCG'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026.9 TCG'), findsWidgets);
+    expect(find.text('2026.10'), findsNothing);
+    await tester.tap(find.text('408 环境'));
+    await tester.pumpAndSettle();
+    expect(find.text('2006.3.1'), findsWidgets);
+    expect(find.text('2026.9 TCG'), findsNothing);
+    await tester.tap(find.text('1103 环境'));
+    await tester.pumpAndSettle();
+    expect(find.text('2011.3.1'), findsWidgets);
+    expect(find.textContaining('早期超量'), findsOneWidget);
+    await tester.tap(find.text('1209 环境'));
+    await tester.pumpAndSettle();
+    expect(find.text('2012.9.1'), findsWidgets);
+    expect(find.textContaining('水精鳞'), findsOneWidget);
     expect(find.text('主卡组不足 40 张（当前 2 张）'), findsOneWidget);
     await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();
@@ -225,6 +269,37 @@ void main() {
     expect(find.text('加入主卡组'), findsOneWidget);
     await tap('deck-editor-detail-action');
     expect(find.text('3/60'), findsOneWidget);
+  });
+
+  test('等待室选中历史表，切回最新环境不沿用怀旧表', () async {
+    final container = ProviderContainer(
+      overrides: [editorControllerProvider.overrideWith(_OfflineEditor.new)],
+    );
+    addTearDown(container.dispose);
+    final editor = container.read(editorControllerProvider.notifier);
+    for (final env in [CardPoolEnv.env1103, CardPoolEnv.env1209]) {
+      final hash = ServiceFactory.create<IBanlistService>()
+          .getAllLfTable(type: env.config.type)
+          .keys
+          .single;
+      await editor.loadRoomBanlist(hash);
+      expect(container.read(editorControllerProvider).environment, env);
+      expect(editor.resolveBanlist()?.hash, hash);
+    }
+    await editor.loadBanlists(CardPoolEnv.ocg);
+    expect(editor.resolveBanlist()?.name, '2026.10');
+    await editor.loadBanlists(CardPoolEnv.tcg);
+    final older = container
+        .read(editorControllerProvider)
+        .availableBanlists
+        .last;
+    await editor.loadBanlists(CardPoolEnv.ocg);
+    await editor.loadRoomBanlist(older.hash);
+    expect(
+      container.read(editorControllerProvider).environment,
+      CardPoolEnv.tcg,
+    );
+    expect(editor.resolveBanlist()?.name, '2026.7 TCG');
   });
 
   test('失败的加卡不写入历史，切换卡组清空历史', () {

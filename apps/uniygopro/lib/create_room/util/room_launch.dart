@@ -5,11 +5,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:account_mycard/mycard_account_provider.dart';
-import 'package:biz/route.dart';
 import 'package:duelink/duelink.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:resource_data/env_config.dart';
+import 'banlist_util.dart';
 import 'room_rules.dart';
 
 import 'package:account/account.dart' show requireMyCardAccount;
@@ -21,10 +23,18 @@ import '../widgets/room_rule_panel.dart';
 import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:go_router/go_router.dart';
 import '../models/room_rule_config.dart';
+
 /// 6 位随机邀码：服务端不提供房间号时用于本地邀请展示。
 String randomRoomCode() {
   final rnd = math.Random();
   return List.generate(6, (_) => rnd.nextInt(10)).join();
+}
+
+/// 1209 使用社区服的实时卡表序号。找不到时不能静默套用现行表。
+RoomRuleConfig? classic1209Config(Iterable<int> hashes, int? hash) {
+  if (hash == null) return null;
+  final index = hashes.toList().indexOf(hash);
+  return index < 0 ? null : RoomRuleConfig(mode: 0, master: 2, banlist: index);
 }
 
 /// 按所选环境建立房间，社区服使用完整房间串作为邀请凭证。
@@ -32,10 +42,22 @@ Future<void> createRoom(
   BuildContext context, {
   required DuelEnvironment env,
   required RoomRuleConfig config,
+  bool use1209 = false,
 }) async {
   if (kIsWeb && env == DuelEnvironment.mercury233) env = DuelEnvironment.koishi;
 
   if (env == DuelEnvironment.mercury233 || env == DuelEnvironment.koishi) {
+    if (use1209) {
+      final preset = classic1209Config(
+        BanlistUtil.getTableMap().keys,
+        BanlistUtil.getTableMap(type: EnvType.env1209).keys.singleOrNull,
+      );
+      if (preset == null) {
+        showSnackBar(context, '未找到 2012.9.1 禁限卡表，无法创建 1209 房间');
+        return;
+      }
+      config = preset;
+    }
     // 社区服的进房凭证是「token#房间名」明文房间串：同串即同房，
     // 因此房间名必须随机，避免两间规则相同的房撞成同一间。
     final modeLabel = switch (config.mode) {
@@ -88,7 +110,7 @@ Future<void> createRoom(
     return;
   }
 
-  if (env == DuelEnvironment.env408) {
+  if (env.isClassic) {
     final account = ProviderScope.containerOf(
       context,
       listen: false,
@@ -97,7 +119,14 @@ Future<void> createRoom(
         ? account?.username
         : "Guest";
     final code = randomRoomCode();
-    _enter(context, env, '408 房间 $code', code, username, roomId: code);
+    _enter(
+      context,
+      env,
+      '${env.displayName}房间 $code',
+      code,
+      username,
+      roomId: code,
+    );
     return;
   }
 
@@ -166,15 +195,56 @@ void _enter(
   String? roomId,
 }) {
   if (!context.mounted) return;
+  if (kIsWeb && env == DuelEnvironment.env1103) {
+    unawaited(_openNexusRoom(context, password));
+    return;
+  }
   router.go(
     Routes.duelRoom,
     extra: <String, Object?>{
-      'uri': Uri.tryParse('${env.schema}://${env.host}:${env.port}'),
+      'uri': env.connectionUri(),
       'serverPassword': password,
       'username': username,
       'roomName': roomName,
       'roomId': roomId,
     },
+  );
+}
+
+/// 官网支持 room 链接。由玩家确认打开，不在 URL 中附带昵称或密码。
+Uri nexusRoomLink(String room) => Uri.https('ocg1103nexus.com', '/', {
+  'room': room.split(r'$').first,
+  'autojoin': '0',
+});
+
+Future<void> _openNexusRoom(BuildContext context, String room) async {
+  final url = nexusRoomLink(room);
+  await showDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: const Text('1103 环境 · Nexus'),
+      content: SelectableText(
+        '房间名 ${url.queryParameters['room']}\n在 Nexus 官网填写昵称后连接。请将房间名发给好友，房间密码需另行输入。',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () async {
+            final opened = await launchUrl(url, webOnlyWindowName: '_blank');
+            if (!dialog.mounted) return;
+            if (opened) {
+              Navigator.pop(dialog);
+            } else {
+              showSnackBar(dialog, '无法打开 Nexus，请允许浏览器打开新窗口');
+            }
+          },
+          child: const Text('打开 Nexus 官网'),
+        ),
+      ],
+    ),
   );
 }
 

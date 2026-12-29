@@ -183,7 +183,7 @@ class _LobbyPageState extends ConsumerState<LobbyPage> {
       _autoCallAiSent = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (ref.read(duelRoomProvider).stage is! RoomInLobby) return;
+        if (!ref.read(duelRoomProvider).shouldAutoCallAi) return;
         _callAi('/ai');
       });
     }

@@ -8,6 +8,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('未保存偏好时默认自动选位、智能响应、观战跳到当前局面', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await container.read(ygoSettingsProvider.notifier).ensureLoaded();
+    final settings = container.read(ygoSettingsProvider);
+    expect(settings.autoMonsterPosition, isTrue);
+    expect(settings.autoSpellTrapPosition, isTrue);
+    expect(settings.chainResponseMode, ChainResponseMode.smart);
+    expect(settings.spectateJumpToCurrent, isTrue);
+  });
+
   test('YgoSettingsNotifier 从 SharedPreferences 加载并在 setter 中持久化', () async {
     SharedPreferences.setMockInitialValues({
       'duel_settings.chain_response_mode': 'smart',
@@ -68,6 +80,9 @@ void main() {
       container.read(ygoSettingsProvider),
       const YgoSettingsState(
         chainResponseMode: ChainResponseMode.off,
+        autoMonsterPosition: false,
+        autoSpellTrapPosition: false,
+        spectateJumpToCurrent: false,
         replaySpeedFactor: 0.5,
         aiServer233: false,
       ),

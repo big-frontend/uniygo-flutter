@@ -69,3 +69,12 @@ Map<int, LfTable> parseLflistConfToMap(EnvType type,String content) {
   );
   return tables;
 }
+
+LfTable build(String name, Map<LfType, List<int>> codes) => LfTable(
+  name: name,
+  lfInfos: {
+    for (final group in codes.entries)
+      for (final code in group.value)
+        code: LfInfo(code: code, limit: group.key, name: '#$code'),
+  },
+);

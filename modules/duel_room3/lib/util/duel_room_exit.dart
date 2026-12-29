@@ -89,8 +89,8 @@ Future<void> showDisconnectDialog({
       content: Text(
         canReconnect
             ? (wasInDuel
-                  ? '与服务器的连接已中断，本局对局已结束。可以尝试重连（AI 房间会重新开一局），或返回首页。'
-                  : '与服务器的连接已中断。可以尝试重连（AI 房间会重新开一局），或返回首页。')
+                  ? '连接已中断。如果服务器保留了本局，重连后请用原卡组准备。'
+                  : '与服务器的连接已中断。可以尝试重连，或返回首页。')
             : '与服务器的连接已中断，无法继续对局。',
       ),
       actions: [
@@ -126,7 +126,7 @@ Future<void> showDisconnectDialog({
 /// 不把玩家卡在一个重连不了的弹窗里。
 Future<void> reconnectOrLeave(BuildContext context, WidgetRef ref) async {
   try {
-    await ref.read(duelRoomProvider.notifier).reconnect();
+    await ref.read(duelRoomProvider.notifier).recoverRoom();
   } catch (e) {
     console.log('reconnect failed: $e');
     if (!context.mounted) return;

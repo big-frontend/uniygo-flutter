@@ -361,7 +361,7 @@ void main() {
       await tester.pump();
       expect(
         container.read(ygoSettingsProvider).autoMonsterPosition,
-        isTrue,
+        isFalse,
         reason: '开关应直接写入 ygoSettingsProvider',
       );
 

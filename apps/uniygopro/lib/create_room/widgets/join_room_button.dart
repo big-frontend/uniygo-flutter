@@ -24,6 +24,10 @@ DuelEnvironment? resolveJoinEnvironment(
   bool isWeb = kIsWeb,
 }) {
   if (invite.hasServerHint) {
+    final nexus = DuelEnvironment.nexusTcp;
+    if (invite.host == nexus.host && invite.port == nexus.port) {
+      return DuelEnvironment.env1103;
+    }
     for (final env in DuelEnvironment.values) {
       if (env.host == invite.host && env.port == invite.port) {
         return isWeb && env.schema == 'tcp' ? null : env;
@@ -33,6 +37,7 @@ DuelEnvironment? resolveJoinEnvironment(
   }
   if (isWeb && community.schema == 'tcp') community = DuelEnvironment.koishi;
   if (isWeb && fallback.schema == 'tcp') fallback = DuelEnvironment.koishi;
+  if (fallback == DuelEnvironment.env1103) return fallback;
   if (invite.roomId.contains('#')) {
     return fallback.usesRoomStringDsl ? fallback : community;
   }
@@ -62,7 +67,12 @@ Future<void> joinRoomByInviteText(
   final community = communityEnvironment(
     container.read(ygoSettingsProvider).duelServer,
   );
-  final effectiveFallback = fallback.usesRoomStringDsl ? community : fallback;
+  final nexusLink = Uri.tryParse(raw.trim())?.host == 'ocg1103nexus.com';
+  final effectiveFallback = nexusLink
+      ? DuelEnvironment.env1103
+      : fallback.usesRoomStringDsl
+      ? community
+      : fallback;
   final env = resolveJoinEnvironment(
     invite,
     effectiveFallback,
@@ -74,12 +84,7 @@ Future<void> joinRoomByInviteText(
   }
   // MyCard 用房间 ID + u16Secret 现场编码；233/408 的房间串与邀码本身即密码。
   final password = env.useEncodedPassword ? '' : invite.roomId;
-  await joinRoom(
-    context,
-    env: env,
-    roomId: invite.roomId,
-    password: password,
-  );
+  await joinRoom(context, env: env, roomId: invite.roomId, password: password);
 }
 
 /// 「加入房间」按钮：扫码 / 粘贴邀请码后直接进房。

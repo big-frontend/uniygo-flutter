@@ -19,8 +19,6 @@ dependencies:
   path: ^1.9.0
   resource_data:
     path: ../resource_data
-  resource_banlist_mycard:
-    path: ../resource_banlist_mycard
   service_loader:
     path: ../service_loader
 

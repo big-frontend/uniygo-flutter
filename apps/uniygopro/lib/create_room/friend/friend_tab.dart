@@ -1,4 +1,4 @@
-/// 好友对战页签：4 个模式 rail + 规则面板（408 环境规则固定，只读面板）。
+/// 好友对战页签：4 个模式 rail + 规则面板（怀旧服可切换环境）。
 library;
 
 import 'package:flutter/material.dart';
@@ -33,6 +33,11 @@ const String _env408Tooltip =
     '• 采用 2006 年 3 月禁限卡表、第 1～4 期卡池与改订前效果文本的复古决斗环境。\n'
     '• 使用大师规则2020（MR5），不设额外怪兽区。\n'
     '• 规则由服务端固定，不可修改。';
+const description1103 =
+    '1103 采用 2011 年 3 月 OCG 禁限表，处于同调与早期超量并存的时期。常见约定为使用截至 2011 年 8 月底发行的卡。';
+
+const description1209 =
+    '1209 采用 2012 年 9 月 OCG 禁限表，超量召唤更普及，水精鳞等主题登场。不同赛事的卡池截止日有差异，请事先约定。';
 
 class FriendTab extends ConsumerStatefulWidget {
   const FriendTab({super.key});
@@ -42,45 +47,44 @@ class FriendTab extends ConsumerStatefulWidget {
 }
 
 class _FriendTabState extends ConsumerState<FriendTab> {
-  late final DuelModeTab _tab = DuelModes.tabs[1];
+  static const _classic = DuelModes.classicEntries;
+  final _entries = [
+    for (final entry in DuelModes.friendEntries)
+      if (!_classic.contains(entry)) entry,
+    _classic.first,
+  ];
 
   int _selected = DuelModes.tabs[1].defaultIndex;
   RoomRuleConfig _config = const RoomRuleConfig();
   bool _busy = false;
 
-  DuelModeEntry get _entry => _tab.entries[_selected];
+  DuelModeEntry get _entry => _entries[_selected];
 
   @override
   void initState() {
     super.initState();
     final current = ModeSelection.instance.current;
-    final index = _tab.entries.indexWhere((e) => identical(e, current));
+    if (_classic.contains(current)) _entries.last = current;
+    final index = _entries.indexWhere((e) => identical(e, current));
     if (index >= 0) _selected = index;
-    _config = ModeSelection.instance
-        .configFor(_entry)
-        .copyWith(
-          mode: _entry.id == 'friend-tag'
-              ? 2
-              : _entry.id == 'friend-match'
-              ? 1
-              : 0,
-        );
+    _config = _savedConfig();
   }
+
+  int get _mode => switch (_entry.id) {
+    'friend-tag' => 2,
+    'friend-match' => 1,
+    _ => 0,
+  };
+
+  RoomRuleConfig _savedConfig() =>
+      ModeSelection.instance.configFor(_entry).copyWith(mode: _mode);
 
   void _selectEntry(int index) {
     if (index == _selected) return;
     DuelSounds.tabSwitch();
     setState(() {
       _selected = index;
-      _config = ModeSelection.instance
-          .configFor(_entry)
-          .copyWith(
-            mode: _entry.id == 'friend-tag'
-                ? 2
-                : _entry.id == 'friend-match'
-                ? 1
-                : 0,
-          );
+      _config = _savedConfig();
     });
     ModeSelection.instance.select(_entry);
   }
@@ -91,21 +95,19 @@ class _FriendTabState extends ConsumerState<FriendTab> {
     try {
       await ref.read(ygoSettingsProvider.notifier).ensureLoaded();
       if (!mounted) return;
-      final env = _entry.id == 'friend-408'
-          ? DuelEnvironment.env408
+      final entry = _entry;
+      final config = _config.copyWith(mode: _mode);
+      final env = entry.environment?.isClassic == true
+          ? entry.environment!
           : communityEnvironment(ref.read(ygoSettingsProvider).duelServer);
-      final mode = switch (_entry.id) {
-        'friend-tag' => 2, // 双打 2v2
-        'friend-match' => 1, // 三局两胜
-        _ => 0, // 单局
-      };
-      ModeSelection.instance.rememberRoom(_entry, _config.copyWith(mode: mode));
+      ModeSelection.instance.rememberRoom(entry, config);
       await ModeSelection.instance.saved;
       if (!mounted) return;
       await createRoom(
         context,
+        use1209: entry.id == 'friend-1209',
         env: env,
-        config: _config.copyWith(mode: mode),
+        config: config,
       );
     } finally {
       _busy = false;
@@ -114,8 +116,25 @@ class _FriendTabState extends ConsumerState<FriendTab> {
 
   @override
   Widget build(BuildContext context) {
-    final is408 = _entry.id == 'friend-408';
+    final classicIndex = _classic.indexOf(_entry);
     final server = ref.watch(ygoSettingsProvider).effectiveDuelServer;
+    final is1209 = _entry.id == 'friend-1209';
+    final rules = switch (_entry.id) {
+      'friend-1103' => const [
+        ('服务器', '1103 Nexus'),
+        ('禁限卡表', '2011.3.1'),
+        ('禁 / 限 / 准限', '50 / 66 / 18'),
+        ('卡池截止', '2011.8.31'),
+      ],
+      'friend-1209' => [
+        ('社区服', server.label),
+        ('大师规则', '大师规则 2'),
+        ('禁限卡表', '2012.9.1'),
+        ('禁 / 限 / 准限', '56 / 61 / 28'),
+        ('卡池', '双方约定'),
+      ],
+      _ => _rules408,
+    };
     final env = server == DuelServerPreference.koishi
         ? DuelEnvironment.koishi
         : DuelEnvironment.mercury233;
@@ -130,24 +149,44 @@ class _FriendTabState extends ConsumerState<FriendTab> {
     return Stack(
       children: [
         ModeRail(
-          entries: _tab.entries,
+          entries: _entries,
           selected: _selected,
           onSelect: _selectEntry,
         ),
         ...floatingCards(),
         MatchDial(
           title: '创建房间',
-          info: is408 ? '408 特殊规则 · 创建房间' : '${server.label} · 邀请好友',
+          info: classicIndex >= 0
+              ? '${_entry.rightText} 特殊规则 · 创建房间'
+              : '${server.label} · 邀请好友',
           hint: '点击创建房间',
           onTap: _run,
         ),
-        if (is408)
-          // 408 规则由服务端锁定：只读行（options 只有一个值、无回调）。
+        if (classicIndex >= 0)
           RoomRulePanel(
-            title: '408 固定规则',
-            titleTooltip: _env408Tooltip,
+            title: '${_entry.rightText} 固定规则',
+            titleTooltip: switch (_entry.id) {
+              'friend-1103' =>
+                '1103 环境说明\n${description1103}\n联机使用 Nexus 专服，实际卡池和裁定以专服为准。',
+              'friend-1209' =>
+                '1209 环境说明\n${description1209}\n社区服使用现行卡片脚本，入房后请核对禁限表和大师规则。',
+              _ => _env408Tooltip,
+            },
             rows: [
-              for (final rule in _rules408)
+              RuleRowSpec(
+                key: 'classicEnvironment',
+                label: '环境',
+                options: [for (final entry in _classic) entry.subtitle],
+                selected: classicIndex,
+                onSelected: (index) {
+                  setState(() {
+                    _entries.last = _classic[index];
+                    _config = _savedConfig();
+                  });
+                  ModeSelection.instance.select(_entry);
+                },
+              ),
+              for (final rule in rules)
                 RuleRowSpec(
                   key: rule.$1,
                   label: rule.$1,
@@ -155,8 +194,8 @@ class _FriendTabState extends ConsumerState<FriendTab> {
                   selected: 0,
                 ),
             ],
-            note: '规则由环境锁定 · 不可修改',
-            height: 36 + _rules408.length * 24 + 24,
+            note: is1209 ? '社区服模拟 · 入房后请核对规则' : '规则由环境锁定 · 不可修改',
+            height: 36 + (rules.length + 1) * 24 + 24,
           )
         else
           RoomRulePanel(

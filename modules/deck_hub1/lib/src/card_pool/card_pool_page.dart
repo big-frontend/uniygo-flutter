@@ -13,6 +13,9 @@ import '../editor/card_filter_dialog.dart';
 import '../editor/card_search_filter.dart';
 import '../widgets/deck_toolbar.dart';
 import 'card_wall.dart';
+import 'card_pool_env.dart';
+
+export 'card_pool_env.dart';
 
 /// 卡池检索委托：默认走全局数据服务，测试可注入假实现。
 typedef CardPoolSearch =
@@ -40,24 +43,6 @@ Future<Map<int, LfTable>> _defaultBanlistLoader(EnvConfig config) =>
     Future.value(
       ServiceSingleton.instance.dataService.getAllLfTable(type: config.type),
     );
-
-/// 卡池环境：决定禁限卡表来源与卡池范围。
-///
-/// - [ocg] / [tcg]：共用正式环境的 lflist（同一文件内含 OCG 与 TCG 两套卡表）。
-/// - [env408]：408 环境的 lflist，其「禁止」项同时承担「408 卡池外」的职责，
-///   因此 408 下按禁止项过滤卡池，只列 408 可用卡。
-enum CardPoolEnv {
-  ocg('OCG'),
-  tcg('TCG'),
-  env408('408');
-
-  const CardPoolEnv(this.label);
-
-  final String label;
-
-  EnvConfig get config =>
-      this == CardPoolEnv.env408 ? EnvConfig.env408 : EnvConfig.production;
-}
 
 /// 卡池页：全屏无边框的 3D 卡墙（无页头/面板/标题），控件以悬浮玻璃条压在卡墙上。
 ///
@@ -200,7 +185,7 @@ class _CardPoolPageState extends State<CardPoolPage> {
       final loader = widget.banlistLoader ?? _defaultBanlistLoader;
       final tables = await loader(env.config);
       if (!mounted || request != _banlistSequence) return;
-      final picked = _pickTable(tables.values, env);
+      final picked = env.tablesFor(tables.values).firstOrNull;
       setState(() {
         _table = picked;
         _loadingBanlist = false;
@@ -214,36 +199,6 @@ class _CardPoolPageState extends State<CardPoolPage> {
         _banlistFailed = true;
       });
     }
-  }
-
-  /// 表名里的日期（如 `2026.10`、`2026.10 TCG`、`2006.3.1`）转成可比较的整数。
-  static final _tableDatePattern = RegExp(
-    r'^(\d{4})\.(\d{1,2})(?:\.(\d{1,2}))?',
-  );
-
-  static int? _dateKey(String name) {
-    final match = _tableDatePattern.firstMatch(name.trim());
-    if (match == null) return null;
-    final year = int.parse(match.group(1)!);
-    final month = int.parse(match.group(2)!);
-    final day = match.group(3) == null ? 0 : int.parse(match.group(3)!);
-    return year * 10000 + month * 100 + day;
-  }
-
-  /// 从同一份 lflist 解析出的多套卡表里，挑出该环境最新的那一套。
-  /// TCG 表名以 ` TCG` 结尾；OCG 与 408 取不带 TCG 的表。
-  static LfTable? _pickTable(Iterable<LfTable> tables, CardPoolEnv env) {
-    final wantTcg = env == CardPoolEnv.tcg;
-    LfTable? best;
-    var bestKey = -1;
-    for (final table in tables) {
-      if (table.name.toUpperCase().contains('TCG') != wantTcg) continue;
-      final key = _dateKey(table.name);
-      if (key == null || key <= bestKey) continue;
-      bestKey = key;
-      best = table;
-    }
-    return best;
   }
 
   /// 当前环境下实际展示的卡片。
@@ -497,7 +452,11 @@ class _CardPoolPageState extends State<CardPoolPage> {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final env in CardPoolEnv.values)
+        for (final env in const [
+          CardPoolEnv.ocg,
+          CardPoolEnv.tcg,
+          CardPoolEnv.env408,
+        ])
           DeckFilter(
             key: Key('card-pool-env-${env.name}'),
             label: env.label,

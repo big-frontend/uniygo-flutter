@@ -132,6 +132,12 @@ import 'package:service_loader/service_loader.dart';
 
 import 'duelink.dart';
 
+/// 能用当前会话的身份和口令重新进房的服务。
+abstract interface class RejoinableDuelService implements IDuelService {
+  bool get canRejoin;
+  Future<void> rejoin();
+}
+
 /// 决斗服务接口。
 ///
 /// 方法按玩家动作语义分组，与 ygopro 底层协议解耦。

@@ -330,23 +330,14 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
       // （editorControllerProvider 是 keepAlive，可能跨页面保留）。
       controller.newDeck();
     }
-    // 加载禁限卡表（默认 OCG 环境，可在顶栏切换 408）。
+    // 加载禁限卡表（默认 OCG，可切换 TCG 或 408）。
     // 卡表在启动 splash 阶段已预加载，这里直接读取缓存。
     await controller.loadBanlists();
     if (!mounted) return;
     final lfHash = _args?['lfTableHash'];
     if (lfHash is int) {
-      // 等待室传入的是当前房间环境卡表：若不在默认 OCG 列表中，
-      // 继续加载 408 环境卡表，再选中房间实际使用的禁限表。
-      if (lfHash != 0 &&
-          !ref
-              .read(editorControllerProvider)
-              .availableBanlists
-              .any((t) => t.hash == lfHash)) {
-        await controller.loadBanlists(1);
-        if (!mounted) return;
-      }
-      controller.selectBanlist(lfHash);
+      await controller.loadRoomBanlist(lfHash);
+      if (!mounted) return;
     }
     // 默认选中「怪兽」大类，初始即展示怪兽卡池。
     await controller.search(_searchController.text);
@@ -435,7 +426,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
 
   Widget _buildHeader(EditorState state, EditorController controller) {
     final table = controller.resolveBanlist();
-    final env = state.environment == 0 ? 'OCG' : '408';
+    final env = state.environment.label;
     return LayoutBuilder(
       builder: (context, bounds) {
         final tight = bounds.maxWidth < 540;

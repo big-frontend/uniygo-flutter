@@ -70,13 +70,11 @@ class _CreateRoomPageState extends ConsumerState<CreateRoomPage>
   }
 
   /// 带地址的邀请使用房主服务器；裸房间串使用设置里的社区服务器。
-  DuelEnvironment get _joinFallbackEnv {
-    final server = ref.watch(ygoSettingsProvider).duelServer;
+  DuelEnvironment _joinFallbackEnv(DuelEnvironment community) {
     final current = ModeSelection.instance.current.environment;
-    return current == DuelEnvironment.mycard ||
-            current == DuelEnvironment.env408
+    return current == DuelEnvironment.mycard || current?.isClassic == true
         ? current!
-        : communityEnvironment(server);
+        : community;
   }
 
   void _back() {
@@ -90,6 +88,9 @@ class _CreateRoomPageState extends ConsumerState<CreateRoomPage>
 
   @override
   Widget build(BuildContext context) {
+    final community = communityEnvironment(
+      ref.watch(ygoSettingsProvider).duelServer,
+    );
     return Scaffold(
       backgroundColor: DuelColors.base,
       resizeToAvoidBottomInset: false,
@@ -134,7 +135,11 @@ class _CreateRoomPageState extends ConsumerState<CreateRoomPage>
               ),
             ),
             // 加入房间挂在页壳上：四个页签都能扫码/粘贴邀码进房。
-            JoinRoomButton(fallbackEnv: _joinFallbackEnv),
+            ListenableBuilder(
+              listenable: ModeSelection.instance,
+              builder: (_, _) =>
+                  JoinRoomButton(fallbackEnv: _joinFallbackEnv(community)),
+            ),
             Positioned(left: 0, right: 0, bottom: 0, child: _bottomTabs()),
           ],
         ),

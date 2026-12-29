@@ -18,6 +18,46 @@ void main() {
     ),
   );
 
+  testWidgets('相册取消或无二维码时仍能重试，成功返回邀请', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    var count = 0;
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            return TextButton(
+              onPressed: () async {
+                result = await showDialog<String>(
+                  context: context,
+                  builder: (_) => RoomQrScanDialog(
+                    cameraSupported: false,
+                    pickImage: () async {
+                      if (++count == 1) return null;
+                      if (count == 2) throw const FormatException();
+                      return 'uniygo://duel?room=123';
+                    },
+                  ),
+                );
+              },
+              child: const Text('scan'),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('scan'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('从相册识别'));
+      await tester.pumpAndSettle();
+      if (i == 1) expect(find.textContaining('未识别'), findsOneWidget);
+    }
+    expect(result, 'uniygo://duel?room=123');
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('桌面/Web（无相机）：粘贴邀请码后原样返回', (tester) async {
     String? scanned;
     await tester.pumpWidget(host((value) => scanned = value));

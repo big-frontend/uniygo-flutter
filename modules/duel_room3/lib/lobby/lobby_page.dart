@@ -186,7 +186,7 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
       _autoCallAiSent = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (ref.read(duelRoomProvider).stage is! RoomInLobby) return;
+        if (!ref.read(duelRoomProvider).shouldAutoCallAi) return;
         ref.read(duelChatProvider.notifier).sendChat('/ai');
       });
     }

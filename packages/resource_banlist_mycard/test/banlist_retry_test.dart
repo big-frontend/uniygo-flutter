@@ -6,7 +6,7 @@ import 'package:resource_data/env_config.dart';
 
 void main() {
   test('拉取失败不污染缓存，成功后复用缓存', () async {
-    final service = BanlistService();
+    final service = createMyCardBanListService();
     var requests = 0;
     final client = MockClient((_) async {
       requests++;
@@ -33,7 +33,7 @@ void main() {
   });
 
   test('并发拉取去重，已加载后直接复用缓存', () async {
-    final service = BanlistService();
+    final service = createMyCardBanListService();
     var requests = 0;
     final client = MockClient((_) async {
       requests++;

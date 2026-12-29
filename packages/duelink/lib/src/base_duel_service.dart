@@ -29,7 +29,7 @@ import 'model/room_stage.dart';
 ///
 /// 子类只需提供 [connection]，其余（连接生命周期、消息解码、
 /// [RoomStage] 状态机、发送语义）均在此收敛。
-abstract class BaseDuelService implements IDuelService {
+abstract class BaseDuelService implements RejoinableDuelService {
   final DuelConnection connection;
   final _messageController = StreamController<YgoStocMsg>.broadcast();
   final _chatMessageController = StreamController<YgoStocMsg>.broadcast();
@@ -46,6 +46,7 @@ abstract class BaseDuelService implements IDuelService {
   /// 办法是拿同一口令重新 CTOS_JOIN_GAME。
   Uri? _lastAddress;
   String? _lastPassword;
+  String? _lastPlayerName;
 
   /// 是否是玩家主动离房（[disconnect] 触发）。
   ///
@@ -127,30 +128,38 @@ abstract class BaseDuelService implements IDuelService {
 
   @override
   Future<void> connect(Uri address) async {
+    _lastPassword = null;
+    _lastPlayerName = null;
     _lastAddress = address;
     _leaveRequested = false;
+    await _connect(address);
+  }
+
+  Future<void> _connect(Uri address) async {
     await connection.connect(address);
+    if (_leaveRequested) return;
     // 重连时旧的订阅必须取消，否则同一个消息会被消费两次
     // （重复 respond、状态被写两遍）。
     await _connectionSub?.cancel();
     _connectionSub = connection.messages.listen(_onServerMessage);
   }
 
-  /// 是否有足够信息重连（地址 + 房间口令都在）。
-  bool get canRejoin => _lastAddress != null && _lastPassword != null;
+  @override
+  bool get canRejoin =>
+      !_leaveRequested && _lastAddress != null && _lastPassword != null;
 
-  /// 断线重连：用同一地址与房间口令重新连接并重新进房。
-  ///
-  /// 注意：ygopro 的 CTOS_JOIN_GAME 里 gameId 由服务端分配且客户端拿不到
-  /// （STOC_JOIN_GAME 不下发），所以对 233 的 AI 房来说这只是「重新开一局」；
-  /// 对能拿回同一口令的大厅房，服务端会把座位还给原玩家。
+  /// 服务端按玩家身份匹配未完成的对局，必须先恢复 PLAYER_INFO。
+  @override
   Future<void> rejoin() async {
     final address = _lastAddress;
     final password = _lastPassword;
-    if (address == null || password == null) {
-      throw StateError('无法重连：缺少服务器地址或房间口令');
+    final name = _lastPlayerName;
+    if (_leaveRequested || address == null || password == null) {
+      throw StateError('无法重连：已离房或缺少服务器地址、房间口令');
     }
-    await connect(address);
+    await _connect(address);
+    if (_leaveRequested) return;
+    if (name != null) setPlayerName(name);
     enterRoom(password);
   }
 
@@ -588,7 +597,7 @@ abstract class BaseDuelService implements IDuelService {
 
   @override
   void setPlayerName(String name) {
-    console.log('setPlayerName: $name');
+    _lastPlayerName = name;
     _send(YgoCtosMsg.playerInfo(CtosPlayerInfo(name: name)));
   }
 
@@ -596,7 +605,6 @@ abstract class BaseDuelService implements IDuelService {
   void enterRoom(String password) {
     _lastPassword = password;
     _leaveRequested = false;
-    console.log('enterRoom: $password');
     _send(
       YgoCtosMsg.joinGame(
         CtosJoinGame(version: 4962, gameId: 0, passwd: password),

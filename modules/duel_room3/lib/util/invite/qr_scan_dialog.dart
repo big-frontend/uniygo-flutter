@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_code/qr_code.dart';
 
 import 'package:biz/util/duel_invite.dart';
@@ -34,7 +35,14 @@ Future<String?> showRoomQrScanDialog(
 
 /// 扫码弹窗：相机取景（移动端）或粘贴输入（桌面/Web、相机不可用时）。
 class RoomQrScanDialog extends StatefulWidget {
-  const RoomQrScanDialog({super.key, this.cameraSupported, this.scanner});
+  const RoomQrScanDialog({
+    super.key,
+    this.cameraSupported,
+    this.scanner,
+    this.pickImage = pickQrFromGallery,
+  });
+
+  final Future<String?> Function() pickImage;
 
   /// 覆盖「当前平台是否取景扫码」；为空时按平台能力判断。
   ///
@@ -117,7 +125,7 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
       _error = null;
     });
     try {
-      final raw = await pickQrFromGallery();
+      final raw = await widget.pickImage();
       if (mounted && raw != null) _finish(raw);
     } on FormatException {
       _error = '未识别到二维码，请换一张图片';
@@ -229,7 +237,10 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
       return const SizedBox.shrink();
     }
     return AspectRatio(
-      aspectRatio: 1,
+      aspectRatio: (306 / (MediaQuery.sizeOf(context).height * .52)).clamp(
+        1.0,
+        3.0,
+      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(4),
         child: Stack(
@@ -303,8 +314,18 @@ class _RoomQrScanDialogState extends State<RoomQrScanDialog> {
           key: const ValueKey('qr-scan-input'),
           controller: _text,
           autofocus: true,
+          textInputAction: TextInputAction.done,
           style: const TextStyle(color: Colors.white, fontSize: 12),
           decoration: InputDecoration(
+            suffixIcon: IconButton(
+              tooltip: '粘贴邀请码',
+              icon: const Icon(Icons.content_paste, size: 18, color: _accent),
+              onPressed: () async {
+                final data = await Clipboard.getData(Clipboard.kTextPlain);
+                if (!mounted || data?.text == null) return;
+                _text.text = data!.text!.trim();
+              },
+            ),
             hintText: 'uniygo://duel?room=462890',
             hintStyle: const TextStyle(color: Colors.white24, fontSize: 11),
             isDense: true,

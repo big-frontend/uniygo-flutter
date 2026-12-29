@@ -12,11 +12,11 @@ import 'duel_server.dart';
 ///   `context.push(Routes.settings)` 打开。
 class YgoSettingsState {
   const YgoSettingsState({
-    this.chainResponseMode = ChainResponseMode.always,
+    this.chainResponseMode = ChainResponseMode.smart,
     this.chainMultiSelect = false,
-    this.autoMonsterPosition = false,
-    this.autoSpellTrapPosition = false,
-    this.spectateJumpToCurrent = false,
+    this.autoMonsterPosition = true,
+    this.autoSpellTrapPosition = true,
+    this.spectateJumpToCurrent = true,
     this.replaySpeedFactor = 1.0,
     this.autoHand = false,
     this.autoTurnOrder = false,

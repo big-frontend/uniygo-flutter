@@ -1,4 +1,4 @@
-enum EnvType { production, staging, env408 }
+enum EnvType { production, staging, env408, env1103, env1209 }
 
 class EnvConfig {
   final EnvType type;
@@ -7,7 +7,9 @@ class EnvConfig {
   final String cardDatabaseUrl;
   final String? stagingCards;
   final String? stagingVersion;
-  final String lflistUrl;
+
+  /// 内置禁限表无需下载。
+  final String? lflistUrl;
   final String stringsUrl;
 
   EnvConfig({
@@ -68,6 +70,18 @@ class EnvConfig {
         'https://cdn02.moecube.com:444/ygopro-database/zh-CN/strings.conf',
   );
 
+  static final env1103 = _classic(EnvType.env1103, '1103环境');
+  static final env1209 = _classic(EnvType.env1209, '1209环境');
+
+  static EnvConfig _classic(EnvType type, String name) => EnvConfig(
+    type: type,
+    name: name,
+    cardImageUrl: production.cardImageUrl,
+    cardDatabaseUrl: production.cardDatabaseUrl,
+    lflistUrl: null,
+    stringsUrl: production.stringsUrl,
+  );
+
   String getCardImageUrl(int code) {
     return cardImageUrl.replaceAll('{code}', code.toString());
   }
@@ -80,6 +94,10 @@ class EnvConfig {
         return staging;
       case EnvType.env408:
         return env408;
+      case EnvType.env1103:
+        return env1103;
+      case EnvType.env1209:
+        return env1209;
     }
   }
 }

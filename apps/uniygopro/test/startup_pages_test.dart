@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uniygopro/home/home_page.dart';
+import 'package:uniygopro/config/servers.dart';
+import 'package:uniygopro/create_room/models/mode_models.dart';
+import 'package:uniygopro/create_room/widgets/join_room_button.dart';
 import 'package:uniygopro/create_room/create_room_page.dart';
 import 'package:account/account.dart' show LoginPage;
 import 'package:uniygopro/splash/splash_page.dart';
@@ -264,6 +267,48 @@ void main() {
     expect(find.text('服务器 AI 无需选择推理模型，模型由服务端决定'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('怀旧服切换环境后同步规则说明和加入房间服务器', (tester) async {
+    _useDesktopSurface(tester);
+    final selection = ModeSelection.instance;
+    final original = selection.current;
+    addTearDown(() => selection.select(original));
+    selection.select(DuelModes.classicEntries.first);
+    await tester.pumpWidget(_app(const CreateRoomPage()));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('怀旧服'), findsOneWidget);
+    await tester.tap(find.text('408 环境'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('1103 环境'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('1103 固定规则'), findsOneWidget);
+    expect(find.text('2006.3'), findsNothing);
+    expect(
+      tester.widget<JoinRoomButton>(find.byType(JoinRoomButton)).fallbackEnv,
+      DuelEnvironment.env1103,
+    );
+
+    String? tip() => tester
+        .widget<Tooltip>(find.byKey(const ValueKey('rule-title-tip')))
+        .message;
+    expect(tip(), contains('1103 环境说明'));
+    await tester.tap(find.text('1103 环境'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('1209 环境'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('2012.9.1'), findsOneWidget);
+    expect(tip(), contains('1209 环境说明'));
+    expect(
+      tester
+          .widget<JoinRoomButton>(find.byType(JoinRoomButton))
+          .fallbackEnv
+          .isClassic,
+      isFalse,
+    );
+
+    expect(selection.current.id, 'friend-1209');
     expect(tester.takeException(), isNull);
   });
 

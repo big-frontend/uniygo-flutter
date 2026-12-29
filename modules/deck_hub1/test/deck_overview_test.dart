@@ -1,3 +1,4 @@
+import 'package:deck_hub1/src/card_pool/card_pool_env.dart';
 import 'package:deck_hub1/src/editor/deck_editor_page.dart';
 import 'package:deck_hub1/src/editor/deck_overview.dart';
 import 'package:deck_hub1/src/editor/editor_controller.dart';
@@ -19,7 +20,7 @@ class _FullDeck extends EditorController {
   @override
   void newDeck() => state = EditorState(deck: _deck(count, 15, 15));
   @override
-  Future<void> loadBanlists([int? environment]) async {}
+  Future<void> loadBanlists([CardPoolEnv? environment]) async {}
   @override
   Future<void> search(String keyword) async {}
 }

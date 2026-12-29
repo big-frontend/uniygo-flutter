@@ -197,22 +197,53 @@ abstract final class DuelModes {
       ],
       note: '4 人一桌，队友与对手由房主邀请；不计 DP',
     ),
+    ...classicEntries,
+  ];
+
+  static const classicEntries = [
     DuelModeEntry(
       id: 'friend-408',
-      title: '408 环境',
-      subtitle: '特殊规则 · 创建房间',
-      rightText: '特殊',
+      title: '怀旧服',
+      subtitle: '408 环境',
+      rightText: '408',
       action: DuelModeAction.freeRoom,
       environment: DuelEnvironment.env408,
       detailTitle: '408 环境',
-      detailSubtitle: '408 特殊规则 · 创建房间',
-      configSubtitle: '邀请码加入 · 房主设规则',
+      detailSubtitle: '怀旧服 · 邀请码加入',
       rows: [
         ModeDetailRow('服务器', 'koishi.momobako.com:1408'),
-        ModeDetailRow('建房', '只允许加入'),
         ModeDetailRow('登录', '游客可加入'),
       ],
-      note: '408 特殊规则环境，仅可加入公共房',
+      note: '房间规则由服务器决定',
+    ),
+    DuelModeEntry(
+      id: 'friend-1103',
+      title: '怀旧服',
+      subtitle: '1103 环境',
+      rightText: '1103',
+      action: DuelModeAction.freeRoom,
+      environment: DuelEnvironment.env1103,
+      detailTitle: '1103 环境',
+      detailSubtitle: '怀旧服 · 邀请码加入',
+      rows: [
+        ModeDetailRow('服务器', 'ws.ocg1103nexus.com/neos'),
+        ModeDetailRow('登录', '游客可加入'),
+      ],
+      note: '房间规则由服务器决定',
+    ),
+    DuelModeEntry(
+      id: 'friend-1209',
+      title: '怀旧服',
+      subtitle: '1209 环境',
+      rightText: '1209',
+      action: DuelModeAction.freeRoom,
+      detailTitle: '1209 环境',
+      detailSubtitle: '怀旧服 · 社区服自定义房间',
+      rows: [
+        ModeDetailRow('大师规则', '大师规则 2'),
+        ModeDetailRow('禁限卡表', '2012.9.1'),
+      ],
+      note: '社区服按房间串设置规则，卡池由双方约定',
     ),
   ];
 

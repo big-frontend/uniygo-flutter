@@ -271,6 +271,13 @@ class DuelRoomState {
     );
   }
 
+  /// 服务器恢复未完成的 AI 对局时，保留原对手，等待玩家用原卡组准备。
+  bool get shouldAutoCallAi =>
+      stage is RoomInLobby &&
+      submittedDeck == null &&
+      selfType.isDuelist &&
+      !players.any((p) => p.pos >= 0 && p.pos <= 3 && p.pos != selfType.slot);
+
   PlayerInfo? get selfPlayer {
     final mySlotVal = selfType.slot;
     final myPlayer = players.firstWhere(

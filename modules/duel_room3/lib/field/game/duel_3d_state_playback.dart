@@ -1,4 +1,5 @@
 import 'dart:ui' show Offset;
+import 'package:flutter/scheduler.dart';
 import '../util/raycast_3d.dart' show worldToScreen;
 import 'hand_deal.dart';
 import 'dart:async';
@@ -163,7 +164,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
       deal.deck = Offset(pixel.x, pixel.y);
       deal.advance(dt);
     }
-    handRevision.value++;
+    _notifyHandRevision();
   }
 
   /// 连锁离场暂存（与 room1 共用）：发动代价/被无效的卡先留在原位，
@@ -175,6 +176,23 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
 
   /// 当前展示棋盘（连锁暂存后；选择/判定仍用原始快照）。
   final handRevision = ValueNotifier<int>(0);
+  bool _handRevisionScheduled = false;
+
+  void _notifyHandRevision() {
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase != SchedulerPhase.persistentCallbacks) {
+      handRevision.value++;
+      return;
+    }
+    // GameWidget 可在 LayoutBuilder 中推进游戏，避免此时通知兄弟 HUD。
+    if (_handRevisionScheduled) return;
+    _handRevisionScheduled = true;
+    scheduler.addPostFrameCallback((_) {
+      _handRevisionScheduled = false;
+      if (isMounted) handRevision.value++;
+    });
+  }
+
   ChainDepartureStage get handStage => _departureStage;
   DuelBoardState get displayBoardState => _departureStage.displayBoard;
 
@@ -199,7 +217,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     final baseline = pending ?? field;
     _departureStage.update(board: baseline.board, chain: baseline.chain);
     // 重连或观战时手牌可能已在初始快照中。首帧也要排扇面，不能等下一次抽牌。
-    if (screenHud) handRevision.value++;
+    if (screenHud) _notifyHandRevision();
     if (screenHud) _syncHud(baseline, _departureStage.displayBoard);
     // 就绪前的快照若 board 里没有牌，**不要**拿它回放：演示页（debug）的
     // 场地是 zoneGrid 直接喂的静态卡，按空 board 回放会把它们全清掉；
@@ -337,7 +355,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
         (stageUpdate.displayChanged ||
             stageUpdate.failureChanged ||
             prev?.chain != next.chain)) {
-      handRevision.value++;
+      _notifyHandRevision();
     }
     final displayBoard = _departureStage.displayBoard;
     if (screenHud && prev != null) {
@@ -826,7 +844,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
         hand.length,
         event.codes.length,
       );
-      handRevision.value++;
+      _notifyHandRevision();
       return;
     }
     final deckCenter = _slotGroundCenter(isSelf ? 'self_deck' : 'opp_deck');
@@ -924,7 +942,7 @@ mixin DuelStatePlayback on FlameGame3D<World3D, CameraComponent3D> {
     final source = _departureStage.displayBoard;
     final result = _departureStage.tick(dt);
     if (screenHud && (result.displayChanged || result.failureChanged)) {
-      handRevision.value++;
+      _notifyHandRevision();
     }
     final released = _departureStage.takeReleasedMoves();
     if (!result.displayChanged && !result.failureChanged && released.isEmpty) {

@@ -18,8 +18,8 @@ Future<void> startDuelRoom(BuildContext context) async {
       context,
       listen: false,
     ).read(ygoSettingsProvider);
-    final env = entry.environment == DuelEnvironment.env408
-        ? DuelEnvironment.env408
+    final env = entry.environment?.isClassic == true
+        ? entry.environment!
         : entry.id.startsWith('friend-')
         ? communityEnvironment(settings.effectiveDuelServer)
         : entry.environment ?? DuelEnvironment.mycard;
@@ -31,6 +31,7 @@ Future<void> startDuelRoom(BuildContext context) async {
     await createRoom(
       context,
       env: env,
+      use1209: entry.id == 'friend-1209',
       config: ModeSelection.instance.configFor(entry).copyWith(mode: mode),
     );
   } else {

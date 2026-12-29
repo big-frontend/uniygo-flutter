@@ -1,7 +1,9 @@
 import 'package:deck_hub1/src/editor/editor_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart';
+import 'package:biz/service_loader.registrations.g.dart' show registerAllServices;
+import 'package:service_loader/service_loader.dart';
 import 'package:resource_data/card_info.dart';
+import 'package:resource_data/ygo_data.dart' show IBanlistService;
 import 'package:resource_data/deck_info.dart';
 
 CardInfo monster({int code = 1}) => CardInfo(
@@ -39,6 +41,7 @@ CardInfo extraMonster({int code = 100}) => CardInfo(
 );
 
 void main() {
+  setUpAll(registerAllServices);
   group('tryAddCard', () {
     test('同卡最多 3 张', () {
       final state = DeckEditState();
@@ -110,7 +113,7 @@ void main() {
             CardInfo(code: c.code, type: 1, name: '${c.code}'),
       ];
       List<String> validate(DeckEditState s) =>
-          BanlistService()
+          ServiceFactory.create<IBanlistService>()
               .validateDeck(expand(s.main), expand(s.extra), expand(s.side), 0)
               ?.errors ??
           const [];

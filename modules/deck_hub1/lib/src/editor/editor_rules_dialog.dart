@@ -3,6 +3,7 @@ import 'package:biz/widgets/banlist_detail_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../card_pool/card_pool_env.dart';
 import '../deck_theme.dart';
 import '../widgets/deck_toolbar.dart';
 import 'editor_controller.dart';
@@ -70,23 +71,24 @@ class EditorRulesDialog extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
                       children: [
                         const Text('环境'),
-                        const SizedBox(width: 14),
-                        for (final (i, label) in ['OCG', '408'].indexed)
+                        for (final env in CardPoolEnv.values)
                           DeckFilter(
-                            label: label,
-                            selected: state.environment == i,
+                            compact: true,
+                            label: env.editorLabel,
+                            selected: state.environment == env,
                             onPressed: () {
                               if (!state.loadingBanlists) {
-                                controller.setEnvironment(i);
+                                controller.setEnvironment(env);
                               }
                             },
                           ),
                       ],
                     ),
-                    const SizedBox(height: 8),
                     Row(
                       children: [
                         Expanded(

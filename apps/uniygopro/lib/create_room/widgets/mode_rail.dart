@@ -15,7 +15,7 @@ IconData iconForMode(String id) {
     'friend-tag' => Icons.group_outlined,
     'friend-match' => Icons.view_agenda_outlined,
     'friend-single' => Icons.crop_square,
-    'friend-408' => Icons.dns_outlined,
+    'friend-408' || 'friend-1103' || 'friend-1209' => Icons.history,
     'practice-ai' => Icons.smart_toy_outlined,
     'practice-puzzle' => Icons.adjust,
     'practice-tutorial' => Icons.menu_book_outlined,

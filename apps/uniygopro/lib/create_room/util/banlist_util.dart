@@ -4,6 +4,7 @@ library;
 import 'dart:developer' as console;
 
 import 'package:biz/service_singleton.dart';
+import 'package:resource_data/env_config.dart';
 import 'package:resource_data/lf_table.dart';
 
 /// 卡表目录：全局缓存一份，规则面板与建房参数共用。
@@ -12,9 +13,9 @@ import 'package:resource_data/lf_table.dart';
 /// 未选择时直接使用最新卡表的 hash。
 class BanlistUtil {
   /// 卡表 map（hash → LfTable）；服务未注册/未加载时返回空表，避免崩。
-  static Map<int, LfTable> getTableMap() {
+  static Map<int, LfTable> getTableMap({EnvType type = EnvType.production}) {
     try {
-      return ServiceSingleton.instance.dataService.getAllLfTable();
+      return ServiceSingleton.instance.dataService.getAllLfTable(type: type);
     } catch (_) {
       return const {};
     }
@@ -29,12 +30,12 @@ class BanlistUtil {
   }
 
   /// 非 233 下拉的卡表名（服务端顺序，不含「无禁限」）。
-  static List<String> getOptionNames() =>
-      [for (final option in getTableMap().values) option.name];
+  static List<String> getOptionNames() => [
+    for (final option in getTableMap().values) option.name,
+  ];
 
   /// 233 禁限下拉的标签：卡表名 + 「无禁限」。
-  static List<String> getMercury233Labels() =>
-      [...getOptionNames(), '无禁限'];
+  static List<String> getMercury233Labels() => [...getOptionNames(), '无禁限'];
 
   /// 默认选中「无禁限」（下拉最后一项）。
   static int get noBanlistIndex => getMercury233Labels().length - 1;

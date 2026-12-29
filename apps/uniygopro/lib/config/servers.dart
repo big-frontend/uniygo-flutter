@@ -117,6 +117,8 @@ enum DuelEnvironment {
   /// 408 特殊规则环境（neos「408」）
   env408("wss", '408 环境', 'koishi.momobako.com', 1408),
 
+  env1103("wss", '1103 环境', 'ws.ocg1103nexus.com', 443, path: '/neos'),
+
   /// AI 本地人机对战（本地 ocgcore 引擎模拟服务端，无需联网）
   ai("ai", 'AI 人机对战', 'localhost', 0),
 
@@ -128,10 +130,31 @@ enum DuelEnvironment {
   final String host;
   final int port;
 
-  const DuelEnvironment(this.schema, this.displayName, this.host, this.port);
+  final String path;
+
+  const DuelEnvironment(
+    this.schema,
+    this.displayName,
+    this.host,
+    this.port, {
+    this.path = '',
+  });
+
+  // 邀请链接按 host 和 port 识别环境，显式保留 WSS 的 443 端口。
+  Uri get uri => Uri(scheme: schema, host: host, port: port, path: path);
+
+  // Nexus 网页网关限制 Origin。原生端按运营方联机指南使用同服 TCP。
+  // http://121.4.34.71:7922/intro.html
+  static final nexusTcp = Uri.parse('tcp://121.4.34.71:7911');
+
+  Uri connectionUri({bool isWeb = kIsWeb}) =>
+      this == env1103 && !isWeb ? nexusTcp : uri;
+
+  bool get isClassic => this == env408 || this == env1103;
 
   /// 通用环境可通过房间串建立房间；特殊卡池环境保留独立入口。
-  bool get canCreate => this == mycard || this == mercury233 || this == koishi;
+  bool get canCreate =>
+      this == mycard || this == mercury233 || this == koishi || isClassic;
 
   /// 是否为 AI 本地人机对战环境
   bool get isAi => this == ai;

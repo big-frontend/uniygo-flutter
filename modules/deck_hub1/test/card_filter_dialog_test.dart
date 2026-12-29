@@ -1,3 +1,4 @@
+import 'package:deck_hub1/src/card_pool/card_pool_env.dart';
 import 'package:deck_hub1/src/editor/card_filter_dialog.dart';
 import 'package:deck_hub1/src/editor/card_search_filter.dart';
 import 'package:deck_hub1/src/editor/deck_editor_page.dart';
@@ -10,7 +11,7 @@ class _Editor extends EditorController {
   final _submissions = <CardSearchFilter>[];
 
   @override
-  Future<void> loadBanlists([int? environment]) async {}
+  Future<void> loadBanlists([CardPoolEnv? environment]) async {}
 
   @override
   Future<void> search(String keyword) async {

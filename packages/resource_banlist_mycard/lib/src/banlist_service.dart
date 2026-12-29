@@ -6,46 +6,34 @@ import 'package:resource_data/env_config.dart';
 import 'package:resource_data/ygo_data.dart';
 
 import 'deck_validator.dart';
+import 'env1103.dart';
+import 'env1209.dart';
 import 'parse_lf_table.dart';
 
-bool _banlistLoaded = false;
-bool _env408BanlistLoaded = false;
-
-/// 408 环境专用卡表，不混入正式环境卡表列表（避免影响建房禁限序号）。
-Map<int, LfTable> _env408LflistHashToTable = {};
-
+/// 预发与正式服共用序号，怀旧环境各自独立。
 EnvType _normalizeEnvType(EnvType type) =>
-    type == EnvType.env408 ? EnvType.env408 : EnvType.production;
+    type == EnvType.staging ? EnvType.production : type;
 
-Map<int, LfTable> _tablesFor(EnvType type) =>
-    _normalizeEnvType(type) == EnvType.env408
-    ? _env408LflistHashToTable
-    : lflistHashToTable;
+final _tables = <EnvType, Map<int, LfTable>>{
+  EnvType.production: lflistHashToTable,
+  EnvType.env408: {},
+  EnvType.env1103: Map<int, LfTable>.unmodifiable({env1103.hash: env1103}),
+  EnvType.env1209: Map<int, LfTable>.unmodifiable({env1209.hash: env1209}),
+};
 
-bool _isLoaded(EnvType type) => _normalizeEnvType(type) == EnvType.env408
-    ? _env408BanlistLoaded
-    : _banlistLoaded;
-
-void _markLoaded(EnvType type) {
-  if (_normalizeEnvType(type) == EnvType.env408) {
-    _env408BanlistLoaded = true;
-  } else {
-    _banlistLoaded = true;
-  }
-}
+Map<int, LfTable> _tablesFor(EnvType type) => _tables[_normalizeEnvType(type)]!;
 
 void _installBanlists(http.Response response, EnvType type) {
   final target = _tablesFor(type);
   final previous = Map<int, LfTable>.of(target);
   try {
-    final parsed = parseLflistConfToMap(type,utf8.decode(response.bodyBytes));
+    final parsed = parseLflistConfToMap(type, utf8.decode(response.bodyBytes));
     if (parsed.isEmpty) {
       throw const FormatException('No banlists found');
     }
     target
       ..clear()
       ..addAll(parsed);
-    _markLoaded(type);
   } catch (_) {
     target
       ..clear()
@@ -57,7 +45,7 @@ void _installBanlists(http.Response response, EnvType type) {
 final Map<EnvType, Future<Map<int, LfTable>>> _fetchInFlight = {};
 
 class BanlistService extends IBanlistService {
-  bool get isLoaded => _banlistLoaded;
+  bool get isLoaded => lflistHashToTable.isNotEmpty;
 
   @override
   ({List<String> errors, int invalidCards})? validateDeck(
@@ -85,14 +73,18 @@ class BanlistService extends IBanlistService {
 
   @override
   LfTable? getLfTable(int hash) {
-    return lflistHashToTable[hash] ?? _env408LflistHashToTable[hash];
+    for (final tables in _tables.values) {
+      final table = tables[hash];
+      if (table != null) return table;
+    }
+    return null;
   }
 
   @override
   Future<Map<int, LfTable>> fetchBanlists(EnvConfig config) {
     final type = _normalizeEnvType(config.type);
     final target = _tablesFor(type);
-    if (_isLoaded(type) && target.isNotEmpty) {
+    if (target.isNotEmpty) {
       return Future.value(target);
     }
     final existing = _fetchInFlight[type];
@@ -111,8 +103,14 @@ class BanlistService extends IBanlistService {
     EnvType type,
   ) async {
     try {
-      console.log('${config.type.name} 加载禁限卡表中... ', name: 'DuelRoomStore', time: DateTime.now());
-      final response = await http.get(Uri.parse(config.lflistUrl));
+      console.log(
+        '${config.type.name} 加载禁限卡表中... ',
+        name: 'DuelRoomStore',
+        time: DateTime.now(),
+      );
+      final url = config.lflistUrl;
+      if (url == null) throw StateError('缺少 ${type.name} 禁限表下载地址');
+      final response = await http.get(Uri.parse(url));
       if (response.statusCode != 200) {
         throw Exception('HTTP ${response.statusCode}');
       }

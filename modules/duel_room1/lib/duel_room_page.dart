@@ -410,36 +410,36 @@ class _DuelRoomViewState extends ConsumerState<_DuelRoomView>
           isLeaving: ref.read(duelRoomProvider.notifier).isLeaving,
           hasDuelResult: hasResult,
         )) {
+          final recovery = _lobbyResume.shouldRecover(
+            next,
+            widget.args['uri'] as Uri?,
+          );
           WidgetsBinding.instance.addPostFrameCallback((_) async {
+            final retry = await recovery;
             if (!context.mounted || _disconnectDialogOpen) return;
             final notifier = ref.read(duelRoomProvider.notifier);
-            if (notifier.isLeaving) return;
-            _disconnectDialogOpen = true;
-            if (next is RoomDisconnected &&
-                next.lastStage is RoomInLobby &&
-                widget.args['aiRoom'] != true &&
-                (widget.args['roomId'] as String?)?.isNotEmpty == true &&
-                _lobbyResume.consume()) {
+            bool stale() =>
+                !context.mounted ||
+                notifier.isLeaving ||
+                !identical(ref.read(duelRoomProvider).stage, next) ||
+                ref.read(duelStatusProvider).duelResult != null ||
+                router.hasPendingWin;
+            if (stale()) return;
+            if (retry) {
               try {
-                await notifier.reconnect();
-                if (!context.mounted) return;
-                await ref.read(duelRoomProvider.notifier).waitForLobbyRecovery();
+                await notifier.recoverRoom();
               } catch (error) {
                 console.log('后台返回重进房间失败: $error');
               }
-              if (!context.mounted) return;
-              if (notifier.isLeaving || ref.read(duelRoomProvider).stage is! RoomDisconnected) {
-                _disconnectDialogOpen = false;
-                return;
-              }
+              if (stale() || _disconnectDialogOpen) return;
             }
+            _disconnectDialogOpen = true;
             showDisconnectDialog(
               context: context,
               ref: ref,
               // 只有 RoomDisconnected 能重连：RoomNotJoined 是主动离房
               // 或被踢，重进没有意义。
               canReconnect: next is RoomDisconnected,
-              // 断线发生在对局中：文案明确「本局已结束」，避免玩家以为能续上。
               wasInDuel: next is RoomDisconnected && next.wasInDuel,
             ).whenComplete(() {
               _disconnectDialogOpen = false;

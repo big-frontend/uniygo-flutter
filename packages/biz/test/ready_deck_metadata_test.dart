@@ -11,8 +11,8 @@ import 'package:biz/ygo_data_service.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resource_banlist_mycard/ygo_banlist_mycard.dart'
-    show BanlistService;
+import 'package:biz/service_loader.registrations.g.dart' show registerAllServices;
+import 'package:service_loader/service_loader.dart';
 import 'package:resource_data/ygo_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,7 +41,7 @@ mixin _ValidateDeck {
     List<CardInfo> extra,
     List<CardInfo> side,
     int lfTableHash,
-  ) => BanlistService().validateDeck(main, extra, side, lfTableHash);
+  ) => ServiceFactory.create<IBanlistService>().validateDeck(main, extra, side, lfTableHash);
 }
 
 class _Banlist extends Fake with _ValidateDeck implements IBanlistService {
@@ -125,6 +125,7 @@ class _Duel extends Fake implements IDuelService {
 }
 
 void main() {
+  setUpAll(registerAllServices);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final deck = DeckInfo(

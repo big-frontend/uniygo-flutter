@@ -72,6 +72,8 @@ class _SplashPageState extends ConsumerState<SplashPage>
       await Future.wait([
         _ignoreError(data.fetchBanlists(EnvConfig.production)),
         _ignoreError(data.fetchBanlists(EnvConfig.env408)),
+        _ignoreError(data.fetchBanlists(EnvConfig.env1103)),
+        _ignoreError(data.fetchBanlists(EnvConfig.env1209)),
       ]);
     } catch (_) {
       // 组件测试未注册服务或服务异常：首页读取空卡表兜底，不阻塞开屏。
