@@ -74,7 +74,7 @@ const _detailEnvelope = {
   },
 };
 
-/// 自建服务（servers/ygo_deck_server）平铺格式
+/// 自建服务（servers/ygo_resource_server）平铺格式
 const _flatList = {
   'decks': [
     {

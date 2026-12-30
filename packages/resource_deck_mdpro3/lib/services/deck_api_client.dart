@@ -21,7 +21,7 @@ class DeckApiClient {
 
   /// API 根地址。默认使用 http://rarnu.xyz:38383。
   /// 可通过构造参数或 `--dart-define=DECK_SQUARE_URL=...` 指向自建
-  /// 服务（如 servers/ygo_deck_server 的 /api/mdpro3 兼容层）。
+  /// 服务（如 servers/ygo_resource_server 的 /api/mdpro3 兼容层）。
   final String baseUrl;
   final String reqSource = "MDPro3";
   final Duration timeout;

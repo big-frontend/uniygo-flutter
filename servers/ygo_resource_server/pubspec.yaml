@@ -1,0 +1,17 @@
+name: ygo_resource_server
+description: YGO 资源服务（Dart Frog）：卡组/卡包/卡片资源查询与上传。
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  dart_frog: ^1.1.0
+  resource_pack_mycard:
+    path: ../../packages/resource_pack_mycard
+
+dev_dependencies:
+  dart_frog_lint: ^0.1.0
+  mocktail: ^1.0.0
+  test: ^1.0.0
