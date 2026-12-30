@@ -29,6 +29,8 @@ name: Beta Release Uniygopro(内测渠道)
 #
 # 触发：仅手动 workflow_dispatch。
 # 更新说明：自动罗列上一次打出的 tag 到本次提交之间的 commit 信息，无需手动填写。
+# 自动重试：依赖安装/上传/部署等易受网络波动影响的步骤最多尝试 3 次；
+#           构建步骤最多尝试 2 次，避免确定性编译错误长时间占用 runner。
 
 on:
   workflow_dispatch:
@@ -168,79 +170,106 @@ jobs:
           echo 'org.gradle.daemon=false' >> ~/.gradle/gradle.properties
 
       - name: Install dependencies
-        run: flutter pub get
-        working-directory: ${{ env.APP_DIR }}
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            cd "${{ env.APP_DIR }}"
+            flutter pub get
 
       - name: Build APK (Release)
-        run: flutter build apk --release
-        working-directory: ${{ env.APP_DIR }}
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 60
+          max_attempts: 2
+          retry_wait_seconds: 15
+          command: |
+            cd "${{ env.APP_DIR }}"
+            flutter build apk --release
 
       # 直接上传安装包到 GitHub Release（不经 Actions artifact，避免占用存储配额）
       - name: Upload APK to GitHub Release (海外)
         if: ${{ inputs.channel == 'overseas' || inputs.channel == 'both' }}
+        uses: nick-fields/retry@v3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts
-          ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-android.apk"
-          cp "$APP_DIR/build/app/outputs/flutter-apk/app-release.apk" "$ASSET"
-          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes-file "$RUNNER_TEMP/release_notes.md" \
-              || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
-          fi
-          gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
-          echo "已上传 GitHub Release 附件: $ASSET"
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            set -euo pipefail
+            mkdir -p artifacts
+            ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-android.apk"
+            cp "$APP_DIR/build/app/outputs/flutter-apk/app-release.apk" "$ASSET"
+            if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes-file "$RUNNER_TEMP/release_notes.md" \
+                || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
+            fi
+            gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
+            echo "已上传 GitHub Release 附件: $ASSET"
 
       # ---------- 国内：蒲公英 ----------
       - name: Upload to Pgyer (国内)
         if: ${{ inputs.channel == 'domestic' || inputs.channel == 'both' }}
+        uses: nick-fields/retry@v3
         env:
           PGYER_API_KEY: ${{ secrets.PGYER_API_KEY }}
           INSTALL_PASSWORD: ${{ inputs.pgyer_install_password }}
-        run: |
-          if [ -z "${PGYER_API_KEY:-}" ]; then
-            echo "::error::缺少 secret: PGYER_API_KEY"
-            exit 1
-          fi
-          UPDATE_DESC=$(cat "$RUNNER_TEMP/release_notes.md")
-          APK="$APP_DIR/build/app/outputs/flutter-apk/app-release.apk"
-          ARGS=(-F "_api_key=$PGYER_API_KEY" -F "file=@$APK" -F "buildUpdateDescription=$UPDATE_DESC")
-          if [ -n "$INSTALL_PASSWORD" ]; then
-            ARGS+=(-F "buildInstallType=2" -F "buildPassword=$INSTALL_PASSWORD")
-          fi
-          RESP=$(curl -sS "${ARGS[@]}" https://www.pgyer.com/apiv2/app/upload)
-          echo "$RESP"
-          CODE=$(echo "$RESP" | jq -r '.code')
-          if [ "$CODE" != "0" ]; then
-            echo "::error::蒲公英上传失败: $(echo "$RESP" | jq -r '.message')"
-            exit 1
-          fi
-          SHORT=$(echo "$RESP" | jq -r '.data.buildShortcutUrl')
-          echo "蒲公英安装页: https://www.pgyer.com/$SHORT"
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            if [ -z "${PGYER_API_KEY:-}" ]; then
+              echo "::error::缺少 secret: PGYER_API_KEY"
+              exit 1
+            fi
+            UPDATE_DESC=$(cat "$RUNNER_TEMP/release_notes.md")
+            APK="$APP_DIR/build/app/outputs/flutter-apk/app-release.apk"
+            ARGS=(-F "_api_key=$PGYER_API_KEY" -F "file=@$APK" -F "buildUpdateDescription=$UPDATE_DESC")
+            if [ -n "$INSTALL_PASSWORD" ]; then
+              ARGS+=(-F "buildInstallType=2" -F "buildPassword=$INSTALL_PASSWORD")
+            fi
+            RESP=$(curl -sS "${ARGS[@]}" https://www.pgyer.com/apiv2/app/upload)
+            echo "$RESP"
+            CODE=$(echo "$RESP" | jq -r '.code')
+            if [ "$CODE" != "0" ]; then
+              echo "::error::蒲公英上传失败: $(echo "$RESP" | jq -r '.message')"
+              exit 1
+            fi
+            SHORT=$(echo "$RESP" | jq -r '.data.buildShortcutUrl')
+            echo "蒲公英安装页: https://www.pgyer.com/$SHORT"
 
       # ---------- 海外：Firebase App Distribution ----------
       - name: Upload to Firebase App Distribution (海外)
         if: ${{ inputs.channel == 'overseas' || inputs.channel == 'both' }}
+        uses: nick-fields/retry@v3
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
-        run: |
-          set -euo pipefail
-          RELEASE_NOTES=$(cat "$RUNNER_TEMP/release_notes.md")
-          if [ -z "${FIREBASE_TOKEN:-}" ]; then
-            echo "::error::缺少 secret: FIREBASE_TOKEN（npm i -g firebase-tools && firebase login:ci 获取）"
-            exit 1
-          fi
-          if [ -z "${FIREBASE_APP_ID:-}" ]; then
-            echo "::error::缺少 secret: FIREBASE_ANDROID_APP_ID（Firebase 控制台 → 项目设置 → 应用 ID）"
-            exit 1
-          fi
-          APK="$APP_DIR/build/app/outputs/flutter-apk/app-release.apk"
-          npx -y firebase-tools@15.28.1 appdistribution:distribute "$APK" \
-            --app "$FIREBASE_APP_ID" --token "$FIREBASE_TOKEN" \
-            --release-notes "$RELEASE_NOTES" --non-interactive
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            set -euo pipefail
+            RELEASE_NOTES=$(cat "$RUNNER_TEMP/release_notes.md")
+            if [ -z "${FIREBASE_TOKEN:-}" ]; then
+              echo "::error::缺少 secret: FIREBASE_TOKEN（npm i -g firebase-tools && firebase login:ci 获取）"
+              exit 1
+            fi
+            if [ -z "${FIREBASE_APP_ID:-}" ]; then
+              echo "::error::缺少 secret: FIREBASE_ANDROID_APP_ID（Firebase 控制台 → 项目设置 → 应用 ID）"
+              exit 1
+            fi
+            APK="$APP_DIR/build/app/outputs/flutter-apk/app-release.apk"
+            npx -y firebase-tools@15.28.1 appdistribution:distribute "$APK" \
+              --app "$FIREBASE_APP_ID" --token "$FIREBASE_TOKEN" \
+              --release-notes "$RELEASE_NOTES" --non-interactive
 
   # ============================================================
   # iOS：构建签名 IPA → 蒲公英（国内）/ Firebase App Distribution（海外）
@@ -288,10 +317,15 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: |
-          flutter pub get
-          cd ios && pod install
-        working-directory: ${{ env.APP_DIR }}
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          retry_wait_seconds: 15
+          command: |
+            cd "${{ env.APP_DIR }}"
+            flutter pub get
+            cd ios && pod install
 
       - name: Import signing certificate & provisioning profile
         env:
@@ -320,104 +354,131 @@ jobs:
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
 
       - name: Archive (manual signing)
+        uses: nick-fields/retry@v3
         env:
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
-        run: |
-          set -o pipefail
-          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath build/ios/Runner.xcarchive archive \
-            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
-            CODE_SIGN_STYLE=Manual \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID"
-        working-directory: ${{ env.APP_DIR }}
+        with:
+          timeout_minutes: 60
+          max_attempts: 2
+          retry_wait_seconds: 15
+          command: |
+            cd "${{ env.APP_DIR }}"
+            set -o pipefail
+            rm -rf build/ios/Runner.xcarchive
+            xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
+              -configuration Release -destination 'generic/platform=iOS' \
+              -archivePath build/ios/Runner.xcarchive archive \
+              DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+              CODE_SIGN_STYLE=Manual \
+              PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID"
 
       - name: Export IPA
+        uses: nick-fields/retry@v3
         env:
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
-        run: |
-          cat > /tmp/ExportOptions.plist <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key><string>$IOS_EXPORT_METHOD</string>
-            <key>teamID</key><string>$IOS_TEAM_ID</string>
-            <key>signingStyle</key><string>manual</string>
-            <key>provisioningProfiles</key>
-            <dict><key>$IOS_BUNDLE_ID</key><string>$PROFILE_UUID</string></dict>
-          </dict>
-          </plist>
-          EOF
-          xcodebuild -exportArchive -archivePath build/ios/Runner.xcarchive \
-            -exportOptionsPlist /tmp/ExportOptions.plist -exportPath build/ios/ipa
-        working-directory: ${{ env.APP_DIR }}
+        with:
+          timeout_minutes: 20
+          max_attempts: 2
+          retry_wait_seconds: 10
+          command: |
+            cd "${{ env.APP_DIR }}"
+            cat > /tmp/ExportOptions.plist <<EOF
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <dict>
+              <key>method</key><string>$IOS_EXPORT_METHOD</string>
+              <key>teamID</key><string>$IOS_TEAM_ID</string>
+              <key>signingStyle</key><string>manual</string>
+              <key>provisioningProfiles</key>
+              <dict><key>$IOS_BUNDLE_ID</key><string>$PROFILE_UUID</string></dict>
+            </dict>
+            </plist>
+            EOF
+            rm -rf build/ios/ipa
+            xcodebuild -exportArchive -archivePath build/ios/Runner.xcarchive \
+              -exportOptionsPlist /tmp/ExportOptions.plist -exportPath build/ios/ipa
 
       - name: Upload IPA to GitHub Release (海外)
         if: ${{ inputs.channel == 'overseas' || inputs.channel == 'both' }}
+        uses: nick-fields/retry@v3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts
-          IPA=$(ls "$APP_DIR"/build/ios/ipa/*.ipa | head -1)
-          ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-ios.ipa"
-          cp "$IPA" "$ASSET"
-          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes-file "$RUNNER_TEMP/release_notes.md" \
-              || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
-          fi
-          gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
-          echo "已上传 GitHub Release 附件: $ASSET"
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            set -euo pipefail
+            mkdir -p artifacts
+            IPA=$(ls "$APP_DIR"/build/ios/ipa/*.ipa | head -1)
+            ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-ios.ipa"
+            cp "$IPA" "$ASSET"
+            if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes-file "$RUNNER_TEMP/release_notes.md" \
+                || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
+            fi
+            gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
+            echo "已上传 GitHub Release 附件: $ASSET"
 
       # ---------- 国内：蒲公英 ----------
       - name: Upload to Pgyer (国内)
         if: ${{ inputs.channel == 'domestic' || inputs.channel == 'both' }}
+        uses: nick-fields/retry@v3
         env:
           PGYER_API_KEY: ${{ secrets.PGYER_API_KEY }}
           INSTALL_PASSWORD: ${{ inputs.pgyer_install_password }}
-        run: |
-          if [ -z "${PGYER_API_KEY:-}" ]; then
-            echo "::error::缺少 secret: PGYER_API_KEY"
-            exit 1
-          fi
-          UPDATE_DESC=$(cat "$RUNNER_TEMP/release_notes.md")
-          IPA=$(ls "$APP_DIR"/build/ios/ipa/*.ipa | head -1)
-          ARGS=(-F "_api_key=$PGYER_API_KEY" -F "file=@$IPA" -F "buildUpdateDescription=$UPDATE_DESC")
-          if [ -n "$INSTALL_PASSWORD" ]; then
-            ARGS+=(-F "buildInstallType=2" -F "buildPassword=$INSTALL_PASSWORD")
-          fi
-          RESP=$(curl -sS "${ARGS[@]}" https://www.pgyer.com/apiv2/app/upload)
-          echo "$RESP"
-          CODE=$(echo "$RESP" | jq -r '.code')
-          if [ "$CODE" != "0" ]; then
-            echo "::error::蒲公英上传失败: $(echo "$RESP" | jq -r '.message')"
-            exit 1
-          fi
-          echo "蒲公英安装页: https://www.pgyer.com/$(echo "$RESP" | jq -r '.data.buildShortcutUrl')"
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            if [ -z "${PGYER_API_KEY:-}" ]; then
+              echo "::error::缺少 secret: PGYER_API_KEY"
+              exit 1
+            fi
+            UPDATE_DESC=$(cat "$RUNNER_TEMP/release_notes.md")
+            IPA=$(ls "$APP_DIR"/build/ios/ipa/*.ipa | head -1)
+            ARGS=(-F "_api_key=$PGYER_API_KEY" -F "file=@$IPA" -F "buildUpdateDescription=$UPDATE_DESC")
+            if [ -n "$INSTALL_PASSWORD" ]; then
+              ARGS+=(-F "buildInstallType=2" -F "buildPassword=$INSTALL_PASSWORD")
+            fi
+            RESP=$(curl -sS "${ARGS[@]}" https://www.pgyer.com/apiv2/app/upload)
+            echo "$RESP"
+            CODE=$(echo "$RESP" | jq -r '.code')
+            if [ "$CODE" != "0" ]; then
+              echo "::error::蒲公英上传失败: $(echo "$RESP" | jq -r '.message')"
+              exit 1
+            fi
+            echo "蒲公英安装页: https://www.pgyer.com/$(echo "$RESP" | jq -r '.data.buildShortcutUrl')"
 
       # ---------- 海外：Firebase App Distribution ----------
       - name: Upload to Firebase App Distribution (海外)
         if: ${{ inputs.channel == 'overseas' || inputs.channel == 'both' }}
+        uses: nick-fields/retry@v3
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_IOS_APP_ID }}
-        run: |
-          set -euo pipefail
-          RELEASE_NOTES=$(cat "$RUNNER_TEMP/release_notes.md")
-          if [ -z "${FIREBASE_TOKEN:-}" ]; then
-            echo "::error::缺少 secret: FIREBASE_TOKEN"
-            exit 1
-          fi
-          if [ -z "${FIREBASE_APP_ID:-}" ]; then
-            echo "::error::缺少 secret: FIREBASE_IOS_APP_ID"
-            exit 1
-          fi
-          IPA=$(ls "$APP_DIR"/build/ios/ipa/*.ipa | head -1)
-          npx -y firebase-tools@15.28.1 appdistribution:distribute "$IPA" \
-            --app "$FIREBASE_APP_ID" --token "$FIREBASE_TOKEN" \
-            --release-notes "$RELEASE_NOTES" --non-interactive
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            set -euo pipefail
+            RELEASE_NOTES=$(cat "$RUNNER_TEMP/release_notes.md")
+            if [ -z "${FIREBASE_TOKEN:-}" ]; then
+              echo "::error::缺少 secret: FIREBASE_TOKEN"
+              exit 1
+            fi
+            if [ -z "${FIREBASE_APP_ID:-}" ]; then
+              echo "::error::缺少 secret: FIREBASE_IOS_APP_ID"
+              exit 1
+            fi
+            IPA=$(ls "$APP_DIR"/build/ios/ipa/*.ipa | head -1)
+            npx -y firebase-tools@15.28.1 appdistribution:distribute "$IPA" \
+              --app "$FIREBASE_APP_ID" --token "$FIREBASE_TOKEN" \
+              --release-notes "$RELEASE_NOTES" --non-interactive
 
   # ============================================================
   # 桌面端：desktop_windows / desktop_macos / desktop_linux 多选构建目标
@@ -479,21 +540,34 @@ jobs:
 
       - name: Install Linux build dependencies
         if: matrix.target == 'linux'
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y ninja-build libgtk-3-dev libblkid-dev liblzma-dev \
-            libsecret-1-dev libjsoncpp-dev librsync-dev libcurl4-openssl-dev \
-            clang cmake pkg-config libssl-dev libunwind-dev libgstreamer1.0-dev \
-            libgstreamer-plugins-base1.0-dev libmpv-dev
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 15
+          max_attempts: 3
+          retry_wait_seconds: 15
+          command: |
+            sudo apt-get update -y
+            sudo apt-get install -y ninja-build libgtk-3-dev libblkid-dev liblzma-dev \
+              libsecret-1-dev libjsoncpp-dev librsync-dev libcurl4-openssl-dev \
+              clang cmake pkg-config libssl-dev libunwind-dev libgstreamer1.0-dev \
+              libgstreamer-plugins-base1.0-dev libmpv-dev
 
       - name: Build libocgcore.dll (Windows)
         if: matrix.target == 'windows'
-        shell: pwsh
-        run: |
-          cmake -S packages/ocgcore/native -B packages/ocgcore/native/build -A x64
-          cmake --build packages/ocgcore/native/build --config Release
-          New-Item -ItemType Directory -Force packages/ocgcore/windows/libs/x64 | Out-Null
-          Copy-Item packages/ocgcore/native/build/Release/ocgcore.dll packages/ocgcore/windows/libs/x64/ocgcore.dll
+        uses: nick-fields/retry@v3
+        with:
+          shell: pwsh
+          timeout_minutes: 15
+          max_attempts: 2
+          retry_wait_seconds: 10
+          command: |
+            $ErrorActionPreference = 'Stop'
+            cmake -S packages/ocgcore/native -B packages/ocgcore/native/build -A x64
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cmake --build packages/ocgcore/native/build --config Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            New-Item -ItemType Directory -Force packages/ocgcore/windows/libs/x64 | Out-Null
+            Copy-Item packages/ocgcore/native/build/Release/ocgcore.dll packages/ocgcore/windows/libs/x64/ocgcore.dll
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -503,12 +577,24 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
-        working-directory: ${{ env.APP_DIR }}
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            cd "${{ env.APP_DIR }}"
+            flutter pub get
 
       - name: Build ${{ matrix.target }} (Release)
-        run: flutter build ${{ matrix.target }} --release
-        working-directory: ${{ env.APP_DIR }}
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 60
+          max_attempts: 2
+          retry_wait_seconds: 15
+          command: |
+            cd "${{ env.APP_DIR }}"
+            flutter build ${{ matrix.target }} --release
 
       - name: Package Windows
         if: matrix.target == 'windows'
@@ -649,63 +735,78 @@ jobs:
 
       - name: Upload Windows installer to GitHub Release
         if: matrix.target == 'windows'
+        uses: nick-fields/retry@v3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $ASSET = "artifacts/${env:APP_NAME}-${env:RELEASE_TAG}-windows-x86_64-setup.exe"
-          if (-not (Test-Path $ASSET)) { throw "未找到 Windows 安装包: $ASSET" }
-          gh release view "${env:RELEASE_TAG}" -R "${env:GITHUB_REPOSITORY}" 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create "${env:RELEASE_TAG}" -R "${env:GITHUB_REPOSITORY}" `
-              --target "${env:GITHUB_SHA}" --title "Beta ${env:RELEASE_TAG}" --prerelease --notes "详见提交记录。"
+        with:
+          shell: pwsh
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            $ErrorActionPreference = 'Stop'
+            $ASSET = "artifacts/${env:APP_NAME}-${env:RELEASE_TAG}-windows-x86_64-setup.exe"
+            if (-not (Test-Path $ASSET)) { throw "未找到 Windows 安装包: $ASSET" }
+            gh release view "${env:RELEASE_TAG}" -R "${env:GITHUB_REPOSITORY}" 2>$null
             if ($LASTEXITCODE -ne 0) {
-              gh release view "${env:RELEASE_TAG}" -R "${env:GITHUB_REPOSITORY}" 2>$null
-              if ($LASTEXITCODE -ne 0) { throw "创建 GitHub Release 失败: ${env:RELEASE_TAG}" }
+              gh release create "${env:RELEASE_TAG}" -R "${env:GITHUB_REPOSITORY}" `
+                --target "${env:GITHUB_SHA}" --title "Beta ${env:RELEASE_TAG}" --prerelease --notes "详见提交记录。"
+              if ($LASTEXITCODE -ne 0) {
+                gh release view "${env:RELEASE_TAG}" -R "${env:GITHUB_REPOSITORY}" 2>$null
+                if ($LASTEXITCODE -ne 0) { throw "创建 GitHub Release 失败: ${env:RELEASE_TAG}" }
+              }
             }
-          }
-          gh release upload "${env:RELEASE_TAG}" $ASSET -R "${env:GITHUB_REPOSITORY}" --clobber
-          if ($LASTEXITCODE -ne 0) { throw "上传 Windows 安装包失败" }
-          Write-Host "已上传 GitHub Release 附件: $ASSET"
+            gh release upload "${env:RELEASE_TAG}" $ASSET -R "${env:GITHUB_REPOSITORY}" --clobber
+            if ($LASTEXITCODE -ne 0) { throw "上传 Windows 安装包失败" }
+            Write-Host "已上传 GitHub Release 附件: $ASSET"
 
       - name: Upload Linux package to GitHub Release
         if: matrix.target == 'linux'
+        uses: nick-fields/retry@v3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-linux-x86_64.deb"
-          if [ ! -f "$ASSET" ]; then
-            echo "::error::未找到 Linux 程序包: $ASSET"
-            exit 1
-          fi
-          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes "详见提交记录。" \
-              || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
-          fi
-          gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
-          echo "已上传 GitHub Release 附件: $ASSET"
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            set -euo pipefail
+            ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-linux-x86_64.deb"
+            if [ ! -f "$ASSET" ]; then
+              echo "::error::未找到 Linux 程序包: $ASSET"
+              exit 1
+            fi
+            if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes "详见提交记录。" \
+                || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
+            fi
+            gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
+            echo "已上传 GitHub Release 附件: $ASSET"
 
       - name: Upload macOS package to GitHub Release
         if: matrix.target == 'macos'
+        uses: nick-fields/retry@v3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-macos.dmg"
-          if [ ! -f "$ASSET" ]; then
-            echo "::error::未找到 macOS 程序包: $ASSET"
-            exit 1
-          fi
-          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes "详见提交记录。" \
-              || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
-          fi
-          gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
-          echo "已上传 GitHub Release 附件: $ASSET"
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            set -euo pipefail
+            ASSET="artifacts/${APP_NAME}-${RELEASE_TAG}-macos.dmg"
+            if [ ! -f "$ASSET" ]; then
+              echo "::error::未找到 macOS 程序包: $ASSET"
+              exit 1
+            fi
+            if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" --title "Beta ${RELEASE_TAG}" --prerelease --notes "详见提交记录。" \
+                || gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null
+            fi
+            gh release upload "$RELEASE_TAG" "$ASSET" -R "$GITHUB_REPOSITORY" --clobber
+            echo "已上传 GitHub Release 附件: $ASSET"
 
       - name: Setup Python (Windows / macOS Baidu upload)
         if: matrix.target == 'windows' || matrix.target == 'macos'
@@ -717,48 +818,58 @@ jobs:
       # Windows 只传 .zip，macOS 只传 .tar.gz（.dmg 不传）。
       - name: Upload Windows beta to Baidu Netdisk
         if: matrix.target == 'windows'
+        uses: nick-fields/retry@v3
         env:
           BYPY_TOKEN_JSON: ${{ secrets.BYPY_TOKEN_JSON }}
           REMOTE_DIR: /uniygopro/beta/${{ env.RELEASE_TAG }}
-        shell: pwsh
-        run: |
-          if (-not $env:BYPY_TOKEN_JSON) {
-            Write-Host "::warning::未配置 BYPY_TOKEN_JSON，跳过百度网盘上传。"
-            exit 0
-          }
+        with:
+          shell: pwsh
+          timeout_minutes: 20
+          max_attempts: 3
+          retry_wait_seconds: 15
+          command: |
+            if (-not $env:BYPY_TOKEN_JSON) {
+              Write-Host "::warning::未配置 BYPY_TOKEN_JSON，跳过百度网盘上传。"
+              exit 0
+            }
 
-          python -m pip install --quiet --disable-pip-version-check "bypy==1.8.9"
-          $tokenDir = Join-Path $HOME ".bypy"
-          New-Item -ItemType Directory -Force -Path $tokenDir | Out-Null
-          $tokenPath = Join-Path $tokenDir "bypy.json"
-          [System.IO.File]::WriteAllText(
-            $tokenPath,
-            $env:BYPY_TOKEN_JSON,
-            [System.Text.UTF8Encoding]::new($false)
-          )
+            python -m pip install --quiet --disable-pip-version-check "bypy==1.8.9"
+            $tokenDir = Join-Path $HOME ".bypy"
+            New-Item -ItemType Directory -Force -Path $tokenDir | Out-Null
+            $tokenPath = Join-Path $tokenDir "bypy.json"
+            [System.IO.File]::WriteAllText(
+              $tokenPath,
+              $env:BYPY_TOKEN_JSON,
+              [System.Text.UTF8Encoding]::new($false)
+            )
 
-          Get-ChildItem artifacts -File | Where-Object { $_.Extension -ne ".zip" } | Remove-Item -Force
-          python .github/scripts/upload_to_baidu.py artifacts "$env:REMOTE_DIR"
+            Get-ChildItem artifacts -File | Where-Object { $_.Extension -ne ".zip" } | Remove-Item -Force
+            python .github/scripts/upload_to_baidu.py artifacts "$env:REMOTE_DIR"
 
       - name: Upload macOS beta to Baidu Netdisk
         if: matrix.target == 'macos'
+        uses: nick-fields/retry@v3
         env:
           BYPY_TOKEN_JSON: ${{ secrets.BYPY_TOKEN_JSON }}
           REMOTE_DIR: /uniygopro/beta/${{ env.RELEASE_TAG }}
-        run: |
-          set -euo pipefail
-          if [ -z "${BYPY_TOKEN_JSON:-}" ]; then
-            echo "::warning::未配置 BYPY_TOKEN_JSON，跳过百度网盘上传。"
-            exit 0
-          fi
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          retry_wait_seconds: 15
+          command: |
+            set -euo pipefail
+            if [ -z "${BYPY_TOKEN_JSON:-}" ]; then
+              echo "::warning::未配置 BYPY_TOKEN_JSON，跳过百度网盘上传。"
+              exit 0
+            fi
 
-          python3 -m pip install --quiet --disable-pip-version-check 'bypy==1.8.9'
-          mkdir -p "$HOME/.bypy"
-          printf '%s' "$BYPY_TOKEN_JSON" > "$HOME/.bypy/bypy.json"
-          chmod 600 "$HOME/.bypy/bypy.json"
+            python3 -m pip install --quiet --disable-pip-version-check 'bypy==1.8.9'
+            mkdir -p "$HOME/.bypy"
+            printf '%s' "$BYPY_TOKEN_JSON" > "$HOME/.bypy/bypy.json"
+            chmod 600 "$HOME/.bypy/bypy.json"
 
-          find artifacts -maxdepth 1 -type f ! -name "*.tar.gz" -delete
-          python3 .github/scripts/upload_to_baidu.py artifacts "$REMOTE_DIR"
+            find artifacts -maxdepth 1 -type f ! -name "*.tar.gz" -delete
+            python3 .github/scripts/upload_to_baidu.py artifacts "$REMOTE_DIR"
 
   # ============================================================
   # Web：Flutter Web → Firebase Hosting（海外，仅 overseas/both）
@@ -782,14 +893,25 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
-        working-directory: ${{ env.APP_DIR }}
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            cd "${{ env.APP_DIR }}"
+            flutter pub get
 
       - name: Build Web (Release)
-        run: |
-          # Firebase Hosting 部署在根路径，无需 base-href
-          flutter build web --release
-        working-directory: ${{ env.APP_DIR }}
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 30
+          max_attempts: 2
+          retry_wait_seconds: 15
+          command: |
+            cd "${{ env.APP_DIR }}"
+            # Firebase Hosting 部署在根路径，无需 base-href
+            flutter build web --release
 
       - name: Trim web build
         run: |
@@ -803,23 +925,28 @@ jobs:
           echo "GLB: $(find ${{ env.APP_DIR }}/build/web -name '*.glb' -exec du -h {} \;)"
 
       - name: Deploy to Firebase Hosting
+        uses: nick-fields/retry@v3
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-        run: |
-          set -euo pipefail
-          if [ -z "${FIREBASE_TOKEN:-}" ]; then
-            echo "::error::缺少 secret: FIREBASE_TOKEN（npm i -g firebase-tools && firebase login:ci 获取）"
-            exit 1
-          fi
-          if [ -z "${FIREBASE_PROJECT_ID:-}" ]; then
-            echo "::error::缺少 secret: FIREBASE_PROJECT_ID（Firebase 控制台 → 项目设置 → 项目 ID）"
-            exit 1
-          fi
-          cd "$APP_DIR"
-          # firebase.json 的 public 指向 build/web，rewrites 保证 SPA 路由回退到 index.html
-          npx -y firebase-tools@15.28.1 deploy --only hosting --project "${FIREBASE_PROJECT_ID}" --token "${FIREBASE_TOKEN}" --non-interactive
-          echo "::notice::Firebase Hosting 部署完成: https://${FIREBASE_PROJECT_ID}.web.app/"
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            set -euo pipefail
+            if [ -z "${FIREBASE_TOKEN:-}" ]; then
+              echo "::error::缺少 secret: FIREBASE_TOKEN（npm i -g firebase-tools && firebase login:ci 获取）"
+              exit 1
+            fi
+            if [ -z "${FIREBASE_PROJECT_ID:-}" ]; then
+              echo "::error::缺少 secret: FIREBASE_PROJECT_ID（Firebase 控制台 → 项目设置 → 项目 ID）"
+              exit 1
+            fi
+            cd "$APP_DIR"
+            # firebase.json 的 public 指向 build/web，rewrites 保证 SPA 路由回退到 index.html
+            npx -y firebase-tools@15.28.1 deploy --only hosting --project "${FIREBASE_PROJECT_ID}" --token "${FIREBASE_TOKEN}" --non-interactive
+            echo "::notice::Firebase Hosting 部署完成: https://${FIREBASE_PROJECT_ID}.web.app/"
 
   # ============================================================
   # Release：等待 Android / iOS / 桌面端 / Web 完成 → 补齐 Release Notes 与 Release 元信息
@@ -895,13 +1022,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger deploy-mkdocs via repository_dispatch
+        uses: nick-fields/retry@v3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # repository_dispatch 不会受 concurrency group 冲突影响，
-          # deploy-mkdocs.yml 监听 types: [beta-released] 自动重新拉取 Releases 并部署
-          gh api -X POST \
-            "/repos/${{ github.repository }}/dispatches" \
-            -f event_type=beta-released \
-            -f client_payload[tag]="${{ env.RELEASE_TAG }}"
-          echo "已触发 MkDocs 版本列表页重新部署。"
+        with:
+          timeout_minutes: 5
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            # repository_dispatch 不会受 concurrency group 冲突影响，
+            # deploy-mkdocs.yml 监听 types: [beta-released] 自动重新拉取 Releases 并部署
+            gh api -X POST \
+              "/repos/${{ github.repository }}/dispatches" \
+              -f event_type=beta-released \
+              -f client_payload[tag]="${{ env.RELEASE_TAG }}"
+            echo "已触发 MkDocs 版本列表页重新部署。"
