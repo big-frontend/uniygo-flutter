@@ -1000,17 +1000,34 @@ jobs:
           echo "=== 生成的 Release Notes ==="
           cat "$NOTES_FILE"
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          target_commitish: ${{ github.sha }}
-          name: Beta ${{ inputs.tag_name || github.event.inputs.tag_name || github.sha }}
-          body_path: ${{ runner.temp }}/release_notes.md
-          prerelease: true
-          # 附件由各构建 job 直接 gh release upload（程序包：apk/ipa/dmg/deb/exe），此处不传 files。
+      # 注意：不要用 softprops/action-gh-release 更新已有 Release。
+      # 它会携带 target_commitish 发起 update-a-release，若运行期间默认分支的
+      # .github/workflows/ 相对发布提交已变化，GITHUB_TOKEN 会被 GitHub 以
+      # 403「Resource not accessible by integration」拒绝；gh release edit 不携带该字段。
+      - name: Create or update GitHub Release
+        uses: nick-fields/retry@v3
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TITLE: Beta ${{ inputs.tag_name || github.event.inputs.tag_name || github.sha }}
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: |
+            set -euo pipefail
+            if gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release edit "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+                --title "$RELEASE_TITLE" \
+                --notes-file "$RUNNER_TEMP/release_notes.md"
+              echo "已更新 GitHub Release: $RELEASE_TAG"
+            else
+              gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" \
+                --title "$RELEASE_TITLE" \
+                --prerelease \
+                --notes-file "$RUNNER_TEMP/release_notes.md"
+              echo "已创建 GitHub Release: $RELEASE_TAG"
+            fi
 
   # ============================================================
   # MkDocs：通过 repository_dispatch 触发版本列表页重新生成与部署
