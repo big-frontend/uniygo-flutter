@@ -20,6 +20,7 @@ workspace:
   - packages/resource_banlist_mycard
   - packages/account_mycard
   - packages/qr_code
+  - packages/voice_chat
   - packages/duelink
   - packages/duelink_websocket
   - packages/duelink_socket

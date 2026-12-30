@@ -12,6 +12,7 @@ import '../../duel_room_layout.dart';
 import 'tools_theme.dart';
 import 'duel_log_drawer.dart';
 import 'duel_tool_group.dart';
+import 'duel_voice_dialog.dart';
 
 enum _Panel { log, chat }
 
@@ -261,7 +262,8 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
     required bool canPlay,
     required ChainResponseMode? mode,
     required bool chainMultiSelect,
-  }) {
+  }  ) {
+    final session = DuelSession.of(context);
     final system = DuelToolGroup(
       id: 'system',
       layout: DuelToolGroupLayout.horizontal,
@@ -324,6 +326,19 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
             color: ToolsTheme.gold,
             tooltip: '聊天',
             onTap: () => open(panel == _Panel.chat ? null : _Panel.chat),
+          ),
+        if (!widget.replay &&
+            session != null &&
+            session.roomId?.trim().isNotEmpty == true)
+          DuelTool(
+            id: 'voice',
+            icon: Icons.mic_none,
+            color: ToolsTheme.gold,
+            tooltip: '决斗语音',
+            onTap: () => showDuelVoiceDialog(
+              context,
+              roomId: session.roomId!.trim(),
+            ),
           ),
       ],
     );

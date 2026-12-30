@@ -1,0 +1,16 @@
+name: ygo_voice_server
+description: YGO 语音信令服务（Dart Frog）：WebRTC P2P 语音的房间管理与 SDP/ICE 信号转发，不承载音频。
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  dart_frog: ^1.1.0
+  shelf_web_socket: ^3.0.0
+
+dev_dependencies:
+  dart_frog_lint: ^0.1.0
+  mocktail: ^1.0.0
+  test: ^1.0.0

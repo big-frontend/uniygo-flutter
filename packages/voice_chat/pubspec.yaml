@@ -1,0 +1,20 @@
+name: voice_chat
+description: "决斗语音通话：WebRTC P2P 音频 + 自建 WebSocket 信令，零业务耦合。"
+publish_to: 'none'
+version: 0.0.1
+
+environment:
+  sdk: ^3.12.2
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_webrtc: ^1.8.0
+  web_socket_channel: ^3.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

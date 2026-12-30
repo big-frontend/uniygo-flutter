@@ -5,6 +5,10 @@
     <!-- 扫码加入房间：等候厅邀请二维码由 duel_room3 的 mobile_scanner 取景读取。 -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- 决斗语音：WebRTC 通话需要采集麦克风；蓝牙耳机接线与音频路由需要后两项。 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <application
         android:label="uniygopro"
         android:resizeableActivity="true"
