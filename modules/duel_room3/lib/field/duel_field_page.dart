@@ -4,7 +4,7 @@ import 'package:biz/duel/states/select_state.dart';
 import 'package:biz/duel/field/action_menu_provider.dart';
 import 'dart:async';
 
-import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'widgets/field_chat.dart';
 import 'package:biz/duel/field/card_confirm_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_card_info_provider.dart';
@@ -251,11 +251,6 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
       final sound = ref.read(ygoSoundServiceProvider);
       unawaited(after == null ? sound.playZoneClose() : sound.playZoneOpen());
     });
-    ref.listen(duelChatProvider.select((s) => s.messages), (before, after) {
-      if (after.isNotEmpty && before?.lastOrNull != after.last) {
-        _input.messageArrived();
-      }
-    });
     ref.listen(
       selectProvider.select((s) => s.generation),
       (_, _) => _input.promptChanged(),
@@ -330,13 +325,10 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                   if (box.biggest.isEmpty) return const SizedBox.shrink();
                   final base = DuelStage.resolve(box.biggest);
                   final panel = _input.panel(base.autoLog);
-                  final showDrawer = zone == null && panel != FieldPanel.closed;
+                  final showDrawer = zone == null && panel == FieldPanel.log;
                   final stage = showDrawer || zone != null
                       ? DuelStage.resolve(box.biggest, panelOpen: true)
                       : base;
-                  final keyboard = panel == FieldPanel.chat
-                      ? MediaQuery.viewInsetsOf(context).bottom
-                      : 0.0;
                   var commandRect = stage.commands;
                   Rect? cardRect;
                   if (owner is HandMenu && owner.sequence < handCount) {
@@ -475,6 +467,7 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                         scale: stage.toolsScale,
                         child: tools,
                       ),
+                      FieldChat(danmaku: _input.danmaku, stage: stage),
                       WorldStageLayer(
                         world: stage.world,
                         position: const Offset(-3.82, .55),
@@ -484,9 +477,11 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                       ),
                       WorldStageLayer(
                         world: stage.world,
-                        position: DuelStage.communicationOrigin,
-                        worldSize: const Size(.50, 1.04),
-                        designSize: const Size(44, 88),
+                        position:
+                            DuelStage.communicationOrigin -
+                            const Offset(0, .52),
+                        worldSize: const Size(.50, 1.56),
+                        designSize: const Size(44, 132),
                         child: FieldTools(
                           input: _input,
                           panel: panel,
@@ -510,20 +505,21 @@ class _DuelFieldPage3DState extends ConsumerState<DuelFieldPage3D> {
                         scale: commandRect.height / 78,
                         child: FieldCommands(input: _input),
                       ),
+                      if (zone == null && panel == FieldPanel.chat)
+                        FieldChatInput(
+                          draft: _draft,
+                          close: () => _input.showPanel(FieldPanel.closed),
+                        ),
                       if (showDrawer || zone != null)
                         StageLayer(
                           key: ValueKey(zone ?? 'field-drawer'),
-                          rect: stage.drawer(keyboard),
+                          rect: stage.drawer(0),
                           scale: stage.panelScale,
                           child: RoomReveal(
                             from: const Offset(.18, 0),
                             child: zone != null
                                 ? _pile(zone, duelist)
-                                : FieldDrawer(
-                                    panel: panel,
-                                    input: _input,
-                                    draft: _draft,
-                                  ),
+                                : FieldDrawer(input: _input),
                           ),
                         ),
                       if (code != null)

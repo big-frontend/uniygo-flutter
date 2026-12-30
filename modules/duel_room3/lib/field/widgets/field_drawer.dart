@@ -1,7 +1,5 @@
-import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:biz/duel/states/duel_log_state.dart';
 import 'package:biz/widgets/card_image.dart';
-import 'package:biz/duel/chat/duel_chat_provider.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
@@ -12,19 +10,11 @@ import '../../theme/hud_theme.dart';
 import '../field_interaction.dart';
 
 class FieldDrawer extends ConsumerWidget {
-  const FieldDrawer({
-    super.key,
-    required this.panel,
-    required this.input,
-    required this.draft,
-  });
-  final FieldPanel panel;
+  const FieldDrawer({super.key, required this.input});
   final FieldInteraction input;
-  final TextEditingController draft;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final chat = panel == FieldPanel.chat;
     return Material(
       color: HudTheme.panelBg,
       shape: const Border(
@@ -38,25 +28,9 @@ class FieldDrawer extends ConsumerWidget {
               Row(
                 children: [
                   const SizedBox(width: 12),
-                  Icon(
-                    chat ? Icons.forum_outlined : Icons.history_edu,
-                    color: HudTheme.gold,
-                    size: 19,
-                  ),
+                  Icon(Icons.history_edu, color: HudTheme.gold, size: 19),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(chat ? '房间聊天' : '决斗日志', style: HudTheme.title),
-                  ),
-                  IconButton(
-                    tooltip: chat ? '切换到日志' : '切换到聊天',
-                    onPressed: () => input.showPanel(
-                      chat ? FieldPanel.log : FieldPanel.chat,
-                    ),
-                    icon: Icon(
-                      chat ? Icons.history_edu : Icons.forum_outlined,
-                      color: HudTheme.cyan,
-                    ),
-                  ),
+                  Expanded(child: Text('决斗日志', style: HudTheme.title)),
                   IconButton(
                     tooltip: '关闭侧栏',
                     onPressed: () => input.showPanel(FieldPanel.closed),
@@ -66,126 +40,21 @@ class FieldDrawer extends ConsumerWidget {
               ),
             const Divider(height: 1, color: HudTheme.panelBorder),
             Expanded(
-              child: chat
-                  ? _ChatStream(
-                      messages: ref.watch(duelChatProvider).messages,
-                      draft: draft,
-                      onSend: ref.read(duelChatProvider.notifier).sendChat,
-                    )
-                  : _DuelTimeline(
-                      entries: ref.watch(
-                        duelLogProvider.select((s) => s.entries),
-                      ),
-                      duelist: ref.watch(
-                        duelRoomProvider.select((s) => s.selfType.isDuelist),
-                      ),
-                      myController: ref.watch(
-                        duelBoardProvider.select((s) => s.myController),
-                      ),
-                    ),
+              child: _DuelTimeline(
+                entries: ref.watch(duelLogProvider.select((s) => s.entries)),
+                duelist: ref.watch(
+                  duelRoomProvider.select((s) => s.selfType.isDuelist),
+                ),
+                myController: ref.watch(
+                  duelBoardProvider.select((s) => s.myController),
+                ),
+              ),
             ),
           ],
         ),
       ),
     );
   }
-}
-
-class _ChatStream extends StatelessWidget {
-  const _ChatStream({
-    required this.messages,
-    required this.draft,
-    required this.onSend,
-  });
-  final List<ChatMessage> messages;
-  final TextEditingController draft;
-  final ValueChanged<String> onSend;
-  void send() {
-    final text = draft.text.trim();
-    if (text.isEmpty) return;
-    onSend(text);
-    draft.clear();
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Expanded(
-        child: messages.isEmpty
-            ? const Center(child: Text('暂无聊天消息'))
-            : ListView.builder(
-                reverse: true,
-                padding: const EdgeInsets.all(12),
-                itemCount: messages.length,
-                itemBuilder: (context, i) {
-                  final m = messages[messages.length - 1 - i];
-                  final system = m.playerIndex == kSystemChatPlayer;
-                  final tint = system
-                      ? HudTheme.gold
-                      : m.playerIndex.isEven
-                      ? HudTheme.cyan
-                      : HudTheme.danger;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: tint.withValues(alpha: .07),
-                      border: Border(left: BorderSide(color: tint, width: 2)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                m.name,
-                                style: HudTheme.body.copyWith(color: tint),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Text(
-                              TimeOfDay.fromDateTime(m.time).format(context),
-                              style: HudTheme.caption,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(m.message, style: HudTheme.body),
-                      ],
-                    ),
-                  );
-                },
-              ),
-      ),
-      Padding(
-        padding: const EdgeInsets.all(8),
-        child: TextField(
-          controller: draft,
-          style: HudTheme.body,
-          textInputAction: TextInputAction.send,
-          onSubmitted: (_) => send(),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: HudTheme.bgDeep,
-            hintText: '发送聊天…',
-            hintStyle: HudTheme.caption,
-            enabledBorder: const OutlineInputBorder(
-              borderSide: BorderSide(color: HudTheme.panelBorder),
-            ),
-            focusedBorder: const OutlineInputBorder(
-              borderSide: BorderSide(color: HudTheme.cyan),
-            ),
-            suffixIcon: IconButton(
-              tooltip: '发送',
-              onPressed: send,
-              icon: const Icon(Icons.send_rounded, color: HudTheme.cyan),
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
 }
 
 class _DuelTimeline extends StatefulWidget {

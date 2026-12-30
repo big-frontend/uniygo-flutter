@@ -9,6 +9,7 @@ environment:
 resolution: workspace
 
 dependencies:
+  canvas_danmaku: ^0.3.4
   flutter:
     sdk: flutter
   applog:

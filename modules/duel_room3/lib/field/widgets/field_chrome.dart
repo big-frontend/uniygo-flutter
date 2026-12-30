@@ -372,14 +372,10 @@ class FieldTools extends StatelessWidget {
             tooltip: tip,
             onPressed: () =>
                 input.showPanel(panel == target ? FieldPanel.closed : target),
-            icon: Badge.count(
-              count: input.unread,
-              isLabelVisible: target == FieldPanel.chat && input.unread > 0,
-              child: Icon(
-                icon,
-                size: 20,
-                color: panel == target ? HudTheme.cyan : HudTheme.textPrimary,
-              ),
+            icon: Icon(
+              icon,
+              size: 20,
+              color: panel == target ? HudTheme.cyan : HudTheme.textPrimary,
             ),
           ),
         );
@@ -388,8 +384,24 @@ class FieldTools extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            SizedBox.square(
+              dimension: 44,
+              child: IconButton(
+                tooltip: input.danmaku ? '关闭弹幕' : '开启弹幕',
+                onPressed: input.toggleDanmaku,
+                icon: Icon(
+                  input.danmaku
+                      ? Icons.subtitles
+                      : Icons.subtitles_off_outlined,
+                  size: 20,
+                  color: input.danmaku ? HudTheme.cyan : HudTheme.textPrimary,
+                ),
+              ),
+            ),
             button('决斗日志', Icons.history_edu, FieldPanel.log),
-            button('聊天', Icons.forum_outlined, FieldPanel.chat),
+            TextFieldTapRegion(
+              child: button('聊天', Icons.forum_outlined, FieldPanel.chat),
+            ),
           ],
         ),
       );

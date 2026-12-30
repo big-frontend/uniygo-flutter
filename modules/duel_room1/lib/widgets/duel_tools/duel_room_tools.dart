@@ -1,7 +1,7 @@
 import 'package:biz/widgets/duel_session.dart';
 import '../../lobby/widgets/invite_dialog.dart';
 import 'dart:math' as math;
-import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'duel_chat_overlay.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../duel_room_layout.dart';
 import 'tools_theme.dart';
-import 'duel_chat_drawer.dart';
 import 'duel_log_drawer.dart';
 import 'duel_tool_group.dart';
 
@@ -31,7 +30,7 @@ extension on ChainResponseMode {
 
 /// 决斗常驻工具，按能力分为三组并各自独立定位（设计坐标 = 视口逻辑像素）：
 /// - 系统（设置）：屏幕右上角，当前仅一个按钮，后续在此组追加；
-/// - 沟通（聊天 / 决斗日志）：回合轨道右侧水平并排；
+/// - 沟通（弹幕 / 决斗日志 / 聊天）：回合轨道右侧竖排；
 /// - 连锁/托管（托管 / 连锁响应）：紧靠决斗场地（棋盘）右缘、垂直排列。
 ///
 /// 未传 [railRect] 的旧调用（无场地锚点）退化为原右下角单条工具栏。
@@ -80,8 +79,11 @@ class DuelRoomTools extends ConsumerStatefulWidget {
 class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
   _Panel? panel;
   final draft = TextEditingController();
-  int unseen = 0;
+
   bool expanded = false;
+  bool danmakuEnabled = false;
+  bool get quickChat => panel == _Panel.chat;
+  bool get drawerVisible => panel != null && !quickChat;
   @override
   void dispose() {
     draft.dispose();
@@ -92,19 +94,11 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
     setState(() {
       expanded = false;
       panel = next;
-      if (next == _Panel.chat) unseen = 0;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(duelChatProvider.select((s) => s.messages), (before, after) {
-      if (panel != _Panel.chat &&
-          after.isNotEmpty &&
-          before?.lastOrNull != after.last) {
-        setState(() => unseen++);
-      }
-    });
     final canPlay = widget.playing && widget.duelist && !widget.replay;
     final mode = canPlay
         ? ref.watch(selectProvider.select((s) => s.chainResponseMode))
@@ -112,13 +106,13 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
     final chainMultiSelect = ref.watch(
       ygoSettingsProvider.select((s) => s.chainMultiSelect),
     );
-    final chat = panel == _Panel.chat;
+
     final media = MediaQuery.of(context);
     final phone = media.size.height < 540 || media.size.width < 960;
     final baseScale = widget.scale.isFinite && widget.scale > 0
         ? widget.scale
         : 1.0;
-    final s = panel != null && phone
+    final s = drawerVisible && phone
         ? math.min(
             baseScale,
             (.78 * math.min(media.size.width / 844, media.size.height / 390))
@@ -170,7 +164,7 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
       canPlay: canPlay,
       mode: mode,
       chainMultiSelect: chainMultiSelect,
-      chat: chat,
+
       railGap: railGap,
       fieldGap: fieldGap,
     );
@@ -178,62 +172,87 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: Size.square(
-            panel == null ? 48 : math.max(48.0, 44.1 / s),
+            !drawerVisible ? 48 : math.max(48.0, 44.1 / s),
           ),
           visualDensity: VisualDensity.standard,
         ),
       ),
       child: content,
     );
-    if ((s - 1).abs() < 1e-4) return themed;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth / s;
-        final height = constraints.maxHeight / s;
-        return ClipRect(
-          child: OverflowBox(
-            alignment: Alignment.topLeft,
-            minWidth: width,
-            maxWidth: width,
-            minHeight: height,
-            maxHeight: height,
-            child: Transform.scale(
-              scale: s,
-              alignment: Alignment.topLeft,
-              child: MediaQuery(
-                data: media.copyWith(
-                  size: Size(width, height),
-                  padding: EdgeInsets.fromLTRB(
-                    media.padding.left / s,
-                    media.padding.top / s,
-                    media.padding.right / s,
-                    media.padding.bottom / s,
-                  ),
-                  viewPadding: EdgeInsets.fromLTRB(
-                    media.viewPadding.left / s,
-                    media.viewPadding.top / s,
-                    media.viewPadding.right / s,
-                    media.viewPadding.bottom / s,
-                  ),
-                  systemGestureInsets: EdgeInsets.fromLTRB(
-                    media.systemGestureInsets.left / s,
-                    media.systemGestureInsets.top / s,
-                    media.systemGestureInsets.right / s,
-                    media.systemGestureInsets.bottom / s,
-                  ),
-                  viewInsets: EdgeInsets.fromLTRB(
-                    media.viewInsets.left / s,
-                    media.viewInsets.top / s,
-                    media.viewInsets.right / s,
-                    media.viewInsets.bottom / s,
+    final tools = (s - 1).abs() < 1e-4
+        ? themed
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth / s;
+              final height = constraints.maxHeight / s;
+              return ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topLeft,
+                  minWidth: width,
+                  maxWidth: width,
+                  minHeight: height,
+                  maxHeight: height,
+                  child: Transform.scale(
+                    scale: s,
+                    alignment: Alignment.topLeft,
+                    child: MediaQuery(
+                      data: media.copyWith(
+                        size: Size(width, height),
+                        padding: EdgeInsets.fromLTRB(
+                          media.padding.left / s,
+                          media.padding.top / s,
+                          media.padding.right / s,
+                          media.padding.bottom / s,
+                        ),
+                        viewPadding: EdgeInsets.fromLTRB(
+                          media.viewPadding.left / s,
+                          media.viewPadding.top / s,
+                          media.viewPadding.right / s,
+                          media.viewPadding.bottom / s,
+                        ),
+                        systemGestureInsets: EdgeInsets.fromLTRB(
+                          media.systemGestureInsets.left / s,
+                          media.systemGestureInsets.top / s,
+                          media.systemGestureInsets.right / s,
+                          media.systemGestureInsets.bottom / s,
+                        ),
+                        viewInsets: EdgeInsets.fromLTRB(
+                          media.viewInsets.left / s,
+                          media.viewInsets.top / s,
+                          media.viewInsets.right / s,
+                          media.viewInsets.bottom / s,
+                        ),
+                      ),
+                      child: SizedBox(
+                        width: width,
+                        height: height,
+                        child: themed,
+                      ),
+                    ),
                   ),
                 ),
-                child: SizedBox(width: width, height: height, child: themed),
-              ),
-            ),
+              );
+            },
+          );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (!widget.replay)
+          DuelChatOverlay(
+            danmaku: danmakuEnabled,
+            boardLeft: widget.chainAnchor?.dx,
+            bottomLimit: widget.chainAnchor == null
+                ? null
+                : widget.chainAnchor!.dy - 144 * s,
           ),
-        );
-      },
+        tools,
+        if (quickChat)
+          DuelChatInput(
+            clearance: !hasRail && widget.top == null ? 56 * s + 8 : 0,
+            draft: draft,
+            close: () => open(null),
+          ),
+      ],
     );
   }
 
@@ -278,6 +297,19 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
       id: 'communication',
       layout: DuelToolGroupLayout.vertical,
       tools: [
+        if (!widget.replay)
+          DuelTool(
+            id: 'danmaku',
+            icon: danmakuEnabled
+                ? Icons.subtitles
+                : Icons.subtitles_off_outlined,
+            color: danmakuEnabled ? ToolsTheme.aqua : ToolsTheme.gold,
+            tooltip: danmakuEnabled ? '关闭弹幕' : '开启弹幕',
+            onTap: () => setState(() {
+              danmakuEnabled = !danmakuEnabled;
+              if (panel == _Panel.chat) panel = null;
+            }),
+          ),
         DuelTool(
           id: 'log',
           icon: Icons.history_edu,
@@ -291,8 +323,7 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
             icon: Icons.forum_outlined,
             color: ToolsTheme.gold,
             tooltip: '聊天',
-            onTap: () => open(_Panel.chat),
-            badgeCount: unseen,
+            onTap: () => open(panel == _Panel.chat ? null : _Panel.chat),
           ),
       ],
     );
@@ -353,11 +384,11 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
     required bool canPlay,
     required ChainResponseMode? mode,
     required bool chainMultiSelect,
-    required bool chat,
+
     required double railGap,
     required double fieldGap,
   }) {
-    Widget panelOverlay() => _drawer(context, media, s, chat);
+    Widget panelOverlay() => _logDrawer(context, media, s);
     final groups = _buildGroups(
       canPlay: canPlay,
       mode: mode,
@@ -372,7 +403,7 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
         fit: StackFit.expand,
         children: [
           Positioned(
-            right: padRight + (panel != null ? availableWidth + 8 : 0),
+            right: padRight + (drawerVisible ? availableWidth + 8 : 0),
             top: widget.top,
             bottom: widget.top == null ? padBottom : null,
             child: SafeArea(
@@ -388,7 +419,7 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
               ),
             ),
           ),
-          if (panel != null) panelOverlay(),
+          if (drawerVisible) panelOverlay(),
         ],
       );
     }
@@ -428,10 +459,7 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
             )
             .toDouble();
 
-    // 沟通组（决斗日志 + 聊天）：回合轨道右侧水平并排、与轨道中心垂直居中。
-    // 桌面/平板始终水平并排（即使轨道贴近右缘也夹取到屏幕内，不退化为竖排）；
-    // 仅手机竖排模式（[vertical]）保留垂直布局。
-
+    // 沟通组沿轨道右侧竖排，底部与轨道对齐。
     final groupWidth = 48.0;
     final groupHeight = 48.0 * communication.tools.length;
     final railGroupLeft = math.min(
@@ -470,7 +498,7 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
             top: settingsGroupTop,
             child: duelToolGroup(system),
           ),
-        if (panel != null) panelOverlay(),
+        if (drawerVisible) panelOverlay(),
       ],
     );
   }
@@ -561,11 +589,7 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
           ? IconButton(
               tooltip: '决斗工具',
               onPressed: () => setState(() => expanded = true),
-              icon: Badge.count(
-                count: unseen,
-                isLabelVisible: unseen > 0,
-                child: const Icon(Icons.menu_rounded, color: ToolsTheme.gold),
-              ),
+              icon: const Icon(Icons.menu_rounded, color: ToolsTheme.gold),
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -601,19 +625,14 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
     );
   }
 
-  Widget _drawer(
-    BuildContext context,
-    MediaQueryData media,
-    double s,
-    bool chat,
-  ) {
+  Widget _logDrawer(BuildContext context, MediaQueryData media, double s) {
     final width = math.min(
       368.0,
       math.min(panelWidthFor(media), media.size.width) / s,
     );
     return Positioned(
       top: 0,
-      bottom: chat ? media.viewInsets.bottom / s : 0,
+      bottom: 0,
       right: 0,
       width: width,
       child: TweenAnimationBuilder<double>(
@@ -652,53 +671,28 @@ class _DuelRoomToolsState extends ConsumerState<DuelRoomTools> {
                             color: ToolsTheme.ivory,
                           ),
                         ),
-                        Icon(
-                          chat ? Icons.forum_outlined : Icons.history_edu,
-                          color: ToolsTheme.gold,
-                        ),
+                        Icon(Icons.history_edu, color: ToolsTheme.gold),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            chat ? '房间聊天' : '决斗日志',
+                            '决斗日志',
                             style: ToolsTheme.display.copyWith(fontSize: 17),
                           ),
                         ),
-                        if (!widget.replay)
-                          IconButton(
-                            tooltip: chat ? '切换至决斗日志' : '切换至聊天',
-                            onPressed: () =>
-                                open(chat ? _Panel.log : _Panel.chat),
-                            icon: Badge.count(
-                              count: unseen,
-                              isLabelVisible: !chat && unseen > 0,
-                              child: Icon(
-                                chat ? Icons.history_edu : Icons.forum_outlined,
-                                color: ToolsTheme.gold,
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),
                   const Divider(height: 1, color: ToolsTheme.brass),
                   Expanded(
-                    child: chat
-                        ? DuelChatDrawer(
-                            messages: ref.watch(duelChatProvider).messages,
-                            draft: draft,
-                            onSend: ref
-                                .read(duelChatProvider.notifier)
-                                .sendChat,
-                          )
-                        : DuelLogDrawer(
-                            entries: ref.watch(
-                              duelLogProvider.select((s) => s.entries),
-                            ),
-                            duelist: widget.duelist,
-                            myController: ref.watch(
-                              duelBoardProvider.select((s) => s.myController),
-                            ),
-                          ),
+                    child: DuelLogDrawer(
+                      entries: ref.watch(
+                        duelLogProvider.select((s) => s.entries),
+                      ),
+                      duelist: widget.duelist,
+                      myController: ref.watch(
+                        duelBoardProvider.select((s) => s.myController),
+                      ),
+                    ),
                   ),
                 ],
               ),

@@ -1,5 +1,7 @@
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/states/duel_chat_state.dart';
 import 'package:biz/duel/field/duel_board_provider.dart';
 import 'package:biz/duel/field/duel_log_provider.dart';
 import 'package:biz/duel/field/select_provider.dart';
@@ -50,8 +52,98 @@ class _Log extends DuelLogNotifier {
   );
 }
 
+class _Chat extends DuelChatNotifier {
+  final sent = <String>[];
+  @override
+  void sendChat(String text) => sent.add(text);
+
+  void receive(String text) {
+    state = DuelChatState(
+      messages: [
+        ...state.messages,
+        ChatMessage(
+          playerIndex: 0,
+          name: '甲',
+          message: text,
+          time: DateTime.now(),
+        ),
+      ],
+    );
+  }
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('弹幕与常驻记录互斥，切换时保留草稿', (t) async {
+    final chat = _Chat();
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [duelChatProvider.overrideWith(() => chat)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: DuelRoomTools(
+              playing: false,
+              replay: false,
+              duelist: false,
+              onSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    chat.receive('历史');
+    await t.pump();
+    expect(find.text('甲：历史', findRichText: true), findsOneWidget);
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '草稿');
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('开启弹幕'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('历史', findRichText: true), findsNothing);
+    chat.receive('开始');
+    chat.receive('结束');
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    expect(find.byKey(const ValueKey('duel-danmaku')), findsOneWidget);
+    expect(find.byKey(const ValueKey('duel-chat-history')), findsNothing);
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    expect(find.text('草稿'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('房间聊天'), findsNothing);
+    expect(find.text('历史'), findsNothing);
+    expect(t.testTextInput.isVisible, isTrue);
+    await t.tap(find.byTooltip('发送'));
+    await t.pumpAndSettle();
+    expect(chat.sent, ['草稿']);
+    expect(find.byType(TextField), findsNothing);
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '继续');
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    expect(find.text('继续'), findsOneWidget);
+    await t.tap(find.byTooltip('关闭弹幕'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('duel-chat-history')), findsOneWidget);
+    expect(find.text('继续'), findsOneWidget);
+    expect(find.text('甲：历史', findRichText: true), findsOneWidget);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    chat.receive('已关闭');
+    await t.pump();
+    expect(find.textContaining('已关闭', findRichText: true), findsOneWidget);
+  });
 
   for (final size in const [
     Size(640, 320),
@@ -59,6 +151,37 @@ void main() {
     Size(1180, 820),
     Size(1920, 1080),
   ]) {
+    testWidgets('左侧常驻聊天按时间排列并可回看 $size', (t) async {
+      await t.binding.setSurfaceSize(size);
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final chat = _Chat();
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [duelChatProvider.overrideWith(() => chat)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: DuelRoomTools(
+                playing: false,
+                replay: false,
+                duelist: false,
+                onSettings: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 50; i++) {
+        chat.receive('消息$i');
+      }
+      await t.pumpAndSettle();
+      final history = find.byKey(const ValueKey('duel-chat-history'));
+      expect(t.getRect(history).right, lessThan(size.width * .26));
+      Finder row(int i) => find.text('甲：消息$i', findRichText: true);
+      expect(t.getCenter(row(48)).dy, lessThan(t.getCenter(row(49)).dy));
+      await t.drag(history, Offset(0, size.height * 4));
+      await t.pumpAndSettle();
+      expect(row(0).hitTestable(), findsOneWidget);
+    });
     testWidgets('连锁响应菜单避开底部确认栏 $size', (t) async {
       await t.binding.setSurfaceSize(size);
       addTearDown(() => t.binding.setSurfaceSize(null));
@@ -96,7 +219,7 @@ void main() {
       expect(find.byKey(const ValueKey('chain-response-menu')), findsNothing);
     });
   }
-  testWidgets('横屏工具保留自身间距，聊天日志弹窗贴屏幕边缘', (t) async {
+  testWidgets('横屏日志贴右侧，聊天输入框避开键盘', (t) async {
     await t.binding.setSurfaceSize(const Size(844, 390));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
@@ -132,42 +255,18 @@ void main() {
     final settings = t.getCenter(find.byTooltip('设置'));
     expect(chat.dx, closeTo(settings.dx, .01));
     expect(chat.dy, greaterThan(settings.dy));
-    for (final label in ['聊天', '发送', '关闭']) {
-      if (label == '发送') {
-        final drawer = find.byKey(const ValueKey('duel-tools-drawer'));
-        final bounds = t.getRect(drawer);
-        expect(bounds.width, closeTo(220, .01));
-        expect(bounds.right, closeTo(844, .01));
-        expect(bounds.top, closeTo(0, .01));
-        expect(bounds.bottom, closeTo(390, .01));
-        expect(t.getRect(find.byTooltip('切换至决斗日志')).right, greaterThan(792));
-        await t.tap(find.byTooltip('切换至决斗日志'));
-        await t.pumpAndSettle();
-        expect(t.getRect(drawer), bounds);
-        await t.tap(find.byTooltip('切换至聊天'));
-        await t.pumpAndSettle();
-        // 模拟键盘弹出后 Scaffold 分配给工具层的剩余高度。
-        await t.binding.setSurfaceSize(const Size(844, 180));
-        await t.pumpAndSettle();
-      }
-      final target = find.byTooltip(label);
-      expect(target.hitTestable(), findsOneWidget);
-      final rect = t.getRect(target);
-      expect(
-        rect.right,
-        lessThanOrEqualTo(844 - (label == "聊天" ? 52 : 0) + .01),
-      );
-      expect(
-        rect.bottom,
-        lessThanOrEqualTo((label == '聊天' ? 390 - 26 : 180) + .01),
-      );
-      expect(rect.top, greaterThanOrEqualTo(0));
-      if (label != '聊天') expect(rect.width, greaterThanOrEqualTo(44));
-      if (label != '发送') {
-        await t.tap(target);
-        await t.pumpAndSettle();
-      }
-    }
+    await t.tap(find.byTooltip('决斗日志'));
+    await t.pumpAndSettle();
+    final drawer = find.byKey(const ValueKey('duel-tools-drawer'));
+    expect(t.getRect(drawer), const Rect.fromLTWH(624, 0, 220, 390));
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('聊天'));
+    await t.pumpAndSettle();
+    await t.binding.setSurfaceSize(const Size(844, 180));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('发送').hitTestable(), findsOneWidget);
+    expect(t.getRect(find.byTooltip('发送')).bottom, lessThanOrEqualTo(180));
     expect(find.byTooltip('聊天'), findsOneWidget);
   });
 
@@ -210,9 +309,11 @@ void main() {
       final entry = find.byTooltip(tip).hitTestable();
       expect(t.getCenter(entry).dy, closeTo(settings.center.dy, 1));
     }
-    // 沟通组：聊天与决斗日志在轨道右侧水平并排、垂直居中于轨道。
+    // 沟通组沿轨道右侧竖排。
+    final danmaku = t.getRect(find.byTooltip('开启弹幕').hitTestable());
     final logRect = t.getRect(find.byTooltip('决斗日志'));
     final chatRect = t.getRect(find.byTooltip('聊天'));
+    expect(danmaku.bottom, closeTo(logRect.top, .01));
     expect(logRect.left, closeTo(rail.right + 6, .01));
     expect(chatRect.left, closeTo(logRect.left, .01));
     expect(chatRect.top, closeTo(logRect.bottom, .01));
@@ -232,10 +333,11 @@ void main() {
     expect(chainMulti.top, closeTo(chain.bottom, .01));
     expect(autoPlay.top, closeTo(chainMulti.bottom, .01));
     expect((chain.top + autoPlay.bottom) / 2, closeTo(rail.center.dy, .01));
-    // 点击聊天打开抽屉。
+    // 点击聊天只打开输入框。
     await t.tap(find.byTooltip('聊天'));
     await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('duel-tools-drawer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('duel-tools-drawer')), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('连锁工具组：连锁多选开关默认关闭，点击切换并持久化', (t) async {

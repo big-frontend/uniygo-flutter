@@ -57,10 +57,7 @@ class DuelToolGroup {
   final List<DuelTool> tools;
   final DuelToolGroupLayout layout;
 
-  DuelToolGroup copyWith({
-    List<DuelTool>? tools,
-    DuelToolGroupLayout? layout,
-  }) {
+  DuelToolGroup copyWith({List<DuelTool>? tools, DuelToolGroupLayout? layout}) {
     return DuelToolGroup(
       id: id,
       tools: tools ?? this.tools,
@@ -86,19 +83,23 @@ Widget duelToolButton(DuelTool tool) {
           isLabelVisible: tool.badgeCount > 0,
           child: Icon(
             tool.icon,
-            color: tool.enabled ? tool.color : (tool.disabledColor ?? tool.color),
+            color: tool.enabled
+                ? tool.color
+                : (tool.disabledColor ?? tool.color),
           ),
         )
       : Icon(
           tool.icon,
           color: tool.enabled ? tool.color : (tool.disabledColor ?? tool.color),
         );
-  return IconButton(
+  final button = IconButton(
     key: ValueKey(tool.id),
     tooltip: tool.tooltip,
     onPressed: tool.enabled ? tool.onTap : null,
     icon: icon,
   );
+  // 点击聊天按钮时由按钮自己切换输入框，避免按下时先触发 onTapOutside。
+  return tool.id == 'chat' ? TextFieldTapRegion(child: button) : button;
 }
 
 /// 渲染一个工具组：按 [DuelToolGroup.layout] 组装 [Row] / [Column]。
@@ -128,7 +129,11 @@ Widget duelToolGroup(DuelToolGroup group, {Key? key}) {
                     : const Color(0x807f9cac),
               ),
               boxShadow: const [
-                BoxShadow(color: Color(0x50000000), blurRadius: 12, offset: Offset(0, 4)),
+                BoxShadow(
+                  color: Color(0x50000000),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
               ],
             ),
             child: child,

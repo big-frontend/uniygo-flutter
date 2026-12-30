@@ -32,8 +32,7 @@ class FieldInteraction extends ChangeNotifier {
   final WidgetRef ref;
 
   FieldPanel _panel = FieldPanel.automatic;
-  int _unread = 0;
-  int get unread => _unread;
+  bool danmaku = false;
   FieldPanel panel(bool wide) => _panel == FieldPanel.automatic
       ? (wide ? FieldPanel.log : FieldPanel.closed)
       : _panel;
@@ -48,14 +47,13 @@ class FieldInteraction extends ChangeNotifier {
   bool get blocked =>
       _modal || ref.read(cardConfirmProvider).confirmPanel != null;
 
-  void messageArrived() {
-    if (_panel == FieldPanel.chat) return;
-    _unread++;
+  void toggleDanmaku() {
+    danmaku = !danmaku;
+    if (_panel == FieldPanel.chat) _panel = FieldPanel.closed;
     notifyListeners();
   }
 
   void showPanel(FieldPanel next) {
-    if (next == FieldPanel.chat) _unread = 0;
     if (next == FieldPanel.chat || next == FieldPanel.log) {
       closeCards();
     }

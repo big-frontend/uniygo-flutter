@@ -7,6 +7,8 @@
 library;
 
 import 'dart:async';
+import 'package:biz/duel/chat/duel_chat_provider.dart';
+import 'package:biz/duel/states/duel_chat_state.dart';
 import 'dart:typed_data';
 
 import 'package:biz/duel/field/select_provider.dart';
@@ -26,7 +28,6 @@ import 'package:duel_room3/field/widgets/field_chrome.dart';
 import 'package:flutter/gestures.dart';
 import 'package:biz/widgets/card_image.dart';
 import 'package:biz/service_providers.dart';
-import 'package:biz/settings/ygo_settings_provider.dart';
 import 'package:biz/ygo_data_service.dart';
 import 'package:biz/ygo_sound_service.dart';
 import 'package:duelink/duelink.dart' hide CardInfo;
@@ -138,6 +139,22 @@ class _RecordingDuelService implements IDuelService {
   void sendChat(String message) {}
 }
 
+class _Chat extends DuelChatNotifier {
+  void receive(String message) {
+    state = DuelChatState(
+      messages: [
+        ...state.messages,
+        ChatMessage(
+          playerIndex: 1,
+          name: '对方',
+          message: message,
+          time: DateTime.now(),
+        ),
+      ],
+    );
+  }
+}
+
 class _Room extends DuelRoomNotifier {
   void spectate() => state = state.copyWith(selfType: PlayerType.observer);
 
@@ -170,6 +187,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         duelRoomProvider.overrideWith(_Room.new),
+        duelChatProvider.overrideWith(_Chat.new),
         duelBoardProvider.overrideWith(_Board.new),
         duelServiceProvider.overrideWithValue(svc),
         dataServiceProvider.overrideWithValue(
@@ -645,6 +663,57 @@ void main() {
     expect(svc.responses, isEmpty);
   });
 
+  testWidgets('场地聊天按时间排列，能滚动回看弹幕期间的记录', (tester) async {
+    await pumpField(tester);
+    final chat = container.read(duelChatProvider.notifier) as _Chat;
+    for (var i = 0; i < 30; i++) {
+      chat.receive('消息$i');
+    }
+    await tester.pump();
+    expect(
+      tester.getCenter(find.text('消息28')).dy,
+      lessThan(tester.getCenter(find.text('消息29')).dy),
+    );
+    await tester.tap(find.byTooltip('开启弹幕'));
+    await tester.pump();
+    chat.receive('弹幕消息');
+    await tester.pump();
+    await tester.tap(find.byTooltip('关闭弹幕'));
+    await tester.pump();
+    expect(find.text('弹幕消息').hitTestable(), findsOneWidget);
+    await tester.drag(
+      find.byKey(const ValueKey('field-chat-history')),
+      const Offset(0, 2400),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('消息0').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('沟通组切换常驻聊天和弹幕，聊天只打开输入框', (tester) async {
+    await pumpField(tester);
+    final history = find.byKey(const ValueKey('field-chat-history'));
+    for (final size in const [
+      Size(844, 390),
+      Size(1180, 820),
+      Size(1920, 1080),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      expect(tester.getRect(history).right, lessThan(size.width / 2));
+      await tester.tap(find.byTooltip('开启弹幕'));
+      await tester.pump();
+      expect(history, findsNothing);
+      expect(find.byKey(const ValueKey('duel-danmaku')), findsOneWidget);
+      await tester.tap(find.byTooltip('聊天'));
+      await tester.pump();
+      expect(find.byType(FieldDrawer), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+      await tester.tap(find.byTooltip('关闭弹幕'));
+      await tester.pump();
+      expect(history, findsOneWidget);
+    }
+  });
+
   testWidgets('横屏软键盘不遮挡聊天和宣言检索', (tester) async {
     await pumpField(tester);
     await tester.tap(find.byTooltip('聊天'));
@@ -678,7 +747,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     await tester.enterText(find.byType(TextField), '稍等');
-    await tester.tap(find.byTooltip('关闭侧栏'));
+    await tester.tap(find.byTooltip('聊天'));
     await tester.pump();
     expect(find.byType(FieldDrawer), findsNothing);
     await tester.tap(find.byTooltip('聊天'));
