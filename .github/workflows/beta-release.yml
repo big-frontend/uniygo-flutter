@@ -74,6 +74,11 @@ on:
         required: true
         default: true
         type: boolean
+      only_github_release:
+        description: '仅运行 GitHub Release（海外全平台）与 MkDocs，跳过全部编译（需填写 tag_name，例如 1.0.0-beta.3）'
+        required: false
+        default: false
+        type: boolean
       tag_name:
         description: '预发布版本名（如 1.2.3-beta.1），同时用作 Git tag；留空自动用 beta-<提交SHA>'
         required: false
@@ -102,7 +107,7 @@ jobs:
   android:
     name: Android Beta
     runs-on: ubuntu-latest
-    if: inputs.build_android
+    if: inputs.build_android && !inputs.only_github_release
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -277,7 +282,7 @@ jobs:
   ios:
     name: iOS Beta
     runs-on: macos-latest
-    if: inputs.build_ios
+    if: inputs.build_ios && !inputs.only_github_release
     env:
       IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.e.uniygopro' }}
       IOS_EXPORT_METHOD: ${{ vars.IOS_EXPORT_METHOD || 'ad-hoc' }}
@@ -485,7 +490,7 @@ jobs:
   # ============================================================
   desktop-matrix:
     name: Resolve Desktop Targets
-    if: (inputs.desktop_windows || inputs.desktop_macos || inputs.desktop_linux) && (inputs.channel == 'overseas' || inputs.channel == 'both')
+    if: (inputs.desktop_windows || inputs.desktop_macos || inputs.desktop_linux) && (inputs.channel == 'overseas' || inputs.channel == 'both') && !inputs.only_github_release
     runs-on: ubuntu-latest
     outputs:
       include: ${{ steps.resolve.outputs.include }}
@@ -523,7 +528,7 @@ jobs:
   desktop:
     name: Desktop (${{ matrix.target }})
     needs: desktop-matrix
-    if: needs.desktop-matrix.outputs.include != ''
+    if: needs.desktop-matrix.outputs.include != '' && !inputs.only_github_release
     strategy:
       fail-fast: false
       matrix:
@@ -878,7 +883,7 @@ jobs:
   web:
     name: Web Beta (Firebase Hosting)
     runs-on: ubuntu-latest
-    if: ${{ inputs.build_web && (inputs.channel == 'overseas' || inputs.channel == 'both') }}
+    if: ${{ inputs.build_web && (inputs.channel == 'overseas' || inputs.channel == 'both') && !inputs.only_github_release }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -956,7 +961,7 @@ jobs:
   github-release:
     name: GitHub Release (海外全平台)
     needs: [android, ios, desktop, web]
-    if: always() && (inputs.build_android || inputs.build_ios || inputs.desktop_windows || inputs.desktop_macos || inputs.desktop_linux || inputs.build_web) && (inputs.channel == 'overseas' || inputs.channel == 'both')
+    if: always() && (inputs.only_github_release || inputs.build_android || inputs.build_ios || inputs.desktop_windows || inputs.desktop_macos || inputs.desktop_linux || inputs.build_web) && (inputs.only_github_release || inputs.channel == 'overseas' || inputs.channel == 'both')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -967,6 +972,7 @@ jobs:
       - name: Resolve release tag
         env:
           TAG_NAME_INPUT: ${{ inputs.tag_name }}
+          ONLY_GITHUB_RELEASE: ${{ inputs.only_github_release }}
         run: |
           set -euo pipefail
           echo "inputs.tag_name=${TAG_NAME_INPUT:-<empty>}"
@@ -978,21 +984,31 @@ jobs:
               exit 1
               ;;
           esac
+          if [ "${ONLY_GITHUB_RELEASE:-false}" = "true" ] && [ -z "${TAG_NAME_INPUT:-}" ]; then
+            echo "::error::仅运行 GitHub Release 时必须在 tag_name 填写已有版本号（如 1.0.0-beta.3）"
+            exit 1
+          fi
 
       - name: Generate release notes
         env:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
+          ONLY_GITHUB_RELEASE: ${{ inputs.only_github_release }}
         run: |
           set -euo pipefail
           NOTES_FILE="$RUNNER_TEMP/release_notes.md"
-          PREV_TAG=$(git tag --merged HEAD --sort=-creatordate --format='%(refname:short)' \
+          # 仅更新已有 Release 时，以该 tag 指向的提交为终点，避免把后续提交写进旧版本说明
+          END_REF="HEAD"
+          if [ "${ONLY_GITHUB_RELEASE:-false}" = "true" ] && git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null; then
+            END_REF="$RELEASE_TAG"
+          fi
+          PREV_TAG=$(git tag --merged "$END_REF" --sort=-creatordate --format='%(refname:short)' \
             | grep -vxF "$RELEASE_TAG" | head -1 || true)
           if [ -n "$PREV_TAG" ]; then
             echo "上一次 tag: $PREV_TAG"
-            git log --pretty=format:'- %s (%h)' "${PREV_TAG}..HEAD" > "$NOTES_FILE" || true
+            git log --pretty=format:'- %s (%h)' "${PREV_TAG}..${END_REF}" > "$NOTES_FILE" || true
           else
             echo "::warning::未找到历史 tag，回退为当前提交"
-            git log -1 --pretty=format:'- %s (%h)' HEAD > "$NOTES_FILE" || true
+            git log -1 --pretty=format:'- %s (%h)' "$END_REF" > "$NOTES_FILE" || true
           fi
           if [ ! -s "$NOTES_FILE" ] || [ -z "$(tr -d '[:space:]' < "$NOTES_FILE")" ]; then
             echo "详见提交记录。" > "$NOTES_FILE"
@@ -1035,7 +1051,7 @@ jobs:
   trigger-mkdocs:
     name: Trigger MkDocs Beta Site Deploy
     needs: [github-release]
-    if: (inputs.build_android || inputs.build_ios || inputs.desktop_windows || inputs.desktop_macos || inputs.desktop_linux || inputs.build_web) && (inputs.channel == 'overseas' || inputs.channel == 'both')
+    if: (inputs.only_github_release || inputs.build_android || inputs.build_ios || inputs.desktop_windows || inputs.desktop_macos || inputs.desktop_linux || inputs.build_web) && (inputs.only_github_release || inputs.channel == 'overseas' || inputs.channel == 'both')
     runs-on: ubuntu-latest
     steps:
       - name: Trigger deploy-mkdocs via repository_dispatch

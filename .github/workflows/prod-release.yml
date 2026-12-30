@@ -722,20 +722,60 @@ jobs:
             echo "未指定里程碑，保留 GitHub 自动生成的 Release Notes。"
           fi
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.TAG }}
-          target_commitish: ${{ github.sha }}
-          name: Release ${{ env.TAG }}
-          body_path: ${{ runner.temp }}/release_notes.md
-          generate_release_notes: true
-          draft: false
-          prerelease: false
-          files: |
-            artifacts/*
+      # 注意：不要用 softprops/action-gh-release 更新已有 Release。
+      # 它会携带 target_commitish 发起 update-a-release，若运行期间默认分支的
+      # .github/workflows/ 相对发布提交已变化，GITHUB_TOKEN 会被 GitHub 以
+      # 403「Resource not accessible by integration」拒绝；gh release edit 不携带该字段。
+      - name: Create or update GitHub Release
+        uses: nick-fields/retry@v3
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TITLE: Release ${{ env.TAG }}
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          retry_wait_seconds: 15
+          command: |
+            set -euo pipefail
+            NOTES_FILE="$RUNNER_TEMP/release_notes.md"
+            GENERATED_JSON="$RUNNER_TEMP/generated_release_notes.json"
+            FINAL_NOTES="$RUNNER_TEMP/final_release_notes.md"
+            # 等价于原 action 的 generate_release_notes: true：
+            # 拉取 GitHub 自动生成的说明并追加到人工/里程碑说明之后
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+              -f tag_name="$TAG" \
+              -f target_commitish="$GITHUB_SHA" > "$GENERATED_JSON"
+            {
+              if [ -s "$NOTES_FILE" ]; then
+                cat "$NOTES_FILE"
+                printf '\n\n'
+              fi
+              jq -r '.body // ""' "$GENERATED_JSON"
+            } > "$FINAL_NOTES"
+            shopt -s nullglob
+            FILES=(artifacts/*)
+            if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release edit "$TAG" -R "$GITHUB_REPOSITORY" \
+                --title "$RELEASE_TITLE" \
+                --notes-file "$FINAL_NOTES"
+              if [ ${#FILES[@]} -gt 0 ]; then
+                gh release upload "$TAG" "${FILES[@]}" -R "$GITHUB_REPOSITORY" --clobber
+              fi
+              echo "已更新 GitHub Release: $TAG"
+            else
+              if [ ${#FILES[@]} -gt 0 ]; then
+                gh release create "$TAG" "${FILES[@]}" -R "$GITHUB_REPOSITORY" \
+                  --target "$GITHUB_SHA" \
+                  --title "$RELEASE_TITLE" \
+                  --notes-file "$FINAL_NOTES"
+              else
+                gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+                  --target "$GITHUB_SHA" \
+                  --title "$RELEASE_TITLE" \
+                  --notes-file "$FINAL_NOTES"
+              fi
+              echo "已创建 GitHub Release: $TAG"
+            fi
 
   # ============================================================
   # MkDocs：触发版本列表页重新生成与部署（任意平台 website 入口）
