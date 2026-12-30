@@ -1,3 +1,4 @@
+import 'package:biz/widgets/duel_session.dart';
 import 'package:biz/duel/room/duel_room_provider.dart';
 import 'package:biz/duel/states/duel_room_state.dart';
 import 'package:duel_room1/end/end_page.dart';
@@ -184,6 +185,36 @@ void main() {
     Size(1024, 576),
     Size(2560, 1440),
   ]) {
+    testWidgets('结算 $size 三个操作等宽且同排', (t) async {
+      await show(
+        t,
+        _Room(
+          const DuelRoomState(
+            stage: RoomDuelEnded(),
+            selfType: PlayerType.player1,
+          ),
+        ),
+        DuelSession(
+          args: {'uri': Uri.parse('tcp://localhost:7911')},
+          builder: (_) => DuelResultPage(
+            result: const {'winPlayer': 0, 'didWin': true, 'reason': 1},
+            onReplay: () {},
+            onAction: () {},
+          ),
+        ),
+        size: size,
+      );
+      final buttons = [
+        for (final label in ['再来一局', '看回放', '返回首页'])
+          t.getRect(find.widgetWithText(TextButton, label).hitTestable()),
+      ];
+      for (var i = 1; i < buttons.length; i++) {
+        expect(buttons[i].top, closeTo(buttons.first.top, .01));
+        expect(buttons[i].width, closeTo(buttons.first.width, .01));
+        expect(buttons[i].left, greaterThan(buttons[i - 1].right));
+      }
+    });
+
     testWidgets('结算 $size 可查看结束原因、回放和返回', (t) async {
       await show(
         t,

@@ -89,6 +89,12 @@ class _DuelResultPageState extends ConsumerState<DuelResultPage> {
       duelRoomProvider.select((s) => s.stage is RoomSideDecking),
     );
     final session = DuelSession.of(context);
+    final canRestart =
+        !isSideDecking &&
+        isDuelist &&
+        widget.onReplay != null &&
+        session != null &&
+        session.server != null;
     final actionLabel = isSideDecking ? '进入换备阶段' : '返回首页';
     final VoidCallback onAction = isSideDecking
         ? widget.onDismissed ?? () {}
@@ -175,44 +181,45 @@ class _DuelResultPageState extends ConsumerState<DuelResultPage> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  Wrap(
-                    alignment: WrapAlignment.center,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 12,
-                    runSpacing: 8,
                     children: [
-                      if (!isSideDecking &&
-                          isDuelist &&
-                          widget.onReplay != null &&
-                          session?.server != null)
-                        SizedBox(
-                          width: 176,
-                          child: ArenaAction(
-                            label: '再来一局',
-                            icon: Icons.refresh,
-                            onPressed: session!.restart,
+                      if (canRestart)
+                        Flexible(
+                          child: SizedBox(
+                            width: 176,
+                            child: ArenaAction(
+                              label: '再来一局',
+                              icon: Icons.refresh,
+                              onPressed: session.restart,
+                            ),
                           ),
                         ),
-                      if (widget.onReplay != null) ...[
-                        SizedBox(
-                          width: 176,
-                          child: ArenaAction(
-                            key: const ValueKey('duel-result-replay'),
-                            label: '看回放',
-                            primary: false,
-                            icon: Icons.replay_rounded,
-                            onPressed: widget.onReplay,
+                      if (widget.onReplay != null)
+                        Flexible(
+                          child: SizedBox(
+                            width: 176,
+                            child: ArenaAction(
+                              key: const ValueKey('duel-result-replay'),
+                              label: '看回放',
+                              primary: false,
+                              icon: Icons.replay_rounded,
+                              onPressed: widget.onReplay,
+                            ),
                           ),
                         ),
-                      ],
-                      SizedBox(
-                        width: 268,
-                        child: ArenaAction(
-                          key: const ValueKey('duel-result-action'),
-                          label: actionLabel,
-                          icon: isSideDecking
-                              ? Icons.swap_horiz_rounded
-                              : Icons.home_outlined,
-                          onPressed: onAction,
+                      Flexible(
+                        child: SizedBox(
+                          width: canRestart ? 176 : 268,
+                          child: ArenaAction(
+                            key: const ValueKey('duel-result-action'),
+                            label: actionLabel,
+                            icon: isSideDecking
+                                ? Icons.swap_horiz_rounded
+                                : Icons.home_outlined,
+                            onPressed: onAction,
+                          ),
                         ),
                       ),
                     ],

@@ -314,7 +314,11 @@ class _LobbyPage3DState extends ConsumerState<LobbyPage3D> {
                       utilities: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const DuelRecordingToggle(scale: .8),
+                          const DuelRecordingToggle(
+                            scale: .8,
+                            activeColor: duelGold,
+                            inactiveColor: duelCyan,
+                          ),
                           SpectatorStackIcon(
                             count: room.observerCount,
                             onTap: () => _openSpectators(room),
