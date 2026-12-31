@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../config/route.dart';
+import '../invite_entry.dart';
 import 'package:ygo_settings/theme/duel_canvas.dart';
 import 'package:ygo_settings/theme/duel_theme.dart';
 
@@ -107,7 +108,11 @@ class _SplashPageState extends ConsumerState<SplashPage>
     final account = ref.read(myCardAccountProvider.notifier);
     await account.ensureLoaded();
     if (!mounted) return;
-    context.go(account.skipLoginOnLaunch ? Routes.home : Routes.login);
+    context.go(
+      InviteEntry.instance.pending || account.skipLoginOnLaunch
+          ? Routes.home
+          : Routes.login,
+    );
   }
 
   @override

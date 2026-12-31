@@ -382,7 +382,7 @@ void main() {
     // 自由房间页签 → 左侧环境签 + 宽配置面板
     await tester.tap(find.byKey(const ValueKey('create-room-tab-3')));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Koishi 通用环境'), findsOneWidget);
+    expect(find.text('Koishi 通用环境'), findsNothing);
     expect(find.text('mycard 环境'), findsOneWidget);
     // 自由房间收敛成「面板设参数 + 圆盘建房」。
     expect(find.text('规则设置'), findsOneWidget);

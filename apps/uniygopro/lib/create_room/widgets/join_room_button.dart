@@ -13,6 +13,7 @@ import 'package:ygo_settings/theme/duel_sound.dart';
 import 'package:ygo_settings/theme/duel_theme.dart';
 
 import '../../config/servers.dart';
+import '../../invite_api.dart';
 import '../../util/snack_bar_util.dart';
 import '../util/room_launch.dart';
 
@@ -56,6 +57,17 @@ Future<void> joinRoomByInviteText(
   String raw, {
   required DuelEnvironment fallback,
 }) async {
+  final api = InviteApi.instance;
+  final id = api.idOf(raw);
+  if (id != null) {
+    try {
+      raw = await api.resolve(id);
+    } on InviteError catch (error) {
+      if (context.mounted) showSnackBar(context, error.message);
+      return;
+    }
+    if (!context.mounted) return;
+  }
   final invite = DuelInvite.tryParse(raw);
   if (invite == null) {
     showSnackBar(context, '邀请码无法识别');

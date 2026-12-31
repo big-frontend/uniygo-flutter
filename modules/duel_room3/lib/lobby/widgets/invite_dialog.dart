@@ -75,7 +75,7 @@ void showInviteDialog(
           child: const Text('复制房间号'),
         ),
         TextButton(
-          onPressed: () => copy(link, '分享链接已复制'),
+          onPressed: () => ShareInviteButton.copyLink(ctx, link),
           child: const Text('复制分享链接'),
         ),
         TextButton(

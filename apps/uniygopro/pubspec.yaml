@@ -9,6 +9,7 @@ environment:
 resolution: workspace
 
 dependencies:
+  app_links: ^7.2.2
   account_mycard:
     path: ../../packages/account_mycard
   account:
@@ -55,6 +56,7 @@ dependencies:
   http: ^1.2.1
   flutter_portal: ^1.1.4
   web_socket_channel: ^3.0.0
+  fluwx: ^6.0.8
   firebase_core: ^3.10.1
 dev_dependencies:
   flutter_test:
@@ -72,6 +74,7 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/wechat_invite.png
     - assets/sounds/duel/
     - assets/sounds/ui/
     - assets/sounds/bgm/

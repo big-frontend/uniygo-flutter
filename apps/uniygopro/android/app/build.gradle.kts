@@ -1,4 +1,6 @@
 import java.util.Properties
+import java.net.URI
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -31,6 +33,14 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.e.uniygopro"
+        // 与 Dart 端共享 --dart-define=INVITE_ORIGIN，未配置时不匹配真实域名。
+        val inviteOrigin = providers.gradleProperty("dart-defines").orNull
+            ?.split(",")
+            ?.map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+            ?.lastOrNull { it.startsWith("INVITE_ORIGIN=") }
+            ?.substringAfter("=")
+        manifestPlaceholders["inviteHost"] = inviteOrigin
+            ?.let { URI(it).host } ?: "invite.invalid"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

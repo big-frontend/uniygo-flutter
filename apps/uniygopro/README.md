@@ -41,3 +41,11 @@ apps/uniygopro/lib/widgets 其他通用组件
   公告、精选卡、DP/GEM、延迟为展示位常量（`home/home_models.dart`），接服务端时替换数据源。
 - 字体：设计稿使用 Noto Serif SC / Noto Sans SC / Inter，仓库未内置这些字体，
   通过系统字体回退链近似；缺少对应衬线字体的平台（如 Web）会落到无衬线体。
+
+## 微信好友邀请
+
+等候室分享和复制链接在设置 `INVITE_ORIGIN` 后使用 HTTPS 短链，二维码保留离线邀请码。未配置时沿用原有分享方式。分享会把房间凭证交给配置的邀请服务，拿到邀请链接的人在有效期内都可读取凭证。房主退出或服务器关闭房间不会自动撤销邀请。
+
+1. 按[短链服务部署说明](../../servers/duel_invite_server/README.md)部署服务。在同一个 HTTPS 域名根目录托管 Flutter Web，构建时传入 `flutter build web --dart-define=INVITE_ORIGIN=https://invite.example.com`，将示例域名替换为实际域名。
+2. 按[系统链接配置](INVITE_LINKS.md)配置 Android、iOS，再按[微信分享配置](WECHAT_INVITE.md)设置 AppID、签名及 Universal Link。公众号密钥仅在服务端配置。
+3. 在仓库根目录运行 `dart run apps/uniygopro/tool/invite_smoke.dart`。脚本临时启动本地 Python 服务并验证短链、H5 及客户端解析，不发起真实对局或微信消息。

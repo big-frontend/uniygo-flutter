@@ -1,0 +1,5 @@
+INVITE_HOST = invite.example.com
+CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements
+
+// 微信开放平台移动应用 AppID，须与 WECHAT_APP_ID 编译参数一致。
+WECHAT_APP_ID = uniygopro-wx-disabled

@@ -149,7 +149,7 @@ Future<void> showInviteFriendDialog(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           textStyle: TextStyle(fontSize: compact ? 13 : 14),
                         ),
-                        onPressed: () => copy(link, '分享链接已复制'),
+                        onPressed: () => ShareInviteButton.copyLink(ctx, link),
                         child: const Text('复制分享链接'),
                       ),
                     ),

@@ -1,7 +1,23 @@
+import 'package:biz/widgets/share_invite_button.dart';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'config/route.dart';
+import 'invite_api.dart';
+import 'invite_entry.dart';
+import 'invite_links.dart';
+import 'wechat_invite.dart';
 
-/// 应用入口只负责挂载 [App]；启动期的异步初始化（服务注册、账号/音效偏好、
-/// 横屏与系统 UI 等）在 app.dart 的 App.initState 中完成。
-void main() => runApp(const App());
+/// 在应用路由处理初始地址前订阅邀请。其余初始化由 [App] 完成。
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (InviteApi.instance.base != null) {
+    final entry = InviteEntry.instance;
+    ShareInviteButton.publish = InviteApi.instance.publish;
+    ShareInviteButton.wechat = shareWechatInvite;
+    initInviteLinks(entry.receive);
+    initWechatInvite(entry.receive);
+    router.routerDelegate.addListener(entry.schedule);
+  }
+  runApp(const App());
+}

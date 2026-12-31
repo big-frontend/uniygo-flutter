@@ -1,1 +1,3 @@
 #include "Generated.xcconfig"
+WECHAT_APP_ID = uniygopro-wx-disabled
+#include? "Invite.xcconfig"
