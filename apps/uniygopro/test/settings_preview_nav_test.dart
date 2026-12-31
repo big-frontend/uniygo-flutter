@@ -1,4 +1,5 @@
 import 'package:biz/route.dart';
+import 'package:biz/settings/duel_room_renderer.dart';
 import 'package:duel_room2/duel_room2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -104,4 +105,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);
   });
+
+  testWidgets('桌面设置保存骑行偏好，普通房间使用 R2 的联机入口', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const Scaffold()),
+        ...host.router.configuration.routes.whereType<GoRoute>().where(
+          (route) => route.path == Routes.settings,
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(child: MaterialApp.router(routerConfig: router)),
+    );
+    await tester.pumpAndSettle();
+    await openSettingsAndTap(tester, router, '骑行');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('duel_room_renderer'), 'riding');
+    final args = <String, Object?>{'uri': Uri.parse('tcp://127.0.0.1:1')};
+    final room = host.buildDuelRoom(args, DuelRoomRenderer.riding);
+    expect(room, isA<RidingRoomPage>());
+    expect((room as RidingRoomPage).args, same(args));
+  }, variant: TargetPlatformVariant.desktop());
 }

@@ -105,6 +105,7 @@ class CardConfirmNotifier extends _$CardConfirmNotifier {
 
     final fieldSlotKeys = <String>{};
     final handSequences = <int>{};
+    int? handOwner;
     final panelCodes = <int>{};
 
     for (final card in msg.cards) {
@@ -125,9 +126,16 @@ class CardConfirmNotifier extends _$CardConfirmNotifier {
         panelCodes.add(card.code);
       } else if (boardN.faceDownSlotKeyAt(controller, location, sequence)
           case final key?) {
-        fieldSlotKeys.add(key);
+        if (card.code > 0) fieldSlotKeys.add(key);
       } else if ((location & CARD_ZONE_HAND) != 0) {
-        handSequences.add(sequence);
+        // The player viewing a reveal may differ from the hand owner.
+        if (card.code <= 0) continue;
+        handOwner ??= controller;
+        if (handOwner == controller) {
+          handSequences.add(sequence);
+        } else {
+          panelCodes.add(card.code);
+        }
       }
     }
 
@@ -138,7 +146,7 @@ class CardConfirmNotifier extends _$CardConfirmNotifier {
       scheduleConfirmedReveal(
         fieldSlotKeys: fieldSlotKeys,
         handSequences: handSequences,
-        handOwner: msg.player,
+        handOwner: handOwner ?? msg.player,
         panelCodes: panelCodes,
         title: '$owner 展示的卡片',
       );

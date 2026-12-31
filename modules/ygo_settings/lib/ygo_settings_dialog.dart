@@ -379,12 +379,13 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                 _hDivider(),
                 _chipRow(
                   '渲染模式',
-                  const ['2D', '3D'],
-                  settings.duelRoomRenderer == DuelRoomRenderer.room3d ? 1 : 0,
+                  ['2D', '3D', if (DuelRoomRenderer.ridingAvailable) '骑行'],
+                  settings.duelRoomRenderer == DuelRoomRenderer.riding &&
+                          !DuelRoomRenderer.ridingAvailable
+                      ? 0
+                      : settings.duelRoomRenderer.index,
                   (index) => notifier.setDuelRoomRenderer(
-                    index == 0
-                        ? DuelRoomRenderer.room2d
-                        : DuelRoomRenderer.room3d,
+                    DuelRoomRenderer.values[index],
                   ),
                   width: 64,
                 ),

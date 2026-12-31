@@ -11,6 +11,7 @@ import 'kit.dart';
 import 'panels.dart';
 import 'pile_tray.dart';
 import 'ride_audio.dart';
+import 'riding_window.dart';
 import 'scenario.dart';
 
 /// Offline R2 preview. No room connection, recording or global settings.
@@ -322,7 +323,7 @@ class _RidingDuelPageState extends State<RidingDuelPage> {
                       child: SizedBox(
                         width: w,
                         height: h,
-                        child: MediaQuery.withNoTextScaling(
+                        child: RidingWindow(
                           child: Stack(
                             fit: StackFit.expand,
                             children: [

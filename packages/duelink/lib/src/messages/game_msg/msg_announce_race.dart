@@ -44,7 +44,8 @@ class MsgAnnounceRace {
     return MsgAnnounceRace(
       player: r.readUint8(),
       count: r.readUint8(),
-      min: r.readUint8(),
+      // ocgcore sends player, count, mask. Extended packets also include min.
+      min: data.length == 6 ? data[1] : r.readUint8(),
       available: r.readUint32(),
     );
   }

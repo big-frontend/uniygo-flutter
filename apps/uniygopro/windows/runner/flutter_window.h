@@ -23,6 +23,11 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  void SetRidingActive(bool active);
+  WINDOWPLACEMENT riding_placement_{};
+  LONG_PTR riding_style_ = 0;
+  bool riding_active_ = false;
+
   // The project to run.
   flutter::DartProject project_;
 

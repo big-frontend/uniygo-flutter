@@ -14,6 +14,7 @@ import 'package:duel_room3/duel_room_page.dart';
 import 'package:debug/duel_3d_preview_page.dart';
 import 'package:debug/duel_1_preview_page.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart' show Widget;
 
 import '../home/home_page.dart';
 import '../create_room/create_room_page.dart';
@@ -33,9 +34,13 @@ Future<void> restore() async {
   YgoSoundService.enabled = settings.soundEnabled;
 }
 
-bool get use3DDuelRoom =>
-    duelRoomServiceContainer.read(ygoSettingsProvider).duelRoomRenderer ==
-    DuelRoomRenderer.room3d;
+Widget buildDuelRoom(Map<String, Object?> args, DuelRoomRenderer renderer) =>
+    switch (renderer) {
+      DuelRoomRenderer.room3d => DuelRoomPage3D(args: args),
+      DuelRoomRenderer.riding when DuelRoomRenderer.ridingAvailable =>
+        RidingRoomPage(args: args),
+      _ => DuelRoomPage(args: args),
+    };
 
 final router = GoRouter(
   initialLocation: Routes.splash,
@@ -69,11 +74,10 @@ final router = GoRouter(
           state.extra is Map<String, Object?> ? null : Routes.home,
       builder: (_, state) {
         final args = state.extra! as Map<String, Object?>;
-        if (use3DDuelRoom) {
-          return DuelRoomPage3D(args: args);
-        } else {
-          return DuelRoomPage(args: args);
-        }
+        return buildDuelRoom(
+          args,
+          duelRoomServiceContainer.read(ygoSettingsProvider).duelRoomRenderer,
+        );
       },
     ),
     GoRoute(path: Routes.cardLive, builder: (_, _) => const CardLivePage()),

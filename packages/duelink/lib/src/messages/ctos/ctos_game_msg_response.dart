@@ -50,7 +50,8 @@ class CtosSelectPlace {
 
 class CtosGameMsgResponse {
   final int? selectIdleCmdCode;
-  final CtosSelectPlace? selectPlace;
+  final List<CtosSelectPlace> places;
+  CtosSelectPlace? get selectPlace => places.firstOrNull;
   final List<int>? selectMultiPtrs;
   final int? selectSinglePtr;
   final int? selectEffectYnResult;
@@ -65,7 +66,7 @@ class CtosGameMsgResponse {
 
   const CtosGameMsgResponse._({
     this.selectIdleCmdCode,
-    this.selectPlace,
+    this.places = const [],
     this.selectMultiPtrs,
     this.selectSinglePtr,
     this.selectEffectYnResult,
@@ -82,7 +83,14 @@ class CtosGameMsgResponse {
       CtosGameMsgResponse._(selectIdleCmdCode: code);
   /// 选择放置位置（MSG_SELECT_PLACE 响应）。
   factory CtosGameMsgResponse.selectPlace(CtosSelectPlace p) =>
-      CtosGameMsgResponse._(selectPlace: p);
+      CtosGameMsgResponse.selectPlaces([p]);
+
+  /// SELECT_PLACE / SELECT_DISFIELD use one consecutive triple per slot.
+  factory CtosGameMsgResponse.selectPlaces(Iterable<CtosSelectPlace> slots) {
+    final places = List<CtosSelectPlace>.unmodifiable(slots);
+    if (places.isEmpty) throw ArgumentError.value(slots, 'slots');
+    return CtosGameMsgResponse._(places: places);
+  }
   /// 多选卡牌（MSG_SELECT_CARD / MSG_SELECT_TRIBUTE / MSG_SELECT_UNSELECT_CARD 响应）。
   factory CtosGameMsgResponse.selectMulti(List<int> ptrs) =>
       CtosGameMsgResponse._(selectMultiPtrs: ptrs);
@@ -174,9 +182,11 @@ class CtosGameMsgResponse {
     if (selectIdleCmdCode != null) {
       w.writeUint32(selectIdleCmdCode!);
     } else if (selectPlace != null) {
-      w.writeUint8(selectPlace!.player);
-      w.writeUint8(selectPlace!.zone);
-      w.writeUint8(selectPlace!.sequence);
+      for (final place in places) {
+        w.writeUint8(place.player);
+        w.writeUint8(place.zone);
+        w.writeUint8(place.sequence);
+      }
     } else if (selectMultiPtrs != null) {
       w.writeUint8(selectMultiPtrs!.length);
       for (final p in selectMultiPtrs!) w.writeUint8(p);

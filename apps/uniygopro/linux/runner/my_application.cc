@@ -14,6 +14,42 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// Keep the previous window mode on the view's own toplevel window.
+static void riding_window_call(FlMethodChannel* channel, FlMethodCall* call,
+                               gpointer user_data) {
+  GtkWindow* window = GTK_WINDOW(user_data);
+  GdkWindow* surface = gtk_widget_get_window(GTK_WIDGET(window));
+  const bool full = surface &&
+      (gdk_window_get_state(surface) & GDK_WINDOW_STATE_FULLSCREEN);
+  const char* name = fl_method_call_get_name(call);
+  if (g_strcmp0(name, "isFullScreen") == 0) {
+    g_autoptr(FlValue) value = fl_value_new_bool(full);
+    fl_method_call_respond_success(call, value, nullptr);
+    return;
+  }
+  if (g_strcmp0(name, "setActive") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  const char* key = "riding-previous-mode";
+  auto* state = G_OBJECT(window);
+  gpointer previous = g_object_get_data(state, key);
+  if (fl_value_get_bool(fl_method_call_get_args(call))) {
+    if (!previous) {
+      g_object_set_data(state, key, GINT_TO_POINTER(full ? 2 : 1));
+      gtk_window_fullscreen(window);
+    }
+  } else if (previous) {
+    if (GPOINTER_TO_INT(previous) == 1) {
+      gtk_window_unfullscreen(window);
+    } else {
+      gtk_window_fullscreen(window);
+    }
+    g_object_set_data(state, key, nullptr);
+  }
+  fl_method_call_respond_success(call, nullptr, nullptr);
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -74,6 +110,13 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_autoptr(FlMethodChannel) riding = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "uniygo/riding-window", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(riding, riding_window_call, window,
+                                            nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

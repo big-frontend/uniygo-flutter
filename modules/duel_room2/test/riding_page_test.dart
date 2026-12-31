@@ -1,6 +1,7 @@
 import 'dart:ui' show PointerDeviceKind;
 import 'package:duel_room2/duel_room2.dart';
 import 'package:duel_room2/src/cards.dart';
+import 'package:duel_room2/src/circuit.dart';
 import 'package:duel_room2/src/scenario.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,31 @@ void main() {
   Finder pile(bool rival, Pile pile) =>
       find.byKey(ValueKey((rival: rival, pile: pile)));
   Finder slot(String origin) => find.byKey(ValueKey(origin));
+
+  testWidgets('桌面预览进入全屏，窗口缩放保持铺满，退出时释放全屏', (tester) async {
+    const channel = MethodChannel('uniygo/riding-window');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final requests = <bool>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'setActive');
+      requests.add(call.arguments as bool);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await start(tester, const Size(2560, 1386));
+    for (final size in [const Size(2560, 1386), const Size(2560, 1440)]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      final rect = tester.getRect(find.byType(Circuit));
+      expect(rect.topLeft.distance, closeTo(0, .5));
+      expect(rect.width, closeTo(size.width, .5));
+      expect(rect.height, closeTo(size.height, .5));
+      expect(requests, [true]);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(requests, [true, false]);
+  }, variant: TargetPlatformVariant.desktop());
+
   for (final size in [
     const Size(1600, 900),
     const Size(1920, 1200),

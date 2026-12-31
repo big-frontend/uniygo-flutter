@@ -607,9 +607,11 @@ void main() {
     expect(service.lastResponse, isNull);
   });
 
-  test('每次询问默认开启，智能响应保留对手效果和特殊时点', () {
+  test('每次询问保留己方响应，默认智能模式保留对手效果和特殊时点', () {
     container = makeContainer();
     final select = container.read(selectProvider.notifier);
+    expect(container.read(selectProvider).chainResponseMode, ChainResponseMode.smart);
+    select.setChainResponseMode(ChainResponseMode.always);
     final links = container.read(duelChainProvider.notifier);
     links.applyChaining(const MsgChaining(code: 123, location: location));
     select.applySelectChain(window());

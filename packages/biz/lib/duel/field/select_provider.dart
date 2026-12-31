@@ -485,6 +485,30 @@ class SelectNotifier extends _$SelectNotifier {
     generation: generation,
   );
 
+  /// 同一题面要求多个位置时，按玩家点选的顺序一次发送所有三元组。
+  void respondPlaceKeys(List<String> keys, {required int generation}) {
+    final prompt = state.currentSelect;
+    if (prompt is! PlacePrompt ||
+        keys.length != prompt.max ||
+        keys.toSet().length != keys.length ||
+        !prompt.placeTargetKeys.containsAll(keys)) {
+      return;
+    }
+    final options = {for (final o in prompt.options) optionZoneKey(o): o};
+    _respond(
+      'respondPlaceKeys',
+      CtosGameMsgResponse.selectPlaces(keys.map((key) {
+        final slot = options[key]!;
+        return CtosSelectPlace(
+          player: slot.controller,
+          zone: slot.zone,
+          sequence: slot.sequence,
+        );
+      })),
+      generation: generation,
+    );
+  }
+
   void respondSelectPlace(
     int player,
     int zone,
@@ -847,6 +871,17 @@ class SelectNotifier extends _$SelectNotifier {
   void setChainResponseMode(ChainResponseMode mode) {
     ref.read(ygoSettingsProvider.notifier).setChainResponseMode(mode);
     _applyChainResponseMode(mode);
+  }
+
+  /// 同一张卡提供多个可连锁效果时，按本次窗口里的选项下标取效果文本。
+  String? chainEffectLabel(int index) {
+    if (state.currentSelect is! ChainPrompt ||
+        index < 0 ||
+        index >= _chainWindow.length) {
+      return null;
+    }
+    final desc = _chainWindow[index].effectDescription;
+    return desc == 0 ? null : _optionTextFromCache(desc);
   }
 
   void applySelectChain(MsgSelectChain msg) {
@@ -1375,7 +1410,10 @@ class SelectNotifier extends _$SelectNotifier {
     // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
     if (msg.player != myController) return;
     _applyAnnounceChoice(
-      build: (options) => AnnounceAttribPrompt(options: options),
+      build: (options) => AnnounceAttribPrompt(
+        options: options,
+        requiredCount: msg.min.clamp(1, msg.count > 0 ? msg.count : 1),
+      ),
       player: msg.player,
       options: _announceMaskOptions(msg.available, CARD_INFO_ATTRS),
       log:
@@ -1387,7 +1425,10 @@ class SelectNotifier extends _$SelectNotifier {
     // 归属判断收在本层：对手（本地 AI 房）的题面不该进选择层。
     if (msg.player != myController) return;
     _applyAnnounceChoice(
-      build: (options) => AnnounceRacePrompt(options: options),
+      build: (options) => AnnounceRacePrompt(
+        options: options,
+        requiredCount: msg.min.clamp(1, msg.count > 0 ? msg.count : 1),
+      ),
       player: msg.player,
       options: _announceMaskOptions(msg.available, CARD_INFO_RACES),
       log: 'applyAnnounceRace: player=${msg.player} available=${msg.available}',

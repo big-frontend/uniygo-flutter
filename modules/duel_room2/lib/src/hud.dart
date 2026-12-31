@@ -7,7 +7,10 @@ class RiderHud extends StatelessWidget {
   const RiderHud({
     super.key,
     required this.life,
-    required this.counters,
+    this.counters,
+    this.player,
+    this.time,
+    this.startLife = 4000,
     required this.hand,
     required this.grave,
     required this.deck,
@@ -15,7 +18,9 @@ class RiderHud extends StatelessWidget {
   });
 
   final int life;
-  final int counters;
+  final int? counters, time;
+  final String? player;
+  final int startLife;
   final int hand;
   final int grave, deck;
   final bool rival;
@@ -57,9 +62,14 @@ class RiderHud extends StatelessWidget {
                     Row(
                       textDirection: direction,
                       children: [
-                        Text(
-                          rival ? '白夜' : '凌川',
-                          style: type(23, tracking: 1.4),
+                        SizedBox(
+                          width: player == null ? 51 : 104,
+                          child: Text(
+                            player ?? (rival ? '白夜' : '凌川'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type(player == null ? 23 : 19, tracking: 1),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Text(
@@ -86,31 +96,50 @@ class RiderHud extends StatelessWidget {
                     ),
                     const SizedBox(height: 5),
                     LinearProgressIndicator(
-                      value: life / 4000,
+                      value: (life / (startLife > 0 ? startLife : 8000)).clamp(
+                        0.0,
+                        1.0,
+                      ),
                       color: accent,
                       backgroundColor: Colors.white24,
                       minHeight: 5,
                       borderRadius: BorderRadius.zero,
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      textDirection: direction,
-                      children: [
-                        Text('SPC', style: number(15, accent)),
-                        const SizedBox(width: 7),
-                        Text('$counters', style: number(21)),
-                        const SizedBox(width: 13),
-                        Expanded(
-                          child: _Meter(
-                            total: 12,
-                            count: counters,
-                            color: accent,
-                            height: 12,
-                            reverse: rival,
+                    if (time case final seconds?)
+                      Row(
+                        textDirection: direction,
+                        children: [
+                          Icon(Icons.timer_outlined, color: accent, size: 19),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, "0")}',
+                            style: number(
+                              20,
+                              seconds > 0 && seconds <= 15 ? amber : white,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      )
+                    else
+                      Row(
+                        textDirection: direction,
+                        children: [
+                          Text('SPC', style: number(15, accent)),
+                          const SizedBox(width: 7),
+                          Text('$counters', style: number(21)),
+                          const SizedBox(width: 13),
+                          Expanded(
+                            child: _Meter(
+                              total: 12,
+                              count: counters ?? 0,
+                              color: accent,
+                              height: 12,
+                              reverse: rival,
+                            ),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
               ),
