@@ -327,15 +327,9 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                 ),
                 _hDivider(),
               ],
-              _switchRow(
-                '双方布局中心对称',
-                settings.symmetricDuelLayout,
-                notifier.setSymmetricDuelLayout,
-              ),
-              _hDivider(),
+
               _sectionLabel('等候厅'),
               _switchRow('录制比赛', settings.recordDuels, notifier.setRecordDuels),
-              _noteLine('只录制自己参与的比赛，观战不录制'),
               _hDivider(),
               _switchRow('自动猜拳', settings.autoHand, notifier.setAutoHand),
               _hDivider(),
@@ -346,6 +340,21 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
               ),
               _hDivider(),
               _sectionLabel('决斗场地'),
+              if (!kIsWeb) ...[
+                _chipRow(
+                  '渲染模式',
+                  ['2D', '3D', if (DuelRoomRenderer.ridingAvailable) '骑行'],
+                  settings.duelRoomRenderer == DuelRoomRenderer.riding &&
+                      !DuelRoomRenderer.ridingAvailable
+                      ? 0
+                      : settings.duelRoomRenderer.index,
+                      (index) => notifier.setDuelRoomRenderer(
+                    DuelRoomRenderer.values[index],
+                  ),
+                  width: 64,
+                ),
+              ],
+              _hDivider(),
               _chipRow(
                 '连锁响应模式',
                 const ['每次询问', '智能响应', '不响应'],
@@ -355,7 +364,6 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                 ),
                 width: 72,
               ),
-              _noteLine('可选连锁窗口的响应策略；智能响应跳过非必要的普通连锁'),
               _hDivider(),
               _switchRow(
                 '连锁按顺序多选',
@@ -375,21 +383,12 @@ class _YgoSettingsDialogState extends ConsumerState<YgoSettingsDialog> {
                 settings.autoSpellTrapPosition,
                 notifier.setAutoSpellTrapPosition,
               ),
-              if (!kIsWeb) ...[
-                _hDivider(),
-                _chipRow(
-                  '渲染模式',
-                  ['2D', '3D', if (DuelRoomRenderer.ridingAvailable) '骑行'],
-                  settings.duelRoomRenderer == DuelRoomRenderer.riding &&
-                          !DuelRoomRenderer.ridingAvailable
-                      ? 0
-                      : settings.duelRoomRenderer.index,
-                  (index) => notifier.setDuelRoomRenderer(
-                    DuelRoomRenderer.values[index],
-                  ),
-                  width: 64,
-                ),
-              ],
+              _hDivider(),
+              _switchRow(
+                '双方布局中心对称',
+                settings.symmetricDuelLayout,
+                notifier.setSymmetricDuelLayout,
+              ),
               _hDivider(),
               _chipRow(
                 '观战历史',

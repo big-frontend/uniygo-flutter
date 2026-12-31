@@ -1,6 +1,6 @@
 import 'package:deck_hub1/src/card_pool/card_pool_env.dart';
-import 'package:deck_hub1/src/editor/card_filter_dialog.dart';
-import 'package:deck_hub1/src/editor/card_search_filter.dart';
+import 'package:deck_hub1/src/widgets/card_filter_dialog.dart';
+import 'package:deck_hub1/src/widgets/card_search_filter.dart';
 import 'package:deck_hub1/src/editor/deck_editor_page.dart';
 import 'package:deck_hub1/src/editor/editor_controller.dart';
 import 'package:flutter/material.dart';
@@ -54,6 +54,18 @@ void main() {
     expect(find.byType(CardFilterDialog), findsOneWidget);
     return controller;
   }
+
+  testWidgets('怪兽召唤方式合并主卡组和额外卡组怪兽', (tester) async {
+    final editor = await start(tester, const Size(844, 390));
+    expect(find.text('额外种类'), findsNothing);
+    expect(find.text('额外'), findsNothing);
+    for (final label in ['通常怪兽', '融合怪兽', '连接怪兽']) {
+      await tap(tester, find.byKey(Key('filter-怪兽召唤方式-$label')));
+    }
+    expect(find.text('全部怪兽'), findsNothing);
+    await tap(tester, apply);
+    expect(editor._submissions.single.monsterTypes, {0x10, 0x40, 0x4000000});
+  });
 
   testWidgets('横屏同时展示五组条件，选择实时更新，应用只提交一次', (tester) async {
     final editor = await start(tester, const Size(844, 390));

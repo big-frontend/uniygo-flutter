@@ -46,6 +46,11 @@ const deckHubTabs = <DeckHubTab>[
     title: '1209环境',
     icon: Icons.history_edu_outlined,
   ),
+  DeckHubTab(
+    key: Key('deck-character-tab'),
+    title: '角色卡组',
+    icon: Icons.groups_outlined,
+  ),
 ];
 
 /// 把卡组中心的导航带到子路由，独立打开的编辑器仍由原入口负责返回。

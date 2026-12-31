@@ -7,7 +7,7 @@ import 'package:resource_data/card_info.dart';
 import 'package:resource_data/deck_info.dart';
 import 'package:resource_data/lf_table.dart';
 
-import 'card_search_filter.dart';
+import '../widgets/card_search_filter.dart';
 import 'editor_rules.dart';
 
 part 'editor_controller.g.dart';

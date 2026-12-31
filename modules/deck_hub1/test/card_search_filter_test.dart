@@ -1,4 +1,4 @@
-import 'package:deck_hub1/src/editor/card_search_filter.dart';
+import 'package:deck_hub1/src/widgets/card_search_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/card_info.dart';
 
@@ -25,8 +25,8 @@ void main() {
       );
     });
 
-    test('不命中融合怪兽（额外卡，非主卡组）', () {
-      expect(filter.matches(card(0x41, attribute: 0x02, race: 0x1)), isFalse);
+    test('融合怪兽也参与属性和种族筛选', () {
+      expect(filter.matches(card(0x41, attribute: 0x02, race: 0x1)), isTrue);
     });
   });
 
@@ -51,16 +51,29 @@ void main() {
     });
   });
 
-  group('CardSearchFilter 额外卡种类', () {
+  group('CardSearchFilter 怪兽召唤方式', () {
+    test('多选取并集，支持复合怪兽且排除仪式魔法', () {
+      const filter = CardSearchFilter(
+        monster: true,
+        monsterTypes: {0x10, 0x80, 0x1000000},
+      );
+      for (final type in [0x11, 0xa1, 0x1000061]) {
+        expect(filter.matches(card(type)), isTrue);
+      }
+      expect(filter.matches(card(0x82)), isFalse);
+      expect(filter.matches(card(0x21)), isFalse);
+      expect(filter.toggleCategory(CardCategory.monster).conditionCount, 0);
+    });
+
     test('融合', () {
-      const filter = CardSearchFilter(extra: true, extraTypes: {0x40});
+      const filter = CardSearchFilter(monster: true, monsterTypes: {0x40});
       expect(filter.matches(card(0x41)), isTrue);
       expect(filter.matches(card(0x2001)), isFalse); // 同调
       expect(filter.matches(card(0x800001)), isFalse); // 超量
     });
 
     test('连接', () {
-      const filter = CardSearchFilter(extra: true, extraTypes: {0x4000000});
+      const filter = CardSearchFilter(monster: true, monsterTypes: {0x4000000});
       expect(filter.matches(card(0x4000001)), isTrue);
       expect(filter.matches(card(0x41)), isFalse);
     });
@@ -117,10 +130,6 @@ void main() {
     expect(const CardSearchFilter(monster: true).broadTypeMask, 0x1);
     expect(const CardSearchFilter(spell: true).broadTypeMask, 0x2);
     expect(const CardSearchFilter(trap: true).broadTypeMask, 0x4);
-    expect(
-      const CardSearchFilter(extra: true).broadTypeMask,
-      0x40 | 0x2000 | 0x800000 | 0x4000000,
-    );
     expect(
       const CardSearchFilter(monster: true, spell: true).broadTypeMask,
       0x1 | 0x2,

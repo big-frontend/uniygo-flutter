@@ -111,8 +111,9 @@ void main() {
     expect(find.text('我的卡组'), findsOneWidget);
     expect(find.text('卡组市场'), findsOneWidget);
     expect(find.text('历年冠亚季军'), findsOneWidget);
+    expect(find.text('角色卡组'), findsOneWidget);
     for (final env in ['408', '1103', '1209']) {
-      expect(find.text('${env}环境'), findsOneWidget);
+      expect(find.text('$env环境'), findsOneWidget);
     }
     expect(find.byTooltip('新建卡组'), findsOneWidget);
     expect(find.text('新建卡组'), findsOneWidget);
@@ -158,6 +159,7 @@ void main() {
           environment408Page: Center(child: Text('env408-body')),
           environment1103Page: Center(child: Text('env1103-body')),
           environment1209Page: Center(child: Text('env1209-body')),
+          characterPage: Center(child: Text('character-body')),
         ),
       ),
     );
@@ -177,6 +179,10 @@ void main() {
       await tester.pump();
       expect(find.text('env$env-body').hitTestable(), findsOneWidget);
     }
+
+    await tester.tap(find.byKey(const ValueKey('deck-character-tab')));
+    await tester.pump();
+    expect(find.text('character-body').hitTestable(), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('deck-market-tab')));
     await tester.pump();

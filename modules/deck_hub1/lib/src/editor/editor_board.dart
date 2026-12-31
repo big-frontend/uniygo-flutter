@@ -17,6 +17,49 @@ extension ZonePresentation on DeckZone {
   int get capacity => this == DeckZone.main ? 60 : 15;
 }
 
+/// 卡池卡片提供指定分区的加卡操作，卡组卡片只能拖回卡池。
+class _CardDrag {
+  const _CardDrag(this.change, this.addTo);
+  final VoidCallback change;
+  final ValueChanged<DeckZone>? addTo;
+}
+
+class EditorDropArea extends StatelessWidget {
+  const EditorDropArea({
+    super.key,
+    required this.child,
+    this.pool = false,
+    this.zone,
+  });
+  final Widget child;
+  final bool pool;
+  final DeckZone? zone;
+
+  @override
+  Widget build(BuildContext context) => DragTarget<_CardDrag>(
+    onWillAcceptWithDetails: (details) => pool == (details.data.addTo == null),
+    onAcceptWithDetails: (details) {
+      if (zone == null) {
+        details.data.change();
+      } else {
+        details.data.addTo!(zone!);
+      }
+    },
+    builder: (_, candidates, _) => DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: candidates.isEmpty
+            ? null
+            : Border.all(
+                color: pool ? DeckCenterTheme.danger : DuelColors.accent,
+                width: 2,
+              ),
+      ),
+      child: child,
+    ),
+  );
+}
+
 /// 选中区域按自身宽度排卡。复制数量和禁限角标分别在左下、左上。
 class EditorCardTile extends StatelessWidget {
   const EditorCardTile({
@@ -27,14 +70,15 @@ class EditorCardTile extends StatelessWidget {
     required this.status,
     required this.onInspect,
     required this.onChange,
-    this.remove = false,
+    this.addTo,
     this.small = false,
     this.name,
   });
   final int code;
   final int count;
   final bool selected;
-  final bool remove;
+  final ValueChanged<DeckZone>? addTo;
+  bool get remove => addTo == null;
   final bool small;
   final String? name;
   final String? status;
@@ -43,100 +87,85 @@ class EditorCardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = remove ? const Color(0xFFFF97A5) : DuelColors.accent;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(5),
-          child: CardImage(code: code, width: 96, height: 140),
+    return Draggable<_CardDrag>(
+      data: _CardDrag(onChange, addTo),
+      affinity: Axis.horizontal,
+      maxSimultaneousDrags: 1,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: Transform.translate(
+        offset: const Offset(-30, -76),
+        child: Opacity(
+          opacity: .9,
+          child: SizedBox(
+            width: 60,
+            height: 87,
+            child: CardImage(code: code, width: 60, height: 87),
+          ),
         ),
-        Positioned.fill(
-          child: Material(
-            color: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(5),
-              side: BorderSide(
-                color: selected ? DuelColors.accent : Colors.white12,
-                width: selected ? 2 : 1,
-              ),
-            ),
-            child: Semantics(
-              label: '查看${name ?? code}',
-              selected: selected,
-              child: InkWell(
-                key: Key('inspect-${remove ? 'deck' : 'pool'}-$code'),
-                onTap: onInspect,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: CardImage(code: code, width: 96, height: 140),
+          ),
+          Positioned.fill(
+            child: Material(
+              color: Colors.transparent,
+              shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(5),
-                hoverColor: DuelColors.accent.withValues(alpha: .13),
+                side: BorderSide(
+                  color: selected ? DuelColors.accent : Colors.white12,
+                  width: selected ? 2 : 1,
+                ),
+              ),
+              child: Semantics(
+                label: '查看${name ?? code}',
+                selected: selected,
+                child: InkWell(
+                  key: Key('inspect-${remove ? 'deck' : 'pool'}-$code'),
+                  onTap: onInspect,
+                  onDoubleTap: onChange,
+                  borderRadius: BorderRadius.circular(5),
+                  hoverColor: DuelColors.accent.withValues(alpha: .13),
+                ),
               ),
             ),
           ),
-        ),
-        if (status != null)
-          Positioned(
-            top: 2,
-            left: 2,
-            child: BanlistCornerBadge(status: status!),
-          ),
-        if (count > (remove ? 1 : 0))
-          Positioned(
-            left: 2,
-            bottom: 3,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0xEB050B13),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: small ? 1 : 3,
-                  vertical: 2,
+          if (status != null)
+            Positioned(
+              top: 2,
+              left: 2,
+              child: BanlistCornerBadge(status: status!),
+            ),
+          if (count > (remove ? 1 : 0))
+            Positioned(
+              left: 2,
+              bottom: 3,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xEB050B13),
+                  borderRadius: BorderRadius.circular(4),
                 ),
-                child: Text(
-                  small ? '$count' : '×$count',
-                  style: DeckCenterTheme.textStyle(
-                    11,
-                    weight: FontWeight.bold,
-                    color: DuelColors.accent,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: small ? 1 : 3,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    small ? '$count' : '×$count',
+                    style: DeckCenterTheme.textStyle(
+                      11,
+                      weight: FontWeight.bold,
+                      color: DuelColors.accent,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        Positioned(
-          bottom: 0,
-          right: 0,
-          child: IconButton(
-            key: Key('editor-${remove ? 'remove' : 'add'}-$code'),
-            tooltip: remove ? '移出一张' : '加入一张',
-            onPressed: onChange,
-            style: IconButton.styleFrom(
-              fixedSize: Size.square(small ? 23 : 36),
-              minimumSize: Size.zero,
-              padding: EdgeInsets.zero,
-              alignment: Alignment.bottomRight,
-              visualDensity: VisualDensity.standard,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            icon: Container(
-              width: small ? 18 : 26,
-              height: small ? 18 : 26,
-              margin: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: const Color(0xF0091521),
-                borderRadius: BorderRadius.circular(small ? 4 : 7),
-                border: Border.all(color: color.withValues(alpha: .8)),
-              ),
-              child: Icon(
-                remove ? Icons.remove_rounded : Icons.add_rounded,
-                color: color,
-                size: small ? 14 : 19,
-              ),
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -209,9 +238,9 @@ class EmptyDeckZone extends StatelessWidget {
       }
 
       final hint = switch (zone) {
-        DeckZone.main => '点击卡池中的 ＋ 添加卡片',
+        DeckZone.main => '双击或拖入加卡，双击或拖回卡池移除',
         DeckZone.extra => '可加入融合、同调、超量和连接怪兽',
-        DeckZone.side => '此时点击 ＋ 将卡片加入副卡组',
+        DeckZone.side => '双击卡池卡片或拖入此处加入副卡组',
       };
       return Center(
         child: Padding(

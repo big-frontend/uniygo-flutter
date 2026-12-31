@@ -43,6 +43,7 @@ void main() {
     WidgetTester tester,
     List<HistoricalDeck> decks, {
     bool showGroups = false,
+    bool showCharacters = false,
     bool showRanks = false,
   }) => tester.pumpWidget(
     ProviderScope(
@@ -55,6 +56,7 @@ void main() {
               child: HistoricalDecksContent(
                 decks: decks,
                 showGroups: showGroups,
+                showCharacters: showCharacters,
                 showRanks: showRanks,
               ),
             ),
@@ -63,6 +65,28 @@ void main() {
       ),
     ),
   );
+
+  testWidgets('角色卡组只有三个环境标签，默认 408，切换不混入其他环境', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpContent(tester, [
+      for (final env in HistoricalDeck.characterEnvironments)
+        HistoricalDeck(
+          category: HistoricalDeckCategory.character,
+          fileName: '${env.label}_游戏',
+          deck: DeckInfo(deckName: '${env.label} · 游戏', isBuiltin: true),
+        ),
+    ], showCharacters: true);
+    expect(find.textContaining('全部'), findsNothing);
+    expect(find.text('408 环境 · 游戏'), findsOneWidget);
+    for (final env in ['1103', '1209', '408']) {
+      await tester.tap(find.text('$env 环境'));
+      await tester.pump();
+      expect(find.text('$env 环境 · 游戏'), findsOneWidget);
+      expect(find.textContaining(' · 游戏'), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('408 环境卡组按子分组筛选并支持搜索', (tester) async {
     await tester.binding.setSurfaceSize(const Size(844, 390));
@@ -260,6 +284,48 @@ void main() {
 
     expect(champion, hasLength(47));
     expect(environment, hasLength(113));
+    for (final env in HistoricalDeck.characterEnvironments) {
+      final roles = decks.where((d) => d.characterEnvironment == env);
+      final early = env == HistoricalDeckCategory.environment408;
+      expect(roles, hasLength(early ? 19 : 28));
+      expect(roles.any((d) => d.name.contains('不动游星')), !early);
+      for (final name in [
+        '武藤游戏',
+        '海马濑人',
+        '城之内克也',
+        '真崎杏子',
+        '本田广人',
+        '貘良了',
+        '伊西丝',
+        '马利克',
+        '贝卡斯',
+        '游城十代',
+        '万丈目准',
+        '丸藤亮',
+        '爱德',
+        '丸藤翔',
+        '天上院明日香',
+        '三泽大地',
+        '约翰',
+        '尤贝尔',
+        '库洛诺斯',
+        if (!early) ...[
+          '不动游星',
+          '杰克·阿特拉斯',
+          '乌鸦·霍根',
+          '十六夜秋',
+          '龙亚',
+          '龙可',
+          '鬼柳京介',
+          '布鲁诺',
+          'Z-ONE',
+        ],
+      ]) {
+        final role = roles.singleWhere((d) => d.name.contains(name));
+        expect(role.deck.mainCount, 40);
+        expect(role.deck.extraCount, lessThanOrEqualTo(15));
+      }
+    }
     for (final category in [
       HistoricalDeckCategory.environment1103,
       HistoricalDeckCategory.environment1209,

@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:deck_hub1/src/card_pool/card_pool_env.dart';
 import 'package:deck_hub1/src/deck_hub_page.dart';
 import 'package:deck_hub1/src/widgets/deck_navigation.dart';
@@ -14,6 +15,7 @@ import 'package:resource_data/ygo_data.dart' show IBanlistService;
 import 'package:resource_data/deck_info.dart';
 import 'package:resource_data/lf_table.dart';
 import 'package:deck_hub1/src/editor/editor_rules.dart';
+import 'package:deck_hub1/src/editor/editor_rules_dialog.dart';
 
 class _OfflineEditor extends EditorController {
   @override
@@ -86,6 +88,7 @@ void main() {
     await tester.enterText(search, '测试');
     await tester.pump();
     await tester.tap(find.byKey(const Key('inspect-pool-123')));
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
     expect(detail, findsOneWidget);
     expect(find.text('测试怪兽'), findsOneWidget);
@@ -204,16 +207,41 @@ void main() {
             );
       expect(target.hitTestable(), findsOneWidget, reason: id);
       await tester.tap(target);
+      await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
 
     await tester.enterText(find.byKey(const Key('deck-editor-search')), '怪兽');
-    await tap('editor-add-123');
-    await tap('editor-add-123');
+    final poolCard = find.byKey(const Key('inspect-pool-123'));
+    Future<void> drag(Finder from, Finder to, PointerDeviceKind kind) async {
+      final start = tester.getCenter(from);
+      final end = tester.getCenter(to);
+      final pointer = await tester.startGesture(start, kind: kind);
+      await pointer.moveBy(Offset(end.dx > start.dx ? 32 : -32, 0));
+      await tester.pump();
+      await pointer.moveTo(end);
+      await tester.pump();
+      await pointer.up();
+      await tester.pumpAndSettle();
+    }
+
+    await drag(
+      poolCard,
+      find.byKey(const Key('deck-overview-main')),
+      PointerDeviceKind.mouse,
+    );
+    expect(find.text('1/60'), findsOneWidget);
+    await tester.tap(poolCard);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(poolCard);
+    await tester.pumpAndSettle();
     expect(find.text('2/60'), findsOneWidget);
-    await tap('deck-editor-zone-side');
-    await tap('editor-add-123');
+    await drag(
+      poolCard,
+      find.byKey(const Key('deck-overview-side')),
+      PointerDeviceKind.touch,
+    );
     expect(find.text('1/15'), findsOneWidget);
     await tester.enterText(
       find.descendant(
@@ -233,7 +261,15 @@ void main() {
     expect(find.text('怪兽'), findsWidgets);
     expect(find.text('新构筑'), findsOneWidget);
     await tap('deck-editor-undo');
-    await tap('editor-remove-123', zone: 'side');
+    await drag(
+      find.descendant(
+        of: find.byKey(const Key('deck-overview-side')),
+        matching: find.byKey(const Key('inspect-deck-123')),
+      ),
+      poolCard,
+      PointerDeviceKind.mouse,
+    );
+    expect(find.text('副卡组为空'), findsOneWidget);
     expect(find.text('2/60'), findsOneWidget);
     expect(
       tester
@@ -243,9 +279,12 @@ void main() {
     );
     await tap('deck-editor-validation');
     expect(find.text('规则与校验'), findsOneWidget);
-    expect(find.text('最新环境 OCG'), findsOneWidget);
+    final rules = find.byType(EditorRulesDialog);
+    Finder environment(String label) =>
+        find.descendant(of: rules, matching: find.text(label));
+    expect(environment('OCG'), findsOneWidget);
     expect(find.text('2026.10'), findsWidgets);
-    await tester.tap(find.text('最新环境 TCG'));
+    await tester.tap(environment('TCG'));
     await tester.pumpAndSettle();
     expect(find.text('2026.9 TCG'), findsWidgets);
     expect(find.text('2026.10'), findsNothing);
@@ -256,11 +295,11 @@ void main() {
     await tester.tap(find.text('1103 环境'));
     await tester.pumpAndSettle();
     expect(find.text('2011.3.1'), findsWidgets);
-    expect(find.textContaining('早期超量'), findsOneWidget);
+    expect(find.text('2006.3.1'), findsNothing);
     await tester.tap(find.text('1209 环境'));
     await tester.pumpAndSettle();
     expect(find.text('2012.9.1'), findsWidgets);
-    expect(find.textContaining('水精鳞'), findsOneWidget);
+    expect(find.text('2011.3.1'), findsNothing);
     expect(find.text('主卡组不足 40 张（当前 2 张）'), findsOneWidget);
     await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();

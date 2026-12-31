@@ -25,8 +25,14 @@ enum CardPoolEnv {
     env1209 => EnvConfig.env1209,
   };
 
+  /// 怀旧卡池隐藏各自卡表中的禁止卡。
+  bool get hideForbidden => switch (this) {
+    env408 || env1103 || env1209 => true,
+    ocg || tcg => false,
+  };
+
   String get editorLabel => switch (this) {
-    ocg || tcg => '最新环境 $label',
+    ocg || tcg => label,
     _ => '$label 环境',
   };
 

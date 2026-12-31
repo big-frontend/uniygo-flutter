@@ -13,8 +13,8 @@ import 'package:resource_data/card_info.dart';
 import 'package:resource_data/deck_info.dart';
 import 'package:resource_deck_mdpro3/services/deck_api_client.dart';
 
-import 'card_filter_dialog.dart';
-import 'card_search_filter.dart';
+import '../widgets/card_filter_dialog.dart';
+import '../widgets/card_search_filter.dart';
 import 'editor_controller.dart';
 import 'editor_rules.dart';
 import 'editor_board.dart';
@@ -73,19 +73,21 @@ class DeckEditorCanvasLayout extends StatelessWidget {
   Widget _switcher(List<Widget> panels) {
     const labels = ['卡池', '卡组', '详情'];
 
+    Widget tab(int i) {
+      final button = DeckFilter(
+        key: Key('editor-pane-$i'),
+        label: labels[i],
+        selected: i == pane,
+        onPressed: () => onSelect(i),
+      );
+      return i == 2 ? button : EditorDropArea(pool: i == 0, child: button);
+    }
+
     return Column(
       children: [
         Row(
           children: [
-            for (int i = 0; i < labels.length; i++)
-              Expanded(
-                child: DeckFilter(
-                  key: Key('editor-pane-$i'),
-                  label: labels[i],
-                  selected: i == pane,
-                  onPressed: () => onSelect(i),
-                ),
-              ),
+            for (int i = 0; i < labels.length; i++) Expanded(child: tab(i)),
           ],
         ),
         const SizedBox(height: 4),
@@ -162,7 +164,7 @@ class DeckEditorCanvasLayout extends StatelessWidget {
           ? 45
           : 41;
       final panels = [
-        _panel('pool', pool),
+        EditorDropArea(pool: true, child: _panel('pool', pool)),
         _panel('deck', deck),
         _panel('detail', detail),
       ];
@@ -771,6 +773,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
                           count: state.deck.countOf(info.code),
                           status: controller.banlistStatusOf(info.code),
                           onChange: () => _addCard(controller, info),
+                          addTo: (zone) => _addCard(controller, info, zone),
                           onInspect: () {
                             FocusScope.of(context).unfocus();
                             setState(() {
@@ -841,10 +844,16 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
     );
   }
 
-  void _addCard(EditorController controller, CardInfo info) {
-    final target = _activeZone == DeckZone.side
-        ? DeckZone.side
-        : allowedZones(info).first;
+  void _addCard(
+    EditorController controller,
+    CardInfo info, [
+    DeckZone? destination,
+  ]) {
+    final target =
+        destination ??
+        (_activeZone == DeckZone.side
+            ? DeckZone.side
+            : allowedZones(info).first);
     final result = controller.addCardTo(info, target);
     if (result == AddCardResult.ok) {
       setState(() {
@@ -906,7 +915,7 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
       return EditorCardTile(
         code: card.code,
         count: card.count,
-        remove: true,
+
         small: small,
         status: controller.banlistStatusOf(card.code),
         selected: _focusedZone == source && _focusedCard?.code == card.code,
@@ -950,22 +959,28 @@ class _DeckEditorPageState extends ConsumerState<DeckEditorPage> {
               children: [
                 for (final z in DeckZone.values)
                   Expanded(
-                    child: _Tab(
-                      key: Key('deck-editor-zone-${z.name}'),
-                      label: tight ? ['主', '额外', '副'][z.index] : z.label,
-                      counter: '${deck.zoneCount(z)}/${z.capacity}',
-                      active: z == zone,
-                      onTap: () => selectZone(z),
-                      height: 44,
+                    child: EditorDropArea(
+                      zone: z,
+                      child: _Tab(
+                        key: Key('deck-editor-zone-${z.name}'),
+                        label: tight ? ['主', '额外', '副'][z.index] : z.label,
+                        counter: '${deck.zoneCount(z)}/${z.capacity}',
+                        active: z == zone,
+                        onTap: () => selectZone(z),
+                        height: 44,
+                      ),
                     ),
                   ),
               ],
             ),
             Expanded(
-              child: DeckBoard(
+              child: EditorDropArea(
                 zone: zone,
-                deck: deck,
-                cardBuilder: (_, index) => cardTile(zone, index),
+                child: DeckBoard(
+                  zone: zone,
+                  deck: deck,
+                  cardBuilder: (_, index) => cardTile(zone, index),
+                ),
               ),
             ),
             _validationBar(context, state, controller),

@@ -1,0 +1,902 @@
+[
+  {
+    "file": "env408_character_001.ydk",
+    "displayName": "408 环境_武藤游戏／暗游戏（阿图姆）_黑魔术师与破坏剑士",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 2,
+      "side": 0
+    },
+    "sha256": "f1c2df7cf5ddfc40ba0d56743fd151b9cf13e78cc7551c3921d49ca96811db72",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_002.ydk",
+    "displayName": "408 环境_海马濑人_青眼究极龙",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 2,
+      "side": 0
+    },
+    "sha256": "f87646236bf5cf69a96d17e78cdf22f1527559820c1a7475b28755dc4d4f6914",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_003.ydk",
+    "displayName": "408 环境_城之内克也_真红眼与时间魔术师",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 4,
+      "side": 0
+    },
+    "sha256": "cd69fb6947eba585fb503ebd53a5792cd6495b4fdf710743a08bffd392feae55",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_004.ydk",
+    "displayName": "408 环境_游城十代_火焰翼侠",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 10,
+      "side": 0
+    },
+    "sha256": "0151fa38dfe4d68b60ddba22eab4990f12c84c98b5f317e23f3936b0d0eac2a5",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_005.ydk",
+    "displayName": "408 环境_丸藤亮_电子终结龙",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 4,
+      "side": 0
+    },
+    "sha256": "9e5a637f23c772101461496c0b370857b3ca7bf6c170a462c13b9e4ecc302f20",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_006.ydk",
+    "displayName": "408 环境_万丈目准_扰乱与武装龙",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 2,
+      "side": 0
+    },
+    "sha256": "40e7ba0d243211460e3227dcd71929738cc7f120b742b3eca601d1c8451aec7c",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_007.ydk",
+    "displayName": "408 环境_真崎杏子_舞蹈妖精与天使",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "b916407f05257ba63ace410b405df15b46b70c1b6c11993a5759cb739e0639b6",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_008.ydk",
+    "displayName": "408 环境_本田广人_机械军曹与机甲部队",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "bf69d7f459961b1c273f8e9109a576ca0151d9462b81e9d7d9638ea38701ee5d",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_009.ydk",
+    "displayName": "408 环境_貘良了／暗貘良_通灵盘",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "26ce0ada8075aba387a6017eab86316d5e86d80fff31ef006cfcdd7ee7fc37d6",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_010.ydk",
+    "displayName": "408 环境_伊西丝·伊修达尔_王家长眠之谷",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "5072f86009c088c95e6c00e3a1da065e359c70f01ef881f136548fc7acfb4967",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_011.ydk",
+    "displayName": "408 环境_马利克·伊修达尔（暗马利克）_熔岩魔神与拷问车轮",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "62a8b90074427d4f4fc2715341c3ac8b5b28d332cb515d3caff74beca1f7aa53",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_012.ydk",
+    "displayName": "408 环境_贝卡斯·J·克罗佛多_卡通世界与纳祭之魔",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "558610df5d6233fa194c57a2d278fae2eb4403e2f8044215613a594988c201b4",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_013.ydk",
+    "displayName": "408 环境_爱德·菲尼克斯_命运英雄与时计塔",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "ee5bae811e574674511d0995c13f8e8b1c68b71860dcbb5e5896b9fa34a8a162",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_014.ydk",
+    "displayName": "408 环境_丸藤翔_交通机人",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 3,
+      "side": 0
+    },
+    "sha256": "7bf897629d366d872cbcfb958b34da5c41995a3ed77ca89fe011265a30de9e53",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_015.ydk",
+    "displayName": "408 环境_天上院明日香_电子化冰刀手",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 3,
+      "side": 0
+    },
+    "sha256": "eb9c6a6a48b129eadd84b1468ebc03fbd4821c2cccc218b1144861ec8cfd34ec",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_016.ydk",
+    "displayName": "408 环境_三泽大地_水龙与结合术",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "cb649dff01b06f9943c747be93fb23242c50157d9f226485b4fb96d922dd00e5",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_017.ydk",
+    "displayName": "408 环境_约翰·安德森_宝石龙群（主题改编）",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "98315837c24ae5cccc0ae1605dbc54259f3efdf28e3ace8016b350ecb8336aef",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_018.ydk",
+    "displayName": "408 环境_尤贝尔_伤害反射（主题改编）",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "b398ae31fc3c327a3c25d52bb4ba49b5a2fbd8a4717761b83f5b16b1e1fe871c",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env408_character_019.ydk",
+    "displayName": "408 环境_库洛诺斯·德·梅迪奇_古代的机械巨人",
+    "group": "408 环境",
+    "counts": {
+      "main": 40,
+      "extra": 3,
+      "side": 0
+    },
+    "sha256": "79eadb5bc03e8d78c76a944e76a70cf5085bda9ea97a91ea3d7d6b0a255f625a",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_001.ydk",
+    "displayName": "1103 环境_武藤游戏／暗游戏（阿图姆）_黑魔术师与破坏剑士",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 3,
+      "side": 0
+    },
+    "sha256": "84b233e4ed61d165a0c60aa75b860024426f5bb860791c8ab32e49917e472a09",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_002.ydk",
+    "displayName": "1103 环境_海马濑人_青眼究极龙",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 3,
+      "side": 0
+    },
+    "sha256": "44943286a36e1cb937df9e4d86d0fcab4d7470371c39883b8dfa8d4351a4d65b",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_003.ydk",
+    "displayName": "1103 环境_城之内克也_真红眼与时间魔术师",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 4,
+      "side": 0
+    },
+    "sha256": "616fb5e10a3e9c0bf58f13c70f8acc3fdd789df454dea91af7b8bdece04d1275",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_004.ydk",
+    "displayName": "1103 环境_游城十代_火焰翼侠",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 13,
+      "side": 0
+    },
+    "sha256": "4f40a83ad7b1781e4c1722c093804fb3c9fb8910973f429000f88e7c46020a53",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_005.ydk",
+    "displayName": "1103 环境_丸藤亮_电子终结龙",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 7,
+      "side": 0
+    },
+    "sha256": "38c9e42bdf5293130efaec8d1c253cf896c69a77dfcc96baf47e75eb09562038",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_006.ydk",
+    "displayName": "1103 环境_万丈目准_扰乱与武装龙",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 4,
+      "side": 0
+    },
+    "sha256": "6543f90f4094fc9ba401a067e04aeffa9d8c13b4e15827ac53ee2af8d6b2c289",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_007.ydk",
+    "displayName": "1103 环境_不动游星_废品二重身",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 14,
+      "side": 0
+    },
+    "sha256": "6f3bde2238d120b80ce2c385292b8d5fd772dcfb18c45e0efc63c6e3e5d8a741",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_008.ydk",
+    "displayName": "1103 环境_杰克·阿特拉斯_红莲魔龙",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 10,
+      "side": 0
+    },
+    "sha256": "e8ce7e4f9f993587088c545541e2112b1e7f3807d101cd8f6bf8fbc280366b5a",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_009.ydk",
+    "displayName": "1103 环境_乌鸦·霍根（克罗）_黑羽旋风",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 9,
+      "side": 0
+    },
+    "sha256": "228eae3a35ef92cf2acba0fd44dd70ba6d5c1218cc291a0a13e9183f4c3d7b08",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_010.ydk",
+    "displayName": "1103 环境_十六夜秋_黑蔷薇花园",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 7,
+      "side": 0
+    },
+    "sha256": "edd79499127bd98abd3465eb0c1aae0ab931386dc45a1e32b6cd63a70d77a559",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_011.ydk",
+    "displayName": "1103 环境_龙亚_变形斗士与动力工具龙",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 7,
+      "side": 0
+    },
+    "sha256": "40545aeb47bb248ca413f5b2b67b14610899308e74d780a3d20ddd8fa22e9fa6",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_012.ydk",
+    "displayName": "1103 环境_龙可_古代妖精龙与精灵森林",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 7,
+      "side": 0
+    },
+    "sha256": "f8f0dd63bb141e3cbabd70555a71f7c8f75d15f0c608db263c08b3178e7e1045",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_013.ydk",
+    "displayName": "1103 环境_鬼柳京介_永火空手连击",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 8,
+      "side": 0
+    },
+    "sha256": "528785aa9ed5a58232807a66e590b624a896fb1f908f86c1ba46092dc6cfe570",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_014.ydk",
+    "displayName": "1103 环境_布鲁诺（安提诺米）_科技属加速同调",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 10,
+      "side": 0
+    },
+    "sha256": "1f04775e8a00351997f519c0493994914aabe1fb08ba7cf603f7a64f8e9fdcd6",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_015.ydk",
+    "displayName": "1103 环境_Z-ONE_时械神与究极时械神",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "69df7775cc9b4d04a33faa19afa764d6108babdc5b319821a8a292d1e3fb3c06",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_016.ydk",
+    "displayName": "1103 环境_真崎杏子_舞蹈妖精与天使",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 1,
+      "side": 0
+    },
+    "sha256": "c0c09a4612be7fd23be98353ad6226eb8c39ed7cdc3cf42a568410fb87148cff",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_017.ydk",
+    "displayName": "1103 环境_本田广人_机械军曹与机甲部队",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 1,
+      "side": 0
+    },
+    "sha256": "f4e2b37b7f20f3e3becc891b4947688dacc211a30b7210a2b097e4679269ba3e",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_018.ydk",
+    "displayName": "1103 环境_貘良了／暗貘良_通灵盘",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "6af1890c1d9d56669bba692b983d6dd62e6b28b06db4a83bdcb60ff5d71d5a82",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_019.ydk",
+    "displayName": "1103 环境_伊西丝·伊修达尔_王家长眠之谷",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "b49eb210eeb3acc61d6072097b56e80cde701fee634e22aba3ae98f7992d9f8f",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_020.ydk",
+    "displayName": "1103 环境_马利克·伊修达尔（暗马利克）_熔岩魔神与拷问车轮",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "9c3c93fcba3be16bc0cb3ecfd68d58e9851cc1ea60f0d9d9068ecb8e6c751066",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_021.ydk",
+    "displayName": "1103 环境_贝卡斯·J·克罗佛多_卡通世界与纳祭之魔",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "d15892c9f8377c69b5bcc49156edc2d0917a0dc67e6f361f6eacbd8b214a60ba",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_022.ydk",
+    "displayName": "1103 环境_爱德·菲尼克斯_命运英雄与时计塔",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "79bcfaf5b0030ef79b6597e547be7c58920823462d406c61f5c54d8f1dbfb15e",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_023.ydk",
+    "displayName": "1103 环境_丸藤翔_交通机人",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 5,
+      "side": 0
+    },
+    "sha256": "494676665a5340eb1273da47abaf8f7bea459bd232b1c4c35dab9fb87757df68",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_024.ydk",
+    "displayName": "1103 环境_天上院明日香_电子化冰刀手",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 3,
+      "side": 0
+    },
+    "sha256": "28b4bcaa8bb80e9afbe765a63954264bae86282c85bf71e8a004f6ba37d343dd",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_025.ydk",
+    "displayName": "1103 环境_三泽大地_水龙与结合术",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "40cc025b867e1d347d23dce9928d0c3a573cfc6060714adde2627a87c5f7e6e9",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_026.ydk",
+    "displayName": "1103 环境_约翰·安德森_宝玉兽与虹龙",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "cfc987edb7486664fe0fb8bbca61b31b932bad1229335fdcb93896b87d47ff12",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_027.ydk",
+    "displayName": "1103 环境_尤贝尔_被憎恶的骑士",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "b3848999d1d1734aeeb2937a7a7ebcfa332d56f3da97600a23cd009b4312d0b2",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1103_character_028.ydk",
+    "displayName": "1103 环境_库洛诺斯·德·梅迪奇_古代的机械巨人",
+    "group": "1103 环境",
+    "counts": {
+      "main": 40,
+      "extra": 5,
+      "side": 0
+    },
+    "sha256": "ec5681a440e8888d01fb92103fd3bd30f9c1ebf4afa0f4388f9095c6eaca8a57",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_001.ydk",
+    "displayName": "1209 环境_武藤游戏／暗游戏（阿图姆）_黑魔术师与破坏剑士",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 4,
+      "side": 0
+    },
+    "sha256": "76ecc50015a3d51f73a1b04c868dd7613e1b862e8aaf373f39e0ddf79c1198ac",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_002.ydk",
+    "displayName": "1209 环境_海马濑人_青眼究极龙",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 4,
+      "side": 0
+    },
+    "sha256": "d7cf7aaf4ed470f374560f40eaa7b469dc06299f7cfbc8cd6ee76ee64c7a04e0",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_003.ydk",
+    "displayName": "1209 环境_城之内克也_真红眼与时间魔术师",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 5,
+      "side": 0
+    },
+    "sha256": "995d10cb301f072c15f5f9d230984a8b6b21e236dfaedbb292b0495e09bd6f99",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_004.ydk",
+    "displayName": "1209 环境_游城十代_火焰翼侠",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 14,
+      "side": 0
+    },
+    "sha256": "a61f44f8fef1f018d626eac448ca409a2488fb43d2a6f6efa6f8cb9f7a272dec",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_005.ydk",
+    "displayName": "1209 环境_丸藤亮_电子终结龙",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 8,
+      "side": 0
+    },
+    "sha256": "cc15505781bb97a0490d5b35cd7007518ca179a3222dd9f52088fec206409a4c",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_006.ydk",
+    "displayName": "1209 环境_万丈目准_扰乱与武装龙",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 4,
+      "side": 0
+    },
+    "sha256": "9b1edad2e1ecdf40546981f30162ad84e26d734f146dbfd7b17f867e5ea314b5",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_007.ydk",
+    "displayName": "1209 环境_不动游星_废品二重身",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 14,
+      "side": 0
+    },
+    "sha256": "9d1f81917f4ec15437e21570e2bab2eef9fcfb90f13b936d69fff0e6379466e0",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_008.ydk",
+    "displayName": "1209 环境_杰克·阿特拉斯_红莲魔龙",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 10,
+      "side": 0
+    },
+    "sha256": "cf4239e4950cbddc5e8e35ce94119a0d29f759ab494b9158cc39e6ee090b0614",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_009.ydk",
+    "displayName": "1209 环境_乌鸦·霍根（克罗）_黑羽旋风",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 10,
+      "side": 0
+    },
+    "sha256": "a386cf7fff15c1009b0a4bf34ea63b781c416cd046c486f9946326590f130267",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_010.ydk",
+    "displayName": "1209 环境_十六夜秋_黑蔷薇花园",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 8,
+      "side": 0
+    },
+    "sha256": "07efdf5b993e7abcba51258ae0fef6d0fdc57aae3e44b83163400d12aac4fa95",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_011.ydk",
+    "displayName": "1209 环境_龙亚_变形斗士与动力工具龙",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 8,
+      "side": 0
+    },
+    "sha256": "729562d7884ce432b512878c8cff3dc888116ee98ec8ebc23004769bd528ad8d",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_012.ydk",
+    "displayName": "1209 环境_龙可_古代妖精龙与精灵森林",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 8,
+      "side": 0
+    },
+    "sha256": "9c64f116d6cb60039187695e07b4dba088c485f33276356b92f421e78316c546",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_013.ydk",
+    "displayName": "1209 环境_鬼柳京介_永火空手连击",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 9,
+      "side": 0
+    },
+    "sha256": "0f55e9759b6b18eb325119bc1f51821ef9bbf32119a1dd0fbb06b3bda14a5310",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_014.ydk",
+    "displayName": "1209 环境_布鲁诺（安提诺米）_科技属加速同调",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 10,
+      "side": 0
+    },
+    "sha256": "d148d941aa54ee18d4d7665ab0066b9879b53bdaabeaec464f1dde473267b508",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_015.ydk",
+    "displayName": "1209 环境_Z-ONE_时械神与究极时械神",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "f44317b70257b953da506acf95062d323f9b1a9fd5588e42f996a5a997f44276",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_016.ydk",
+    "displayName": "1209 环境_真崎杏子_舞蹈妖精与天使",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 2,
+      "side": 0
+    },
+    "sha256": "8ddb4ffc3057a536268dd0f159abffd9d8bb8fc4664910bc539fe2feb16e65a1",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_017.ydk",
+    "displayName": "1209 环境_本田广人_机械军曹与机甲部队",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 2,
+      "side": 0
+    },
+    "sha256": "899041c5dbf842d8bea8422491a18309e84d9083ae743c49a3ac58503cfaa22d",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_018.ydk",
+    "displayName": "1209 环境_貘良了／暗貘良_通灵盘",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 0,
+      "side": 0
+    },
+    "sha256": "381b6f9b2ab3a960c3b9c3bdccddc2ada36fc46a1baa9038e32b6a737cf3a370",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_019.ydk",
+    "displayName": "1209 环境_伊西丝·伊修达尔_王家长眠之谷",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 1,
+      "side": 0
+    },
+    "sha256": "f2a9b1a00c07689198da62c5efed112b4117131d3e378d611b65e0ffdcb8165e",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_020.ydk",
+    "displayName": "1209 环境_马利克·伊修达尔（暗马利克）_熔岩魔神与拷问车轮",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 1,
+      "side": 0
+    },
+    "sha256": "246c91b5bec996b5d6a8b354da33558566c2328860bdced5e50ebb4fdc10bc49",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_021.ydk",
+    "displayName": "1209 环境_贝卡斯·J·克罗佛多_卡通世界与纳祭之魔",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 1,
+      "side": 0
+    },
+    "sha256": "3f4a09593997b7d08704e113b724ce3e24bb6ea6c7c90b8b12734c3577970717",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_022.ydk",
+    "displayName": "1209 环境_爱德·菲尼克斯_命运英雄与时计塔",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 1,
+      "side": 0
+    },
+    "sha256": "d74e9185ab723050163f596cb89cdfa18e291937789b277980592f2377229fd1",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_023.ydk",
+    "displayName": "1209 环境_丸藤翔_交通机人",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 6,
+      "side": 0
+    },
+    "sha256": "2c821845858e9f8c5e475ce6a83789e9351b7e15415763a2e362d819d3e7ddd8",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_024.ydk",
+    "displayName": "1209 环境_天上院明日香_电子化冰刀手",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 4,
+      "side": 0
+    },
+    "sha256": "ba8364d23ba5020ab5e20162f6caf3a7d535ce20a639c81cd0ff937450c4a031",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_025.ydk",
+    "displayName": "1209 环境_三泽大地_水龙与结合术",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 1,
+      "side": 0
+    },
+    "sha256": "0a2893dbfb7470b5cfeaaa96108950b09bcbedcf14314e4e0f9d9de3c4a4a473",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_026.ydk",
+    "displayName": "1209 环境_约翰·安德森_宝玉兽与虹龙",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 1,
+      "side": 0
+    },
+    "sha256": "927ce9df0ce9ead7f03699bf18ee2bdb19cf74a56aa80070a16bc9f76ee86d0e",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_027.ydk",
+    "displayName": "1209 环境_尤贝尔_被憎恶的骑士",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 1,
+      "side": 0
+    },
+    "sha256": "044be00af0802f0dde27f256a71741fd031cbaab549e8831f8172cd21e9b3a64",
+    "kind": "原创角色主题构筑"
+  },
+  {
+    "file": "env1209_character_028.ydk",
+    "displayName": "1209 环境_库洛诺斯·德·梅迪奇_古代的机械巨人",
+    "group": "1209 环境",
+    "counts": {
+      "main": 40,
+      "extra": 5,
+      "side": 0
+    },
+    "sha256": "23d0f6eb998f88d05b297b46db378b9139959dd43b8d77eccd7a4b3aa37468d7",
+    "kind": "原创角色主题构筑"
+  }
+]

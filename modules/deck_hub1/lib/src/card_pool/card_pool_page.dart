@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:biz/service_singleton.dart';
+import 'package:biz/widgets/banlist_detail_dialog.dart';
 import 'package:biz/theme/duel_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -9,8 +10,8 @@ import 'package:resource_data/env_config.dart';
 import 'package:resource_data/lf_table.dart';
 
 import '../deck_theme.dart';
-import '../editor/card_filter_dialog.dart';
-import '../editor/card_search_filter.dart';
+import '../widgets/card_filter_dialog.dart';
+import '../widgets/card_search_filter.dart';
 import '../widgets/deck_toolbar.dart';
 import 'card_wall.dart';
 import 'card_pool_env.dart';
@@ -48,7 +49,7 @@ Future<Map<int, LfTable>> _defaultBanlistLoader(EnvConfig config) =>
 ///
 /// 卡片按弧形墙面做透视旋转（离屏心越远转向越大），悬停时跟随指针倾斜放大；
 /// 检索与筛选复用组卡编辑器同一套 [CardSearchFilter] / [CardFilterDialog]；
-/// 环境（OCG / TCG / 408）决定禁限卡表，408 还会按禁限表的禁止项收窄卡池。
+/// 环境（OCG / TCG / 408 / 1103 / 1209）决定禁限卡表，怀旧环境隐藏禁止卡。
 class CardPoolPage extends StatefulWidget {
   const CardPoolPage({super.key, this.search, this.banlistLoader});
 
@@ -164,7 +165,7 @@ class _CardPoolPageState extends State<CardPoolPage> {
     }
   }
 
-  /// 切换卡池环境：重载该环境禁限卡表（408 会据此收窄卡池）。
+  /// 切换卡池环境：重载该环境禁限卡表。
   void _switchEnv(CardPoolEnv env) {
     if (_env == env) return;
     setState(() {
@@ -201,23 +202,22 @@ class _CardPoolPageState extends State<CardPoolPage> {
     }
   }
 
-  /// 当前环境下实际展示的卡片。
-  ///
-  /// 408 的禁限表把「408 卡池外」的卡也列进禁止项，因此 408 直接按禁止项
-  /// 过滤，只留 408 可用卡；OCG / TCG 保留全卡，只用角标标注禁限。
+  LfType? _limitOf(CardInfo card) {
+    final infos = _table?.lfInfos;
+    return infos?[card.alias != 0 ? card.alias : card.code]?.limit ??
+        infos?[card.code]?.limit;
+  }
+
   List<CardInfo> get _visible {
-    final table = _table;
-    if (_env != CardPoolEnv.env408 || table == null) return _results;
-    final infos = table.lfInfos;
+    if (!_env.hideForbidden || _table == null) return _results;
     return [
       for (final card in _results)
-        if (infos[card.code]?.limit != LfType.forbidden) card,
+        if (_limitOf(card) != LfType.forbidden) card,
     ];
   }
 
-  /// 卡片在当前环境禁限表里的状态文案；无限制/表未加载返回 null。
-  String? _statusOf(int code) {
-    final limit = _table?.lfInfos[code]?.limit;
+  String? _statusOf(CardInfo card) {
+    final limit = _limitOf(card);
     return switch (limit) {
       LfType.forbidden => '禁止',
       LfType.limited => '限制',
@@ -275,11 +275,6 @@ class _CardPoolPageState extends State<CardPoolPage> {
               child: _controls(),
             ),
           ),
-        ),
-        Positioned(
-          right: 16,
-          bottom: 12,
-          child: SafeArea(top: false, child: _footer()),
         ),
       ],
     ),
@@ -354,7 +349,7 @@ class _CardPoolPageState extends State<CardPoolPage> {
             return CardWallTile(
               key: ValueKey('card-pool-card-${info.code}'),
               info: info,
-              status: _statusOf(info.code),
+              status: _statusOf(info),
               yaw: -t * cardWallMaxYaw,
               onTap: () => _inspect(info),
             );
@@ -382,7 +377,7 @@ class _CardPoolPageState extends State<CardPoolPage> {
   Widget _controls() => LayoutBuilder(
     builder: (context, bounds) {
       final back = Navigator.canPop(context) ? _backButton() : null;
-      final search = SizedBox(width: 248, child: _glass(child: _searchField()));
+      final search = _glass(child: _searchField());
       // 宽屏把环境/大类与禁限表并入同一行头部；窄屏保留第二行避免挤压。
       if (_usesSingleHeader(bounds.maxWidth)) {
         return Row(
@@ -402,7 +397,9 @@ class _CardPoolPageState extends State<CardPoolPage> {
               ),
             ),
             const SizedBox(width: 8),
-            search,
+            _resultCount(),
+            const SizedBox(width: 8),
+            SizedBox(width: 248, child: search),
             const SizedBox(width: 8),
             _filterButton(),
           ],
@@ -414,8 +411,17 @@ class _CardPoolPageState extends State<CardPoolPage> {
           Row(
             children: [
               ?back,
-              const Spacer(),
-              search,
+              _resultCount(),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 248),
+                    child: search,
+                  ),
+                ),
+              ),
               const SizedBox(width: 8),
               _filterButton(),
             ],
@@ -452,11 +458,7 @@ class _CardPoolPageState extends State<CardPoolPage> {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final env in const [
-          CardPoolEnv.ocg,
-          CardPoolEnv.tcg,
-          CardPoolEnv.env408,
-        ])
+        for (final env in CardPoolEnv.values)
           DeckFilter(
             key: Key('card-pool-env-${env.name}'),
             label: env.label,
@@ -482,19 +484,51 @@ class _CardPoolPageState extends State<CardPoolPage> {
     ),
   );
 
-  Widget _banlistChip() => _glass(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Text(
-        _banlistLabel,
-        key: const ValueKey('card-pool-banlist-name'),
-        style: DeckCenterTheme.textStyle(
-          12,
-          color: _banlistFailed ? DeckCenterTheme.gold : DeckCenterTheme.muted,
+  Widget _banlistChip() {
+    final table = _table;
+    return _glass(
+      padding: EdgeInsets.zero,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        onPressed: _loadingBanlist
+            ? null
+            : table == null
+            ? _loadBanlist
+            : () => BanlistDetailDialog.show(
+                context,
+                lfTable: table,
+                cardLoader: (code) =>
+                    ServiceSingleton.instance.dataService.getCard(code),
+              ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _banlistLabel,
+              key: const ValueKey('card-pool-banlist-name'),
+              style: DeckCenterTheme.textStyle(
+                12,
+                color: _banlistFailed
+                    ? DeckCenterTheme.gold
+                    : DeckCenterTheme.cyan,
+              ),
+            ),
+            if (!_loadingBanlist) ...[
+              const SizedBox(width: 4),
+              Icon(
+                _banlistFailed ? Icons.refresh : Icons.list_alt_outlined,
+                size: 16,
+              ),
+            ],
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 
   String get _banlistLabel {
     if (_loadingBanlist) return '禁限表加载中…';
@@ -569,9 +603,11 @@ class _CardPoolPageState extends State<CardPoolPage> {
     );
   }
 
-  Widget _footer() => Text(
-    _searching ? '检索中…' : '共 ${_visible.length} 张',
-    key: const ValueKey('card-pool-count'),
-    style: DeckCenterTheme.textStyle(12, color: DeckCenterTheme.muted),
+  Widget _resultCount() => _glass(
+    child: Text(
+      _searching ? '检索中…' : '共 ${_visible.length} 张',
+      key: const ValueKey('card-pool-count'),
+      style: DeckCenterTheme.textStyle(12, color: DeckCenterTheme.cyan),
+    ),
   );
 }

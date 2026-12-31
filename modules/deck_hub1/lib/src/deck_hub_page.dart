@@ -18,6 +18,7 @@ class DeckHubPage extends StatelessWidget {
     this.environment408Page,
     this.environment1103Page,
     this.environment1209Page,
+    this.characterPage,
     this.onNewDeck,
   });
 
@@ -27,6 +28,7 @@ class DeckHubPage extends StatelessWidget {
   final Widget? environment408Page;
   final Widget? environment1103Page;
   final Widget? environment1209Page;
+  final Widget? characterPage;
   final VoidCallback? onNewDeck;
 
   @override
@@ -122,6 +124,13 @@ class _DeckHubViewState extends ConsumerState<_DeckHubView> {
                               const HistoricalDecksPage(
                                 category:
                                     HistoricalDeckCategory.environment1209,
+                              )
+                        else
+                          const SizedBox.shrink(),
+                        if (_opened.contains(6))
+                          widget.pages.characterPage ??
+                              const HistoricalDecksPage(
+                                category: HistoricalDeckCategory.character,
                               )
                         else
                           const SizedBox.shrink(),

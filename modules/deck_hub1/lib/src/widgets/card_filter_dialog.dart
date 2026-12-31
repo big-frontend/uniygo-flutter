@@ -45,12 +45,15 @@ const List<(String, int)> _raceOptions = [
   ('幻兽神', 0x2000000),
 ];
 
-/// 额外卡种类（值 = type 标志位）。
-const List<(String, int)> _extraTypeOptions = [
-  ('融合', 0x40),
-  ('同调', 0x2000),
-  ('超量', 0x800000),
-  ('连接', 0x4000000),
+const List<(String, int)> _monsterTypeOptions = [
+  ('通常怪兽', 0x10),
+  ('效果怪兽', 0x20),
+  ('仪式怪兽', 0x80),
+  ('融合怪兽', 0x40),
+  ('同调怪兽', 0x2000),
+  ('超量怪兽', 0x800000),
+  ('灵摆怪兽', 0x1000000),
+  ('连接怪兽', 0x4000000),
 ];
 
 /// 魔法子类（值 0 = 通常魔法，其余为 type 标志位）。
@@ -68,13 +71,11 @@ const List<(String, int)> _trapTypeOptions = [
   ('通常', 0),
   ('永续', 0x20000),
   ('反击', 0x100000),
-  ('陷阱怪兽', 0x100),
 ];
 
 extension CardCategoryLabel on CardCategory {
   String get label => switch (this) {
     CardCategory.monster => '怪兽',
-    CardCategory.extra => '额外',
     CardCategory.spell => '魔法',
     CardCategory.trap => '陷阱',
   };
@@ -122,12 +123,12 @@ class _CardFilterDialogState extends State<CardFilterDialog> {
           builder: (context, bounds) {
             final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
             final split = bounds.maxWidth >= 520;
-            final inset = compact ? 14.0 : 24.0;
-            final spacing = compact ? 5.0 : 9.0;
-            final groupGap = compact ? 8.0 : 18.0;
+            final inset = compact ? 9.0 : 24.0;
+            final spacing = compact ? 4.0 : 9.0;
+            final groupGap = compact ? 6.0 : 18.0;
             // 横屏尽量一次呈现全部选项，过矮窗口只滚动条件区域。
             final height = compact
-                ? ((bounds.maxHeight - 172) / 5).clamp(34.0, 40.0)
+                ? ((bounds.maxHeight - 181) / 5).clamp(31.0, 38.0)
                 : 46.0;
             Widget group(
               String title,
@@ -178,11 +179,12 @@ class _CardFilterDialogState extends State<CardFilterDialog> {
             final other = Column(
               children: [
                 group(
-                  '额外种类',
-                  _extraTypeOptions,
-                  _draft.extraTypes,
+                  '怪兽召唤方式',
+                  _monsterTypeOptions,
+                  _draft.monsterTypes,
                   4,
-                  (values) => _draft.copyWith(extra: true, extraTypes: values),
+                  (values) =>
+                      _draft.copyWith(monster: true, monsterTypes: values),
                 ),
                 SizedBox(height: groupGap),
                 group(
@@ -278,7 +280,7 @@ class _CardFilterDialogState extends State<CardFilterDialog> {
                             children: [
                               Expanded(flex: 12, child: monster),
                               SizedBox(width: inset * 1.5),
-                              Expanded(flex: 7, child: other),
+                              Expanded(flex: 8, child: other),
                             ],
                           )
                         else ...[
@@ -323,13 +325,15 @@ class _CardFilterDialogState extends State<CardFilterDialog> {
       }
     }
 
-    if (_draft.monster && _draft.attributes.isEmpty && _draft.races.isEmpty) {
+    if (_draft.monster &&
+        _draft.attributes.isEmpty &&
+        _draft.races.isEmpty &&
+        _draft.monsterTypes.isEmpty) {
       labels.add('全部怪兽');
     }
     add(_attributeOptions, _draft.attributes, '属性');
     add(_raceOptions, _draft.races, '');
-    if (_draft.extra && _draft.extraTypes.isEmpty) labels.add('全部额外卡');
-    add(_extraTypeOptions, _draft.extraTypes, '');
+    add(_monsterTypeOptions, _draft.monsterTypes, '');
     if (_draft.spell && _draft.spellTypes.isEmpty) labels.add('全部魔法');
     add(_spellTypeOptions, _draft.spellTypes, '魔法');
     if (_draft.trap && _draft.trapTypes.isEmpty) labels.add('全部陷阱');
@@ -456,7 +460,9 @@ class _OptionGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final font = compact ? 13.0 : 14.0;
+    final font = compact
+        ? (options == _monsterTypeOptions ? 12.0 : 13.0)
+        : 14.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

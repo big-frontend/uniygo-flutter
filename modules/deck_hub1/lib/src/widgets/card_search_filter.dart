@@ -1,13 +1,12 @@
 import 'package:resource_data/card_info.dart';
 
-/// 卡池搜索的四大类。
-enum CardCategory { monster, extra, spell, trap }
+/// 卡池搜索的三大类。
+enum CardCategory { monster, spell, trap }
 
 /// 卡池搜索的类别筛选（不可变）。
 ///
-/// 四个大类（怪兽/额外卡/魔法/陷阱）可多选，各大类带各自子筛选项：
-/// - 怪兽：属性 + 种族（主卡组怪兽，不含融合/同调/超量/连接）
-/// - 额外卡：融合 / 同调 / 超量 / 连接
+/// 三个大类（怪兽/魔法/陷阱）可多选，各大类带各自子筛选项：
+/// - 怪兽：属性 + 种族 + 召唤方式，包含额外卡组怪兽
 /// - 魔法：通常 / 速攻 / 永续 / 装备 / 场地 / 仪式
 /// - 陷阱：通常 / 永续 / 反击 / 陷阱怪兽
 ///
@@ -15,7 +14,6 @@ enum CardCategory { monster, extra, spell, trap }
 /// 但子筛选项只作用于其所属大类，不会跨类生效。
 class CardSearchFilter {
   final bool monster;
-  final bool extra;
   final bool spell;
   final bool trap;
 
@@ -25,8 +23,8 @@ class CardSearchFilter {
   /// 怪兽种族（race 值集合）。
   final Set<int> races;
 
-  /// 额外卡种类（type 标志位：融合/同调/超量/连接）。
-  final Set<int> extraTypes;
+  /// 怪兽召唤方式（type 标志位，复合类型可命中任一选项）。
+  final Set<int> monsterTypes;
 
   /// 魔法子类（0 = 通常魔法，其余为 type 标志位）。
   final Set<int> spellTypes;
@@ -36,12 +34,11 @@ class CardSearchFilter {
 
   const CardSearchFilter({
     this.monster = false,
-    this.extra = false,
     this.spell = false,
     this.trap = false,
     this.attributes = const {},
     this.races = const {},
-    this.extraTypes = const {},
+    this.monsterTypes = const {},
     this.spellTypes = const {},
     this.trapTypes = const {},
   });
@@ -52,30 +49,28 @@ class CardSearchFilter {
   static const CardSearchFilter defaults = CardSearchFilter(monster: true);
 
   /// 是否未激活任何大类（仅关键字搜索）。
-  bool get isEmpty => !monster && !extra && !spell && !trap;
+  bool get isEmpty => !monster && !spell && !trap;
 
   /// 是否为默认状态（仅选中怪兽，且无任何子筛选）。
   bool get isDefault =>
       monster &&
-      !extra &&
       !spell &&
       !trap &&
       attributes.isEmpty &&
       races.isEmpty &&
-      extraTypes.isEmpty &&
+      monsterTypes.isEmpty &&
       spellTypes.isEmpty &&
       trapTypes.isEmpty;
 
   int get conditionCount =>
       attributes.length +
       races.length +
-      extraTypes.length +
+      monsterTypes.length +
       spellTypes.length +
       trapTypes.length;
 
   bool includes(CardCategory category) => switch (category) {
     CardCategory.monster => monster,
-    CardCategory.extra => extra,
     CardCategory.spell => spell,
     CardCategory.trap => trap,
   };
@@ -86,8 +81,8 @@ class CardSearchFilter {
       monster: !monster,
       attributes: const {},
       races: const {},
+      monsterTypes: const {},
     ),
-    CardCategory.extra => copyWith(extra: !extra, extraTypes: const {}),
     CardCategory.spell => copyWith(spell: !spell, spellTypes: const {}),
     CardCategory.trap => copyWith(trap: !trap, trapTypes: const {}),
   };
@@ -96,7 +91,6 @@ class CardSearchFilter {
   int get broadTypeMask {
     var mask = 0;
     if (monster) mask |= 0x1;
-    if (extra) mask |= 0x40 | 0x2000 | 0x800000 | 0x4000000;
     if (spell) mask |= 0x2;
     if (trap) mask |= 0x4;
     return mask;
@@ -105,8 +99,7 @@ class CardSearchFilter {
   /// 判断卡是否命中任一已激活大类。
   bool matches(CardInfo c) {
     if (isEmpty) return true;
-    if (monster && _isMainMonster(c) && _matchAttrRace(c)) return true;
-    if (extra && _isExtra(c) && _matchExtraType(c)) return true;
+    if (monster && c.isMonster && _matchesMonster(c)) return true;
     if (spell && c.isSpell && _matchSpellType(c)) return true;
     if (trap && c.isTrap && _matchTrapType(c)) return true;
     return false;
@@ -114,23 +107,21 @@ class CardSearchFilter {
 
   CardSearchFilter copyWith({
     bool? monster,
-    bool? extra,
     bool? spell,
     bool? trap,
     Set<int>? attributes,
     Set<int>? races,
-    Set<int>? extraTypes,
+    Set<int>? monsterTypes,
     Set<int>? spellTypes,
     Set<int>? trapTypes,
   }) {
     return CardSearchFilter(
       monster: monster ?? this.monster,
-      extra: extra ?? this.extra,
       spell: spell ?? this.spell,
       trap: trap ?? this.trap,
       attributes: attributes ?? this.attributes,
       races: races ?? this.races,
-      extraTypes: extraTypes ?? this.extraTypes,
+      monsterTypes: monsterTypes ?? this.monsterTypes,
       spellTypes: spellTypes ?? this.spellTypes,
       trapTypes: trapTypes ?? this.trapTypes,
     );
@@ -140,25 +131,13 @@ class CardSearchFilter {
   // 各大类判定
   // -------------------------------------------------------------------------
 
-  bool _isMainMonster(CardInfo c) =>
-      c.isMonster && !c.isFusion && !c.isSynchro && !c.isXyz && !c.isLink;
-
-  bool _matchAttrRace(CardInfo c) {
+  bool _matchesMonster(CardInfo c) {
     if (attributes.isNotEmpty && !attributes.contains(c.attribute)) {
       return false;
     }
     if (races.isNotEmpty && !races.contains(c.race)) return false;
-    return true;
-  }
-
-  bool _isExtra(CardInfo c) => c.isFusion || c.isSynchro || c.isXyz || c.isLink;
-
-  bool _matchExtraType(CardInfo c) {
-    if (extraTypes.isEmpty) return true;
-    return (extraTypes.contains(0x40) && c.isFusion) ||
-        (extraTypes.contains(0x2000) && c.isSynchro) ||
-        (extraTypes.contains(0x800000) && c.isXyz) ||
-        (extraTypes.contains(0x4000000) && c.isLink);
+    return monsterTypes.isEmpty ||
+        monsterTypes.any((flag) => (c.type & flag) != 0);
   }
 
   bool _matchSpellType(CardInfo c) {

@@ -66,7 +66,8 @@ class _HistoricalDecksPageState extends State<HistoricalDecksPage> {
       final category = widget.category;
       return HistoricalDecksContent(
         decks: decks,
-        showGroups: category != HistoricalDeckCategory.champion,
+        showGroups: HistoricalDeck.characterEnvironments.contains(category),
+        showCharacters: category == HistoricalDeckCategory.character,
         showRanks: category == HistoricalDeckCategory.champion,
       );
     },
@@ -78,6 +79,7 @@ class HistoricalDecksContent extends StatefulWidget {
     super.key,
     required this.decks,
     this.showGroups = false,
+    this.showCharacters = false,
     this.showRanks = false,
   });
 
@@ -85,6 +87,7 @@ class HistoricalDecksContent extends StatefulWidget {
 
   /// 是否展示 环境子分组筛选（人气 / 经典 / 竞技）。
   final bool showGroups;
+  final bool showCharacters;
 
   /// 是否展示冠亚季军名次筛选（全部 / 冠军 / 亚军 / 季军）。
   final bool showRanks;
@@ -96,6 +99,7 @@ class HistoricalDecksContent extends StatefulWidget {
 class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
   final _search = TextEditingController();
   EnvironmentDeckGroup? _group;
+  HistoricalDeckCategory _environment = HistoricalDeckCategory.environment408;
   HistoricalDeckRank? _rank;
 
   @override
@@ -112,6 +116,8 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
     final visible = widget.decks
         .where(
           (d) =>
+              (!widget.showCharacters ||
+                  d.characterEnvironment == _environment) &&
               (!widget.showGroups || _group == null || d.group == _group) &&
               (!widget.showRanks || _rank == null || rankOf(d) == _rank) &&
               d.name.toLowerCase().contains(query),
@@ -168,7 +174,21 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
                               ),
                       ),
                     ),
-                    filters: widget.showGroups
+                    filters: widget.showCharacters
+                        ? Row(
+                            children: [
+                              for (final env
+                                  in HistoricalDeck.characterEnvironments)
+                                DeckFilter(
+                                  key: Key('character-filter-${env.directory}'),
+                                  label: env.label,
+                                  selected: _environment == env,
+                                  onPressed: () =>
+                                      setState(() => _environment = env),
+                                ),
+                            ],
+                          )
+                        : widget.showGroups
                         ? Row(
                             children: [
                               filter(null, '全部', count(null)),
@@ -216,7 +236,7 @@ class _HistoricalDecksContentState extends State<HistoricalDecksContent> {
                             _group = null;
                             _rank = null;
                           }),
-                          child: const Text('查看全部'),
+                          child: Text(widget.showCharacters ? '清空搜索' : '查看全部'),
                         ),
                     ],
                   ),

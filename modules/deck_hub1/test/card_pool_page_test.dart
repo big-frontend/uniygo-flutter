@@ -1,6 +1,7 @@
+import 'package:biz/widgets/banlist_detail_dialog.dart';
 import 'package:biz/widgets/card_detail_inspector.dart';
 import 'package:deck_hub1/src/card_pool/card_pool_page.dart';
-import 'package:deck_hub1/src/editor/card_search_filter.dart';
+import 'package:deck_hub1/src/widgets/card_search_filter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resource_data/card_info.dart';
@@ -39,12 +40,20 @@ LfTable _table(String name, Map<int, LfType> limits) => LfTable(
   },
 );
 
-/// 正式环境 lflist 同时含 OCG 与 TCG 两套表；408 环境是独立 lflist。
+/// 正式环境 lflist 同时含 OCG 与 TCG 两套表；各怀旧环境使用独立卡表。
 Future<Map<int, LfTable>> _fakeBanlist(EnvConfig config) async {
   if (config.type == EnvType.env408) {
     final table = _table('2006.3.1', {
       100: LfType.limited,
       300: LfType.forbidden,
+    });
+    return {table.hash: table};
+  }
+  if (config.type == EnvType.env1103 || config.type == EnvType.env1209) {
+    final is1103 = config.type == EnvType.env1103;
+    final table = _table(is1103 ? '2011.3.1' : '2012.9.1', {
+      100: is1103 ? LfType.limited : LfType.forbidden,
+      300: is1103 ? LfType.forbidden : LfType.semiLimited,
     });
     return {table.hash: table};
   }
@@ -134,7 +143,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('环境切换：OCG/TCG 标禁限，408 过滤掉禁止卡', (tester) async {
+  testWidgets('五种环境切换：怀旧环境按各自卡表过滤禁止卡并显示禁限详情', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(844, 390));
     final log = _SearchLog();
@@ -148,6 +157,13 @@ void main() {
 
     // OCG：最新 OCG 表生效，全卡保留，禁止/限制角标各自标注。
     expect(find.text('OCG · 2026.10'), findsOneWidget);
+    expect(
+      tester.getCenter(find.byKey(const Key('card-pool-count'))).dy,
+      closeTo(
+        tester.getCenter(find.byKey(const Key('card-pool-search'))).dy,
+        1,
+      ),
+    );
     expect(badgeOf(100, '限'), findsOneWidget);
     expect(badgeOf(300, '禁'), findsOneWidget);
     expect(find.text('共 2 张'), findsOneWidget);
@@ -167,6 +183,26 @@ void main() {
     expect(find.byKey(const ValueKey('card-pool-card-100')), findsOneWidget);
     expect(badgeOf(100, '限'), findsOneWidget);
     expect(find.text('共 1 张'), findsOneWidget);
+    for (final (env, date, visible, hidden, badge) in const [
+      ('1103', '2011.3.1', 100, 300, '限'),
+      ('1209', '2012.9.1', 300, 100, '准'),
+    ]) {
+      await tester.tap(find.byKey(Key('card-pool-env-env$env')));
+      await tester.pumpAndSettle();
+      expect(find.text('$env · $date'), findsOneWidget);
+      expect(badgeOf(visible, badge), findsOneWidget);
+      expect(find.byKey(ValueKey('card-pool-card-$hidden')), findsNothing);
+      expect(find.text('共 1 张'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('card-pool-banlist-name')));
+      await tester.pumpAndSettle();
+      final dialog = tester.widget<BanlistDetailDialog>(
+        find.byType(BanlistDetailDialog),
+      );
+      expect(dialog.lfTable.name, date);
+      expect(dialog.lfTable.lfInfos[hidden]?.limit, LfType.forbidden);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
     expect(tester.takeException(), isNull);
   });
 
@@ -190,6 +226,10 @@ void main() {
     final searchY = tester
         .getCenter(find.byKey(const Key('card-pool-search')))
         .dy;
+    expect(
+      tester.getCenter(find.byKey(const Key('card-pool-count'))).dy,
+      closeTo(searchY, 1),
+    );
     expect(
       (tester.getCenter(find.byKey(const Key('card-pool-env-ocg'))).dy -
               searchY)

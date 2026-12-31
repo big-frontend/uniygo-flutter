@@ -9,7 +9,8 @@ enum HistoricalDeckCategory {
   champion('champions', '冠亚季军卡组', '冠军'),
   environment408('env408', '408 环境', '408'),
   environment1103('env1103', '1103 环境', '1103'),
-  environment1209('env1209', '1209 环境', '1209');
+  environment1209('env1209', '1209 环境', '1209'),
+  character('characters', '角色卡组', '角色');
 
   const HistoricalDeckCategory(this.directory, this.label, this.badge);
 
@@ -79,13 +80,26 @@ class HistoricalDeck {
   /// 仅冠亚季军分类有值；未标注名次时为冠军。
   final HistoricalDeckRank? rank;
 
+  static const characterEnvironments = [
+    HistoricalDeckCategory.environment408,
+    HistoricalDeckCategory.environment1103,
+    HistoricalDeckCategory.environment1209,
+  ];
+
+  HistoricalDeckCategory? get characterEnvironment =>
+      category == HistoricalDeckCategory.character
+      ? characterEnvironments.firstWhere(
+          (env) => fileName.startsWith('${env.label}_'),
+        )
+      : null;
+
   String get name => deck.deckName;
   String get readOnlyLabel => '${category.label} · 只读';
 
   /// 卡片角标文案：冠亚季军用名次，环境卡组用子分组名，兜底用分类角标。
   String get badge => category == HistoricalDeckCategory.champion
       ? (rank ?? HistoricalDeckRank.champion).label
-      : group?.label ?? category.badge;
+      : characterEnvironment?.badge ?? group?.label ?? category.badge;
 }
 
 /// 从文件名推导展示名：`2003_WCS` → `2003 世界冠军`，
@@ -101,6 +115,7 @@ String historicalDeckName(HistoricalDeckCategory category, String fileName) {
       final label = HistoricalDeckRank.fromCode(match.group(2)).label;
       final player = match.group(3)?.replaceAll('_', ' ');
       return player == null ? '$year 世界$label' : '$year 世界$label · $player';
+    case HistoricalDeckCategory.character:
     case HistoricalDeckCategory.environment408:
     case HistoricalDeckCategory.environment1103:
     case HistoricalDeckCategory.environment1209:
